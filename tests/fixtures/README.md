@@ -31,8 +31,10 @@ Inputs (what the Python glue must reproduce, from `lFormula`): `X`, `y`, `Zt`,
 `Lind`, `theta0`, `lower`.
 
 Construction state (`init_pp_*`, `init_resp_*`): every array R passes to
-`merPredDCreate` / `lmer_Create`, as built by `mkLmerDevfun` before any devfun
-call. Note `init_pp_Lambdat` holds theta0 values (the C++ constructor's
+`merPredDCreate` / `lmer_Create`, as left by `mkLmerDevfun`, which ends with
+one `devfun(theta0)` evaluation (lme4 2.0-6 `R/modular.R:704`; e.g. `init_pp_delb`
+is already filled). Corrected after Track B found it; arrays the C++ code writes
+are state, not R-code output (Track B notes, Finding 1). Note `init_pp_Lambdat` holds theta0 values (the C++ constructor's
 `setTheta` writes into R's buffer), unlike lFormula's placeholder `Lambdat`.
 `mkTheta_probe_in/out`: R's `mkTheta(par)` is the identity for this model.
 
