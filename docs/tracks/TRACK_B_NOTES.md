@@ -1,5 +1,8 @@
 # Track B notes — Python model-construction glue
 
+> Integrated into DESIGN D4/D9 and pitfalls 13-16 after merge. Kept as the track's original record;
+> the DESIGN entries are authoritative.
+
 Code: `lme4python/modular.py`. Test: `tests/test_glue_sleepstudy.py`.
 Ported from lme4 **2.0-6** (CRAN tarball) and **reformulas 0.4.4** (what R uses:
 `packageVersion("reformulas")` = 0.4.4; Matrix 1.7-5). Line numbers below are

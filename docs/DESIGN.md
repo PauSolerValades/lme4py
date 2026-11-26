@@ -150,7 +150,11 @@ nonzero gives correct results even if it was pruned before analysis (two cases,
 incl. one where it is the only link). So explicit zeros are not a correctness
 risk; they still change the pattern, hence the AMD ordering and rounding. To
 match R bit-for-bit, our arrays must keep R's stored entries (check: our `Perm`
-== R's `L@perm` on real data). RcppEigen's 5 changes to
+== R's `L@perm` on real data).
+Which entries R stores (Track B, Finding 3): `Zt` drops exact zeros (`drop0`;
+sleepstudy 342 not 360, `Days == 0`); `LamtUt <- Lambdat %*% Ut` keeps the
+*symbolic* pattern, including entries that cancel to exactly 0 (required:
+`updateLamtUt` throws "logic error" if a structural entry is missing). RcppEigen's 5 changes to
 upstream Eigen 3.4.0 are non-numerical; the one that matters for porting:
 include "cholmod.h" (extern "C") before `<Eigen/CholmodSupport>`.
 
@@ -187,6 +191,40 @@ table (`merPredDCreate`, `lmer_Create`, `lmer_Deviance`, getters); Python owns
 the numpy buffers (must outlive the handles), runs NLopt BOBYQA (PyPI `nlopt`
 is the same library) and ports R's glue. Header: `src/lme4_capi.h`.
 
+### Status (Track A, merged)
+
+Ported `merPredD`, `lmResp`, `lmerResp` (`src/core/`, each file starts with its
+change log vs upstream) and `lmer_dev` + the C API (`src/capi/`);
+`make core` -> `build/liblme4core.a`. `make test-sleepstudy-deviance`: deviance,
+`ldL2`, the mutated `LamtUt` buffer and fixef match R **bit-identically (0 ulps)**
+at theta0 and at the optimum. Joined with the Python glue (D9) on a fresh clone:
+CSV -> Python arrays -> C core -> same 0 ulps. Not yet checked against R:
+`ldRX2` (REML only) and `b`; the `LME4_ERR_RUNTIME` path has never run.
+
+Decisions (Track A notes A2–A4; accepted):
+- **C-boundary validation (added; R has none).** R builds every array in its own
+  code; a C caller can pass anything, and with `-DNDEBUG` Eigen does not check
+  sizes. The C API checks dims, CSC well-formedness and `Lind` range before
+  constructing (`LME4_ERR_ARGUMENT` + message). Valid R inputs are never
+  rejected; core code unchanged.
+- **Console/warnings.** `Rcpp::Rcout` -> `std::cout`, `Rf_warning` -> `std::cerr`,
+  `Rcpp::stop` -> `std::runtime_error`. No warning channel in the C API yet
+  (add `lme4_last_warning()` + version bump when the glue needs one).
+- **Exceptions -> status.** `std::invalid_argument` -> `LME4_ERR_ARGUMENT`, other
+  `std::exception` -> `LME4_ERR_RUNTIME`, anything else -> `LME4_ERR_INTERNAL`;
+  message in thread-local `lme4_last_error()`.
+
+Planned (v3, with the Python driver): R's `initializePtr` also calls
+`merPredDsetTheta`, `merPredDupdateXwts`, `merPredDupdateDecomp`,
+`lm_updateMu` (AllClass.R). Not needed for the deviance (lmer_dev redoes them),
+but needed to port `initializePtr` verbatim and for getters read before the
+first deviance. Add them from the CALLDEF table, bump `LME4_CAPI_VERSION`.
+
+Open: R starts CHOLMOD through Matrix (`M_cholmod_start`), which may install an
+error handler; ours is plain `cholmod_start`. Cannot trigger for `LamtUt
+LamtUt' + I` (positive definite); check Matrix 1.7-5 `cholmod-common.c` before a
+model where CHOLMOD can fail.
+
 ## D7 — License `DECIDED`
 
 **GPL-2.0-or-later**, same as lme4 and Matrix ("GPL (>= 2)"). "or later" is
@@ -205,4 +243,36 @@ First use: R's real sleepstudy `LamtUt` through the ported CHOLMOD path gives
 R's `ldL2` with **0 ulps** difference and R's permutation exactly, at theta0 and
 at the optimum (`make test-sleepstudy-cholmod`; a 1e-9 input perturbation makes
 it fail, 18006 ulps).
+
+## D9 — `DESIGN` Python model-construction glue (Track B) `DECIDED, B2 OPEN`
+
+`lme4python/modular.py` ports lme4 2.0-6 `lFormula`, reformulas 0.4.4
+`mkReTrms` pieces, lme4's `upReTrms` (Lambdat/Lind/theta/lower) and the R side
+of `merPredD$new` / `mkRespMod` (`mkLmerConstruction` = `mkLmerDevfun` stopped
+before the C core). Every lFormula array matches R exactly; construction
+buffers match exactly or, where the C++ writes them, by pattern (table in
+`docs/tracks/TRACK_B_NOTES.md`, Finding 1).
+
+- **B1 data input:** `Mapping[str, array-like]` (column -> 1-D array); a pandas
+  DataFrame satisfies it, no pandas dependency. Factor levels are not carried
+  (see B2).
+- **B2 grouping-factor level order — `OPEN` (owner):** R sorts character levels
+  with the *locale* collation (en_US: `_x 10 9 a A b B`); we use code-point
+  order (`np.unique`) = R under `LC_COLLATE=C`. Same for digit-only labels
+  (sleepstudy). A mismatch reorders random effects (`Zt` rows, CHOLMOD ordering,
+  `ranef` order); the fit is equal only up to rounding. Options: keep C order and
+  document it; mimic en_US collation; accept explicit levels (e.g. pandas
+  Categorical).
+- **B3 sparse type:** `CSC(x, i, p, shape)` = R's dgCMatrix slots.
+- **B4 names:** R's function and field names kept, for traceability.
+- **B5 REML:** stored by `lFormula`; `mkLmerConstruction` raises
+  `NotImplementedError` (slice is ML).
+- **B6 no random effects:** `ValueError`, as R's `stop()`; other unsupported
+  shapes raise `NotImplementedError` naming the missing feature.
+- **Buffers are copied, unlike R.** R hands `lFormula()`'s `Lambdat`/`theta` to
+  the C++ without copying, so the core silently rewrites `lf$reTrms` (shown in
+  R). Python copies every buffer; it must keep `MerPredD`/`LmerResp` alive as
+  long as the C handles (D6).
+- Shortcut: the rank check for `X = [1, x]` replaces LINPACK `dqrdc2` (tol 1e-7)
+  by `|x - mean(x)| < 1e-7 |x|`; borderline cases may differ from R.
 

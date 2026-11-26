@@ -120,3 +120,36 @@ elsewhere. Found in practice (CHOLMOD, see DESIGN D4):
 **Check:** before porting a call, find every flag/field that changes what it
 computes (`stype`, `final_ll`, `is_ll`, ...). Then test it on a tiny case whose
 answer you worked out by hand. Do this in both modes if both exist.
+
+## 13. R's `factor()` level order depends on the locale; Python's sort does not
+
+`levels(factor(c("b","A","a")))` is `a A b` under en_US, while Python's `sorted`
+gives `A a b`. Level order sets the row order of `Zt` (DESIGN D9, B2).
+
+**Check:** a test with mixed-case or punctuated labels, compared with R.
+
+## 14. An R "copy" may be shared memory that C++ later writes
+
+`as()` / `as.numeric()` on an object that already has that class return the same
+object; lme4's C++ then writes through `Eigen::Map` (it rewrites
+`lFormula()$reTrms$Lambdat`). In Python, copy explicitly before handing buffers
+to the core, and keep them alive as long as the handle.
+
+**Check:** inputs unchanged after a deviance call.
+
+## 15. Sparse products: keep the symbolic pattern
+
+Matrix's `%*%` stores entries that sum to exactly 0. Dropping them breaks
+`updateLamtUt` ("logic error") and changes the CHOLMOD pattern. Conversely `Zt`
+*does* drop exact zeros. Copy R's rule per matrix.
+
+**Check:** a case with a cancelling entry (e.g. `Days - 0.5`); compare `nnz` with R.
+
+## 16. A captured "initial" state may include a first evaluation
+
+`mkLmerDevfun` calls `devfun(theta0)` once before returning, so a snapshot taken
+"after construction" is post-evaluation. Find where a fixture was captured (in
+the source) before treating its values as inputs.
+
+**Check:** read the R function to its last line, not just its start.
+

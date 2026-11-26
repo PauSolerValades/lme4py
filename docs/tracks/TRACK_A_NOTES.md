@@ -1,5 +1,8 @@
 # Track A notes — lme4 2.0-6 C++ core behind the C interface
 
+> Integrated into DESIGN D6 after merge. Kept as the track's original record;
+> the DESIGN entries are authoritative.
+
 Status (2026-11-26, branch `track-a`): **acceptance holds.** All quantities match R
 at **0 ulps** (bit-identical); see A1. Entries marked `DESIGN` are decisions the
 brief did not cover, taken as close to R as possible; owner may revisit.

@@ -12,8 +12,6 @@
 //   - asMMatWritable(SEXP) removed: it only obtained a stable writable pointer
 //     from an R vector; the constructor now receives the Eigen::Map directly,
 //     and its initializer list copies the Maps (views, no data copied).
-//   - ::M_chm_factor_ldetL2 -> ::M_cholmod_factor_ldetL2 (src/compat; the
-//     same function, R's Matrix remap.h alias of M_cholmod_factor_ldetA).
 //   - Rcpp::Rcout -> std::cout; Rcpp::stop(msg) -> throw std::runtime_error(msg);
 //     ::Rf_warning(msg) -> message on std::cerr (no R warning channel).
 //   - condVar() removed (Rcpp::List/Environment; not in this slice).
@@ -131,7 +129,7 @@ namespace lme4 {
                   d_LamtUt.outerIndexPtr() + d_LamtUt.cols() + 1,
                   m.outerIndexPtr());
         d_L.factorize_p(m, Eigen::ArrayXi(), 1.);
-        d_ldL2 = ::M_cholmod_factor_ldetL2(d_L.factor());
+        d_ldL2 = ::M_chm_factor_ldetL2(d_L.factor());
     }
 
     void merPredD::setTheta(const VectorXd& theta) {
