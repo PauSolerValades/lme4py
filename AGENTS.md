@@ -76,8 +76,8 @@ it, so a later agent can find and revisit the choice.
 - R 4.5.3 (conda) is available for generating fixtures. `Rscript` lives at
   `/home/psoler/.local/miniconda3/lib/R/bin/` and is **not** on PATH by default.
   Use `export PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH`.
-- `lme4` 2.0.6 is installed in that R; `sleepstudy` fixture is stored in
-  `tests/fixtures/` so tests do not need R.
+- `lme4` 2.0-6 is installed in that R; fixtures are stored in `tests/fixtures/`
+  (format: `tests/fixtures/README.md`) so tests do not need R.
 
 ## Build and test
 
@@ -85,11 +85,13 @@ it, so a later agent can find and revisit the choice.
 make                 # build/libsuitesparse.a from vendor/ (static)
 make test-cholmod    # C acceptance test of the vendored CHOLMOD
 make test-eigen      # vendored Eigen + CHOLMOD wrapper, lme4's compile flags
-python3 -m venv /tmp/lme4venv && /tmp/lme4venv/bin/pip install pytest  # once
+make test            # all C/C++ tests (test-* targets)
+python3 -m venv /tmp/lme4venv && /tmp/lme4venv/bin/pip install pytest numpy  # once
 /tmp/lme4venv/bin/python -m pytest tests -q
 tools/vendor_suitesparse.sh            # re-vendor SuiteSparse (needs network)
 tools/vendor_eigen.sh                  # re-vendor Eigen (needs network)
-tools/gen_fixture_lmer_sleepstudy.sh   # print R oracle values (needs R)
+tools/gen_fixture_lmer_sleepstudy.sh   # print R oracle scalars (needs R)
+PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_arrays_sleepstudy.R  # binary arrays
 ```
 
 System python is externally managed (PEP 668); use a venv.

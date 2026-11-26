@@ -108,3 +108,14 @@ test-lme4-cholmod: $(LIB)
 	@$(BUILD)/tests/test_lme4_cholmod
 
 .PHONY: test-lme4-cholmod
+
+# R's real sleepstudy LamtUt through the ported CHOLMOD path vs R's ldL2/perm.
+test-sleepstudy-cholmod: $(LIB)
+	@mkdir -p $(BUILD)/tests
+	$(CXX) $(CXXFLAGS_LME4) -Isrc/core -I$(TESTS_DIR) $(EIGEN_INC) $(TESTS_DIR)/test_sleepstudy_cholmod.cpp $(LIB) $(BLAS_LIBS) -lm -o $(BUILD)/tests/test_sleepstudy_cholmod
+	@$(BUILD)/tests/test_sleepstudy_cholmod tests/fixtures/sleepstudy_ml
+
+.PHONY: test-sleepstudy-cholmod
+
+test: test-cholmod test-eigen test-lme4-cholmod test-sleepstudy-cholmod
+.PHONY: test

@@ -193,3 +193,16 @@ is the same library) and ports R's glue. Header: `src/lme4_capi.h`.
 required, not optional: CHOLMOD's headers and METIS are Apache-2.0, which is
 compatible with GPL-3 but not GPL-2-only. Vendored per-file licenses: see
 `tools/vendor_suitesparse.sh` header and `vendor/suitesparse/LICENSES/`.
+
+## D8 — Fixture format for arrays `DECIDED`
+
+Decision (owner): **binary**, read as float64. One raw little-endian file per
+array (`.f8` float64, `.i4` int32) plus a text `manifest.txt` with names, dtypes
+and shapes; sparse matrices as R's dgCMatrix slots. Exact round-trip by
+construction, fast to read from C++ (`fread`) and Python (`np.fromfile`), no
+dependencies. Spec: `tests/fixtures/README.md`.
+First use: R's real sleepstudy `LamtUt` through the ported CHOLMOD path gives
+R's `ldL2` with **0 ulps** difference and R's permutation exactly, at theta0 and
+at the optimum (`make test-sleepstudy-cholmod`; a 1e-9 input perturbation makes
+it fail, 18006 ulps).
+

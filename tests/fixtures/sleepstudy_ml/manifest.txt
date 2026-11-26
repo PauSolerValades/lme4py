@@ -1,0 +1,30 @@
+# sleepstudy ML, lme4 2.0-6, R 4.5.3; written by tools/gen_fixture_arrays_sleepstudy.R
+X f8 180 2
+y f8 180
+Zt.x f8 342
+Zt.i i4 342
+Zt.p i4 181
+Zt csc 36 180
+Lambdat.x f8 54
+Lambdat.i i4 54
+Lambdat.p i4 37
+Lambdat csc 36 36
+Lind i4 54
+theta0 f8 3
+lower f8 3
+theta_t0 f8 3
+deviance_t0 f8 1
+ldL2_t0 f8 1
+LamtUt_t0.x f8 342
+LamtUt_t0.i i4 342
+LamtUt_t0.p i4 181
+LamtUt_t0 csc 36 180
+perm_t0 i4 36
+theta_hat f8 3
+deviance_hat f8 1
+ldL2_hat f8 1
+LamtUt_hat.x f8 342
+LamtUt_hat.i i4 342
+LamtUt_hat.p i4 181
+LamtUt_hat csc 36 180
+perm_hat i4 36

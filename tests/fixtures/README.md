@@ -1,0 +1,35 @@
+# Fixtures
+
+Ground truth from R (lme4 2.0-6, R 4.5.3). Tests never need R; only the
+generators do.
+
+- `lmer_sleepstudy_ml.yaml` — fitted scalars (fixef, sigma, logLik, theta),
+  `%.17g`. Generator: `tools/gen_fixture_lmer_sleepstudy.sh` (prints values).
+- `sleepstudy_ml/` — arrays (binary). Generator:
+  `tools/gen_fixture_arrays_sleepstudy.R` (writes, then reads each file back and
+  checks it is identical).
+
+## Binary array format (DESIGN D8)
+
+- One file per array, raw **little-endian**, no header:
+  `name.f8` = float64 (IEEE double; never read as float32), `name.i4` = int32.
+- `manifest.txt`: `#` comments, then one line per entry: `name dtype dim1 [dim2]`.
+  Dense matrices are **column-major** (R order): numpy `reshape(shape, order="F")`.
+- Sparse (R `dgCMatrix`): `name.x` (f8 values), `name.i` (i4 0-based row of each
+  value), `name.p` (i4 column pointers, length ncol+1), and a line
+  `name csc nrow ncol`. Stored entries are kept exactly, including explicit
+  zeros (they decide the CHOLMOD ordering; DESIGN D4).
+- Index conventions are R's: `Lind` is 1-based; `i`, `p`, `perm` are 0-based.
+
+Readers: `tests/fixtures_io.py` (`read_fixture`) and `tests/c/fixture_io.h`
+(`Fixture`). Both check file sizes against the manifest.
+
+## sleepstudy_ml contents
+
+Inputs (what the Python glue must reproduce, from `lFormula`): `X`, `y`, `Zt`,
+`Lambdat` (values are placeholders; the core sets them from theta via `Lind`),
+`Lind`, `theta0`, `lower`.
+
+Core state after R's `devfun(theta)`, for `theta_t0` (start) and `theta_hat`
+(optimum): `deviance_*`, `ldL2_*`, `LamtUt_*`, `perm_*` (CHOLMOD fill-reducing
+permutation; fixed at analysis, so equal for both).
