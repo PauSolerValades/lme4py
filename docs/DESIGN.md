@@ -70,48 +70,53 @@ Current choice: **typed dataclasses** (B). Decision (owner): an R named list map
 naturally to a dataclass; nested structures become lists of dataclasses.
 Exact field names to be fixed by the first slice's result object.
 
-## D4 — `DESIGN` Build/runtime dependencies for the numerics `DEFERRED (Eigen-only first)`
+## D4 — `DESIGN` Build/runtime dependencies for the numerics `DECIDED: Option A`
 
-The R code depends on Eigen (dense) and R's bundled SuiteSparse/CHOLMOD (sparse
-Cholesky). For a standalone package these are **not** currently on the system
-(no system SuiteSparse, no scipy). PyPI/conda are reachable.
+**Decision (owner): Option A — vendor Eigen + SuiteSparse/CHOLMOD and
+static-link.** Rationale: copy R's approach exactly; a stand-in solver would pass
+the fixture while not being the solver R uses, so the first genuinely
+sparse/ill-conditioned model would diverge and we could not tell whether the
+ABI, the shim, or the solver was at fault. Correctness over speed.
 
-Options:
+Accepted costs: front-loaded build complexity; reproducing R's CHOLMOD shim;
+vendoring the *same* SuiteSparse version R's Matrix bundles (R patches it — see
+`Matrix/scripts/SuiteSparse.patch`, `cholmod.h.patch`).
 
-- **A. Vendor/link Eigen + SuiteSparse** at build time and port the C++ core,
-  replacing `RcppEigen` includes with standalone headers.
-- **B. Depend on `scipy`** for sparse linear algebra where possible, and avoid
-  CHOLMOD-specific code.
-- **C. Implement the needed sparse Cholesky ourselves** — rejected unless the
-  above fail; large and risky.
+### Verified facts from the source (pin these; do not re-guess)
 
-Current choice: **defer; likely Eigen-only (B) for the first slice.**
+- lme4 touches CHOLMOD only through Eigen's `CholmodDecomposition`; the only
+direct hook is `factorize_p` in `lme4CholmodDecomposition.h`.
+- CHOLMOD types used: `cholmod_common`, `cholmod_dense`, `cholmod_factor`,
+  `cholmod_sparse`, `cholmod_wrap`. Macro layer used: `R_MATRIX_CHOLMOD(...)`
+  for `factorize_p`, `free_dense`, `solve`; plus `viewAsCholmod`. R renames
+  `cholmod_*` to `R_MATRIX_CHOLMOD_*` to avoid symbol clashes (`cholmod.h.patch`).
+- `cholmod_factorize_p(A, beta, fset, fsize, L, Common)` factorizes
+  **`beta*I + A`** (A must be square). lme4 calls it with `beta=1` from exactly
+  one site (`predModule.cpp` `merPredD::updateL()`, `factorize_p(d_LamtUt, {}, 1.)`).
+- `LamtUt` does **not** contain the `+I`; the `+I` comes from `beta=1`. The
+  factorized matrix is therefore `I + LamtUt`.
+- `ldL2` comes from `M_chm_factor_ldetL2(d_L.factor())`; `solve()` also reads
+  `factor()->Perm`. Both are routine accesses we must re-expose.
+- Sizes for the sleepstudy slice: `Lambdat = 36x36` (18 blocks of 2x2, 54
+  nonzeros), `Zt = 36x180`, `LamtUt = 36x36`, `Ut = 36x180`, `theta` length 3,
+  `Lind` length 36 (values cycle 1,2,3). The factorized `36x36` system is small.
+- `lmerResp::Laplace(ldL2, ldRX2, sqrL)` is the ML objective (`d_reml == 0`
+  branch); `updateMu`/`updateWrss` give `d_wrss`; `sumLogPosWeights` gives
+  `d_ldW`; `nPosWeights` gives `n`.
 
-Key finding from reading the source (details below): lme4 does **not** call
-CHOLMOD for its math. It touches 5 CHOLMOD *types*, all reached through Eigen's
-`CholmodDecomposition` wrapper. The only direct poke is `factorize_p` (a
-rank-update factorization Eigen does not expose) in
-`lme4CholmodDecomposition.h`. So CHOLMOD is an implementation detail of *how we
-get a fast sparse Cholesky*, not a semantic requirement.
+### Flat-C ABI (frozen)
 
-Plan: for the tiny `sleepstudy` slice, implement on **Eigen only** (its built-in
-sparse Cholesky) and let the fixture test decide whether CHOLMOD's
-ordering/pivoting actually matters at `1e-4`. If it passes, vendoring is
-deferred. If it fails by a small margin accounted for by ordering, that *proves*
-option A is needed, with numbers to justify the build complexity.
+Frozen in `src/lme4_capi.h` (`LME4_CAPI_VERSION 1`). Rules: no `SEXP`/`Rcpp`/C++
+types at the boundary; dense arrays **column-major** (matches R; numpy
+`order='F'`); caller owns inputs and output buffers; status returned, not
+swallowed. Entry points: `lme4_fit_lmer_ml(const lme4_input*, lme4_result*)` and
+`lme4_capi_version()`. Any signature change bumps the version. Verified to
+compile cleanly as both C11 and C++17.
 
-- Option A (vendor Eigen + SuiteSparse/CHOLMOD, static link): the only bit-for-bit
-drop-in, but large build setup (~316 KB SuiteSparse source + Eigen) and long
-compiles.
-- Option B (Eigen only): lighter; risk is differing sparse-Cholesky ordering and
-the missing `factorize_p` rank-update, which can shift the last digits and the
-optimiser path.
-- Option C (scipy): rejected as the core — scipy's sparse Cholesky *is* CHOLMOD
-(via scikit-sparse), so it does not escape SuiteSparse or make the package
-standalone. Temporary prototyping only.
-
-No numerical code should hard-commit to CHOLMOD-specific calls until the slice
-result is known.
+Rejected options (for the record): Option B (Eigen-only) — would not match R's
+solver. Option C (scipy) — scipy's sparse Cholesky *is* CHOLMOD via
+scikit-sparse, so it neither escapes SuiteSparse nor makes the package
+standalone.
 
 ## D5 — `DESIGN` Fixed vs general first slice `DECIDED`
 
