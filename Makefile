@@ -100,3 +100,11 @@ test-eigen: $(LIB)
 	@$(BUILD)/tests/test_eigen
 
 .PHONY: test-eigen
+
+# lme4's own CHOLMOD subclass (src/core), used the way merPredD uses it.
+test-lme4-cholmod: $(LIB)
+	@mkdir -p $(BUILD)/tests
+	$(CXX) $(CXXFLAGS_LME4) -Isrc/core $(EIGEN_INC) $(TESTS_DIR)/test_lme4_cholmod.cpp $(LIB) $(BLAS_LIBS) -lm -o $(BUILD)/tests/test_lme4_cholmod
+	@$(BUILD)/tests/test_lme4_cholmod
+
+.PHONY: test-lme4-cholmod

@@ -139,7 +139,18 @@ BLAS/LAPACK: linked from the same conda OpenBLAS that R's Matrix uses.
 `make test-cholmod` passes on two hand-solved cases, including the
 `A A' + I` mode. `make test-eigen` checks vendored Eigen's CHOLMOD wrapper (lme4's
 settings) and dense LLT, compiled with lme4's flags `-DNDEBUG -DEIGEN_DONT_VECTORIZE`
-(required: vectorization changes summation order). RcppEigen's 5 changes to
+(required: vectorization changes summation order).
+`make test-lme4-cholmod` checks the ported `src/core/lme4CholmodDecomposition.h`
+(upstream file minus R includes and SEXP wrap) in merPredD's exact sequence:
+`analyzePattern(A A')`, `factorize_p(A, {}, 1)`, `ldetL2`, and the
+`P, L, Lt, Pt` solve steps vs `CHOLMOD_A` and numpy, on a rectangular case with a
+non-trivial AMD permutation.
+Finding: an entry stored as an explicit zero at analysis time and later made
+nonzero gives correct results even if it was pruned before analysis (two cases,
+incl. one where it is the only link). So explicit zeros are not a correctness
+risk; they still change the pattern, hence the AMD ordering and rounding. To
+match R bit-for-bit, our arrays must keep R's stored entries (check: our `Perm`
+== R's `L@perm` on real data). RcppEigen's 5 changes to
 upstream Eigen 3.4.0 are non-numerical; the one that matters for porting:
 include "cholmod.h" (extern "C") before `<Eigen/CholmodSupport>`.
 
