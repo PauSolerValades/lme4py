@@ -244,7 +244,7 @@ R's `ldL2` with **0 ulps** difference and R's permutation exactly, at theta0 and
 at the optimum (`make test-sleepstudy-cholmod`; a 1e-9 input perturbation makes
 it fail, 18006 ulps).
 
-## D9 — `DESIGN` Python model-construction glue (Track B) `DECIDED, B2 OPEN`
+## D9 — `DESIGN` Python model-construction glue (Track B) `DECIDED`
 
 `lme4python/modular.py` ports lme4 2.0-6 `lFormula`, reformulas 0.4.4
 `mkReTrms` pieces, lme4's `upReTrms` (Lambdat/Lind/theta/lower) and the R side
@@ -256,7 +256,9 @@ buffers match exactly or, where the C++ writes them, by pattern (table in
 - **B1 data input:** `Mapping[str, array-like]` (column -> 1-D array); a pandas
   DataFrame satisfies it, no pandas dependency. Factor levels are not carried
   (see B2).
-- **B2 grouping-factor level order — `OPEN` (owner):** R sorts character levels
+- **B2 grouping-factor level order — `DECIDED` (owner): code-point order now
+  (document it as R's `LC_COLLATE=C` order); later, accept explicit levels
+  (e.g. a pandas Categorical's order) so users can match any R locale.** R sorts character levels
   with the *locale* collation (en_US: `_x 10 9 a A b B`); we use code-point
   order (`np.unique`) = R under `LC_COLLATE=C`. Same for digit-only labels
   (sleepstudy). A mismatch reorders random effects (`Zt` rows, CHOLMOD ordering,
