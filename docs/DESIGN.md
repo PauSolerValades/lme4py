@@ -84,7 +84,7 @@ interface, the shim, or the solver was at fault. Correctness over speed.
 |---|---|---|
 | lme4 (oracle + source to port) | **2.0-6** (CRAN archive) | what the installed R oracle runs |
 | SuiteSparse / CHOLMOD | 7.6.0 / 5.2.0, from CRAN `Matrix_1.7-5` | bundled by the installed Matrix |
-| Eigen | from CRAN `RcppEigen 0.3.4.0.2` (Eigen 3.4.0) | the conda lme4 2.0-6 build used `r-rcppeigen 0.3.4.0.2` (`info/recipe/meta.yaml`) — **not yet vendored** |
+| Eigen | from CRAN `RcppEigen 0.3.4.0.2` (Eigen 3.4.0) | the conda lme4 2.0-6 build used `r-rcppeigen 0.3.4.0.2` (`info/recipe/meta.yaml`); vendored by `tools/vendor_eigen.sh`, changes listed in `vendor/eigen/VENDORED.md` |
 
 GitHub master is lme4 2.1-1 and differs (e.g. `updateL`, `Laplace`). Facts below
 were re-checked against 2.0-6.
@@ -137,7 +137,11 @@ the patched sources are replaced by minimal shims in `src/compat/`:
 
 BLAS/LAPACK: linked from the same conda OpenBLAS that R's Matrix uses.
 `make test-cholmod` passes on two hand-solved cases, including the
-`A A' + I` mode.
+`A A' + I` mode. `make test-eigen` checks vendored Eigen's CHOLMOD wrapper (lme4's
+settings) and dense LLT, compiled with lme4's flags `-DNDEBUG -DEIGEN_DONT_VECTORIZE`
+(required: vectorization changes summation order). RcppEigen's 5 changes to
+upstream Eigen 3.4.0 are non-numerical; the one that matters for porting:
+include "cholmod.h" (extern "C") before `<Eigen/CholmodSupport>`.
 
 Rejected options: B (Eigen-only) — not R's solver. C (scipy) — its sparse
 Cholesky is CHOLMOD via scikit-sparse anyway, and not standalone.

@@ -84,9 +84,11 @@ it, so a later agent can find and revisit the choice.
 ```bash
 make                 # build/libsuitesparse.a from vendor/ (static)
 make test-cholmod    # C acceptance test of the vendored CHOLMOD
+make test-eigen      # vendored Eigen + CHOLMOD wrapper, lme4's compile flags
 python3 -m venv /tmp/lme4venv && /tmp/lme4venv/bin/pip install pytest  # once
 /tmp/lme4venv/bin/python -m pytest tests -q
-tools/vendor_suitesparse.sh            # re-vendor (needs network)
+tools/vendor_suitesparse.sh            # re-vendor SuiteSparse (needs network)
+tools/vendor_eigen.sh                  # re-vendor Eigen (needs network)
 tools/gen_fixture_lmer_sleepstudy.sh   # print R oracle values (needs R)
 ```
 

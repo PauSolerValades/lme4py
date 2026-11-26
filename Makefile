@@ -87,3 +87,16 @@ test-cholmod: $(LIB)
 	@$(BUILD)/tests/test_cholmod
 
 .PHONY: test-cholmod
+# --- Eigen (header-only, vendored from RcppEigen 0.3.4.0.2; see D4) ---
+# lme4's Makevars: -DNDEBUG -DEIGEN_DONT_VECTORIZE. Keep identical: vectorization
+# changes floating-point summation order.
+CXX ?= c++
+CXXFLAGS_LME4 := -std=c++17 -O2 -fPIC -DNDEBUG -DEIGEN_DONT_VECTORIZE
+EIGEN_INC := -Ivendor/eigen -Isrc/compat -I$(VENDOR)/CHOLMOD/Include -I$(VENDOR)/SuiteSparse_config
+
+test-eigen: $(LIB)
+	@mkdir -p $(BUILD)/tests
+	$(CXX) $(CXXFLAGS_LME4) $(EIGEN_INC) $(TESTS_DIR)/test_eigen.cpp $(LIB) $(BLAS_LIBS) -lm -o $(BUILD)/tests/test_eigen
+	@$(BUILD)/tests/test_eigen
+
+.PHONY: test-eigen
