@@ -1,0 +1,88 @@
+# Build the vendored SuiteSparse subset (CHOLMOD + ordering deps) as a static
+# library. Mirrors R's Matrix 1.7-5 src/SuiteSparse/*/Makefile source lists and
+# include flags exactly, so our numerics match R's.
+#
+# The CHOLMOD source list (src/cholmod_sources.txt) is R's exact list, extracted
+# from Matrix_1.7-5 src/SuiteSparse/CHOLMOD/Makefile (`sources = ...`). It
+# intentionally uses an explicit list
+# rather than a wildcard: the t_*.c files are templates #included by their
+# parents, and CHOLMOD's METIS is #included by cholmod_metis_wrapper.c.
+#
+# We build SIMPLICIAL CHOLMOD only (lme4 sets final_ll=1; the supernodal path
+# is never used), so no BLAS/LAPACK is required at link time.
+
+VENDOR := vendor/suitesparse
+BUILD  := build
+CC     ?= cc
+AR     ?= ar
+RANLIB ?= ranlib
+CFLAGS ?= -O2 -fPIC -std=c11
+CPPFLAGS_COMMON := -DNDEBUG -DNPRINT -DNTIMER
+
+SS_INC := \
+	-I$(CURDIR)/src/compat \
+	-I$(VENDOR)/SuiteSparse_config \
+	-I$(VENDOR)/AMD/Include \
+	-I$(VENDOR)/COLAMD/Include \
+	-I$(VENDOR)/CAMD/Include \
+	-I$(VENDOR)/CCOLAMD/Include
+CHOLMOD_INC := $(SS_INC) -I$(VENDOR)/CHOLMOD/Include -I$(VENDOR)/CHOLMOD \
+	-I$(VENDOR)/CHOLMOD/SuiteSparse_metis/include \
+	-I$(VENDOR)/CHOLMOD/SuiteSparse_metis/GKlib \
+	-I$(VENDOR)/CHOLMOD/SuiteSparse_metis/libmetis
+
+CHOLMOD_SRC := $(addprefix $(VENDOR)/CHOLMOD/,$(shell cat src/cholmod_sources.txt))
+AMD_SRC     := $(wildcard $(VENDOR)/AMD/Source/*.c)
+COLAMD_SRC  := $(wildcard $(VENDOR)/COLAMD/Source/*.c)
+CAMD_SRC    := $(wildcard $(VENDOR)/CAMD/Source/*.c)
+CCOLAMD_SRC := $(wildcard $(VENDOR)/CCOLAMD/Source/*.c)
+CFG_SRC     := $(VENDOR)/SuiteSparse_config/SuiteSparse_config.c
+SUPPORT_SRC := src/compat/lme4_rmath_support.c
+
+VENDOR_SRC := $(CHOLMOD_SRC) $(AMD_SRC) $(COLAMD_SRC) $(CAMD_SRC) \
+	$(CCOLAMD_SRC) $(CFG_SRC)
+OBJ := $(patsubst $(VENDOR)/%.c,$(BUILD)/%.o,$(VENDOR_SRC)) \
+	$(patsubst src/compat/%.c,$(BUILD)/src/compat/%.o,$(SUPPORT_SRC))
+
+LIB := $(BUILD)/libsuitesparse.a
+
+.PHONY: all clean
+all: $(LIB)
+
+$(LIB): $(OBJ)
+	@mkdir -p $(@D)
+	$(AR) -cr $@ $(OBJ)
+	$(RANLIB) $@
+	@echo "built $@ ($(words $(OBJ)) objects)"
+
+$(BUILD)/%.o: $(VENDOR)/%.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(CPPFLAGS_COMMON) $(CHOLMOD_INC) -c $< -o $@
+
+$(BUILD)/src/compat/%.o: src/compat/%.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(CPPFLAGS_COMMON) $(CHOLMOD_INC) -c $< -o $@
+
+clean:
+	rm -rf $(BUILD)
+
+# --- tests ---
+# Acceptance test for the vendor/build track: exercises the exact CHOLMOD call
+# sequence lme4 uses (analyze -> factorize beta=1 -> solve -> ldetL2) on a small
+# known SPD system, independent of the lmer pipeline.
+TESTS_DIR := tests/c
+CHOLMOD_INC_TEST := -Isrc/compat -I$(VENDOR)/CHOLMOD/Include -I$(VENDOR)/SuiteSparse_config
+
+# BLAS/LAPACK: only needed to satisfy the supernodal CHOLMOD objects at link
+# time (lme4 uses the simplicial path and never calls them). Match R's Matrix,
+# which links conda's OpenBLAS.
+# shortcut: path is this machine's conda; make it configurable when we package (pip build).
+BLAS_LIBS ?= -L/home/psoler/.local/miniconda3/lib -llapack -lblas -Wl,-rpath,/home/psoler/.local/miniconda3/lib
+
+test-cholmod: $(LIB)
+	@mkdir -p $(BUILD)/tests
+	$(CC) $(CFLAGS) $(CPPFLAGS_COMMON) $(CHOLMOD_INC_TEST) \
+		$(TESTS_DIR)/test_cholmod.c $(LIB) $(BLAS_LIBS) -lm -o $(BUILD)/tests/test_cholmod
+	@$(BUILD)/tests/test_cholmod
+
+.PHONY: test-cholmod

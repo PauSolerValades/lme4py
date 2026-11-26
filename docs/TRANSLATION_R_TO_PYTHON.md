@@ -101,3 +101,19 @@ R's `:` and arithmetic promote differently from numpy. Integer division in
 Python 3 is `//`; `/` is float. Watch any translated formula involving counts.
 
 **Check:** translate a formula with division and compare against R's result.
+
+## 12. A library call's meaning depends on flags you did not see
+
+The same C call can compute different things depending on object flags set
+elsewhere. Found in practice (CHOLMOD, see DESIGN D4):
+
+- `cholmod_factorize_p(A, beta=1)` factors `A + I` for a symmetric `A`, but
+  `A A' + I` for an unsymmetric one (`stype == 0`). lme4 relies on the second.
+- With CHOLMOD's default, the factor is LDL' (diagonal = D). lme4 sets
+  `final_ll = 1` elsewhere to get LL'. Code that reads the diagonal is then
+  silently wrong if the flag is lost.
+- "ldetL2" means log(det(L)^2) = log det, not 0.5 * log det.
+
+**Check:** before porting a call, find every flag/field that changes what it
+computes (`stype`, `final_ll`, `is_ll`, ...). Then test it on a tiny case whose
+answer you worked out by hand. Do this in both modes if both exist.

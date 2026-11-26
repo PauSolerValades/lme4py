@@ -91,18 +91,44 @@ direct hook is `factorize_p` in `lme4CholmodDecomposition.h`.
   for `factorize_p`, `free_dense`, `solve`; plus `viewAsCholmod`. R renames
   `cholmod_*` to `R_MATRIX_CHOLMOD_*` to avoid symbol clashes (`cholmod.h.patch`).
 - `cholmod_factorize_p(A, beta, fset, fsize, L, Common)` factorizes
-  **`beta*I + A`** (A must be square). lme4 calls it with `beta=1` from exactly
-  one site (`predModule.cpp` `merPredD::updateL()`, `factorize_p(d_LamtUt, {}, 1.)`).
-- `LamtUt` does **not** contain the `+I`; the `+I` comes from `beta=1`. The
-  factorized matrix is therefore `I + LamtUt`.
-- `ldL2` comes from `M_chm_factor_ldetL2(d_L.factor())`; `solve()` also reads
-  `factor()->Perm`. Both are routine accesses we must re-expose.
-- Sizes for the sleepstudy slice: `Lambdat = 36x36` (18 blocks of 2x2, 54
-  nonzeros), `Zt = 36x180`, `LamtUt = 36x36`, `Ut = 36x180`, `theta` length 3,
-  `Lind` length 36 (values cycle 1,2,3). The factorized `36x36` system is small.
+  `beta*I + A` if A is symmetric (`stype != 0`), but **`beta*I + A*A'` if A is
+  unsymmetric (`stype == 0`)**. lme4 calls it with `beta=1` from exactly one site
+  (`predModule.cpp` `merPredD::updateL()`, `factorize_p(d_LamtUt, {}, 1.)`) on the
+  *rectangular* `LamtUt`, so the factorized matrix is **`LamtUt LamtUt' + I`**.
+  (Corrected 2nd pass: an earlier note here said `I + LamtUt`, square. That was
+  wrong; verified with `tests/c/test_cholmod.c` case 2 and R below.)
+- lme4 sets `final_ll = 1`; R's resulting factor is simplicial (`dCHMsimpl`).
+  Without `final_ll=1` CHOLMOD returns LDL' and the diagonal holds D, not L.
+- `ldL2` comes from `M_chm_factor_ldetL2` -> `M_cholmod_factor_ldetA`
+  (`Matrix/src/cholmod-common.c`), which returns **`log(det(M))`**
+  (= log det(L)^2), not half of it. Reimplemented without R in
+  `src/compat/lme4_rmath_support.c`. `solve()` also reads `factor()->Perm`.
+- Sizes for the sleepstudy slice (checked in R via `devFunOnly=TRUE`, `pp`):
+  `Lambdat = 36x36` (18 blocks of 2x2 lower-tri, 54 nonzeros), `Zt = 36x180`,
+  `LamtUt = 36x180`, `Ut = 36x180`, `L = 36x36` simplicial, `theta` length 3,
+  `Lind` length 54 (= nnz(Lambdat), values cycle 1,2,3).
 - `lmerResp::Laplace(ldL2, ldRX2, sqrL)` is the ML objective (`d_reml == 0`
   branch); `updateMu`/`updateWrss` give `d_wrss`; `sumLogPosWeights` gives
   `d_ldW`; `nPosWeights` gives `n`.
+
+### Vendored build: where R leaked in, and how it was removed
+
+`tools/vendor_suitesparse.sh` copies SuiteSparse 7.6.0 / CHOLMOD 5.2.0 from CRAN
+`Matrix_1.7-5`. `make` builds `build/libsuitesparse.a` from R's exact CHOLMOD
+source list. R's patched SuiteSparse includes R headers. Each one is replaced by a
+minimal shim in `src/compat/`:
+
+- `Rconfig.h`: only `FC_LEN_T` (for BLAS prototypes).
+- `R_ext/Print.h`, `R_ext/Error.h`: `Rprintf`/`Rvprintf` go to stdio, and
+  `Rf_error` prints and aborts. These are used only by the METIS glue.
+- `R_ext/Random.h`: a fixed-seed RNG, used only by METIS's `gk_RandomPermute`.
+  **Not R's RNG.** This is safe only while METIS ordering is unreachable (lme4
+  never requests it). Revisit if CHOLMOD ever picks METIS for a larger model.
+- `lme4_rmath_support.c`: `M_cholmod_factor_ldetA` reimplemented (not R code).
+
+BLAS/LAPACK is linked only to satisfy the supernodal objects. lme4's simplicial
+path never calls it. `make test-cholmod` passes on two hand-solved cases,
+including lme4's rectangular `A A' + I` mode.
 
 ### Flat-C ABI (frozen)
 
