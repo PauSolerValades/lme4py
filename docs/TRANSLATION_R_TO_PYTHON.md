@@ -15,16 +15,19 @@ silently fits the wrong model.
 
 ## 2. Column-major vs row-major memory order
 
-R matrices are **column-major**. `numpy.asarray` of a nested Python list is
-**row-major** and will give a transposed/wrong matrix for non-square data.
-Model matrices in `lme4` are built column-by-column.
+R matrices are **column-major** in memory; numpy arrays default to row-major
+(C order). The values are the same, but the raw buffer is not. Any buffer handed
+to the C core (D6) must be column-major: `np.asfortranarray(X)`. Passing a C-order
+buffer silently gives the core a transposed/scrambled matrix.
 
-**Check:** a non-square matrix must round-trip unchanged.
+**Check:** pass a non-square matrix through the C interface and read it back.
 
 ## 3. `lme4` parameterises variance components as `theta`, not variances
 
-R reports `getME(m, "theta")` — the Cholesky/relative standard-deviation
-parameterisation, not the covariance matrix. `VarCorr(m)` applies `sdcor2cov`.
+R reports `getME(m, "theta")`: the nonzero elements (column-wise) of the
+lower-triangular *relative* covariance factor `Lambda`, so `cov(b) = sigma^2 *
+Lambda Lambda'`. Not variances, not standard deviations. `VarCorr(m)` reports
+the latter (as sd/cor).
 If Python reports raw covariance entries while the fixture is `theta`, the
 comparison is meaningless even when both are internally correct.
 
@@ -57,8 +60,7 @@ propagated, or treated as a factor level changes the fit.
 
 ## 7. Factor/contrast encoding
 
-R encodes `factor` columns using contrasts (`contr.treatment` by default,
-1-based). The model matrix depends on the **levels order**, not the data order.
+R encodes `factor` columns using contrasts (`contr.treatment` by default). The model matrix depends on the **levels order**, not the data order.
 Building a design matrix from raw strings in Python will produce different
 columns and different estimates.
 
@@ -67,8 +69,9 @@ columns and different estimates.
 
 ## 8. Optimiser: same objective is not the same answer
 
-`lme4` uses a specific optimiser stack (`Nelder_Mead`, `nloptwrap`/BOBYQA) with
-specific tolerances. Reaching the same optimum does not mean the same path or the
+`lmer`'s default optimiser is `nloptwrap`: NLopt `NLOPT_LN_BOBYQA` with
+`xtol_abs=1e-8, ftol_abs=1e-8, maxeval=1e5` (lme4 2.0-6 `R/utilities.R`), with
+lower bounds on theta. Other choices (`bobyqa`, `Nelder_Mead`) exist. Reaching the same optimum does not mean the same path or the
 same stopping point. If Python uses a different optimiser, agreement should be
 expected only within tolerance, and convergence at the boundary must be reported,
 not ignored.
@@ -88,8 +91,8 @@ tolerance.
 
 ## 10. Singular fits and tolerance
 
-R's lme4 detects singular fits (`isSingular`) via a tolerance on the
-Cholesky factor. Python may return a small-but-nonzero variance where R reports
+R's lme4 detects singular fits (`isSingular`, 2.0-6 `R/covariance.R`) when a
+diagonal element of the relative factor (`par`) is below `getSingTol()`. Python may return a small-but-nonzero variance where R reports
 effectively zero, or vice versa. A fit that R calls singular must not be graded
 as a plain mismatch; detect and flag it.
 

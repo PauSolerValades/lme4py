@@ -5,13 +5,11 @@
  * unif_rand via RandomInRange) only inside gk_RandomPermute, which randomises
  * METIS graph coarsening.
  *
- * IMPORTANT: this path is UNREACHABLE for our use. lme4 sets CHOLMOD's
- * final_ll=1 and uses AMD ordering; it never requests METIS partitioning (see
- * docs/DESIGN.md D4). The shim exists only so the vendored METIS code compiles
- * and links. It is a fixed-seed deterministic generator, not R's RNG.
- *
- * If METIS ordering is ever enabled, replace this with R's actual RNG (or
- * SuiteSparse's own RNG) or results will differ from R.
+ * shortcut: fixed-seed xorshift, NOT R's RNG. METIS is reachable: lme4 keeps
+ * CHOLMOD's default ordering strategy, which tries METIS when AMD fill is poor
+ * (sleepstudy uses AMD). If a model selects METIS, its ordering can differ from
+ * R's (whose result also depends on R's RNG state). Upgrade when a fixture
+ * model reports ordering METIS (factor type[1] == 3 in R).
  */
 #ifndef LME4_R_EXT_RANDOM_SHIM_H
 #define LME4_R_EXT_RANDOM_SHIM_H

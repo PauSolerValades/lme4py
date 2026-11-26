@@ -14,10 +14,13 @@ from pathlib import Path
 
 FIXTURE = Path(__file__).parent / "fixtures" / "lmer_sleepstudy_ml.yaml"
 
+# The tolerance contract (AGENTS.md). Single source: do not duplicate in fixtures.
+TOL = {"fixef": 1e-4, "theta": 1e-4, "sigma": 1e-4, "logLik": 1e-4}  # logLik absolute, rest relative
+
 
 def load_fixture(path: Path = FIXTURE) -> dict:
     # Minimal parser: the fixture is a small, known file shape. If it grows,
-    # switch to PyYAML (see DESIGN D3) rather than extending this by hand.
+    # switch to PyYAML rather than extending this by hand.
     data: dict = {"quantities": {"fixef": {}, "theta": []}}
     section = None
     for raw in path.read_text().splitlines():
@@ -62,7 +65,7 @@ def abs_close(got: float, want: float, tol: float) -> bool:
     return math.isclose(got, want, rel_tol=0.0, abs_tol=tol)
 
 
-def check_fixef(got: dict, fixture: dict, tol: float = 1e-4) -> list[str]:
+def check_fixef(got: dict, fixture: dict, tol: float = TOL["fixef"]) -> list[str]:
     fails = []
     want = fixture["quantities"]["fixef"]
     for name, w in want.items():
@@ -73,7 +76,7 @@ def check_fixef(got: dict, fixture: dict, tol: float = 1e-4) -> list[str]:
     return fails
 
 
-def check_vector(got, want, label: str, tol: float = 1e-4) -> list[str]:
+def check_vector(got, want, label: str, tol: float = TOL["theta"]) -> list[str]:
     fails = []
     if len(got) != len(want):
         return [f"{label}: length {len(got)} != {len(want)}"]
@@ -90,9 +93,9 @@ def check_all(result: dict, fixture: dict | None = None) -> list[str]:
     fails = []
     fails += check_fixef(result["fixef"], fixture)
     fails += check_vector(result["theta"], q["theta"], "theta")
-    if not rel_close(float(result["sigma"]), q["sigma"], 1e-4):
+    if not rel_close(float(result["sigma"]), q["sigma"], TOL["sigma"]):
         fails.append(f"sigma: got {result['sigma']!r} want {q['sigma']!r}")
-    if not abs_close(float(result["logLik"]), q["logLik"], 1e-4):
+    if not abs_close(float(result["logLik"]), q["logLik"], TOL["logLik"]):
         fails.append(f"logLik: got {result['logLik']!r} want {q['logLik']!r}")
     return fails
 
@@ -100,9 +103,9 @@ def check_all(result: dict, fixture: dict | None = None) -> list[str]:
 def test_fixture_self_check() -> None:
     """The fixture parser must read the known values back exactly."""
     fx = load_fixture()
-    assert rel_close(fx["quantities"]["fixef"]["Days"], 10.4672859595958, 0.0)
-    assert rel_close(fx["quantities"]["sigma"], 25.591907036487, 0.0)
-    assert abs_close(fx["quantities"]["logLik"], -875.969672244495, 0.0)
+    assert rel_close(fx["quantities"]["fixef"]["Days"], 10.467285959595767, 0.0)
+    assert rel_close(fx["quantities"]["sigma"], 25.591907036486965, 0.0)
+    assert abs_close(fx["quantities"]["logLik"], -875.96967224449543, 0.0)
     assert len(fx["quantities"]["theta"]) == 3
     # A copy of the fixture values must pass the checker.
     echo = {

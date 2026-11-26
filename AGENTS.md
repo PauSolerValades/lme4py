@@ -4,23 +4,26 @@
 
 A **standalone Python reimplementation of a subset of R's `lme4`** (mixed-effects
 models). The end goal is a pip-installable package with **no runtime R
-dependency**. It may depend on any Python/C++ libraries we choose (numpy is
-already present; Eigen/SuiteSparse are candidates — see DESIGN decisions).
+dependency**. License: GPL-2.0-or-later (D7).
 
-We are **not** writing a Python wrapper around R. We are porting the numerics and
-reimplementing the surrounding glue in Python.
+We are **not** writing a Python wrapper around R. We port lme4's C++ core
+(statically linked against vendored SuiteSparse/CHOLMOD and Eigen, D4) behind a
+C interface that mirrors R's own `.Call` layer (D6), and port R's glue to Python.
+
+**Pinned upstream: lme4 2.0-6** (CRAN archive) — the version the R oracle runs.
+Never read GitHub master (2.1-1) for facts: it differs. All versions: D4 table.
 
 ## Source of truth
 
 R's `lme4` is the oracle. We do **not** translate R code into Python as a
 correctness signal — a translation of R only tells us the translation matches R,
-not that either is right.
+not that either is right. Porting is fine; *evidence* comes only from fixtures.
 
 The method is:
 
 1. Run R `lme4` on a dataset/model.
 2. Record the exact output quantities (to full precision) as a **fixture**.
-3. Implement the Python side independently.
+3. Port the code (C++ core and R glue), as close to R as possible.
 4. Grade Python against the fixture with an **explicit numeric tolerance**.
 
 A passing test is: "Python output is within tolerance of a recorded R fixture."
@@ -36,12 +39,14 @@ Anything else ("looks the same", "compiles") is not evidence.
 ## Verification rules (non-negotiable)
 
 - Every function/branch added gets a real input and a read-back real output.
-- Fixtures are stored to **full precision** (`%.15g`). Never round a fixture.
+- Fixtures are stored to **full precision** (`%.17g`, exact double round-trip).
+  Never round a fixture.
 - Tolerances are explicit and per-quantity. Current contract:
   - `fixef`: relative `1e-4`
   - `theta`: relative `1e-4`
   - `sigma`: relative `1e-4`
   - `logLik`: absolute `1e-4`
+  (single source in code: `TOL` in `tests/test_fixture_contract.py`)
 - Running against the real R oracle requires R; that is a **development-time**
   step only and must not be a dependency of the shipped package.
 
@@ -73,3 +78,16 @@ it, so a later agent can find and revisit the choice.
   Use `export PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH`.
 - `lme4` 2.0.6 is installed in that R; `sleepstudy` fixture is stored in
   `tests/fixtures/` so tests do not need R.
+
+## Build and test
+
+```bash
+make                 # build/libsuitesparse.a from vendor/ (static)
+make test-cholmod    # C acceptance test of the vendored CHOLMOD
+python3 -m venv /tmp/lme4venv && /tmp/lme4venv/bin/pip install pytest  # once
+/tmp/lme4venv/bin/python -m pytest tests -q
+tools/vendor_suitesparse.sh            # re-vendor (needs network)
+tools/gen_fixture_lmer_sleepstudy.sh   # print R oracle values (needs R)
+```
+
+System python is externally managed (PEP 668); use a venv.

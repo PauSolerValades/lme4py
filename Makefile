@@ -8,8 +8,10 @@
 # rather than a wildcard: the t_*.c files are templates #included by their
 # parents, and CHOLMOD's METIS is #included by cholmod_metis_wrapper.c.
 #
-# We build SIMPLICIAL CHOLMOD only (lme4 sets final_ll=1; the supernodal path
-# is never used), so no BLAS/LAPACK is required at link time.
+# All of R's CHOLMOD is built, including Supernodal (BLAS) and METIS: lme4
+# leaves Eigen's default supernodal=CHOLMOD_AUTO and CHOLMOD's default ordering
+# strategy, so both are reachable on larger models (sleepstudy: AMD, simplicial).
+# Linking needs BLAS/LAPACK (see BLAS_LIBS).
 
 VENDOR := vendor/suitesparse
 BUILD  := build
@@ -51,7 +53,7 @@ all: $(LIB)
 
 $(LIB): $(OBJ)
 	@mkdir -p $(@D)
-	$(AR) -cr $@ $(OBJ)
+	@$(AR) -cr $@ $(OBJ)
 	$(RANLIB) $@
 	@echo "built $@ ($(words $(OBJ)) objects)"
 
@@ -73,9 +75,8 @@ clean:
 TESTS_DIR := tests/c
 CHOLMOD_INC_TEST := -Isrc/compat -I$(VENDOR)/CHOLMOD/Include -I$(VENDOR)/SuiteSparse_config
 
-# BLAS/LAPACK: only needed to satisfy the supernodal CHOLMOD objects at link
-# time (lme4 uses the simplicial path and never calls them). Match R's Matrix,
-# which links conda's OpenBLAS.
+# BLAS/LAPACK: used by supernodal CHOLMOD (reachable, see header). Match R's
+# Matrix, which links conda's OpenBLAS.
 # shortcut: path is this machine's conda; make it configurable when we package (pip build).
 BLAS_LIBS ?= -L/home/psoler/.local/miniconda3/lib -llapack -lblas -Wl,-rpath,/home/psoler/.local/miniconda3/lib
 

@@ -2,9 +2,9 @@
  * lme4_rmath_support.c — standalone reimplementations of the R-Matrix helpers
  * that lme4's C++ core depends on.
  *
- * These are NOT verbatim copies of R's Matrix code (we are not shipping R); they
- * reimplement the same documented behaviour so the numerics match. Origin
- * references are given for each so a later agent can compare.
+ * Adapted from R's Matrix package (GPL >= 2, same as this project), with the
+ * R API removed. Origin references are given for each so a later agent can
+ * compare.
  *
  * Currently provides:
  *   M_cholmod_factor_ldetA(L)  -- log(det(A)) from a CHOLMOD factor L,
@@ -41,9 +41,10 @@ double M_cholmod_factor_ldetA(cholmod_factor *L)
         int *lp = (int *) L->p;
         double *lx = (double *) L->x;
         for (j = 0; j < L->n; j++) {
-            for (p = lp[j]; li[p] != j && p < lp[j + 1]; p++)
+            /* bound checked before reading li[p] (R's original reads first) */
+            for (p = lp[j]; p < lp[j + 1] && li[p] != j; p++)
                 ;
-            if (li[p] != j) {
+            if (p == lp[j + 1]) {
                 /* structural zero on the diagonal: singular factor.
                  * R calls error(); we return NaN so the caller can flag it
                  * (see lme4_status LME4_ERR_NOT_SPD). */

@@ -9,7 +9,10 @@
 #   AMD, COLAMD, CAMD, CCOLAMD, SuiteSparse_config, and CHOLMOD's METIS.
 # CXSparse is NOT copied (lme4 does not use it).
 #
-# LICENSE: SuiteSparse modules carry their own licenses (GPL/LGPL/BSD mix).
+# LICENSE: per-file SPDX ids: GPL-2.0+ (CHOLMOD MatrixOps/Modify/Supernodal),
+# LGPL-2.1+ (Check/Cholesky/Partition/Utility), Apache-2.0 (CHOLMOD headers,
+# METIS), BSD-3-clause (AMD/CAMD/COLAMD/CCOLAMD/config). Compatible with our
+# GPL-2.0-or-later (Apache-2.0 needs the 'or later', i.e. GPL-3).
 # Vendor licenses are copied alongside in vendor/suitesparse/LICENSES/.
 set -euo pipefail
 
@@ -38,22 +41,12 @@ for mod in CHOLMOD AMD COLAMD CAMD CCOLAMD SuiteSparse_config; do
   cp -r "$SRC/$mod" "$DEST/$mod"
 done
 
-# Copy per-module licenses for compliance (vendoring inherits them).
-# CRAN's src/ strips Doc/; the installed Matrix keeps them under
-# <Matrix>/doc/SuiteSparse/. Prefer the installed copy, fall back to source.
+# Copy licenses for compliance (vendoring inherits them). In the CRAN source
+# tarball they live in inst/doc/SuiteSparse/ (src/ has no Doc/ dirs).
+LIC_SRC="$WORK/Matrix/inst/doc/SuiteSparse"
+[ -d "$LIC_SRC" ] || { echo "ERROR: licenses not found at $LIC_SRC" >&2; exit 1; }
 mkdir -p "$DEST/LICENSES"
-LIC_SRC=""
-for cand in \
-  "$WORK/Matrix/doc/SuiteSparse" \
-  "${R_LIBRARY_DIR:-/home/psoler/.local/miniconda3/lib/R/library}/Matrix/doc/SuiteSparse"; do
-  [ -d "$cand" ] && { LIC_SRC="$cand"; break; }
-done
-if [ -n "$LIC_SRC" ]; then
-  cp -r "$LIC_SRC"/. "$DEST/LICENSES"/
-else
-  echo "WARN: no SuiteSparse licenses found; add them manually under" >&2
-  echo "      $DEST/LICENSES (vendoring inherits these licenses)" >&2
-fi
+cp -r "$LIC_SRC"/. "$DEST/LICENSES"/
 
 # Clean any prebuilt objects that came with the tarball.
 find "$DEST" -name "*.o" -delete

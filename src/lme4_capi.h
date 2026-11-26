@@ -1,118 +1,107 @@
 /*
- * lme4_capi.h — frozen flat-C ABI between the C++ numerics core and Python.
+ * lme4_capi.h — C interface to the ported lme4 C++ core. See docs/DESIGN.md D6.
  *
- * Design rules (see docs/DESIGN.md D4, docs/TRANSLATION_R_TO_PYTHON.md):
- *   - No SEXP, no Rcpp, no C++ types at this boundary. Plain C only.
- *   - All dense arrays are COLUMN-MAJOR (Fortran order), double precision.
- *     This matches R. Callers must pass numpy arrays with order='F'.
- *   - Caller owns all input memory; the callee does not mutate inputs.
- *   - Caller allocates the output arrays; the callee fills them.
- *   - Status is a return code; failures are reported, never swallowed.
+ * It mirrors lme4 2.0-6's own R/C++ boundary (src/external.cpp, CALLDEF table):
+ * same objects, same entry points, same argument order, same memory ownership.
+ * Only SEXP/XPtr are replaced: SEXP arrays -> the structs below, XPtr -> an
+ * opaque handle. Names map 1:1, e.g. R `.Call(merPredDCreate, ...)` ->
+ * `lme4_merPredDCreate(...)`.
  *
- * Thread/time ownership: the callee owns its own working memory and frees it
- * before returning. Nothing is retained between calls (no hidden state).
+ * Memory, exactly as in R:
+ *   - The CALLER owns every array (numpy buffers in Python, R vectors in R).
+ *   - The core keeps VIEWS into them and MUTATES them in place (e.g. LamtUt,
+ *     Lambdat values, beta0, u0, delu, mu, wtres). They must stay alive and
+ *     must not be reallocated while the handle exists.
+ *   - The core owns only its Cholesky factors (L, RX), freed by *_free.
+ *   - Dense matrices are COLUMN-MAJOR (numpy: np.asfortranarray).
+ *   - Integer arrays are 32-bit `int`; sparse matrices are CSC, 0-based (as R's
+ *     dgCMatrix). `Lind` stays 1-based, as in R.
  *
- * Versioning: bump LME4_CAPI_VERSION on any signature change.
+ * Errors: every function returns LME4_OK (0) or a negative status. Where R's
+ * C++ would throw (and R would show the message), the message is available from
+ * lme4_last_error(). Outputs are unspecified on error.
+ *
+ * Subset: only the entries the first slice needs (lmer ML deviance + getters).
+ * To add more, take the next CALLDEF entry from lme4 2.0-6 external.cpp and keep
+ * its name, arguments and order.
  */
 #ifndef LME4_CAPI_H
 #define LME4_CAPI_H
-
-#include <stddef.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#define LME4_CAPI_VERSION 1
+#define LME4_CAPI_VERSION 2   /* 1 was the withdrawn lme4_fit_lmer_ml() design */
 
-/* Status codes. Negative = error, non-negative = success. */
 enum lme4_status {
-    LME4_OK               =  0,
-    LME4_ERR_DIMENSION    = -1,  /* mismatched array sizes */
-    LME4_ERR_NONFINITE    = -2,  /* NaN/Inf in input */
-    LME4_ERR_NOT_SPD      = -3,  /* Cholesky failed; try isSingular handling */
-    LME4_ERR_NO_CONVERGE  = -4,  /* optimiser hit max iterations */
-    LME4_ERR_INTERNAL     = -5   /* bug; abort loudly */
+    LME4_OK            =  0,
+    LME4_ERR_ARGUMENT  = -1,  /* bad sizes/arguments (R: invalid_argument) */
+    LME4_ERR_RUNTIME   = -2,  /* numerical/runtime failure (R: runtime_error) */
+    LME4_ERR_INTERNAL  = -3   /* anything else; a bug */
 };
 
-/*
- * Sparse matrix in compressed-sparse-column (CSC), 0-based indices.
- * For the sleepstudy slice, Zt is supplied as CSC and Lambdat is built by the
- * core from theta + Lind (see below), so Lambdat itself is NOT passed in.
- *
- *   values:  length nnz
- *   rowind:  length nnz   (0-based row index of each value)
- *   colptr:  length ncol+1 (0-based start of each column; colptr[ncol]==nnz)
- */
+/* R double vector / integer vector / dense double matrix (column-major). */
+typedef struct { double *x; int len; } lme4_dvec;
+typedef struct { int    *x; int len; } lme4_ivec;
+typedef struct { double *x; int nrow, ncol; } lme4_dmat;
+
+/* R dgCMatrix: CSC, 0-based. Values (and for some matrices the pattern) are
+ * owned by the caller; the core may overwrite `values` in place. */
 typedef struct {
-    const double *values;
-    const int    *rowind;
-    const int    *colptr;
-    int           nrow;
-    int           ncol;
-    int           nnz;
+    double *values;   /* length nnz */
+    int    *rowind;   /* length nnz          (dgCMatrix @i) */
+    int    *colptr;   /* length ncol + 1     (dgCMatrix @p) */
+    int     nrow, ncol, nnz;
 } lme4_csc;
 
-/*
- * Inputs for a Gaussian lmer fit (currently: ML only, REML flag accepted but
- * the ML path is the verified one for the first slice).
- *
- * Shapes (all column-major):
- *   X      : n x p          fixed-effects design matrix
- *   Zt     : q x n  (CSC)   transposed random-effects design; q = total RE cols
- *   y      : n              response
- *   weights: n              prior weights (pass all ones if unweighted)
- *   offset : n              offset (pass all zeros if none)
- *   Lambdat_template : q x q (CSC) block-diagonal pattern of Lambda'
- *                      (structure only; values are overwritten from theta)
- *   Lind   : nnz(Lambdat)   1-based index into theta for each nonzero of Lambdat
- *                           (matches R's Lind convention; 1-based by design)
- *   theta0 : n_theta        starting values for the variance parameters
- */
-typedef struct {
-    const double *X;      int n, p;
-    const lme4_csc *Zt;
-    const double *y;
-    const double *weights;
-    const double *offset;
-    const lme4_csc *Lambdat_template;
-    const int    *Lind;   int lind_len;   /* 1-based, per R convention */
-    const double *theta0; int n_theta;
-    int           reml;   /* 0 = ML (verified), 1 = REML (not yet verified) */
-    int           maxit;  /* optimiser iteration cap */
-} lme4_input;
+typedef struct lme4_merPredD lme4_merPredD;  /* R: merPredD external pointer */
+typedef struct lme4_lmerResp lme4_lmerResp;  /* R: lmerResp external pointer */
 
-/*
- * Results. Caller allocates each array to the documented length.
- * fixef  : p
- * theta  : n_theta
- * ranef  : q                 (conditional modes, beta=1 scale as in lme4 u(f))
- * status : one of lme4_status
- */
-typedef struct {
-    double *fixef;
-    double *theta;
-    double *ranef;
-    double  sigma;
-    double  logLik;
-    int     status;
-} lme4_result;
-
-/*
- * Fit a Gaussian linear mixed model by maximum likelihood.
- *
- * Returns LME4_OK (0) on success, otherwise a negative lme4_status. On any
- * non-zero return the contents of *out are unspecified and must not be used.
- */
-int lme4_fit_lmer_ml(const lme4_input *in, lme4_result *out);
-
-/*
- * Returns the CAPI version this library was built with.
- */
+/* Message of the last failed call in this thread ("" if none). */
+const char *lme4_last_error(void);
 int lme4_capi_version(void);
 
+/* --- merPredD (R: merPredD reference class, AllClass.R) --- */
+
+/* R: merPredDCreate(X, Lambdat, LamtUt, Lind, RZX, Ut, Utr, V, VtV, Vtr, Xwts,
+ *                   Zt, beta0, delb, delu, theta, u0)  — same order. */
+int lme4_merPredDCreate(lme4_dmat X, lme4_csc Lambdat, lme4_csc LamtUt,
+                        lme4_ivec Lind, lme4_dmat RZX, lme4_csc Ut,
+                        lme4_dvec Utr, lme4_dmat V, lme4_dmat VtV,
+                        lme4_dvec Vtr, lme4_dvec Xwts, lme4_csc Zt,
+                        lme4_dvec beta0, lme4_dvec delb, lme4_dvec delu,
+                        lme4_dvec theta, lme4_dvec u0,
+                        lme4_merPredD **out);
+void lme4_merPredD_free(lme4_merPredD *pp);   /* R: XPtr finalizer */
+
+/* Getters (R: merPredDbeta/u/b/linPred(ptr, fac)); `out` sized p / q / q / n. */
+int lme4_merPredDbeta   (lme4_merPredD *pp, double fac, double *out);
+int lme4_merPredDu      (lme4_merPredD *pp, double fac, double *out);
+int lme4_merPredDb      (lme4_merPredD *pp, double fac, double *out);
+int lme4_merPredDlinPred(lme4_merPredD *pp, double fac, double *out);
+int lme4_merPredDsqrL   (lme4_merPredD *pp, double fac, double *out);
+int lme4_merPredDldL2   (lme4_merPredD *pp, double *out);
+int lme4_merPredDldRX2  (lme4_merPredD *pp, double *out);
+
+/* --- lmerResp (R: lmerResp reference class) --- */
+
+/* R: lmer_Create(y, weights, offset, mu, sqrtXwt, sqrtrwt, wtres) — same order. */
+int lme4_lmer_Create(lme4_dvec y, lme4_dvec weights, lme4_dvec offset,
+                     lme4_dvec mu, lme4_dvec sqrtXwt, lme4_dvec sqrtrwt,
+                     lme4_dvec wtres, lme4_lmerResp **out);
+void lme4_lmerResp_free(lme4_lmerResp *resp);
+int lme4_lmer_setREML(lme4_lmerResp *resp, int reml);   /* R: lmer_setREML */
+int lme4_lm_wrss(lme4_lmerResp *resp, double *out);     /* R: lm_wrss */
+
+/* --- the deviance function (R: lmer_Deviance; devfun in R/modular.R) --- */
+
+/* Sets theta, updates both objects, writes the (ML or REML) deviance. */
+int lme4_lmer_Deviance(lme4_merPredD *pp, lme4_lmerResp *resp,
+                       const double *theta, int n_theta, double *out);
+
 #ifdef __cplusplus
-} /* extern "C" */
+}
 #endif
 
 #endif /* LME4_CAPI_H */

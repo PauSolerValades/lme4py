@@ -76,73 +76,71 @@ Exact field names to be fixed by the first slice's result object.
 static-link.** Rationale: copy R's approach exactly; a stand-in solver would pass
 the fixture while not being the solver R uses, so the first genuinely
 sparse/ill-conditioned model would diverge and we could not tell whether the
-ABI, the shim, or the solver was at fault. Correctness over speed.
+interface, the shim, or the solver was at fault. Correctness over speed.
 
-Accepted costs: front-loaded build complexity; reproducing R's CHOLMOD shim;
-vendoring the *same* SuiteSparse version R's Matrix bundles (R patches it — see
-`Matrix/scripts/SuiteSparse.patch`, `cholmod.h.patch`).
+### Pinned upstream versions (port from these, not from GitHub master)
+
+| what | version | why |
+|---|---|---|
+| lme4 (oracle + source to port) | **2.0-6** (CRAN archive) | what the installed R oracle runs |
+| SuiteSparse / CHOLMOD | 7.6.0 / 5.2.0, from CRAN `Matrix_1.7-5` | bundled by the installed Matrix |
+| Eigen | from CRAN `RcppEigen 0.3.4.0.2` (Eigen 3.4.0) | the conda lme4 2.0-6 build used `r-rcppeigen 0.3.4.0.2` (`info/recipe/meta.yaml`) — **not yet vendored** |
+
+GitHub master is lme4 2.1-1 and differs (e.g. `updateL`, `Laplace`). Facts below
+were re-checked against 2.0-6.
 
 ### Verified facts from the source (pin these; do not re-guess)
 
-- lme4 touches CHOLMOD only through Eigen's `CholmodDecomposition`; the only
-direct hook is `factorize_p` in `lme4CholmodDecomposition.h`.
-- CHOLMOD types used: `cholmod_common`, `cholmod_dense`, `cholmod_factor`,
-  `cholmod_sparse`, `cholmod_wrap`. Macro layer used: `R_MATRIX_CHOLMOD(...)`
-  for `factorize_p`, `free_dense`, `solve`; plus `viewAsCholmod`. R renames
-  `cholmod_*` to `R_MATRIX_CHOLMOD_*` to avoid symbol clashes (`cholmod.h.patch`).
-- `cholmod_factorize_p(A, beta, fset, fsize, L, Common)` factorizes
-  `beta*I + A` if A is symmetric (`stype != 0`), but **`beta*I + A*A'` if A is
-  unsymmetric (`stype == 0`)**. lme4 calls it with `beta=1` from exactly one site
-  (`predModule.cpp` `merPredD::updateL()`, `factorize_p(d_LamtUt, {}, 1.)`) on the
-  *rectangular* `LamtUt`, so the factorized matrix is **`LamtUt LamtUt' + I`**.
-  (Corrected 2nd pass: an earlier note here said `I + LamtUt`, square. That was
-  wrong; verified with `tests/c/test_cholmod.c` case 2 and R below.)
-- lme4 sets `final_ll = 1`; R's resulting factor is simplicial (`dCHMsimpl`).
-  Without `final_ll=1` CHOLMOD returns LDL' and the diagonal holds D, not L.
-- `ldL2` comes from `M_chm_factor_ldetL2` -> `M_cholmod_factor_ldetA`
-  (`Matrix/src/cholmod-common.c`), which returns **`log(det(M))`**
-  (= log det(L)^2), not half of it. Reimplemented without R in
-  `src/compat/lme4_rmath_support.c`. `solve()` also reads `factor()->Perm`.
-- Sizes for the sleepstudy slice (checked in R via `devFunOnly=TRUE`, `pp`):
-  `Lambdat = 36x36` (18 blocks of 2x2 lower-tri, 54 nonzeros), `Zt = 36x180`,
-  `LamtUt = 36x180`, `Ut = 36x180`, `L = 36x36` simplicial, `theta` length 3,
-  `Lind` length 54 (= nnz(Lambdat), values cycle 1,2,3).
-- `lmerResp::Laplace(ldL2, ldRX2, sqrL)` is the ML objective (`d_reml == 0`
-  branch); `updateMu`/`updateWrss` give `d_wrss`; `sumLogPosWeights` gives
-  `d_ldW`; `nPosWeights` gives `n`.
+- lme4 reaches CHOLMOD through Eigen's `CholmodDecomposition` plus a subclass
+  (`lme4CholmodDecomposition.h`) whose `factorize_p` calls CHOLMOD directly.
+  It also calls `M_chm_factor_ldetL2` and reads `factor()->Perm`.
+- `R_MATRIX_CHOLMOD(x)` expands to `M_cholmod_x` (`Matrix/include/Matrix/cholmod.h`),
+  an R stub that calls the Matrix package's CHOLMOD via `R_GetCCallable`. For us
+  it is a plain `cholmod_x` call. (`Eigen_cholmod_wrap` in that header is R
+  SEXP conversion, not CHOLMOD — not ported.)
+- `cholmod_factorize_p(A, beta, ...)` factors `beta*I + A` if A is symmetric
+  (`stype != 0`) but **`beta*I + A*A'` if unsymmetric (`stype == 0`)**. lme4
+  2.0-6 `merPredD::updateL()` copies the rectangular `LamtUt` into a
+  `SparseMatrix` and calls `factorize_p(m, {}, 1.)`, i.e. factors
+  **`LamtUt LamtUt' + I`**. The symbolic analysis is done on the explicit product:
+  `analyzePattern(LamtUt * LamtUt')` (symmetric). Mirror both exactly: the
+  ordering is computed from the product, not from `LamtUt`.
+- CHOLMOD settings: Eigen's `CholmodDecomposition::init()` sets
+  `final_asis=1, supernodal=CHOLMOD_AUTO`; lme4 then sets `final_ll=1` and never
+  calls `setMode`. CHOLMOD defaults keep `nmethods=0` (AMD first, METIS if AMD
+  fill is poor). So **supernodal (BLAS) and METIS are both reachable** on larger
+  models. sleepstudy in R: factor `type = 2 1 0` = AMD ordering, LL', simplicial.
+- `ldL2` = `M_chm_factor_ldetL2` -> `M_cholmod_factor_ldetA`
+  (`Matrix/src/cholmod-common.c`) = **`log(det(LamtUt LamtUt' + I))`**, not half
+  of it. Adapted without R in `src/compat/lme4_rmath_support.c`.
+- `lmerResp::Laplace(ldL2, ldRX2, sqrL)` is the objective; ML branch (2.0-6):
+  `ldL2 - ldW + n*(1 + log(2*pi*(wrss + sqrL)) - log(n))` with `n = length(y)`
+  (master uses the count of positive weights; same when all weights are 1).
+- Sizes for sleepstudy (R, `devFunOnly=TRUE`, `pp`): `Lambdat 36x36` (18 lower-tri
+  2x2 blocks, 54 nonzeros), `Zt 36x180`, `LamtUt 36x180`, `Ut 36x180`,
+  `L 36x36`, `theta` length 3, `Lind` length 54 (cycles 1,2,3), lower bounds
+  `(0, -Inf, 0)`.
 
 ### Vendored build: where R leaked in, and how it was removed
 
-`tools/vendor_suitesparse.sh` copies SuiteSparse 7.6.0 / CHOLMOD 5.2.0 from CRAN
-`Matrix_1.7-5`. `make` builds `build/libsuitesparse.a` from R's exact CHOLMOD
-source list. R's patched SuiteSparse includes R headers. Each one is replaced by a
-minimal shim in `src/compat/`:
+`tools/vendor_suitesparse.sh` copies SuiteSparse from CRAN `Matrix_1.7-5` (already
+R-patched) plus its licenses (`inst/doc/SuiteSparse`). `make` builds
+`build/libsuitesparse.a` from R's exact CHOLMOD source list. R headers included by
+the patched sources are replaced by minimal shims in `src/compat/`:
 
-- `Rconfig.h`: only `FC_LEN_T` (for BLAS prototypes).
-- `R_ext/Print.h`, `R_ext/Error.h`: `Rprintf`/`Rvprintf` go to stdio, and
-  `Rf_error` prints and aborts. These are used only by the METIS glue.
-- `R_ext/Random.h`: a fixed-seed RNG, used only by METIS's `gk_RandomPermute`.
-  **Not R's RNG.** This is safe only while METIS ordering is unreachable (lme4
-  never requests it). Revisit if CHOLMOD ever picks METIS for a larger model.
-- `lme4_rmath_support.c`: `M_cholmod_factor_ldetA` reimplemented (not R code).
+- `Rconfig.h`: only `FC_LEN_T`.
+- `R_ext/Print.h`, `R_ext/Error.h` (METIS glue): `Rprintf`/`Rvprintf` -> stdio,
+  `Rf_error` -> print + abort.
+- `R_ext/Random.h` (METIS `gk_RandomPermute`): fixed-seed RNG, **not R's**.
+  Matters only if a model's ordering selects METIS (see above).
+- `lme4_rmath_support.c`: `M_cholmod_factor_ldetA`, adapted from Matrix.
 
-BLAS/LAPACK is linked only to satisfy the supernodal objects. lme4's simplicial
-path never calls it. `make test-cholmod` passes on two hand-solved cases,
-including lme4's rectangular `A A' + I` mode.
+BLAS/LAPACK: linked from the same conda OpenBLAS that R's Matrix uses.
+`make test-cholmod` passes on two hand-solved cases, including the
+`A A' + I` mode.
 
-### Flat-C ABI (frozen)
-
-Frozen in `src/lme4_capi.h` (`LME4_CAPI_VERSION 1`). Rules: no `SEXP`/`Rcpp`/C++
-types at the boundary; dense arrays **column-major** (matches R; numpy
-`order='F'`); caller owns inputs and output buffers; status returned, not
-swallowed. Entry points: `lme4_fit_lmer_ml(const lme4_input*, lme4_result*)` and
-`lme4_capi_version()`. Any signature change bumps the version. Verified to
-compile cleanly as both C11 and C++17.
-
-Rejected options (for the record): Option B (Eigen-only) — would not match R's
-solver. Option C (scipy) — scipy's sparse Cholesky *is* CHOLMOD via
-scikit-sparse, so it neither escapes SuiteSparse nor makes the package
-standalone.
+Rejected options: B (Eigen-only) — not R's solver. C (scipy) — its sparse
+Cholesky is CHOLMOD via scikit-sparse anyway, and not standalone.
 
 ## D5 — `DESIGN` Fixed vs general first slice `DECIDED`
 
@@ -151,3 +149,32 @@ Whether the first slice hard-codes `Reaction ~ Days + (Days|Subject)` on
 
 Current choice: **fixed first** (owner-confirmed). Widen only after the fixed
 slice passes against the fixture. Revisit at the second model.
+
+## D6 — `DESIGN` C interface: mirror R's `.Call` layer `DECIDED`
+
+Decision (owner): the C interface mirrors lme4's own C++/R boundary exactly. The
+earlier "frozen" single `lme4_fit_lmer_ml()` was a mistake (it moved the
+optimiser into C, had no bounds, and a `reml` flag on an ML-only function).
+
+How R does it (lme4 2.0-6):
+- R allocates every array; C++ objects (`merPredD`, `lmerResp`) hold *views*
+  (`Eigen::Map`) into that memory and **mutate it in place**. Only the Cholesky
+  factors (`L`, `RX`) are owned by C++.
+- `devfun(par) = .Call(lmer_Deviance, pp$ptr(), resp$ptr(), mkTheta(par))`.
+  The C++ side only evaluates the deviance at a given theta.
+- The optimiser runs in R: default `nloptwrap` = NLopt `NLOPT_LN_BOBYQA`,
+  `xtol_abs=1e-8, ftol_abs=1e-8, maxeval=1e5` (`R/utilities.R`), with lower bounds
+  from the model (sleepstudy: `0, -Inf, 0`).
+- R assembles the fitted model (sigma, logLik, ...) from getters on `pp`/`resp`.
+
+So: C exposes opaque handles + the same entry points as `external.cpp`'s CALLDEF
+table (`merPredDCreate`, `lmer_Create`, `lmer_Deviance`, getters); Python owns
+the numpy buffers (must outlive the handles), runs NLopt BOBYQA (PyPI `nlopt`
+is the same library) and ports R's glue. Header: `src/lme4_capi.h`.
+
+## D7 — License `DECIDED`
+
+**GPL-2.0-or-later**, same as lme4 and Matrix ("GPL (>= 2)"). "or later" is
+required, not optional: CHOLMOD's headers and METIS are Apache-2.0, which is
+compatible with GPL-3 but not GPL-2-only. Vendored per-file licenses: see
+`tools/vendor_suitesparse.sh` header and `vendor/suitesparse/LICENSES/`.
