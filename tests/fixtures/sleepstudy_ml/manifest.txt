@@ -12,6 +12,45 @@ Lambdat csc 36 36
 Lind i4 54
 theta0 f8 3
 lower f8 3
+init_pp_Lambdat.x f8 54
+init_pp_Lambdat.i i4 54
+init_pp_Lambdat.p i4 37
+init_pp_Lambdat csc 36 36
+init_pp_LamtUt.x f8 342
+init_pp_LamtUt.i i4 342
+init_pp_LamtUt.p i4 181
+init_pp_LamtUt csc 36 180
+init_pp_Ut.x f8 342
+init_pp_Ut.i i4 342
+init_pp_Ut.p i4 181
+init_pp_Ut csc 36 180
+init_pp_Zt.x f8 342
+init_pp_Zt.i i4 342
+init_pp_Zt.p i4 181
+init_pp_Zt csc 36 180
+init_pp_X f8 180 2
+init_pp_RZX f8 36 2
+init_pp_V f8 180 2
+init_pp_VtV f8 2 2
+init_pp_Utr f8 36
+init_pp_Vtr f8 2
+init_pp_Xwts f8 180
+init_pp_beta0 f8 2
+init_pp_delb f8 2
+init_pp_delu f8 36
+init_pp_theta f8 3
+init_pp_u0 f8 36
+init_pp_Lind i4 54
+init_resp_y f8 180
+init_resp_weights f8 180
+init_resp_offset f8 180
+init_resp_mu f8 180
+init_resp_sqrtXwt f8 180
+init_resp_sqrtrwt f8 180
+init_resp_wtres f8 180
+init_resp_REML i4 1
+mkTheta_probe_in f8 3
+mkTheta_probe_out f8 3
 theta_t0 f8 3
 deviance_t0 f8 1
 ldL2_t0 f8 1

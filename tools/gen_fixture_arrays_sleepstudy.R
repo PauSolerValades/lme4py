@@ -37,10 +37,24 @@ put("Lind", rt$Lind, "i4")                # 1-based, as in R
 put("theta0", rt$theta, "f8")
 put("lower", rt$lower, "f8")
 
-## the C++ core's state after devfun(theta), at the start and at the optimum
+## construction state: R's merPredD$new / lmerResp$new (mkLmerDevfun), BEFORE
+## any devfun call. These are the arrays passed to merPredDCreate / lmer_Create.
 m  <- lmer(Reaction ~ Days + (Days|Subject), sleepstudy, REML = FALSE)
 dv <- lmer(Reaction ~ Days + (Days|Subject), sleepstudy, REML = FALSE, devFunOnly = TRUE)
-pp <- environment(dv)$pp
+rho <- environment(dv); pp <- rho$pp; resp <- rho$resp
+for (f in c("Lambdat", "LamtUt", "Ut", "Zt")) putcsc(paste0("init_pp_", f), pp[[f]])
+for (f in c("X", "RZX", "V", "VtV")) put(paste0("init_pp_", f), pp[[f]], "f8", dim(pp[[f]]))
+for (f in c("Utr", "Vtr", "Xwts", "beta0", "delb", "delu", "theta", "u0"))
+    put(paste0("init_pp_", f), pp[[f]], "f8")
+put("init_pp_Lind", pp$Lind, "i4")
+for (f in c("y", "weights", "offset", "mu", "sqrtXwt", "sqrtrwt", "wtres"))
+    put(paste0("init_resp_", f), resp[[f]], "f8")
+put("init_resp_REML", resp$REML, "i4")
+## devfun(par) calls mkTheta(par): record whether it is the identity here
+mkth <- rho$mkTheta(c(0.3, -0.7, 1.9))
+put("mkTheta_probe_in", c(0.3, -0.7, 1.9), "f8"); put("mkTheta_probe_out", mkth, "f8")
+
+## the C++ core's state after devfun(theta), at the start and at the optimum
 for (k in list(list("t0", rt$theta), list("hat", getME(m, "theta")))) {
     tag <- k[[1]]; th <- k[[2]]
     d <- dv(th)

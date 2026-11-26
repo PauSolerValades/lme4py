@@ -30,6 +30,12 @@ Inputs (what the Python glue must reproduce, from `lFormula`): `X`, `y`, `Zt`,
 `Lambdat` (values are placeholders; the core sets them from theta via `Lind`),
 `Lind`, `theta0`, `lower`.
 
+Construction state (`init_pp_*`, `init_resp_*`): every array R passes to
+`merPredDCreate` / `lmer_Create`, as built by `mkLmerDevfun` before any devfun
+call. Note `init_pp_Lambdat` holds theta0 values (the C++ constructor's
+`setTheta` writes into R's buffer), unlike lFormula's placeholder `Lambdat`.
+`mkTheta_probe_in/out`: R's `mkTheta(par)` is the identity for this model.
+
 Core state after R's `devfun(theta)`, for `theta_t0` (start) and `theta_hat`
 (optimum): `deviance_*`, `ldL2_*`, `LamtUt_*`, `perm_*` (CHOLMOD fill-reducing
 permutation; fixed at analysis, so equal for both).
