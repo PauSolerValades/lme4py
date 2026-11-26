@@ -1,0 +1,103 @@
+# Translation pitfalls: R → Python
+
+Read this before porting any code. These are the mistakes that are easy to miss
+and likely to repeat across this project. When a new pitfall is found, add it
+here with a one-line reproduction and the correct Python behaviour.
+
+## 1. Indexing starts at 1 in R, 0 in Python
+
+R vectors, matrices and lists are 1-based; Python is 0-based. Every place a
+loop, formula index, or column position is translated, the first element and the
+last element must be checked explicitly. Off-by-one here does not crash — it
+silently fits the wrong model.
+
+**Check:** any translated index, run it on a vector and confirm first/last.
+
+## 2. Column-major vs row-major memory order
+
+R matrices are **column-major**. `numpy.asarray` of a nested Python list is
+**row-major** and will give a transposed/wrong matrix for non-square data.
+Model matrices in `lme4` are built column-by-column.
+
+**Check:** a non-square matrix must round-trip unchanged.
+
+## 3. `lme4` parameterises variance components as `theta`, not variances
+
+R reports `getME(m, "theta")` — the Cholesky/relative standard-deviation
+parameterisation, not the covariance matrix. `VarCorr(m)` applies `sdcor2cov`.
+If Python reports raw covariance entries while the fixture is `theta`, the
+comparison is meaningless even when both are internally correct.
+
+**Check:** confirm whether the fixture quantity is `theta`, `sdcor`, or
+`cov` before comparing. The current slice fixture stores `theta`.
+
+## 4. REML vs ML are different objectives
+
+`lmer(..., REML=FALSE)` (ML) and the default (REML) give **different** `logLik`
+and slightly different variance estimates. They are not interchangeable. The
+current slice uses **ML**. Never compare an ML fit to a REML fixture.
+
+**Check:** the fixture file records the REML flag; the Python fit must match it.
+
+## 5. R recycles vectors silently; Python broadcasts or errors
+
+R will reuse a shorter vector to fill a longer one, often masking a length bug.
+Python/numpy will broadcast or raise. A translation that "works" in R may hide a
+length mismatch.
+
+**Check:** assert intended lengths instead of relying on recycling.
+
+## 6. `NA` vs `NaN` vs `None`
+
+R's `NA` is a typed missing value with its own propagation rules; `NaN` is a
+float concept. `numpy` uses `np.nan`/`None`. Whether a missing value is dropped,
+propagated, or treated as a factor level changes the fit.
+
+**Check:** decide and document how missing data is handled (see DESIGN).
+
+## 7. Factor/contrast encoding
+
+R encodes `factor` columns using contrasts (`contr.treatment` by default,
+1-based). The model matrix depends on the **levels order**, not the data order.
+Building a design matrix from raw strings in Python will produce different
+columns and different estimates.
+
+**Check:** the design matrix built in Python must equal the one from R's
+`model.matrix` for the same data (compare shapes and entries).
+
+## 8. Optimiser: same objective is not the same answer
+
+`lme4` uses a specific optimiser stack (`Nelder_Mead`, `nloptwrap`/BOBYQA) with
+specific tolerances. Reaching the same optimum does not mean the same path or the
+same stopping point. If Python uses a different optimiser, agreement should be
+expected only within tolerance, and convergence at the boundary must be reported,
+not ignored.
+
+**Check:** compare final objective value, not iteration counts.
+
+## 9. `logLik` conventions and additive constants
+
+`logLik` may or may not include normalising constants depending on the
+method/path. An absolute `1e-4` tolerance is only valid if both sides use the
+same convention. If a constant offset is found, document it rather than fudging
+the tolerance.
+
+**Check:** if `logLik` differs by a constant across ALL datasets, that is a
+convention difference, not a numerical error — investigate before widening
+tolerance.
+
+## 10. Singular fits and tolerance
+
+R's lme4 detects singular fits (`isSingular`) via a tolerance on the
+Cholesky factor. Python may return a small-but-nonzero variance where R reports
+effectively zero, or vice versa. A fit that R calls singular must not be graded
+as a plain mismatch; detect and flag it.
+
+**Check:** run a deliberately singular case and confirm both sides flag it.
+
+## 11. Integer vs float division and overflow
+
+R's `:` and arithmetic promote differently from numpy. Integer division in
+Python 3 is `//`; `/` is float. Watch any translated formula involving counts.
+
+**Check:** translate a formula with division and compare against R's result.

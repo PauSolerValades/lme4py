@@ -1,0 +1,26 @@
+# Fixture: lmer, sleepstudy, ML (REML=FALSE)
+# formula: Reaction ~ Days + (Days|Subject)
+# generated from R lme4 2.0.6 (R 4.5.3); full precision %.15g
+# DO NOT round these values.
+formula: "Reaction ~ Days + (Days|Subject)"
+dataset: sleepstudy
+R_version: "4.5.3"
+lme4_version: "2.0.6"
+REML: false
+nobs: 180
+npar: 6
+quantities:
+  fixef:
+    "(Intercept)": 251.405104848486
+    Days: 10.4672859595958
+  sigma: 25.591907036487
+  logLik: -875.969672244495
+  theta:
+    - 0.929190605278248
+    - 0.018165754720412
+    - 0.222643205612618
+tolerances:
+  fixef: {kind: relative, value: 1.0e-4}
+  theta: {kind: relative, value: 1.0e-4}
+  sigma: {kind: relative, value: 1.0e-4}
+  logLik: {kind: absolute, value: 1.0e-4}
