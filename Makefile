@@ -119,3 +119,34 @@ test-sleepstudy-cholmod: $(LIB)
 
 test: test-cholmod test-eigen test-lme4-cholmod test-sleepstudy-cholmod
 .PHONY: test
+
+# --- Track A: ported lme4 2.0-6 C++ core + C interface (src/lme4_capi.h) ---
+# build/liblme4core.a holds core + capi only; link it with $(LIB) and BLAS.
+CORE_INC := -Isrc -Isrc/core $(EIGEN_INC)
+CORE_SRC := src/core/predModule.cpp src/core/respModule.cpp src/capi/lme4_capi.cpp
+CORE_HDR := src/lme4_capi.h $(wildcard src/core/*.h) src/compat/lme4_rmath_support.h
+CORE_OBJ := $(patsubst %.cpp,$(BUILD)/%.o,$(CORE_SRC))
+CORE_LIB := $(BUILD)/liblme4core.a
+
+$(BUILD)/src/core/%.o $(BUILD)/src/capi/%.o: $(CORE_HDR)
+$(BUILD)/src/%.o: src/%.cpp
+	@mkdir -p $(@D)
+	$(CXX) $(CXXFLAGS_LME4) $(CORE_INC) -c $< -o $@
+
+$(CORE_LIB): $(CORE_OBJ)
+	@mkdir -p $(@D)
+	@$(AR) -cr $@ $(CORE_OBJ)
+	$(RANLIB) $@
+
+core: $(CORE_LIB)
+.PHONY: core
+
+# R's sleepstudy construction arrays through the C interface only:
+# lmer_Deviance at theta_t0 then theta_hat vs R's deviance/ldL2/LamtUt/fixef.
+test-sleepstudy-deviance: $(CORE_LIB) $(LIB)
+	@mkdir -p $(BUILD)/tests
+	$(CXX) $(CXXFLAGS_LME4) -Isrc -I$(TESTS_DIR) $(EIGEN_INC) $(TESTS_DIR)/test_sleepstudy_deviance.cpp $(CORE_LIB) $(LIB) $(BLAS_LIBS) -lm -o $(BUILD)/tests/test_sleepstudy_deviance
+	@$(BUILD)/tests/test_sleepstudy_deviance tests/fixtures/sleepstudy_ml
+
+.PHONY: test-sleepstudy-deviance
+test: test-sleepstudy-deviance

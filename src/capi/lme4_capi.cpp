@@ -1,0 +1,213 @@
+// lme4_capi.cpp — C interface (src/lme4_capi.h, DESIGN D6) over the ported core.
+//
+// lme4python port of the lmer/merPredD entries of lme4 2.0-6 src/external.cpp
+// (GPL >= 2). Changes from upstream, and nothing else:
+//   - SEXP/XPtr -> lme4_* structs and opaque handles; Rcpp::as<Map>(SEXP) ->
+//     Eigen::Map over the struct's buffer (no copy, mutated in place as in R).
+//   - BEGIN_RCPP/END_RCPP -> catch at the C boundary: status code and
+//     lme4_last_error() (R: the exception message becomes an R error).
+//   - Added (not in R): validation of the struct sizes/indices, see
+//     docs/tracks/TRACK_A_NOTES.md (A2). R builds these arrays consistently in
+//     its own code; a C caller can pass anything, and a mismatch would make the
+//     core read/write out of bounds (Eigen asserts are off: -DNDEBUG).
+//   - lmer_dev: verbatim except XPtr -> pointer.
+#include "lme4_capi.h"
+#include "predModule.h"
+#include "respModule.h"
+
+#include <algorithm>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+
+using lme4::lmerResp;
+using lme4::merPredD;
+
+struct lme4_merPredD : merPredD { using merPredD::merPredD; };
+struct lme4_lmerResp : lmerResp { using lmerResp::lmerResp; };
+
+namespace {
+    typedef Eigen::Map<Eigen::MatrixXd>              MMat;
+    typedef Eigen::Map<Eigen::VectorXd>              MVec;
+    typedef Eigen::Map<Eigen::VectorXi>              MiVec;
+    typedef Eigen::Map<Eigen::SparseMatrix<double>>  MSp;
+
+    thread_local std::string last_error;
+
+    // BEGIN_RCPP / END_RCPP
+    template <typename F> int guard(F f) {
+        try {
+            f();
+            last_error.clear();
+            return LME4_OK;
+        } catch (const std::invalid_argument &e) {
+            last_error = e.what(); return LME4_ERR_ARGUMENT;
+        } catch (const std::exception &e) {
+            last_error = e.what(); return LME4_ERR_RUNTIME;
+        } catch (...) {
+            last_error = "unknown C++ exception"; return LME4_ERR_INTERNAL;
+        }
+    }
+
+    void need(bool ok, const std::string &what) {
+        if (!ok) throw std::invalid_argument(what);
+    }
+    void chk(const lme4_dvec &v, long len, const char *nm) {
+        need(v.len >= 0 && (v.x || v.len == 0), std::string(nm) + ": bad vector");
+        if (len >= 0) need(v.len == len, std::string(nm) + ": length mismatch");
+    }
+    void chk(const lme4_dmat &m, long nr, long nc, const char *nm) {
+        need(m.nrow >= 0 && m.ncol >= 0 && (m.x || (long) m.nrow * m.ncol == 0),
+             std::string(nm) + ": bad matrix");
+        need(m.nrow == nr && m.ncol == nc, std::string(nm) + ": dimension mismatch");
+    }
+    // A CSC that is safe to iterate: colptr monotone from 0 to nnz, rows in range.
+    void chk(const lme4_csc &s, long nr, long nc, const char *nm) {
+        std::string n(nm);
+        need(s.nrow >= 0 && s.ncol >= 0 && s.nnz >= 0 && s.colptr &&
+             (s.nnz == 0 || (s.values && s.rowind)), n + ": bad sparse matrix");
+        need(s.nrow == nr && s.ncol == nc, n + ": dimension mismatch");
+        need(s.colptr[0] == 0 && s.colptr[s.ncol] == s.nnz, n + ": bad colptr");
+        for (int j = 0; j < s.ncol; ++j) {
+            need(s.colptr[j] <= s.colptr[j + 1], n + ": bad colptr");
+            for (int k = s.colptr[j]; k < s.colptr[j + 1]; ++k)
+                need(s.rowind[k] >= 0 && s.rowind[k] < s.nrow &&
+                     (k == s.colptr[j] || s.rowind[k - 1] < s.rowind[k]),
+                     n + ": row indices out of range or not increasing");
+        }
+    }
+
+    MMat  map(const lme4_dmat &m) { return MMat(m.x, m.nrow, m.ncol); }
+    MVec  map(const lme4_dvec &v) { return MVec(v.x, v.len); }
+    MiVec map(const lme4_ivec &v) { return MiVec(v.x, v.len); }
+    MSp   map(const lme4_csc &s) {
+        return MSp(s.nrow, s.ncol, s.nnz, s.colptr, s.rowind, s.values);
+    }
+
+    // external.cpp lmer_dev, verbatim (XPtr -> pointer)
+    double lmer_dev(merPredD *ppt, lmerResp *rpt, const Eigen::VectorXd& theta) {
+        int debug=0;
+        double val;
+
+        ppt->setTheta(theta);
+
+        ppt->updateXwts(rpt->sqrtXwt());
+        ppt->updateDecomp();
+        rpt->updateMu(ppt->linPred(0.));
+        ppt->updateRes(rpt->wtres());
+        ppt->solve();
+        rpt->updateMu(ppt->linPred(1.));
+        val=rpt->Laplace(ppt->ldL2(), ppt->ldRX2(), ppt->sqrL(1.));
+        if (debug) {
+            std::cout.precision(10);
+            std::cout << "lmer_dev: theta=" <<
+                ppt->theta() << ", val=" << val << std::endl;
+        }
+
+        return val;
+    }
+
+    void need_ptr(const void *p) { need(p != nullptr, "NULL pointer argument"); }
+}
+
+extern "C" {
+
+const char *lme4_last_error(void) { return last_error.c_str(); }
+int lme4_capi_version(void) { return LME4_CAPI_VERSION; }
+
+int lme4_merPredDCreate(lme4_dmat X, lme4_csc Lambdat, lme4_csc LamtUt,
+                        lme4_ivec Lind, lme4_dmat RZX, lme4_csc Ut,
+                        lme4_dvec Utr, lme4_dmat V, lme4_dmat VtV,
+                        lme4_dvec Vtr, lme4_dvec Xwts, lme4_csc Zt,
+                        lme4_dvec beta0, lme4_dvec delb, lme4_dvec delu,
+                        lme4_dvec theta, lme4_dvec u0,
+                        lme4_merPredD **out) {
+    return guard([&] {
+        need_ptr(out);
+        *out = nullptr;
+        need(X.nrow >= 0 && X.ncol >= 0 && Zt.nrow >= 0, "bad dimensions");
+        const long n = X.nrow, p = X.ncol, q = Zt.nrow;
+        chk(X, n, p, "X");
+        chk(Zt, q, n, "Zt");
+        chk(Ut, q, n, "Ut");
+        chk(LamtUt, q, n, "LamtUt");
+        chk(Lambdat, q, q, "Lambdat");
+        chk(RZX, q, p, "RZX");
+        chk(V, n, p, "V");
+        chk(VtV, p, p, "VtV");
+        chk(Utr, q, "Utr");  chk(Vtr, p, "Vtr");
+        chk(Xwts, -1, "Xwts");         // n, or longer for nlmer (updateXwts)
+        chk(beta0, p, "beta0");  chk(delb, p, "delb");
+        chk(delu, q, "delu");  chk(u0, q, "u0");
+        chk(theta, -1, "theta");
+        need(Lind.len >= 0 && (Lind.x || Lind.len == 0), "Lind: bad vector");
+        for (int i = 0; i < Lind.len; ++i)   // R checks this in AllClass.R
+            need(Lind.x[i] >= 1 && Lind.x[i] <= theta.len, "Lind: index out of range");
+        *out = new lme4_merPredD(map(X), map(Lambdat), map(LamtUt), map(Lind),
+                                 map(RZX), map(Ut), map(Utr), map(V), map(VtV),
+                                 map(Vtr), map(Xwts), map(Zt), map(beta0),
+                                 map(delb), map(delu), map(theta), map(u0));
+    });
+}
+
+void lme4_merPredD_free(lme4_merPredD *pp) { delete pp; }
+
+#define GETTER_VEC(NAME, CALL)                                          \
+    int lme4_##NAME(lme4_merPredD *pp, double fac, double *out) {       \
+        return guard([&] {                                              \
+            need_ptr(pp); need_ptr(out);                                \
+            Eigen::VectorXd v(pp->CALL(fac));                           \
+            std::copy(v.data(), v.data() + v.size(), out);              \
+        });                                                             \
+    }
+GETTER_VEC(merPredDbeta, beta)
+GETTER_VEC(merPredDu, u)
+GETTER_VEC(merPredDb, b)
+GETTER_VEC(merPredDlinPred, linPred)
+#undef GETTER_VEC
+
+int lme4_merPredDsqrL(lme4_merPredD *pp, double fac, double *out) {
+    return guard([&] { need_ptr(pp); need_ptr(out); *out = pp->sqrL(fac); });
+}
+int lme4_merPredDldL2(lme4_merPredD *pp, double *out) {
+    return guard([&] { need_ptr(pp); need_ptr(out); *out = pp->ldL2(); });
+}
+int lme4_merPredDldRX2(lme4_merPredD *pp, double *out) {
+    return guard([&] { need_ptr(pp); need_ptr(out); *out = pp->ldRX2(); });
+}
+
+int lme4_lmer_Create(lme4_dvec y, lme4_dvec weights, lme4_dvec offset,
+                     lme4_dvec mu, lme4_dvec sqrtXwt, lme4_dvec sqrtrwt,
+                     lme4_dvec wtres, lme4_lmerResp **out) {
+    return guard([&] {
+        need_ptr(out);
+        *out = nullptr;
+        chk(y, -1, "y");
+        const long n = y.len;
+        chk(weights, n, "weights"); chk(offset, n, "offset"); chk(mu, n, "mu");
+        chk(sqrtXwt, n, "sqrtXwt"); chk(sqrtrwt, n, "sqrtrwt"); chk(wtres, n, "wtres");
+        *out = new lme4_lmerResp(map(y), map(weights), map(offset), map(mu),
+                                 map(sqrtXwt), map(sqrtrwt), map(wtres));
+    });
+}
+
+void lme4_lmerResp_free(lme4_lmerResp *resp) { delete resp; }
+
+int lme4_lmer_setREML(lme4_lmerResp *resp, int reml) {
+    return guard([&] { need_ptr(resp); resp->setReml(reml); });
+}
+
+int lme4_lm_wrss(lme4_lmerResp *resp, double *out) {
+    return guard([&] { need_ptr(resp); need_ptr(out); *out = resp->wrss(); });
+}
+
+int lme4_lmer_Deviance(lme4_merPredD *pp, lme4_lmerResp *resp,
+                       const double *theta, int n_theta, double *out) {
+    return guard([&] {
+        need_ptr(pp); need_ptr(resp); need_ptr(out);
+        need(n_theta >= 0 && (theta || n_theta == 0), "theta: bad vector");
+        *out = lmer_dev(pp, resp, Eigen::Map<const Eigen::VectorXd>(theta, n_theta));
+    });
+}
+
+} // extern "C"
