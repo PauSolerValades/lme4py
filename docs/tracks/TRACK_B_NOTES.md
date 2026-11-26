@@ -133,6 +133,9 @@ non-numeric covariate (contrasts); missing values (R's `na.omit`); rank-deficien
 X (R drops columns); `n != nrow(X)`; REML.
 Ported R checks (default `lmerControl`): `checkNlevels` parts 1-2 (stop),
 `checkZdims` (stop), `checkScaleX` (warning), `mkRespMod` numeric/finite `y`.
+These, and the rank-deficient case, were run in R on the same small inputs
+(R gave the same error messages / warning; rank-deficient: R drops the column
+with a message): `test_R_checks`, `test_scale_warning_as_R`.
 Not ported: `checkZrank` (default "ignore"), `check.nlev.gtreq.5` (default
 "ignore"), weights/offset/subset/contrasts arguments, `mkTheta` (identity for
 `us`, `mkTheta_probe_*`), the `(Intercept)`-only start-value branch of

@@ -153,3 +153,28 @@ def test_LamtUt_values_at_theta(tag) -> None:
     pp, _ = mkLmerConstruction(lFormula(FORMULA, load_sleepstudy(), REML=False))
     pp.Lambdat.x[:] = FX[f"theta_{tag}"][pp.Lind - 1]
     assert _same_csc(_csc_matmul(pp.Lambdat, pp.Ut), FX[f"LamtUt_{tag}"], values=True)
+
+
+_G3 = np.repeat(np.arange(3), 4)
+
+
+@pytest.mark.parametrize("data, err, msg", [
+    # outcomes observed in R (lFormula + mkLmerDevfun, lme4 2.0-6; notes "R checks")
+    (dict(y=np.arange(6.) ** 2, x=np.arange(6.), g=np.zeros(6)), ValueError, "> 1 sampled level"),
+    (dict(y=np.arange(6.) ** 2, x=np.arange(6.), g=np.arange(6)), ValueError, r"problems: g\)"),
+    (dict(y=np.arange(6.) ** 2, x=np.arange(6.), g=np.repeat(np.arange(3), 2)), ValueError,
+     r"number of observations \(=6\) <= number of random effects \(=6\) for term \(x \| g\)"),
+    (dict(y=np.array(["a"] * 12), x=np.arange(12.), g=_G3), ValueError, "response must be numeric"),
+    (dict(y=np.r_[np.inf, np.arange(11.)], x=np.arange(12.), g=_G3), ValueError, "NA/NaN/Inf in 'y'"),
+    # R drops the constant column with a message; not ported
+    (dict(y=np.arange(12.) ** 2, x=np.full(12, 3.0), g=_G3), NotImplementedError, "rank-deficient"),
+])
+def test_R_checks(data, err, msg) -> None:
+    with pytest.raises(err, match=msg):
+        mkLmerConstruction(lFormula("y ~ x + (x|g)", data, REML=False))
+
+
+def test_scale_warning_as_R() -> None:
+    with pytest.warns(UserWarning, match="very different scales"):
+        lFormula("y ~ x + (x|g)", dict(y=np.arange(12.) ** 2, x=np.arange(12.) * 1e4, g=_G3),
+                 REML=False)
