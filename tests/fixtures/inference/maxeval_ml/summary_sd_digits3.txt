@@ -1,0 +1,31 @@
+Linear mixed model fit by maximum likelihood  ['lmerMod']
+Formula: Reaction ~ Days + (Days | Subject)
+   Data: sleepstudy
+Control: lmerControl(optCtrl = list(maxeval = 40))
+
+      AIC       BIC    logLik -2*log(L)  df.resid 
+   1763.9    1783.1    -876.0    1751.9       174 
+
+Scaled residuals: 
+   Min     1Q Median     3Q    Max 
+-3.940 -0.466  0.030  0.463  5.179 
+
+Random effects:
+ Groups   Name        Std.Dev. Corr 
+ Subject  (Intercept) 23.9          
+          Days         5.7     0.09 
+ Residual             25.6          
+Number of obs: 180, groups:  Subject, 18
+
+Fixed effects:
+            Estimate Std. Error t value
+(Intercept)   251.41       6.65   37.81
+Days           10.47       1.50    6.99
+
+Correlation of Fixed Effects:
+     (Intr)
+Days -0.135
+optimizer (nloptwrap) convergence code: 5 (NLOPT_MAXEVAL_REACHED: Optimization stopped because maxeval (above) was reached.)
+Model failed to converge with max|grad| = 0.0254564 (tol = 0.002, component 1)
+  See ?lme4::convergence and ?lme4::troubleshooting.
+

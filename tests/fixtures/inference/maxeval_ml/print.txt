@@ -1,0 +1,15 @@
+Linear mixed model fit by maximum likelihood  ['lmerMod']
+Formula: Reaction ~ Days + (Days | Subject)
+   Data: sleepstudy
+      AIC       BIC    logLik -2*log(L)  df.resid 
+ 1763.940  1783.098  -875.970  1751.940       174 
+Random effects:
+ Groups   Name        Std.Dev. Corr 
+ Subject  (Intercept) 23.868        
+          Days         5.695   0.09 
+ Residual             25.592        
+Number of obs: 180, groups:  Subject, 18
+Fixed Effects:
+(Intercept)         Days  
+     251.41        10.47  
+optimizer (nloptwrap) convergence code: 5 (NLOPT_MAXEVAL_REACHED: Optimization stopped because maxeval (above) was reached.) ; 0 optimizer warnings; 1 lme4 warnings 

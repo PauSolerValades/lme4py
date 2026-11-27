@@ -27,7 +27,10 @@ CASES <- list(
     singular_ml     = quote(lmer(y ~ Days + (Days | Subject), sing, REML = FALSE)),
     dyestuff_reml   = quote(lmer(Yield ~ 1 + (1 | Batch), Dyestuff)),
     cake_reml       = quote(lmer(angle ~ recipe + temp + (1 | replicate), cake)),
-    intercept_ml    = quote(lmer(Reaction ~ Days + (1 | Subject), sleepstudy, REML = FALSE)))
+    intercept_ml    = quote(lmer(Reaction ~ Days + (1 | Subject), sleepstudy, REML = FALSE)),
+    ## convergence code 5 + lme4 max|grad| message (Track G's maxeval40 branch case)
+    maxeval_ml      = quote(lmer(Reaction ~ Days + (Days | Subject), sleepstudy, REML = FALSE,
+                                 control = lmerControl(optCtrl = list(maxeval = 40)))))
 
 W <- new.env()
 put <- function(name, v, dims = length(v), type = "f8") {
@@ -52,7 +55,7 @@ fact <- function(key, v) {
 }
 
 run <- function(case, call) {
-    m <- eval(call)
+    m <- suppressWarnings(eval(call))
     W$out <- file.path(OUT, case); W$manifest <- character(); W$facts <- character()
     dir.create(W$out, showWarnings = FALSE, recursive = TRUE)
     unlink(list.files(W$out, pattern = "[.](f8|i4|txt)$", full.names = TRUE))

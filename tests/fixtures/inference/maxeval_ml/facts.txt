@@ -1,0 +1,82 @@
+call	lmer(Reaction ~ Days + (Days | Subject), sleepstudy, REML = FALSE, 	    control = lmerControl(optCtrl = list(maxeval = 40)))
+vcov_dimnames	(Intercept)	Days
+coefficients_rownames	(Intercept)	Days
+coefficients_colnames	Estimate	Std. Error	t value
+AICtab_names	AIC	BIC	logLik	-2*log(L)	df.resid
+summary_methTitle	Linear mixed model fit by maximum likelihood 
+summary_objClass	lmerMod
+summary_useScale	TRUE
+summary_isLmer	TRUE
+summary_fitMsgs
+summary_corrSet	NA
+summary_family	TRUE
+summary_names	methTitle	objClass	devcomp	isLmer	useScale	logLik	family	link	ngrps	coefficients	sigma	vcov	varcor	AICtab	call	residuals	fitMsgs	optinfo	corrSet
+coef_names	Subject
+coef_Subject_rownames	308	309	310	330	331	332	333	334	335	337	349	350	351	352	369	370	371	372
+coef_Subject_colnames	(Intercept)	Days
+nobs	180
+ngrps	18
+ngrps_names	Subject
+df_residual	174
+logLik_df	6
+logLik_nobs	180
+logLik_nall	180
+logLik_print	'log Lik.' -875.97 (df=6)
+llikAIC_AICtab_names	AIC	BIC	logLik	-2*log(L)	df.resid
+isSingular	FALSE
+isREML	FALSE
+isLMM	TRUE
+isGLMM	FALSE
+isNLMM	FALSE
+isSingular_tol0.5	TRUE
+X_colnames	(Intercept)	Days
+getME_theta_names	Subject.(Intercept)	Subject.Days.(Intercept)	Subject.Days
+getME_lower_names	Subject.(Intercept)	Subject.Days.(Intercept)	Subject.Days
+getME_par_names	Subject.(Intercept)	Subject.Days.(Intercept)	Subject.Days
+getME_fixef_names	(Intercept)	Days
+getME_REML	0
+getME_is_REML	FALSE
+getME_n_rtrms	1
+getME_n_rfacs	1
+getME_N	180
+getME_n	180
+getME_p	2
+getME_q	36
+getME_npar	3
+getME_k	1
+getME_m	3
+getME_p_i	2
+getME_p_i_names	Days | Subject
+getME_l_i	18
+getME_l_i_names	Subject
+getME_q_i	36
+getME_q_i_names	Days | Subject
+getME_m_i	3
+getME_m_i_names	Days | Subject
+getME_Tp	0	3
+getME_Tp_names	beg__	Subject
+getME_cnms	Subject=(Intercept),Days
+getME_flist	Subject
+getME_flist_Subject	308	309	310	330	331	332	333	334	335	337	349	350	351	352	369	370	371	372
+formula	Reaction ~ Days + (Days | Subject)
+formula_fixed	Reaction ~ Days
+formula_random	Reaction ~ (Days | Subject)
+model_matrix_dimnames	(Intercept)	Days
+model_matrix_assign	0	1
+model_matrix_contrasts	=
+model_frame_names	Reaction	Days	Subject
+model_frame_classes	numeric	numeric	factor
+model_frame_fixed_names	Reaction	Days
+family	gaussian	identity
+na_action_is_null	TRUE
+methTitle	Linear mixed model fit by maximum likelihood 
+formatVC_Std.Dev._dim	3	5
+formatVC_Std.Dev._colnames	Groups	Name	Std.Dev.	Corr	
+formatVC_Std.Dev.	Subject		Residual	(Intercept)	Days		23.868	 5.695	25.592		0.085				
+formatVC_Variance_dim	3	5
+formatVC_Variance_colnames	Groups	Name	Variance	Corr	
+formatVC_Variance	Subject		Residual	(Intercept)	Days		569.692	 32.434	654.953		0.085				
+formatVC_Variance+Std.Dev._dim	3	6
+formatVC_Variance+Std.Dev._colnames	Groups	Name	Variance	Std.Dev.	Corr	
+formatVC_Variance+Std.Dev.	Subject		Residual	(Intercept)	Days		569.692	 32.434	654.953	23.868	 5.695	25.592		0.085				
+formatVC_digits3	Subject		Residual	(Intercept)	Days		23.9	 5.7	25.6		0.09				

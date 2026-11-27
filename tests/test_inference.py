@@ -4,6 +4,7 @@ Needs `make shared` and PyPI nlopt==2.11.0.
 """
 from __future__ import annotations
 
+import warnings
 from functools import lru_cache
 from pathlib import Path
 
@@ -15,7 +16,7 @@ from test_glue_sleepstudy import load_sleepstudy
 from test_lmer_sleepstudy import CASES as FIT_CASES, bits
 from test_shapes import load as load_shape
 import lme4python.inference as inf
-from lme4python import lmer
+from lme4python import lmer, lmerControl
 
 FX = Path(__file__).parent / "fixtures" / "inference"
 SLEEP = "Reaction ~ Days + (Days | Subject)"
@@ -27,14 +28,18 @@ CASES = {   # case -> (formula, data loader, REML); R calls in facts.txt "call"
     "dyestuff_reml": ("Yield ~ 1 + (1 | Batch)", lambda: load_shape("dyestuff"), True),
     "cake_reml": ("angle ~ recipe + temp + (1 | replicate)", lambda: load_shape("cake"), True),
     "intercept_ml": ("Reaction ~ Days + (1 | Subject)", load_sleepstudy, False),
+    "maxeval_ml": (SLEEP, load_sleepstudy, False),
 }
+CONTROL = {"maxeval_ml": {"optCtrl": {"maxeval": 40}}}   # lmerControl(...) per case
 
 
 @lru_cache(maxsize=None)
 def case(name: str):
     """(fit, R arrays, R text facts: key -> list of values)."""
     formula, data, REML = CASES[name]
-    m = lmer(formula, data(), REML=REML)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")              # maxeval_ml warns, as in R
+        m = lmer(formula, data(), REML=REML, control=lmerControl(**CONTROL.get(name, {})))
     d = FX / name
     T = {l.split("\t")[0]: l.split("\t")[1:] for l in (d / "facts.txt").read_text().splitlines()}
     return m, read_fixture(d), T
@@ -242,10 +247,13 @@ def test_summary_object(name) -> None:
 
 
 def r_text(name: str, kind: str) -> str:
-    """R's capture.output text minus the "   Data: <name>" line (DESIGN H6)."""
+    """R's capture.output text minus the "   Data: <name>" line and (summary of a
+    fit with a non-default control) the "Control: lmerControl(...)" line (DESIGN H6)."""
     lines = (FX / name / f"{kind}.txt").read_text().splitlines(True)
-    assert sum(l.startswith("   Data: ") for l in lines) == 1
-    return "".join(l for l in lines if not l.startswith("   Data: "))
+    drop = ("   Data: ", "Control: ")
+    assert sum(l.startswith(drop[0]) for l in lines) == 1
+    assert sum(l.startswith(drop[1]) for l in lines) == (name in CONTROL and kind != "print")
+    return "".join(l for l in lines if not l.startswith(drop))
 
 
 @pytest.mark.parametrize("name", CASES)
