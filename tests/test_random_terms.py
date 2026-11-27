@@ -442,3 +442,14 @@ def test_control_dummy_level_order() -> None:
     """dummy(f, c("C", "A")): columns in levelsToKeep order, not level order."""
     assert lformula_mismatches("dummy_two", 'angle ~ temp + (0 + dummy(recipe, c("A", "C"))|replicate)') \
         == ["Zt", "cnms_1", "term_names"]
+
+
+def test_control_mkPar_setTheta(monkeypatch) -> None:
+    """mkLmerDevfun evaluates devfun(mkPar(pp$theta)) first: a setTheta (theta ->
+    par) one ulp off changes call 0 of a cs fit."""
+    import lme4python.modular as modular
+    orig = modular.Covariance.setTheta
+    monkeypatch.setattr(modular.Covariance, "setTheta",
+                        lambda self, v: self.setPar(orig(self, v).par * (1 + 2.0 ** -52)))
+    _, trace = fit("cs_slope")
+    assert first_trace_diff(trace, read_fixture(FX / "cs_slope")) == 0

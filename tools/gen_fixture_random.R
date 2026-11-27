@@ -70,7 +70,10 @@ CASES <- list(
     list(case = "ar1_hom",        data = "sleepstudy_x", ds = ss_x, form = Reaction ~ Days + ar1(0 + Phase|Subject)),
     list(case = "ar1_het",        data = "sleepstudy_x", ds = ss_x, form = Reaction ~ Days + ar1(0 + Phase|Subject, hom = FALSE)),
     list(case = "mixed_structs",  data = "sleepstudy_x", ds = ss_x,
-         form = Reaction ~ Days + (1|Subject:Half) + cs(Days|Subject) + diag(1|Phase))
+         form = Reaction ~ Days + (1|Subject:Half) + cs(Days|Subject) + diag(1|Phase)),
+    ## par ends on a bound: restart_edge runs mkPar on a mixed us + diag model
+    list(case = "edge_structured", data = "sleepstudy_x", ds = ss_x,
+         form = Reaction ~ Days + diag(1|Half) + (Days|Subject))
 )
 
 ## ---- tracing (copied from tools/gen_fixture_shapes.R) -----------------------
