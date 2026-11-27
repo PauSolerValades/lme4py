@@ -30,3 +30,13 @@ Arrays (format D8, `manifest.txt`):
 optimizer, lme4 convergence messages, warning count, nloptr/NLopt versions, and
 `nloptr_opt_*` = the full option list nloptr passed to `NLoptR_Optimize` (after
 `nloptr.add.default.options`).
+
+## `singular/` — same generator, a fit that ends on a bound
+
+Data: sleepstudy with each subject's own OLS `Days` slope replaced by the mean
+slope (`y` stored as `y.f8`; `Days`, `Subject` from `tests/data/sleepstudy.csv`),
+`lmer(y ~ Days + (Days|Subject), REML = FALSE)`. `theta[3]` ends exactly at its
+lower bound 0, so `optimizeLmer`'s `restart_edge` block runs (3 calls: `d0`, one
+boundary gradient, reset; gradient >= 0, so no restart) and `deriv12` is skipped
+(singular). 57 calls, `feval` 50, `NLOPT_XTOL_REACHED`, lme4 message
+"boundary (singular) fit". No `optinfo_derivs_*` arrays (R's `derivs` is NULL).
