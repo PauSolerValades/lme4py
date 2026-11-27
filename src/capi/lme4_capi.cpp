@@ -176,6 +176,32 @@ int lme4_merPredDldRX2(lme4_merPredD *pp, double *out) {
     return guard([&] { need_ptr(pp); need_ptr(out); *out = pp->ldRX2(); });
 }
 
+// v3: R's initializePtr methods (external.cpp merPredDsetTheta, ...UpdateXwts,
+// ...UpdateDecomp, lm_updateMu). The core checks sizes (as in R); the boundary
+// only checks pointers and, for xPenalty, its shape (A2).
+int lme4_merPredDsetTheta(lme4_merPredD *pp, const double *theta, int n_theta) {
+    return guard([&] {
+        need_ptr(pp); need(n_theta >= 0 && (theta || n_theta == 0), "theta: bad vector");
+        pp->setTheta(Eigen::Map<const Eigen::VectorXd>(theta, n_theta));
+    });
+}
+int lme4_merPredDupdateXwts(lme4_merPredD *pp, const double *wts, int n_wts) {
+    return guard([&] {
+        need_ptr(pp); need(n_wts >= 0 && (wts || n_wts == 0), "wts: bad vector");
+        pp->updateXwts(Eigen::Map<const Eigen::ArrayXd>(wts, n_wts));
+    });
+}
+int lme4_merPredDupdateDecomp(lme4_merPredD *pp, const double *xPenalty, int nrow, int ncol) {
+    return guard([&] {
+        need_ptr(pp);
+        if (!xPenalty) { pp->updateDecomp(NULL); return; }
+        const long p = pp->beta0().size();
+        need(nrow == p && ncol == p, "xPenalty: must be p x p");
+        const Eigen::MatrixXd xp(Eigen::Map<const Eigen::MatrixXd>(xPenalty, nrow, ncol));
+        pp->updateDecomp(&xp);
+    });
+}
+
 int lme4_lmer_Create(lme4_dvec y, lme4_dvec weights, lme4_dvec offset,
                      lme4_dvec mu, lme4_dvec sqrtXwt, lme4_dvec sqrtrwt,
                      lme4_dvec wtres, lme4_lmerResp **out) {
@@ -199,6 +225,13 @@ int lme4_lmer_setREML(lme4_lmerResp *resp, int reml) {
 
 int lme4_lm_wrss(lme4_lmerResp *resp, double *out) {
     return guard([&] { need_ptr(resp); need_ptr(out); *out = resp->wrss(); });
+}
+
+int lme4_lm_updateMu(lme4_lmerResp *resp, const double *gamma, int n, double *out) {
+    return guard([&] {
+        need_ptr(resp); need_ptr(out); need(n >= 0 && (gamma || n == 0), "gamma: bad vector");
+        *out = resp->updateMu(Eigen::Map<const Eigen::VectorXd>(gamma, n));
+    });
 }
 
 int lme4_lmer_Deviance(lme4_merPredD *pp, lme4_lmerResp *resp,

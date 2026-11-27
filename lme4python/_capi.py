@@ -1,0 +1,217 @@
+"""ctypes binding to build/liblme4core.so (src/lme4_capi.h, DESIGN D6/D10).
+
+Mirrors R's reference classes ``merPredD`` / ``lmerResp`` (lme4 2.0-6
+R/AllClass.R): ``initializePtr`` and the methods the lmer path calls, with R's
+names. The C core keeps views of the numpy buffers held by the ``MerPredD`` /
+``LmerResp`` dataclasses and writes into them, as R's core writes into R's
+vectors. So buffers are passed as-is (never copied): a wrong dtype or layout
+raises instead of being converted, and the dataclass is kept alive as long as
+the C object.
+"""
+from __future__ import annotations
+
+import ctypes as C
+import os
+import weakref
+from pathlib import Path
+
+import numpy as np
+
+from .modular import CSC, LmerResp, MerPredD
+
+CAPI_VERSION = 3
+
+_P = C.POINTER(C.c_double)
+_PI = C.POINTER(C.c_int)
+
+
+class _dvec(C.Structure):
+    _fields_ = [("x", _P), ("len", C.c_int)]
+
+
+class _ivec(C.Structure):
+    _fields_ = [("x", _PI), ("len", C.c_int)]
+
+
+class _dmat(C.Structure):
+    _fields_ = [("x", _P), ("nrow", C.c_int), ("ncol", C.c_int)]
+
+
+class _csc(C.Structure):
+    _fields_ = [("values", _P), ("rowind", _PI), ("colptr", _PI),
+                ("nrow", C.c_int), ("ncol", C.c_int), ("nnz", C.c_int)]
+
+
+def _find_library() -> Path:
+    # shortcut: repo build dir or $LME4PYTHON_LIB; replace when packaging (pip build backend).
+    env = os.environ.get("LME4PYTHON_LIB")
+    path = Path(env) if env else Path(__file__).resolve().parent.parent / "build" / "liblme4core.so"
+    if not path.is_file():
+        raise ImportError(f"lme4 core library not found at {path}; run `make shared`")
+    return path
+
+
+def _load() -> C.CDLL:
+    lib = C.CDLL(str(_find_library()))
+    lib.lme4_capi_version.restype = C.c_int
+    lib.lme4_last_error.restype = C.c_char_p
+    if lib.lme4_capi_version() != CAPI_VERSION:
+        raise ImportError(f"lme4 core C API v{lib.lme4_capi_version()}, need v{CAPI_VERSION}")
+    sig = {
+        "lme4_merPredDCreate": [_dmat, _csc, _csc, _ivec, _dmat, _csc, _dvec, _dmat, _dmat,
+                                _dvec, _dvec, _csc, _dvec, _dvec, _dvec, _dvec, _dvec,
+                                C.POINTER(C.c_void_p)],
+        "lme4_lmer_Create": [_dvec] * 7 + [C.POINTER(C.c_void_p)],
+        "lme4_merPredDsetTheta": [C.c_void_p, _P, C.c_int],
+        "lme4_merPredDupdateXwts": [C.c_void_p, _P, C.c_int],
+        "lme4_merPredDupdateDecomp": [C.c_void_p, _P, C.c_int, C.c_int],
+        "lme4_lm_updateMu": [C.c_void_p, _P, C.c_int, _P],
+        "lme4_lmer_setREML": [C.c_void_p, C.c_int],
+        "lme4_lmer_Deviance": [C.c_void_p, C.c_void_p, _P, C.c_int, _P],
+        "lme4_lm_wrss": [C.c_void_p, _P],
+        "lme4_merPredDldL2": [C.c_void_p, _P],
+        "lme4_merPredDldRX2": [C.c_void_p, _P],
+        "lme4_merPredDsqrL": [C.c_void_p, C.c_double, _P],
+    }
+    for name in ("beta", "u", "b", "linPred"):
+        sig[f"lme4_merPredD{name}"] = [C.c_void_p, C.c_double, _P]
+    for name, args in sig.items():
+        f = getattr(lib, name)
+        f.argtypes, f.restype = args, C.c_int
+    for name in ("lme4_merPredD_free", "lme4_lmerResp_free"):
+        getattr(lib, name).argtypes, getattr(lib, name).restype = [C.c_void_p], None
+    return lib
+
+
+_lib = _load()
+
+
+def _check(status: int) -> None:
+    if status == 0:
+        return
+    msg = (_lib.lme4_last_error() or b"").decode()
+    raise (ValueError if status == -1 else RuntimeError)(msg)   # -1 = LME4_ERR_ARGUMENT
+
+
+def _buf(a: np.ndarray, dtype: str, name: str, ndim: int) -> np.ndarray:
+    if not (isinstance(a, np.ndarray) and a.dtype == np.dtype(dtype) and a.ndim == ndim
+            and a.flags.f_contiguous and a.flags.writeable):
+        raise TypeError(f"{name}: need a writeable, column-major {dtype} array of {ndim} dims "
+                        f"(the core writes into it; no implicit copy)")
+    return a
+
+
+def _dv(a, name):
+    a = _buf(a, "<f8", name, 1)
+    return _dvec(a.ctypes.data_as(_P), a.size)
+
+
+def _iv(a, name):
+    a = _buf(a, "<i4", name, 1)
+    return _ivec(a.ctypes.data_as(_PI), a.size)
+
+
+def _dm(a, name):
+    a = _buf(a, "<f8", name, 2)
+    return _dmat(a.ctypes.data_as(_P), a.shape[0], a.shape[1])
+
+
+def _cs(m: CSC, name):
+    x, i, p = _buf(m.x, "<f8", name + ".x", 1), _buf(m.i, "<i4", name + ".i", 1), \
+        _buf(m.p, "<i4", name + ".p", 1)
+    return _csc(x.ctypes.data_as(_P), i.ctypes.data_as(_PI), p.ctypes.data_as(_PI),
+                m.shape[0], m.shape[1], x.size)
+
+
+def _in(v, name) -> tuple:
+    """Read-only double input (copied by the core into its own storage, as in R)."""
+    a = np.ascontiguousarray(v, dtype="<f8").ravel()
+    return a, a.ctypes.data_as(_P), a.size
+
+
+class merPredDPtr:
+    """R: merPredD$ptr() and the methods lmer uses (AllClass.R)."""
+
+    def __init__(self, pp: MerPredD):
+        self.pp = pp                       # keeps the mapped buffers alive
+        h = C.c_void_p()
+        _check(_lib.lme4_merPredDCreate(
+            _dm(pp.X, "X"), _cs(pp.Lambdat, "Lambdat"), _cs(pp.LamtUt, "LamtUt"),
+            _iv(pp.Lind, "Lind"), _dm(pp.RZX, "RZX"), _cs(pp.Ut, "Ut"), _dv(pp.Utr, "Utr"),
+            _dm(pp.V, "V"), _dm(pp.VtV, "VtV"), _dv(pp.Vtr, "Vtr"), _dv(pp.Xwts, "Xwts"),
+            _cs(pp.Zt, "Zt"), _dv(pp.beta0, "beta0"), _dv(pp.delb, "delb"),
+            _dv(pp.delu, "delu"), _dv(pp.theta, "theta"), _dv(pp.u0, "u0"), C.byref(h)))
+        self.h = h.value
+        weakref.finalize(self, _lib.lme4_merPredD_free, self.h)
+        self._p, self._q, self._n = pp.X.shape[1], pp.Zt.shape[0], pp.X.shape[0]
+
+    def initializePtr(self) -> None:
+        """Rest of R's merPredD$initializePtr after merPredDCreate."""
+        self.setTheta(self.pp.theta)
+        self.updateXwts(self.pp.Xwts)
+        _check(_lib.lme4_merPredDupdateDecomp(self.h, None, 0, 0))
+
+    def setTheta(self, theta) -> None:
+        a, p, n = _in(theta, "theta")
+        _check(_lib.lme4_merPredDsetTheta(self.h, p, n))
+
+    def updateXwts(self, wts) -> None:
+        a, p, n = _in(wts, "wts")
+        _check(_lib.lme4_merPredDupdateXwts(self.h, p, n))
+
+    def _vec(self, name: str, fac: float, size: int) -> np.ndarray:
+        out = np.empty(size)
+        _check(getattr(_lib, f"lme4_merPredD{name}")(self.h, fac, out.ctypes.data_as(_P)))
+        return out
+
+    def beta(self, fac: float) -> np.ndarray: return self._vec("beta", fac, self._p)
+    def u(self, fac: float) -> np.ndarray: return self._vec("u", fac, self._q)
+    def b(self, fac: float) -> np.ndarray: return self._vec("b", fac, self._q)
+    def linPred(self, fac: float) -> np.ndarray: return self._vec("linPred", fac, self._n)
+
+    def _scalar(self, fn, *args) -> float:
+        out = C.c_double()
+        _check(fn(self.h, *args, C.byref(out)))
+        return out.value
+
+    def sqrL(self, fac: float) -> float: return self._scalar(_lib.lme4_merPredDsqrL, fac)
+    def ldL2(self) -> float: return self._scalar(_lib.lme4_merPredDldL2)
+    def ldRX2(self) -> float: return self._scalar(_lib.lme4_merPredDldRX2)
+
+
+class lmerRespPtr:
+    """R: lmerResp$ptr() and the methods lmer uses (AllClass.R)."""
+
+    def __init__(self, resp: LmerResp):
+        self.resp = resp
+        h = C.c_void_p()
+        _check(_lib.lme4_lmer_Create(
+            _dv(resp.y, "y"), _dv(resp.weights, "weights"), _dv(resp.offset, "offset"),
+            _dv(resp.mu, "mu"), _dv(resp.sqrtXwt, "sqrtXwt"), _dv(resp.sqrtrwt, "sqrtrwt"),
+            _dv(resp.wtres, "wtres"), C.byref(h)))
+        self.h = h.value
+        weakref.finalize(self, _lib.lme4_lmerResp_free, self.h)
+
+    def initializePtr(self) -> None:
+        """Rest of R's lmerResp$initializePtr after lmer_Create."""
+        self.updateMu(self.resp.mu - self.resp.offset)
+        _check(_lib.lme4_lmer_setREML(self.h, int(self.resp.REML[0])))
+
+    def updateMu(self, gamma) -> float:
+        a, p, n = _in(gamma, "gamma")
+        out = C.c_double()
+        _check(_lib.lme4_lm_updateMu(self.h, p, n, C.byref(out)))
+        return out.value
+
+    def wrss(self) -> float:
+        out = C.c_double()
+        _check(_lib.lme4_lm_wrss(self.h, C.byref(out)))
+        return out.value
+
+
+def lmer_Deviance(pp: merPredDPtr, resp: lmerRespPtr, theta) -> float:
+    """R: .Call(lmer_Deviance, pp$ptr(), resp$ptr(), theta)."""
+    a, p, n = _in(theta, "theta")
+    out = C.c_double()
+    _check(_lib.lme4_lmer_Deviance(pp.h, resp.h, p, n, C.byref(out)))
+    return out.value

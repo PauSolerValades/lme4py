@@ -1,0 +1,3 @@
+/* Only the C interface is exported; the static SuiteSparse/Eigen inside stay
+   local, so another CHOLMOD in the same process (e.g. via scipy) cannot clash. */
+{ global: lme4_*; local: *; };

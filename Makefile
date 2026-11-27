@@ -150,3 +150,12 @@ test-sleepstudy-deviance: $(CORE_LIB) $(LIB)
 
 .PHONY: test-sleepstudy-deviance
 test: test-sleepstudy-deviance
+
+# Shared library for Python (ctypes, D10): core + capi + static SuiteSparse,
+# BLAS dynamic (as R). Exports only lme4_* (src/capi/exports.map).
+CORE_SO := $(BUILD)/liblme4core.so
+$(CORE_SO): $(CORE_OBJ) $(LIB) src/capi/exports.map
+	$(CXX) -shared -o $@ $(CORE_OBJ) $(LIB) $(BLAS_LIBS) -lm \
+		-Wl,--version-script=src/capi/exports.map -Wl,-z,defs
+shared: $(CORE_SO)
+.PHONY: shared

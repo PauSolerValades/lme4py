@@ -32,7 +32,8 @@
 extern "C" {
 #endif
 
-#define LME4_CAPI_VERSION 2   /* 1 was the withdrawn lme4_fit_lmer_ml() design */
+#define LME4_CAPI_VERSION 3   /* 3: + setTheta, updateXwts, updateDecomp, lm_updateMu
+                                 2: first .Call mirror; 1: withdrawn lme4_fit_lmer_ml() */
 
 enum lme4_status {
     LME4_OK            =  0,
@@ -84,6 +85,14 @@ int lme4_merPredDsqrL   (lme4_merPredD *pp, double fac, double *out);
 int lme4_merPredDldL2   (lme4_merPredD *pp, double *out);
 int lme4_merPredDldRX2  (lme4_merPredD *pp, double *out);
 
+/* Methods used by R's merPredD$initializePtr (AllClass.R), same semantics:
+ *   R: merPredDsetTheta(ptr, theta)
+ *   R: merPredDupdateXwts(ptr, wts)
+ *   R: merPredDupdateDecomp(ptr, xPenalty)  — xPenalty NULL as R's NULL, else p x p */
+int lme4_merPredDsetTheta    (lme4_merPredD *pp, const double *theta, int n_theta);
+int lme4_merPredDupdateXwts  (lme4_merPredD *pp, const double *wts, int n_wts);
+int lme4_merPredDupdateDecomp(lme4_merPredD *pp, const double *xPenalty, int nrow, int ncol);
+
 /* --- lmerResp (R: lmerResp reference class) --- */
 
 /* R: lmer_Create(y, weights, offset, mu, sqrtXwt, sqrtrwt, wtres) — same order. */
@@ -93,6 +102,8 @@ int lme4_lmer_Create(lme4_dvec y, lme4_dvec weights, lme4_dvec offset,
 void lme4_lmerResp_free(lme4_lmerResp *resp);
 int lme4_lmer_setREML(lme4_lmerResp *resp, int reml);   /* R: lmer_setREML */
 int lme4_lm_wrss(lme4_lmerResp *resp, double *out);     /* R: lm_wrss */
+/* R: lm_updateMu(ptr, gamma) (lmerResp$initializePtr); writes the returned wrss. */
+int lme4_lm_updateMu(lme4_lmerResp *resp, const double *gamma, int n, double *out);
 
 /* --- the deviance function (R: lmer_Deviance; devfun in R/modular.R) --- */
 

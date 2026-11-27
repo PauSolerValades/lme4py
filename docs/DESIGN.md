@@ -214,11 +214,16 @@ Decisions (Track A notes A2–A4; accepted):
   `std::exception` -> `LME4_ERR_RUNTIME`, anything else -> `LME4_ERR_INTERNAL`;
   message in thread-local `lme4_last_error()`.
 
-Planned (v3, with the Python driver): R's `initializePtr` also calls
-`merPredDsetTheta`, `merPredDupdateXwts`, `merPredDupdateDecomp`,
-`lm_updateMu` (AllClass.R). Not needed for the deviance (lmer_dev redoes them),
-but needed to port `initializePtr` verbatim and for getters read before the
-first deviance. Add them from the CALLDEF table, bump `LME4_CAPI_VERSION`.
+**v3 (done):** + `merPredDsetTheta`, `merPredDupdateXwts`,
+`merPredDupdateDecomp`, `lm_updateMu`, so Python replays R's `initializePtr`
+verbatim. `make shared` -> `build/liblme4core.so` (exports only `lme4_*`;
+SuiteSparse stays internal). `lme4python/_capi.py` (ctypes) mirrors R's
+reference classes (`merPredDPtr`, `lmerRespPtr`, `lmer_Deviance`) and passes the
+dataclass buffers without copying (wrong dtype/layout raises).
+`tests/test_capi_sleepstudy.py`: CSV -> Python glue -> R's exact
+`mkLmerDevfun` C sequence -> **every** construction buffer equals R's `init_*`
+bit for bit (closes D9's pattern-only cases); deviance/ldL2 at t0/hat and fixef
+0 ulps. Control: skipping R's one `devfun(theta0)` makes 6 buffers differ.
 
 Open: R starts CHOLMOD through Matrix (`M_cholmod_start`), which may install an
 error handler; ours is plain `cholmod_start`. Cannot trigger for `LamtUt
