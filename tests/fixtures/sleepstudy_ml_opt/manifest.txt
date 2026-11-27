@@ -1,0 +1,16 @@
+# sleepstudy ML, lme4 2.0-6, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_opt_sleepstudy.R
+# trace_*: one entry per devfun call of a genuine lmer(), in call order; trace_theta column k = call k
+# trace_phase codes: 1=init 2=nloptr_x0 3=optimizer 4=derivs 5=reset 6=restart_edge 7=check_boundary
+trace_theta f8 3 76
+trace_deviance f8 76
+trace_phase i4 76
+optinfo_feval i4 1
+optinfo_conv_opt i4 1
+optinfo_val f8 3
+optinfo_derivs_gradient f8 3
+optinfo_derivs_Hessian f8 3 3
+fixef f8 2
+theta f8 3
+sigma f8 1
+logLik f8 1
+deviance f8 1
