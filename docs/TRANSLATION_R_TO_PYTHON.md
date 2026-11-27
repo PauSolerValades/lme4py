@@ -504,3 +504,32 @@ Matrix coerces a triangular base matrix to a general dgeMatrix (dgetrf + dgetrs 
 an rcond check), not a triangular solve.
 
 **Check:** read the S4 method R dispatches to (`selectMethod("solve", ...)`).
+
+## 72. An option can be accepted and do nothing
+
+lme4's Nelder_Mead takes `FtolAbs`, `FtolRel`, `XtolRel`, but the C++ never
+tests f-convergence and R never sets xtol_rel (and `setFtol_abs` sets ftol_rel).
+**Check:** a control run with the option changed: if the trace is unchanged,
+the option is inert — record it, do not "fix" it.
+
+## 73. C/C++ console output bypasses `sys.stdout`
+
+`std::cout` writes to fd 1; Python's `sys.stdout` has its own buffer and may be
+redirected. Flush `sys.stdout` before calling C that prints, and capture fd 1 in
+tests.
+**Check:** compare the whole console text with R's `capture.output()`.
+
+## 74. `warning()` returns its message
+
+`cmsg <- warning(sprintf(...))` sets `cmsg` to the text (Nelder_Mead's
+max-evaluations message).
+
+## 75. A wrapper's defaults may apply only on one path
+
+optwrap's bobyqa `rhobeg = 2e-4, rhoend = 2e-7` are set only with `adj = TRUE`
+(glmer/nlmer); lmer runs minqa's own defaults.
+**Check:** read the condition around a default before porting it as "the" default.
+
+## 76. `strwrap()` + `cat(sep = "")` drops the space at each break
+
+print.allFit shows `NELDERMEAD,nloptwrap` for `NELDERMEAD, nloptwrap`.

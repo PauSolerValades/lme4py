@@ -594,3 +594,23 @@ na.exclude, ML/REML; `tests/test_diagnostics.py`, fixtures `diagnostics/`).
 - **N6** Python names: `cooks_distance`; `residuals(type, scaled)`, match.arg.
 - **N7** LAPACK (dgetrf/dgecon/dgetrs/dgesdd) from the OpenBLAS R's Matrix uses;
   `rankMatrix` via numpy SVD (shortcut).
+
+## D19 — `DESIGN` Optimizers (Track P, WP-OPT) `DECIDED`
+
+`lmerControl(optimizer=)` accepts `"nloptwrap"` (default), `"bobyqa"` (minqa
+port, D17), `"Nelder_Mead"` (lme4's C++ `src/core/optimizer.{h,cpp}`, verbatim,
+C API v5 `lme4_NelderMead_*` = CALLDEF `NelderMead_*`; R wrapper
+`lme4python/optimizer.py`) and `None` (R NULL: no optimization). `start=` and
+`verbose=` as R; `allFit`/`summary_allFit`/`print_allFit` (`lme4python/allfit.py`).
+All bitwise vs genuine R (`tests/test_optimizers*.py`, fixtures `optimizers/`):
+29 traced fits, 3 allFit runs, 2 `optwrap(adj=TRUE)` calls, console text.
+- **P1** NM in C (CALLDEF mirror; `Golden`, `NelderMead_evals` not exposed).
+- **P2** NM verbose lines: C++ `std::cout` -> fd 1 (not `sys.stdout`); other
+  optimizers' output -> `sys.stdout`; messages -> logger (C4).
+- **P4** `start`: number/sequence = numeric vector, dict = named list; kept in `m.call`.
+- **P5** `Nelder_Mead` returns R's list (`NM_result`); exact control names (shortcut).
+- **P6** `AllFit(fits, fit, optCtrl, time)`, `SummaryAllFit`; unavailable
+  optimizers dropped as R drops uninstalled ones (nlminbwrap not ported:
+  PORT closure 23 routines / 1,517 Fortran statements; optimx out of scope).
+- **P7** `optimizer="none"` -> R's deprecation error.
+Finding: NM's FtolAbs/FtolRel/XtolRel are inert in lme4 2.0-6.
