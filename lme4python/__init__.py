@@ -19,6 +19,7 @@ from .diagnostics import Prcomp, cooks_distance, hatvalues, rePCA, rstudent   # 
 from .optimizer import Nelder_Mead                                       # Track P (WP-OPT)
 from .allfit import AllFit, SummaryAllFit, allFit, print_allFit, summary_allFit  # Track P
 from .diagnostics import InfluenceMerMod, dfbeta, dfbetas, influence      # Track Q
+from .nlminb import nlminbwrap                                           # Track S (WP-OPT)
 
 __all__ = ["CSC", "LFormula", "LmerResp", "MerPredD", "ReTrms", "lFormula", "merPredD",
            "mkLmerConstruction", "mkReTrms", "mkRespMod", "parse_formula",
@@ -43,4 +44,6 @@ __all__ = ["CSC", "LFormula", "LmerResp", "MerPredD", "ReTrms", "lFormula", "mer
            # Track P (WP-OPT)
            "Nelder_Mead", "AllFit", "SummaryAllFit", "allFit", "print_allFit", "summary_allFit",
            # Track Q
-           "InfluenceMerMod", "dfbeta", "dfbetas", "influence"]
+           "InfluenceMerMod", "dfbeta", "dfbetas", "influence",
+           # Track S (WP-OPT)
+           "nlminbwrap"]
