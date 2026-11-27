@@ -1,0 +1,18 @@
+src	acc_intercept
+formula	Reaction ~ Days + (Days | Subject)
+REML	FALSE
+ctrl	optimizer="Nelder_Mead"
+cmp_names	ldL2	ldRX2	wrss	ussq	pwrss	drsum	REML	dev	sigmaML	sigmaREML
+dims	180	180	2	178	36	3	1	1	0	0	0	0	3
+dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM	npar
+optimizer	Nelder_Mead
+feval	96
+conv_opt	0
+message	parameter values converged to within tolerance
+control	verbose=0
+control_types	integer
+optwarnings
+lme4conv_null	FALSE
+lme4conv_messages
+lme4conv_code	NULL
+conditions	message: ignoring start$theta

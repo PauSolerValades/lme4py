@@ -300,7 +300,7 @@ def _r_sum(x) -> float:
     return float(s)
 
 
-def mkLmerDevfun(lf: LFormula) -> Callable:
+def mkLmerDevfun(lf: LFormula, start=None) -> Callable:
     pp, resp = mkLmerConstruction(lf)        # merPredD$new, mkRespMod
     ppPtr, respPtr = merPredDPtr(pp), lmerRespPtr(resp)
     # R initialises both lazily on the first pp$ptr()/resp$ptr(), in this order
@@ -317,10 +317,10 @@ def mkLmerDevfun(lf: LFormula) -> Callable:
         return d
 
     devfun.rho = rho                          # R: environment(devfun)
-    # start values when all terms are (1|f) (modular.R:690-701). R's `start` is
-    # always NULL here: lmer() rejects start != None (getStart) before it matters.
+    # start values when all terms are (1|f) and no `start` given (modular.R:690-701)
     rt = lf.reTrms
-    if (all(c == ["(Intercept)"] for _, c in rt.cnms) and len(rt.flist) == len(rt.lower)
+    if (start is None and all(c == ["(Intercept)"] for _, c in rt.cnms)
+            and len(rt.flist) == len(rt.lower)
             and lf.y is not None):
         v = np.array([_r_var(_r_ave(lf.y, f.codes)) for f in rt.flist.values()])
         v_e = _r_var(lf.y) - _r_sum(v)
@@ -337,10 +337,67 @@ def mkLmerDevfun(lf: LFormula) -> Callable:
     return devfun
 
 
-def getStart(start, rho: Rho) -> np.ndarray:
-    if start is not None:
-        raise NotImplementedError("start values not implemented (start=None only)")
-    return rho.mkPar(rho.pp.theta.copy())
+def _r_deparse_chr(v: list[str]) -> str:
+    """deparse() of a character vector (plain names only)."""
+    q = [f'"{x}"' for x in v]
+    return q[0] if len(q) == 1 else "c(" + ", ".join(q) + ")"
+
+
+def _is_numeric(v) -> bool:
+    """R is.numeric(): a double/integer vector (not logical, character, list)."""
+    if isinstance(v, bool) or v is None:
+        return False
+    if isinstance(v, (int, float, np.integer, np.floating)):
+        return True
+    if isinstance(v, (list, tuple, np.ndarray)):
+        try:
+            a = np.asarray(v)
+        except ValueError:                   # ragged: an R list
+            return False
+        if a.ndim > 1:                       # nested sequences: an R list
+            return False
+        return a.dtype.kind in "iuf" or (a.dtype == object and len(a) > 0 and all(
+            isinstance(x, (int, float, np.integer, np.floating)) and not isinstance(x, bool)
+            for x in v))
+    return False
+
+
+def getStart(start, rho: Rho, nAGQ: int = 0) -> np.ndarray:
+    """modular.R:551 getStart (Track P). ``start``: None (R NULL), a numeric
+    vector (theta/par), or a dict (R named list) with ``theta`` and/or ``par``
+    (``fixef``/``beta`` only for nAGQ > 0, i.e. glmer)."""
+    par = par0 = rho.mkPar(rho.pp.theta.copy())
+    fixef = fixef0 = rho.pp.delb
+    if start is None:
+        pass
+    elif _is_numeric(start):
+        par = np.atleast_1d(np.asarray(start, dtype=np.float64))
+    elif isinstance(start, Mapping):
+        valid = ["par", "theta"] + (["fixef", "beta"] if nAGQ > 0 else [])
+        invalid = [k for k in start if k not in valid]          # setdiff keeps order
+        invalid = list(dict.fromkeys(invalid))
+        if invalid:
+            raise ValueError(f"'start' has invalid names {_r_deparse_chr(invalid)}")
+        if not all(_is_numeric(v) for v in start.values()):
+            raise ValueError("'start' has non-numeric components")
+        npar, ntheta = start.get("par") is None, start.get("theta") is None
+        if not (npar and ntheta):
+            if not (npar or ntheta):
+                log.info("ignoring start$theta")                 # R message()
+            par = np.atleast_1d(np.asarray(start["theta"] if npar else start["par"],
+                                           dtype=np.float64))
+        nfixef, nbeta = start.get("fixef") is None, start.get("beta") is None
+        if not (nfixef and nbeta):              # nAGQ > 0 only (glmer): not reachable
+            raise NotImplementedError("start$fixef / start$beta (glmer)")
+    elif isinstance(start, (list, tuple)) and len(start) > 0 and not _is_numeric(start):
+        raise ValueError("'start' does not have names")          # an unnamed R list
+    else:
+        raise ValueError("'start' is not NULL, a numeric vector, or a list")
+    if len(par) != len(par0):
+        raise ValueError(f"starting value of 'par' has length not equal to {len(par0)}")
+    if len(fixef) != len(fixef0):
+        raise ValueError(f"starting value of 'fixef' has length not equal to {len(fixef0)}")
+    return par
 
 
 # ---- nloptr 2.2.1 ---------------------------------------------------------------
@@ -421,9 +478,19 @@ def NLoptR_Optimize(x0, eval_f, lb, ub, opts) -> dict:
     count = [0]
     best = [math.inf, np.array(x0, dtype=np.float64)]
 
+    print_level = int(opts["print_level"])          # AS_INTEGER (Track P: verbose)
+    out = sys.stdout.write                           # R: Rprintf
+
     def func_objective(x, grad):
         count[0] += 1
+        if print_level >= 1:
+            out("iteration: %d\n" % count[0])
+        if print_level >= 3:
+            out("\tx = %f\n" % x[0] if n == 1 else
+                "\tx = (" + ", ".join("%f" % v for v in x) + ")\n")
         f = float(eval_f(x.copy()))
+        if print_level >= 1:
+            out("\tf(x) = %f\n" % f)
         if f < best[0]:
             best[0], best[1] = f, x.copy()
         return f
@@ -565,8 +632,6 @@ def optwrap(optimizer, fn, par, lower=-np.inf, upper=np.inf, control: Mapping = 
         control["verbose"] = verbose
     else:
         control["print_level"] = min(float(verbose), 3)
-    if verbose and optimizer != "Nelder_Mead":
-        raise NotImplementedError("verbose > 0 (NLopt progress printing) not implemented")
     # withCallingHandlers: record warnings raised by the optimizer, let them through
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
@@ -600,6 +665,8 @@ def optwrap(optimizer, fn, par, lower=-np.inf, upper=np.inf, control: Mapping = 
             orig_pars = opt["par"].copy()
             orig_theta = fn.rho.pp.theta.copy()
             orig_pars[:orig_theta.size] = orig_theta
+        if verbose > 10:
+            sys.stdout.write("computing derivatives\n")              # R cat()
         derivs = deriv12(fn, opt["par"], fx=opt.get("value"))   # nloptwrap has no $value
         if use_last_params:
             fn(orig_pars)
@@ -635,6 +702,7 @@ def check_boundary(rho: Rho, opt: dict, devfun, boundary_tol: float) -> dict:
 
 def optimizeLmer(devfun, optimizer="nloptwrap", restart_edge=True, boundary_tol=1e-5,
                  start=None, verbose=0, control: Mapping = {}, **kw) -> dict:
+    verbose = int(verbose)                   # as.integer(verbose)
     rho: Rho = devfun.rho
     start = getStart(start, rho)
     lower, upper = rho.lower, rho.upper
@@ -658,6 +726,8 @@ def optimizeLmer(devfun, optimizer="nloptwrap", restart_edge=True, boundary_tol=
                 warnings.warn("some gradient components are NA near boundaries, skipping boundary check")
                 return opt
             if any(b < 0 for b in bgrad):
+                if verbose:
+                    log.info("some theta parameters on the boundary, restarting")
                 opt = optwrap(optimizer, devfun, opt["par"], lower=lower, upper=upper,
                               control=control, adj=False, verbose=verbose, **kw)
     if boundary_tol > 0:
@@ -880,7 +950,7 @@ def lmer(formula: str, data: Mapping[str, Any], REML: bool = True,
         raise NotImplementedError("optimizer=None (no optimisation) not implemented")
     lmod = lFormula(formula, data, REML=REML, contrasts=contrasts, subset=subset,
                     weights=weights, na_action=na_action, offset=offset, control=control)
-    devfun = mkLmerDevfun(lmod)
+    devfun = mkLmerDevfun(lmod, start=start)
     rho: Rho = devfun.rho
     nobs = lmod.X.shape[0]               # nrow(lmod$fr)
     npar = len(rho.lower)
@@ -908,7 +978,9 @@ def lmer(formula: str, data: Mapping[str, Any], REML: bool = True,
     # data arguments included at the K+M merge, so update() keeps them.
     m.call.update({k: v for k, v in (("control", control), ("contrasts", contrasts),
                                      ("subset", subset), ("weights", weights),
-                                     ("offset", offset)) if v is not None})
+                                     ("offset", offset), ("start", start)) if v is not None})
+    if verbose:
+        m.call["verbose"] = verbose           # Track P
     if na_action != "na.omit":
         m.call["na_action"] = na_action
     return m

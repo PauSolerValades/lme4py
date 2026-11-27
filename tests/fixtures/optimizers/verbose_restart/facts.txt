@@ -1,0 +1,18 @@
+src	acc_intercept
+formula	y ~ Days + (Days | Subject)
+REML	FALSE
+ctrl	=
+cmp_names	ldL2	ldRX2	wrss	ussq	pwrss	drsum	REML	dev	sigmaML	sigmaREML
+dims	180	180	2	178	36	3	1	1	0	0	0	0	3
+dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM	npar
+optimizer	nloptwrap
+feval	41
+conv_opt	0
+message	NLOPT_FTOL_REACHED: Optimization stopped because ftol_rel or ftol_abs (above) was reached.
+control	print_level=1
+control_types	double
+optwarnings
+lme4conv_null	FALSE
+lme4conv_messages
+lme4conv_code	NULL
+conditions	message: some theta parameters on the boundary, restarting

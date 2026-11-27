@@ -163,6 +163,11 @@ ySingular <- function(d) {
     b <- sapply(split(d, d$Subject), function(s) unname(coef(lm(Reaction ~ Days, s))[2]))
     d$Reaction - (b[as.character(d$Subject)] - mean(b)) * d$Days
 }
+## Track G's restart_edge response (tools/gen_fixture_branches.R yslope): singular base
+## plus a random per-subject slope s * z_i
+ySlope <- function(d, seed, s) {
+    set.seed(seed); z <- rnorm(18); ySingular(d) + s * z[as.integer(d$Subject)] * d$Days
+}
 SLEEP <- Reaction ~ Days + (Days | Subject)
 
 CASES <- list(
@@ -199,6 +204,60 @@ CASES <- list(
          ctrl = list(optimizer = "Nelder_Mead", optCtrl = list(maxfun = 40))),
     ## three-term model (6 parameters)
     list(case = "nm_crossed_slope_ml", src = "crossed_slope", REML = FALSE,
-         form = Reaction ~ Days + (Days | Subject) + (1 | Days), ctrl = list(optimizer = "Nelder_Mead"))
+         form = Reaction ~ Days + (Days | Subject) + (1 | Days), ctrl = list(optimizer = "Nelder_Mead")),
+    ## ---- item 4: start= ---------------------------------------------------------------
+    list(case = "start_num_nloptwrap", src = "acc_intercept", form = SLEEP, REML = FALSE,
+         ctrl = list(), start = c(0.8, 0.1, 0.3)),
+    list(case = "start_theta_bobyqa_reml", src = "acc_intercept", form = SLEEP, REML = TRUE,
+         ctrl = list(optimizer = "bobyqa"), start = list(theta = c(0.5, -0.2, 0.4))),
+    list(case = "start_par_and_theta_nm", src = "acc_intercept", form = SLEEP, REML = FALSE,
+         ctrl = list(optimizer = "Nelder_Mead"),
+         start = list(theta = c(1, 0, 1), par = c(0.9, 0.02, 0.2))),
+    ## (1|f) terms: a given start skips mkLmerDevfun's variance-based start values
+    list(case = "start_penicillin", src = "acc_penicillin", REML = TRUE,
+         form = diameter ~ 1 + (1 | plate) + (1 | sample), ctrl = list(), start = c(0.5, 2)),
+    ## ---- item 4: verbose= (console output in verbose.txt) -------------------------------
+    list(case = "verbose_nloptwrap_1", src = "acc_intercept", form = SLEEP, REML = FALSE,
+         ctrl = list(), verbose = 1L),
+    list(case = "verbose_nloptwrap_3", src = "acc_penicillin", REML = TRUE,
+         form = diameter ~ 1 + (1 | plate) + (1 | sample), ctrl = list(), verbose = 3L),
+    ## verbose > 10: optwrap's "computing derivatives"
+    list(case = "verbose_nloptwrap_11", src = "acc_penicillin", REML = FALSE,
+         form = diameter ~ 1 + (1 | plate) + (1 | sample), ctrl = list(), verbose = 11L),
+    ## restart_edge restart (Track G's restart data): optimizeLmer's verbose message
+    list(case = "verbose_restart", src = "acc_intercept", form = y ~ Days + (Days | Subject),
+         REML = FALSE, y = function(d) ySlope(d, 37, 3), ctrl = list(), verbose = 1L),
+    list(case = "verbose_bobyqa_1", src = "acc_intercept", form = SLEEP, REML = FALSE,
+         ctrl = list(optimizer = "bobyqa"), verbose = 1L),
+    list(case = "verbose_bobyqa_2", src = "acc_intercept", form = SLEEP, REML = TRUE,
+         ctrl = list(optimizer = "bobyqa"), verbose = 2L),
+    list(case = "verbose_bobyqa_3", src = "acc_penicillin", REML = TRUE,
+         form = diameter ~ 1 + (1 | plate) + (1 | sample), ctrl = list(optimizer = "bobyqa"),
+         verbose = 3L),
+    ## user iprint (kept by optwrap): calfun prints every 5th evaluation
+    list(case = "verbose_bobyqa_iprint5", src = "acc_intercept", form = SLEEP, REML = FALSE,
+         ctrl = list(optimizer = "bobyqa", optCtrl = list(iprint = 5L))),
+    list(case = "verbose_nm_1", src = "acc_intercept", form = SLEEP, REML = FALSE,
+         ctrl = list(optimizer = "Nelder_Mead"), verbose = 1L),
+    list(case = "verbose_nm_2", src = "acc_penicillin", REML = TRUE,
+         form = diameter ~ 1 + (1 | plate) + (1 | sample), ctrl = list(optimizer = "Nelder_Mead"),
+         verbose = 2L),
+    list(case = "verbose_nm_3", src = "acc_penicillin", REML = TRUE,
+         form = diameter ~ 1 + (1 | plate) + (1 | sample), ctrl = list(optimizer = "Nelder_Mead"),
+         verbose = 3L)
 )
 for (cs in CASES) run_case(cs)
+
+## ---- item 4: start= errors (getStart's stop() messages) --------------------------------
+open_case("start_errors")
+dat <- loadData("acc_intercept")
+ERR <- list(length = c(1, 2), unnamed = list(1, 2, 3), invalid = list(fixef = 1),
+            invalid2 = list(theta = c(1, 0, 1), foo = 1, bar = 2),
+            nonnumeric = list(theta = "a"), character = "abc")
+for (nm in names(ERR)) {
+    e <- tryCatch(suppressMessages(lmer(SLEEP, dat, start = ERR[[nm]])),
+                  error = function(e) conditionMessage(e))
+    stopifnot(is.character(e))
+    fact(nm, e)
+}
+close_case("lmer(start = <bad>) errors")

@@ -4,9 +4,15 @@ tools/gen_fixture_optimizers.R): every devfun call bitwise (as
 tests/test_lmer_sleepstudy.py), the fit, devcomp, optinfo, conditions in order."""
 from __future__ import annotations
 
+import ctypes
+import io
 import logging
 import math
+import os
+import sys
+import tempfile
 import warnings
+from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
 
@@ -39,7 +45,27 @@ CASES = {
         "FtolAbs": 1e-8, "FtolRel": 1e-10, "xst": [0.1, 0.05, 0.1], "xt": [1e-6, 1e-6, 1e-6]})),
     "nm_maxfun": dict(control=lmerControl(optimizer="Nelder_Mead", optCtrl={"maxfun": 40})),
     "nm_crossed_slope_ml": dict(control=lmerControl(optimizer="Nelder_Mead")),
+    "start_num_nloptwrap": dict(start=[0.8, 0.1, 0.3]),
+    "start_theta_bobyqa_reml": dict(control=lmerControl(optimizer="bobyqa"),
+                                    start={"theta": [0.5, -0.2, 0.4]}),
+    "start_par_and_theta_nm": dict(control=lmerControl(optimizer="Nelder_Mead"),
+                                   start={"theta": [1, 0, 1], "par": [0.9, 0.02, 0.2]}),
+    "start_penicillin": dict(start=[0.5, 2]),
+    "verbose_nloptwrap_1": dict(verbose=1),
+    "verbose_nloptwrap_3": dict(verbose=3),
+    "verbose_nloptwrap_11": dict(verbose=11),
+    "verbose_restart": dict(verbose=1),
+    "verbose_bobyqa_1": dict(control=lmerControl(optimizer="bobyqa"), verbose=1),
+    "verbose_bobyqa_2": dict(control=lmerControl(optimizer="bobyqa"), verbose=2),
+    "verbose_bobyqa_3": dict(control=lmerControl(optimizer="bobyqa"), verbose=3),
+    "verbose_bobyqa_iprint5": dict(control=lmerControl(optimizer="bobyqa", optCtrl={"iprint": 5})),
+    "verbose_nm_1": dict(control=lmerControl(optimizer="Nelder_Mead"), verbose=1),
+    "verbose_nm_2": dict(control=lmerControl(optimizer="Nelder_Mead"), verbose=2),
+    "verbose_nm_3": dict(control=lmerControl(optimizer="Nelder_Mead"), verbose=3),
 }
+START_ERRORS = {"length": [1, 2], "unnamed": [[1], [2], [3]], "invalid": {"fixef": 1},
+                "invalid2": {"theta": [1, 0, 1], "foo": 1, "bar": 2},
+                "nonnumeric": {"theta": ["a"]}, "character": "abc"}
 
 
 def facts(d: Path) -> dict[str, list[str]]:
@@ -56,8 +82,34 @@ class _Recorder(logging.Handler):
         self.out.append(f"message: {record.getMessage()}")
 
 
+_libc = ctypes.CDLL(None)
+
+
+@contextmanager
+def capture_stdout(out: list):
+    """Everything written to stdout, from Python (sys.stdout) and from the C++ core
+    (std::cout, Nelder-Mead verbose), in order: fd 1 -> a temp file."""
+    sys.stdout.flush()
+    _libc.fflush(None)
+    saved, old = os.dup(1), sys.stdout
+    with tempfile.TemporaryFile() as tmp:
+        os.dup2(tmp.fileno(), 1)
+        sys.stdout = io.TextIOWrapper(io.FileIO(1, "w", closefd=False), write_through=True)
+        try:
+            yield
+        finally:
+            sys.stdout.flush()
+            _libc.fflush(None)
+            sys.stdout = old
+            os.dup2(saved, 1)
+            os.close(saved)
+            tmp.seek(0)
+            out.append(tmp.read().decode())
+
+
 def run(case: str, **override):
-    """lmer() traced as R's fixture case; returns (fit, trace, conditions, stdout)."""
+    """lmer() traced as R's fixture case; returns (fit, trace, conditions); the
+    console output is in ``fit.stdout_text`` (test attribute)."""
     d = FX / case
     T, R = facts(d), read_fixture(d)
     data = dict(load(T["src"][0]))
@@ -72,7 +124,10 @@ def run(case: str, **override):
         with warnings.catch_warnings():
             warnings.simplefilter("always")
             warnings.showwarning = lambda m, *a, **k: conds.append(f"warning: {m}")
-            m = lmer(T["formula"][0], data, REML=T["REML"][0] == "TRUE", **kw)
+            text: list[str] = []
+            with capture_stdout(text):
+                m = lmer(T["formula"][0], data, REML=T["REML"][0] == "TRUE", **kw)
+        m.stdout_text = text[0]
         return m, driver.TRACE, conds
     finally:
         driver.TRACE = None
@@ -97,6 +152,8 @@ def mismatches(case: str, m, trace, conds) -> list[str]:
         if not ok:
             bad.append(name)
 
+    vf = d / "verbose.txt"
+    chk("verbose output", m.stdout_text == (vf.read_text() if vf.exists() else ""))
     k = first_trace_diff(trace, R)
     chk("trace" if k is None else f"trace: {describe(trace, k, R)}", k is None)
     chk(f"conditions {conds} != {T['conditions']}", conds == T["conditions"])
@@ -136,7 +193,16 @@ def cached(case: str):
 
 
 def test_cases_cover_fixtures() -> None:
-    assert sorted(CASES) == sorted(p.name for p in FX.iterdir() if p.is_dir())
+    assert sorted([*CASES, "start_errors"]) == sorted(p.name for p in FX.iterdir() if p.is_dir())
+
+
+@pytest.mark.parametrize("name", START_ERRORS)
+def test_start_errors_as_R(name) -> None:
+    """getStart's stop() messages, from genuine lmer(start = <bad>) calls."""
+    want = facts(FX / "start_errors")[name][0]
+    with pytest.raises(ValueError) as e:
+        lmer("Reaction ~ Days + (Days | Subject)", load("acc_intercept"), start=START_ERRORS[name])
+    assert str(e.value) == want
 
 
 @pytest.mark.parametrize("case", sorted(CASES))
@@ -162,6 +228,16 @@ CONTROLS = {
         "FtolAbs": 1e-8, "FtolRel": 1e-10, "xst": [0.1, 0.05, 0.1]})),
     "NM maxfun reaches the C++": ("nm_maxfun", lmerControl(optimizer="Nelder_Mead",
                                                            optCtrl={"maxfun": 41})),
+}
+# controls on lmer() arguments: (case, kwargs replacing the case's)
+CONTROLS_KW = {
+    "start reaches the optimizer": ("start_num_nloptwrap", dict(start=[0.8, 0.1, 0.30000000000000004])),
+    "start=list(par) wins over theta": ("start_par_and_theta_nm", dict(
+        control=lmerControl(optimizer="Nelder_Mead"), start={"theta": [0.9, 0.02, 0.2]})),
+    "NM verbose level": ("verbose_nm_3", dict(control=lmerControl(optimizer="Nelder_Mead"), verbose=2)),
+    "bobyqa verbose level": ("verbose_bobyqa_2", dict(control=lmerControl(optimizer="bobyqa"), verbose=1)),
+    "nloptwrap verbose level": ("verbose_nloptwrap_3", dict(verbose=2)),
+    "no verbose": ("verbose_nloptwrap_11", dict(verbose=0)),
 }
 
 
@@ -204,3 +280,20 @@ def test_NelderMead_class_checks_as_R() -> None:
     h = C.c_void_p()
     st = _capi._lib.lme4_NelderMead_Create(dv(a), dv(a + 1), dv(a + 0.1), dv(a + 0.5), dv(b), C.byref(h))
     assert st == -1 and _capi._lib.lme4_last_error() == b"xtol: length mismatch" and not h.value
+
+
+@pytest.mark.parametrize("name", CONTROLS_KW)
+def test_control_changed_argument_is_detected(name) -> None:
+    case, kw = CONTROLS_KW[name]
+    bad = mismatches(case, *run(case, **kw))
+    print(name, bad[:1])
+    assert bad
+
+
+def test_control_start_skips_intercept_start_values(monkeypatch) -> None:
+    """Control: if mkLmerDevfun ignored `start` (computed the (1|f) variance start
+    values anyway), R's first devfun call would differ."""
+    orig = driver.mkLmerDevfun
+    monkeypatch.setattr(driver, "mkLmerDevfun", lambda lf, start=None: orig(lf))
+    bad = mismatches("start_penicillin", *run("start_penicillin"))
+    assert bad and bad[0].startswith("trace: first differing devfun call #0")
