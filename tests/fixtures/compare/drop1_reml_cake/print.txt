@@ -1,0 +1,7 @@
+Single term deletions
+
+Model:
+angle ~ recipe * temp + (1 | replicate)
+            npar    AIC      LRT Pr(Chi)
+<none>           1678.3                 
+recipe:temp    2 1674.4 0.076097  0.9627

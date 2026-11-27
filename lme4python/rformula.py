@@ -964,8 +964,10 @@ def _set_contrasts(f: RFactor, value) -> RFactor:
 
 # ---- model.matrix (model.matrix.default + model.c modelmatrix) -------------------------------
 
-def model_matrix(t: Terms, values: list, contrasts_arg: Mapping[str, Any] | None = None):
-    """X and column names. ``values[i]`` is the model-frame value of t.variables[i]."""
+def model_matrix(t: Terms, values: list, contrasts_arg: Mapping[str, Any] | None = None,
+                 assign_out: list | None = None):
+    """X and column names. ``values[i]`` is the model-frame value of t.variables[i].
+    ``assign_out``: if a list, R's ``attr(X, "assign")`` is appended to it (Track M)."""
     nvar = len(t.varnames)
     data = list(values)
     is_f = [False] * nvar
@@ -1022,6 +1024,7 @@ def model_matrix(t: Terms, values: list, contrasts_arg: Mapping[str, Any] | None
     if t.intercept:
         cols.append(np.ones(n))
         names.append("(Intercept)")
+    assign = [0] * len(cols)
     for j in range(nterms):
         tcols: list[np.ndarray] | None = None
         tnames: list[str] | None = None
@@ -1058,6 +1061,9 @@ def model_matrix(t: Terms, values: list, contrasts_arg: Mapping[str, Any] | None
             continue
         cols += tcols
         names += tnames
+        assign += [j + 1] * len(tcols)
+    if assign_out is not None:
+        assign_out.extend(assign)
     if not cols:
         # R gives an n x 0 X and fits it, but lme4's C++ then leaves ldRX2
         # uninitialized (devcomp, REMLcrit read garbage): escalated
@@ -1124,7 +1130,8 @@ def frame_varnames(formula: str, framenames: list[str], fixed_only: bool = False
 
 
 def fixed_part(formula: str, data: Mapping[str, Any],
-               contrasts: Mapping[str, Any] | None = None) -> FixedPart:
+               contrasts: Mapping[str, Any] | None = None,
+               assign_out: dict | None = None) -> FixedPart:
     """model.response / model.offset / model.matrix(nobars(formula), fr, contrasts)
     as lme4 2.0-6 mkFormula computes them (fr from subbars(formula))."""
     form = parse(formula)
@@ -1188,5 +1195,9 @@ def fixed_part(formula: str, data: Mapping[str, Any],
         if isinstance(o, RFactor) or isinstance(o, RMatrix) or o.dtype.kind not in "biuf":
             raise ValueError("'offset' must be numeric")
         offset = (0.0 if offset is None else offset) + np.asarray(o, np.float64)
-    X, names = model_matrix(t, [vals[nm] for nm in t.varnames], contrasts)
+    assign = None if assign_out is None else []
+    kw = {} if assign is None else {"assign_out": assign}
+    X, names = model_matrix(t, [vals[nm] for nm in t.varnames], contrasts, **kw)
+    if assign_out is not None:     # Track M (anova): attr(X, "assign"), term.labels
+        assign_out.update(assign=assign, term_labels=list(t.term_labels))
     return FixedPart(y, X, names, offset, n)

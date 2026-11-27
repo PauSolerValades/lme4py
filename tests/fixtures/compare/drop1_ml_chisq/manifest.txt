@@ -1,0 +1,5 @@
+# drop1(m, test = "Chisq"); lme4 2.0-6, R 4.5.3; tools/gen_fixture_compare.R
+col_npar f8 3
+col_AIC f8 3
+col_LRT f8 3
+col_Pr_Chi_ f8 3

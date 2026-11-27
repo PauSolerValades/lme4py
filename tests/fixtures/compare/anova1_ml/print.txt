@@ -1,0 +1,3 @@
+Analysis of Variance Table
+     npar Sum Sq Mean Sq F value
+Days    1  31798   31798  48.551

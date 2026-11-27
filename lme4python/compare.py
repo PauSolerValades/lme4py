@@ -212,10 +212,6 @@ def anova(*models: LmerMod, refit: bool = True, model_names: list[str] | None = 
     return AnovaTable(cols, names, heading)
 
 
-def _anova_single(m: LmerMod):
-    raise NotImplementedError("anova() of a single model (sequential F table): not yet")
-
-
 # ---- refitML ------------------------------------------------------------------------
 
 def _getLower(m: LmerMod) -> np.ndarray:
@@ -436,3 +432,124 @@ def update(m: LmerMod, formula: str | None = None, **args) -> LmerMod:
         call["formula"] = update_formula(formula_of(m), formula)
     call.update(args)
     return lmer(**call)
+
+
+# ---- anova(m): sequential F table ------------------------------------------------------
+
+def _dgemv_n(A: np.ndarray, x: np.ndarray) -> np.ndarray:
+    """R ``A %*% x`` (array.c matprod, no NA/Inf): BLAS dgemv("N"), from the
+    OpenBLAS R uses (as lme4python.linpack does)."""
+    import ctypes as C
+    from .linpack import _b, _i
+    A = np.asfortranarray(A, dtype=np.float64)
+    x = np.ascontiguousarray(x, dtype=np.float64)
+    m_, n_ = A.shape
+    z = np.zeros(m_)
+    P = C.POINTER(C.c_double)
+    _b().dgemv_(C.c_char_p(b"N"), _i(m_), _i(n_), C.byref(C.c_double(1.0)),
+                A.ctypes.data_as(P), _i(m_), x.ctypes.data_as(P), _i(1),
+                C.byref(C.c_double(0.0)), z.ctypes.data_as(P), _i(1), C.c_size_t(1))
+    return z
+
+
+def _anova_single(m: LmerMod) -> AnovaTable:
+    """anovaLmer for one model: per fixed-effects term, ``ss`` = sum over its
+    columns of ``(RX beta)^2``, ``ms = ss/df``, ``F = ms/sigma^2`` (no p-values,
+    as lme4); the intercept row dropped."""
+    from .driver import _r_sum
+    from .rformula import fixed_part
+    info: dict = {}
+    fixed_part(m.call["formula"], m.call["data"], m.call.get("contrasts"), assign_out=info)
+    asgn, labels = info["assign"], info["term_labels"]
+    names = list(m.fixef)
+    if len(asgn) != len(names):
+        raise RuntimeError("length(asgn) == dc$dims[[\"p\"]] is not TRUE")
+    v = _dgemv_n(m.pp.RX(), np.array(list(m.fixef.values())))
+    ss = v * v
+    groups = list(dict.fromkeys(asgn))                  # unique(asgn), split() order sorted
+    nmeffects = [labels[a - 1] for a in groups if a > 0]
+    if "(Intercept)" in names:
+        nmeffects = ["(Intercept)"] + nmeffects
+    keys = sorted(set(asgn))                            # split(ss, asgn): factor levels
+    ssg = np.array([_r_sum([ss[i] for i in range(len(asgn)) if asgn[i] == k]) for k in keys])
+    df = np.array([float(sum(1 for a in asgn if a == k)) for k in keys])
+    if len(ssg) != len(nmeffects):
+        raise RuntimeError("length(ss) == length(nmeffects) is not TRUE")
+    ms = ssg / df
+    sig = m.sigma
+    f = ms / (sig * sig)
+    keep = [i for i, nm in enumerate(nmeffects) if nm != "(Intercept)"]  # table[-match(...), ]
+    cols = {"npar": df[keep], "Sum Sq": ssg[keep], "Mean Sq": ms[keep], "F value": f[keep]}
+    return AnovaTable(cols, [nmeffects[i] for i in keep], ["Analysis of Variance Table"])
+
+
+# ---- drop1 ----------------------------------------------------------------------------
+
+def _fixed_terms(m: LmerMod):
+    """terms(m) (terms.merMod, fixed.only = TRUE): terms of formula(m, fixed.only)."""
+    from .inference import formula as formula_of
+    from .rformula import parse, terms_formula
+    return terms_formula(parse(formula_of(m, fixed_only=True)), list(m.call["data"].keys()))
+
+
+def drop_scope(m: LmerMod) -> list[str]:
+    """stats ``drop.scope(terms(m))`` (factor.scope): the terms not contained in
+    another term (marginality)."""
+    t = _fixed_terms(m)
+    labels = list(t.term_labels)
+    facs = np.asarray(t.factors)[:, :len(labels)] > 0
+    if facs.shape[1] > 1:
+        f = facs.T.astype(int) @ facs.astype(int)              # crossprod(facs > 0)
+        labels = [lab for i, lab in enumerate(labels)
+                  if max(f[i, j] for j in range(len(labels)) if j != i) != f[i, i]]
+    return labels
+
+
+def drop1(m: LmerMod, scope=None, scale: float = 0, test: str = "none", k: float = 2,
+          trace: bool = False) -> AnovaTable:
+    """R ``drop1(object, scope, scale, test = c("none", "Chisq"), k)``
+    (drop1.merMod): each droppable fixed term removed by ``update(m, ~ . - term)``,
+    compared by ``extractAIC`` (REML fits are refitted with ML, as R)."""
+    from .inference import deparse_lines, expand_double_verts, extractAIC, nobs
+    if test not in ("none", "Chisq", "user"):
+        raise ValueError("'arg' should be one of \"none\", \"Chisq\", \"user\"")
+    if test == "user":
+        raise NotImplementedError("drop1(test = \"user\", sumFun = ...)")
+    if trace:
+        raise NotImplementedError("drop1(trace = TRUE)")
+    tl = list(_fixed_terms(m).term_labels)
+    if scope is None:
+        scope = drop_scope(m)
+    else:
+        if isinstance(scope, str):                  # a formula: its fixed terms
+            from .rformula import parse, terms_formula
+            from .inference import formula as formula_of
+            f = update_formula(formula_of(m), scope)
+            scope = list(terms_formula(parse(f)).term_labels)
+            scope = [s for s in scope if "|" not in s]
+        if not all(s in tl for s in scope):
+            raise ValueError("scope is not a subset of term labels")
+    ss = extractAIC(m, scale, k)
+    rows = [ss]
+    n0 = nobs(m)
+    for tt in scope:
+        nfit = update(m, f"~ . - {tt}")
+        rows.append(extractAIC(nfit, scale, k))
+        if nobs(nfit) != n0:
+            raise ValueError("number of rows in use has changed: remove missing values?")
+    ans = np.array(rows, dtype=np.float64)
+    dfs = ans[0, 0] - ans[:, 0]
+    dfs[0] = math.nan
+    cols = {"npar": dfs, "AIC": ans[:, 1].copy()}
+    if test == "Chisq":
+        dev = ans[:, 1] - k * ans[:, 0]
+        dev = dev - dev[0]
+        dev[0] = math.nan
+        P = dev.copy()
+        for i in range(1, len(dev)):                 # safe_pchisq: df <= 0 -> NA
+            P[i] = math.nan if not dfs[i] > 0 else pchisq(dev[i], dfs[i], False)
+        cols.update({"LRT": dev, "Pr(Chi)": P})
+    head = ["Single term deletions", "\nModel:"] + deparse_lines(expand_double_verts(m.call["formula"]))
+    if scale > 0:
+        head.append(f"\nscale:  {rformat.format_num([scale])[0].strip()} \n")
+    return AnovaTable(cols, ["<none>"] + list(scope), head)

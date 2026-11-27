@@ -1,0 +1,8 @@
+src	acc_intercept
+formula	Reaction ~ Days + I(Days^2) + (Days | Subject)
+REML	FALSE
+call	drop1(m)
+conditions
+colnames	npar	AIC
+row_names	<none>	Days	I(Days^2)
+heading	Single term deletions	\nModel:	Reaction ~ Days + I(Days^2) + (Days | Subject)

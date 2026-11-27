@@ -1,0 +1,8 @@
+src	acc_cake
+formula	angle ~ recipe + temp + (1 | replicate)
+REML	TRUE
+call	drop1(m, scope = "temp", test = "Chisq")
+conditions
+colnames	npar	AIC	LRT	Pr(Chi)
+row_names	<none>	temp
+heading	Single term deletions	\nModel:	angle ~ recipe + temp + (1 | replicate)

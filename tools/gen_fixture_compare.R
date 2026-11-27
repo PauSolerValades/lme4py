@@ -374,3 +374,37 @@ for (cs in UPD) {
     text("summary", print(summary(u))); text("print", print(u))
     close_case(deparse1(cs$call))
 }
+
+## ==== 3. drop1(m) and anova(m) (single model) ========================================
+D1 <- list(
+    list(case = "drop1_ml", src = "acc_intercept", form = Reaction ~ Days + I(Days^2) + (Days | Subject),
+         REML = FALSE, call = quote(drop1(m))),
+    list(case = "drop1_ml_chisq", src = "acc_intercept", form = Reaction ~ Days + I(Days^2) + (Days | Subject),
+         REML = FALSE, call = quote(drop1(m, test = "Chisq"))),
+    list(case = "drop1_reml_cake", src = "acc_cake", form = angle ~ recipe * temp + (1 | replicate),
+         REML = TRUE, call = quote(drop1(m, test = "Chisq"))),
+    list(case = "drop1_scope", src = "acc_cake", form = angle ~ recipe + temp + (1 | replicate),
+         REML = TRUE, call = quote(drop1(m, scope = "temp", test = "Chisq"))),
+    list(case = "anova1_ml", src = "acc_intercept", form = Reaction ~ Days + (Days | Subject),
+         REML = FALSE, call = quote(anova(m))),
+    list(case = "anova1_cake", src = "acc_cake", form = angle ~ recipe * temp + (1 | replicate),
+         REML = TRUE, call = quote(anova(m))),
+    list(case = "anova1_noint", src = "acc_cake", form = angle ~ 0 + recipe + temp + (1 | replicate),
+         REML = TRUE, call = quote(anova(m)))
+)
+for (cs in D1) {
+    dat <- loadData(cs$src)
+    m <- eval(bquote(lmer(.(cs$form), dat, REML = .(cs$REML))))
+    conds <- character()
+    a <- withCallingHandlers(eval(cs$call),
+        warning = function(w) { conds <<- c(conds, paste0("warning: ", conditionMessage(w))); invokeRestart("muffleWarning") },
+        message = function(mm) { conds <<- c(conds, paste0("message: ", sub("\n$", "", conditionMessage(mm)))); invokeRestart("muffleMessage") })
+    open_case(cs$case)
+    fact("src", cs$src); fact("formula", deparse1(cs$form)); fact("REML", cs$REML)
+    fact("call", deparse1(cs$call)); fact("conditions", conds)
+    for (k in names(a)) put(paste0("col_", gsub("[^A-Za-z0-9]", "_", k)), a[[k]])
+    fact("colnames", names(a)); fact("row_names", rownames(a))
+    fact("heading", gsub("\n", "\\\\n", attr(a, "heading")))
+    text("print", print(a))
+    close_case(deparse1(cs$call))
+}
