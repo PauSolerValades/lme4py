@@ -1,0 +1,9 @@
+Data: dat
+Models:
+m0: strength ~ (1 | batch)
+m: strength ~ 1 + (1 | batch/cask)
+   npar    AIC    BIC logLik -2*log(L)  Chisq Df Pr(>Chisq)    
+m0    3 308.60 314.88 -151.3    302.60                         
+m     4 255.99 264.37 -124.0    247.99 54.605  1  1.474e-13 ***
+---
+Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1

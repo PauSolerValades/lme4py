@@ -1,0 +1,9 @@
+Data: dat
+Models:
+m0: diameter ~ (1 | plate)
+m: diameter ~ 1 + (1 | plate) + (1 | sample)
+   npar    AIC    BIC  logLik -2*log(L)  Chisq Df Pr(>Chisq)    
+m0    3 617.63 626.54 -305.81    611.63                         
+m     4 340.19 352.07 -166.09    332.19 279.44  1  < 2.2e-16 ***
+---
+Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1

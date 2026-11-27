@@ -1,0 +1,15 @@
+Linear mixed model fit by maximum likelihood  ['lmerMod']
+Formula: Reaction ~ Days + (Days | Subject)
+   Data: dat
+ Subset: obs > 15
+      AIC       BIC    logLik -2*log(L)  df.resid 
+1600.2609 1618.8966 -794.1304 1588.2609       159 
+Random effects:
+ Groups   Name        Std.Dev. Corr 
+ Subject  (Intercept) 24.467        
+          Days         5.506   0.02 
+ Residual             23.975        
+Number of obs: 165, groups:  Subject, 17
+Fixed Effects:
+(Intercept)         Days  
+    252.694        9.704  

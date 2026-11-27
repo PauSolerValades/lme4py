@@ -1,0 +1,9 @@
+Data: dat
+Models:
+m0: angle ~ recipe + (1 | replicate)
+m: angle ~ recipe + temp + (1 | replicate)
+   npar    AIC    BIC  logLik -2*log(L)  Chisq Df Pr(>Chisq)    
+m0    5 1746.4 1764.4 -868.22    1736.4                         
+m     6 1674.4 1696.0 -831.20    1662.4 74.048  1  < 2.2e-16 ***
+---
+Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1

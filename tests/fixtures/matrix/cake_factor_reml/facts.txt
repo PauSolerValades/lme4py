@@ -1,0 +1,70 @@
+formula	angle ~ recipe + temp + (1 | replicate)
+data	cake.csv
+REML	TRUE
+call	lmer(angle ~ recipe + temp + (1 | replicate), data = dat, REML = TRUE)
+col_class_angle	numeric
+col_class_recipe	character
+col_class_temp	numeric
+col_class_replicate	integer
+fit_fixef_names	(Intercept)	recipeB	recipeC	temp
+fit_REML	TRUE
+cond_summary
+status_summary	ok
+cond_print
+status_print	ok
+cond_vcov
+status_vcov	ok
+vcov_rownames	(Intercept)	recipeB	recipeC	temp
+vcov_colnames	(Intercept)	recipeB	recipeC	temp
+cond_wald
+status_wald	ok
+wald_rownames	.sig01	.sigma	(Intercept)	recipeB	recipeC	temp
+wald_colnames	2.5 %	97.5 %
+cond_profile	message: Computing profile confidence intervals ...
+status_profile	ok
+profile_rownames	.sig01	.sigma	(Intercept)	recipeB	recipeC	temp
+profile_colnames	2.5 %	97.5 %
+cond_boot	message: Computing bootstrap confidence intervals ...	warning: extreme order statistics used as endpoints	warning: extreme order statistics used as endpoints	warning: extreme order statistics used as endpoints	warning: extreme order statistics used as endpoints	warning: extreme order statistics used as endpoints	warning: extreme order statistics used as endpoints
+status_boot	ok
+boot_rownames	.sig01	.sigma	(Intercept)	recipeB	recipeC	temp
+boot_colnames	2.5 %	97.5 %
+red	. ~ . - temp
+cond_update
+status_update	ok
+update_fixef_names	(Intercept)	recipeB	recipeC
+update_REML	TRUE
+cond_anova	message: refitting model(s) with ML (instead of REML)
+status_anova	ok
+anova_colnames	npar	AIC	BIC	logLik	-2*log(L)	Chisq	Df	Pr(>Chisq)
+anova_rownames	m0	m
+cond_refitML
+status_refitML	ok
+refitML_fixef_names	(Intercept)	recipeB	recipeC	temp
+refitML_REML	FALSE
+cond_refit
+status_refit	ok
+refit_fixef_names	(Intercept)	recipeB	recipeC	temp
+refit_REML	TRUE
+cond_predict
+status_predict	ok
+cond_predict_nd
+status_predict_nd	ok
+cond_predict_nd_fixed
+status_predict_nd_fixed	ok
+cond_simulate
+status_simulate	ok
+simulate_rownames	1	2	3	4	5	6	7	8	9	10	11	12	13	14	15	16	17	18	19	20	21	22	23	24	25	26	27	28	29	30	31	32	33	34	35	36	37	38	39	40	41	42	43	44	45	46	47	48	49	50	51	52	53	54	55	56	57	58	59	60	61	62	63	64	65	66	67	68	69	70	71	72	73	74	75	76	77	78	79	80	81	82	83	84	85	86	87	88	89	90	91	92	93	94	95	96	97	98	99	100	101	102	103	104	105	106	107	108	109	110	111	112	113	114	115	116	117	118	119	120	121	122	123	124	125	126	127	128	129	130	131	132	133	134	135	136	137	138	139	140	141	142	143	144	145	146	147	148	149	150	151	152	153	154	155	156	157	158	159	160	161	162	163	164	165	166	167	168	169	170	171	172	173	174	175	176	177	178	179	180	181	182	183	184	185	186	187	188	189	190	191	192	193	194	195	196	197	198	199	200	201	202	203	204	205	206	207	208	209	210	211	212	213	214	215	216	217	218	219	220	221	222	223	224	225	226	227	228	229	230	231	232	233	234	235	236	237	238	239	240	241	242	243	244	245	246	247	248	249	250	251	252	253	254	255	256	257	258	259	260	261	262	263	264	265	266	267	268	269	270
+simulate_colnames	sim_1	sim_2
+cond_ranef
+status_ranef	ok
+ranef_names	replicate
+ranef1_rownames	1	2	3	4	5	6	7	8	9	10	11	12	13	14	15
+ranef1_colnames	(Intercept)
+grp	replicate
+cond_influence
+status_influence	ok
+influence_fixed_sub_rownames	1	2	3	4	5	6	7	8	9	10	11	12	13	14	15
+influence_fixed_sub_colnames	(Intercept)	recipeB	recipeC	temp
+influence_vc_sub_rownames	1	2	3	4	5	6	7	8	9	10	11	12	13	14	15
+influence_vc_sub_colnames	sigma^2	v[(Intercept)]
+influence_deleted	1	2	3	4	5	6	7	8	9	10	11	12	13	14	15

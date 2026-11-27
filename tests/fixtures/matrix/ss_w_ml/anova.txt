@@ -1,0 +1,9 @@
+Data: dat
+Models:
+m0: Reaction ~ (Days | Subject)
+m: Reaction ~ Days + (Days | Subject)
+   npar    AIC    BIC  logLik -2*log(L)  Chisq Df Pr(>Chisq)    
+m0    5 1781.7 1797.7 -885.84    1771.7                         
+m     6 1761.5 1780.6 -874.73    1749.5 22.221  1   2.43e-06 ***
+---
+Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1

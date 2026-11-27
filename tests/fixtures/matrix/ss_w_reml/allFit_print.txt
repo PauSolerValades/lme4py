@@ -1,0 +1,6 @@
+original model:
+Reaction ~ Days + (Days | Subject) 
+data:  dat 
+optimizers (5): bobyqa, Nelder_Mead, nlminbwrap, nloptwrap.NLOPT_LN_NELDERMEAD,nloptwrap.NLO...
+differences in negative log-likelihoods:
+max= 3.67e-10 ; std dev= 1.81e-10 

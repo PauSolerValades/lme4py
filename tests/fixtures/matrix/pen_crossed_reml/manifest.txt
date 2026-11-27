@@ -1,0 +1,41 @@
+# lmer(diameter ~ 1 + (1 | plate) + (1 | sample), data = dat, REML = TRUE); lme4 2.0-6, R 4.5.3; tools/gen_fixture_matrix.R
+fit_fixef f8 1
+fit_theta f8 2
+fit_sigma f8 1
+fit_logLik f8 1
+vcov f8 1 1
+wald f8 4 2
+profile f8 4 2
+boot f8 4 2
+update_fixef f8 1
+update_theta f8 1
+update_sigma f8 1
+update_logLik f8 1
+anova_npar f8 2
+anova_AIC f8 2
+anova_BIC f8 2
+anova_logLik f8 2
+anova__2_log_L_ f8 2
+anova_Chisq f8 2
+anova_Df f8 2
+anova_Pr__Chisq_ f8 2
+refitML_fixef f8 1
+refitML_theta f8 2
+refitML_sigma f8 1
+refitML_logLik f8 1
+refitML_deviance f8 1
+refit_fixef f8 1
+refit_theta f8 2
+refit_sigma f8 1
+refit_logLik f8 1
+predict f8 144
+predict_nd f8 10
+predict_nd_fixed f8 10
+simulate f8 144 2
+ranef1 f8 24 1
+ranef1_postVar f8 1 1 24
+ranef2 f8 6 1
+ranef2_postVar f8 1 1 6
+influence_fixed_sub f8 24 1
+influence_vc_sub f8 24 3
+influence_function_evals f8 24

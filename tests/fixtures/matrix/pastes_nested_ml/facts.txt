@@ -1,0 +1,71 @@
+formula	strength ~ 1 + (1 | batch/cask)
+data	Pastes.csv
+REML	FALSE
+call	lmer(strength ~ 1 + (1 | batch/cask), data = dat, REML = FALSE)
+col_class_strength	numeric
+col_class_batch	character
+col_class_cask	character
+fit_fixef_names	(Intercept)
+fit_REML	FALSE
+cond_summary
+status_summary	ok
+cond_print
+status_print	ok
+cond_vcov
+status_vcov	ok
+vcov_rownames	(Intercept)
+vcov_colnames	(Intercept)
+cond_wald
+status_wald	ok
+wald_rownames	.sig01	.sig02	.sigma	(Intercept)
+wald_colnames	2.5 %	97.5 %
+cond_profile	message: Computing profile confidence intervals ...
+status_profile	ok
+profile_rownames	.sig01	.sig02	.sigma	(Intercept)
+profile_colnames	2.5 %	97.5 %
+cond_boot	message: Computing bootstrap confidence intervals ...	message: \n9 message(s): boundary (singular) fit: see help('isSingular')\n1 warning(s): Model failed to converge with max|grad| = 0.00531128 (tol = 0.002, component 1)\n  See ?lme4::convergence and ?lme4::troubleshooting.\n	warning: extreme order statistics used as endpoints	warning: extreme order statistics used as endpoints	warning: extreme order statistics used as endpoints	warning: extreme order statistics used as endpoints
+status_boot	ok
+boot_rownames	.sig01	.sig02	.sigma	(Intercept)
+boot_colnames	2.5 %	97.5 %
+red	. ~ 1 + (1 | batch)
+cond_update
+status_update	ok
+update_fixef_names	(Intercept)
+update_REML	FALSE
+cond_anova
+status_anova	ok
+anova_colnames	npar	AIC	BIC	logLik	-2*log(L)	Chisq	Df	Pr(>Chisq)
+anova_rownames	m0	m
+cond_refitML
+status_refitML	ok
+refitML_fixef_names	(Intercept)
+refitML_REML	FALSE
+cond_refit
+status_refit	ok
+refit_fixef_names	(Intercept)
+refit_REML	FALSE
+cond_predict
+status_predict	ok
+cond_predict_nd
+status_predict_nd	ok
+cond_predict_nd_fixed
+status_predict_nd_fixed	ok
+cond_simulate
+status_simulate	ok
+simulate_rownames	1	2	3	4	5	6	7	8	9	10	11	12	13	14	15	16	17	18	19	20	21	22	23	24	25	26	27	28	29	30	31	32	33	34	35	36	37	38	39	40	41	42	43	44	45	46	47	48	49	50	51	52	53	54	55	56	57	58	59	60
+simulate_colnames	sim_1	sim_2
+cond_ranef
+status_ranef	ok
+ranef_names	cask:batch	batch
+ranef1_rownames	a:A	a:B	a:C	a:D	a:E	a:F	a:G	a:H	a:I	a:J	b:A	b:B	b:C	b:D	b:E	b:F	b:G	b:H	b:I	b:J	c:A	c:B	c:C	c:D	c:E	c:F	c:G	c:H	c:I	c:J
+ranef1_colnames	(Intercept)
+ranef2_rownames	A	B	C	D	E	F	G	H	I	J
+ranef2_colnames	(Intercept)
+grp	batch
+cond_influence	message: boundary (singular) fit: see help('isSingular')
+status_influence	ok
+influence_fixed_sub_rownames	A	B	C	D	E	F	G	H	I	J
+influence_fixed_sub_colnames	(Intercept)
+influence_vc_sub_rownames	A	B	C	D	E	F	G	H	I	J
+influence_vc_sub_colnames	sigma^2	cask:batch:v[(Intercept)]	batch:v[(Intercept)]
+influence_deleted	A	B	C	D	E	F	G	H	I	J
