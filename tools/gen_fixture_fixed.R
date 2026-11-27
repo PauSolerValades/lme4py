@@ -93,6 +93,7 @@ CASES <- list(
          form = I(total.fruits + 1L) ~ I(nutrient * 2L - 1L) + amd + (1|gen)),   # labels: "2", not "2L"
     list(case = "misc_fns",         data = "sleepstudy",
          form = Reaction ~ log(Days + 1, 2) + I(Days * pi) + as.factor(Days > 4) + (1|Subject)),
+    list(case = "scaleX_warning",   data = "cake", form = angle ~ recipe + I(temp^3) + (1|replicate)),
     ## WP-FIX 4: poly, scale
     list(case = "poly2",            data = "sleepstudy", form = Reaction ~ poly(Days, 2) + (Days|Subject)),
     list(case = "poly3_raw",        data = "sleepstudy",
@@ -130,7 +131,10 @@ run <- function(cs) {
     form <- cs$form; out <- file.path(OUT, cs$case)
     df <- DATASETS[[cs$data]]$df; rb <- DS[[cs$data]]
     ctr <- cs$contrasts
-    lf <- lFormula(form, df, REML = FALSE, contrasts = ctr)
+    lfw <- character()
+    lf <- withCallingHandlers(lFormula(form, df, REML = FALSE, contrasts = ctr),
+                              warning = function(w) { lfw <<- c(lfw, conditionMessage(w))
+                                                      invokeRestart("muffleWarning") })
     lfb <- lFormula(form, rb$back, REML = FALSE, contrasts = ctr)
     stopifnot(identical(lf$X, lfb$X))
     y <- model.response(lf$fr); off <- model.offset(lf$fr)
@@ -146,6 +150,7 @@ run <- function(cs) {
     stopifnot(identical(fixef(m), fixef(m0)), identical(getME(m, "theta"), getME(m0, "theta")),
               identical(m@optinfo, m0@optinfo), !anyNA(tr$ph))
     th <- do.call(cbind, tr$theta)
+    mr <- suppressWarnings(suppressMessages(lmer(form, df, contrasts = ctr)))     # REML (default), untraced
     cat(sprintf("%-22s p=%2d calls %3d feval %3d\n", cs$case, ncol(lf$X), length(tr$dev),
                 m@optinfo$feval))
 
@@ -172,10 +177,14 @@ run <- function(cs) {
     put("sigma", sigma(m), "f8")
     put("logLik", as.numeric(logLik(m)), "f8")
     put("deviance", deviance(m), "f8")
+    put("reml_fixef", fixef(mr), "f8")
+    put("reml_theta", getME(mr, "theta"), "f8")
+    put("reml_sigma", sigma(mr), "f8")
+    put("reml_REMLcrit", REMLcrit(mr), "f8")
     writeLines(c(
         paste0("# ", cs$case, ": ", deparse1(form), " on ", rb$csv,
                ", ML, lme4 2.0-6, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_fixed.R"),
-        "# X, y (model.response), offset (model.offset, if any), theta0: lFormula(); trace_*: every devfun call of a genuine lmer()",
+        "# X, y (model.response), offset (model.offset, if any), theta0: lFormula(); trace_*: every devfun call of a genuine lmer(); reml_*: lmer() with REML (default), untraced",
         paste0("# trace_phase codes: ", paste(PHASES, names(PHASES), sep = "=", collapse = " ")),
         w$manifest()), file.path(out, "manifest.txt"))
     df0 <- DATASETS[[cs$data]]$df
@@ -187,6 +196,7 @@ run <- function(cs) {
             paste0("col_levels_", nm, "\t", paste(levels(df0[[nm]]), collapse = "\x1f")))),
         if (length(ctr)) paste0("contrasts_", names(ctr), "\t", vapply(ctr, ctext, "")),
         paste0("y_class\t", class(y)[1]),
+        paste0("lFormula_warnings\t", paste(gsub("\n", "\\n", lfw, fixed = TRUE), collapse = "\x1f")),
         paste0("X_colnames\t", paste(colnames(lf$X), collapse = "\x1f")),
         paste0("optinfo_message\t", oi$message),
         paste0("optinfo_conv_lme4\t", paste(names(unlist(oi$conv$lme4)), unlist(oi$conv$lme4),

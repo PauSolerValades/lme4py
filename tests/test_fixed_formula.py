@@ -114,6 +114,26 @@ def test_lformula_X_equal_R(case) -> None:
 
 
 @pytest.mark.parametrize("case", CASES)
+def test_lformula_warnings_as_R(case) -> None:
+    import warnings
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        lFormula(facts(case)["formula"], load(case), REML=False, contrasts=contrasts(case))
+    expect = facts(case)["lFormula_warnings"]
+    assert [str(x.message) for x in w] == (expect.replace("\\n", "\n").split(SEP) if expect else [])
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_reml_fit_bitwise_equal_to_R(case) -> None:
+    R = read_fixture(FX / case)
+    m = lmer(facts(case)["formula"], load(case), contrasts=contrasts(case))   # REML = TRUE
+    assert bits(list(m.fixef.values())) == bits(R["reml_fixef"])
+    assert bits(m.theta) == bits(R["reml_theta"])
+    assert bits(m.sigma) == bits(R["reml_sigma"][0])
+    assert bits(driver.REMLcrit(m)) == bits(R["reml_REMLcrit"][0])
+
+
+@pytest.mark.parametrize("case", CASES)
 def test_devfun_trace_bitwise_equal_to_R(case) -> None:
     R = read_fixture(FX / case)
     m, trace = fit_traced(case)

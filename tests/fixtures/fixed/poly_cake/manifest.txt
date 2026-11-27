@@ -1,5 +1,5 @@
 # poly_cake: angle ~ recipe + poly(temp, degree = 4) + (1 | replicate) on tests/data/fixed_cake.csv, ML, lme4 2.0-6, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_fixed.R
-# X, y (model.response), offset (model.offset, if any), theta0: lFormula(); trace_*: every devfun call of a genuine lmer()
+# X, y (model.response), offset (model.offset, if any), theta0: lFormula(); trace_*: every devfun call of a genuine lmer(); reml_*: lmer() with REML (default), untraced
 # trace_phase codes: 1=init 2=nloptr_x0 3=optimizer 4=derivs 5=reset 6=restart_edge 7=check_boundary
 X f8 270 7
 y f8 270
@@ -17,3 +17,7 @@ theta f8 1
 sigma f8 1
 logLik f8 1
 deviance f8 1
+reml_fixef f8 7
+reml_theta f8 1
+reml_sigma f8 1
+reml_REMLcrit f8 1

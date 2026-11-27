@@ -9,6 +9,7 @@ col_class_clipped	logical
 col_levels_amd	clippedunclipped
 col_levels_status	NormalPetri.PlateTransplant
 y_class	integer
+lFormula_warnings	
 X_colnames	(Intercept)amdunclippedstatusPetri.PlatestatusTransplantnutrientamdunclipped:statusPetri.Plateamdunclipped:statusTransplantamdunclipped:nutrientstatusPetri.Plate:nutrientstatusTransplant:nutrient
 optinfo_message	NLOPT_XTOL_REACHED: Optimization stopped because xtol_rel or xtol_abs (above) was reached.
 optinfo_conv_lme4	

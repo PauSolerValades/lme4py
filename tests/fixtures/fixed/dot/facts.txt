@@ -5,6 +5,7 @@ col_class_Days	numeric
 col_class_Subject	factor
 col_levels_Subject	308309310330331332333334335337349350351352369370371372
 y_class	numeric
+lFormula_warnings	
 X_colnames	(Intercept)DaysSubject309Subject310Subject330Subject331Subject332Subject333Subject334Subject335Subject337Subject349Subject350Subject351Subject352Subject369Subject370Subject371Subject372
 optinfo_message	NLOPT_XTOL_REACHED: Optimization stopped because xtol_rel or xtol_abs (above) was reached.
 optinfo_conv_lme4	messages=boundary (singular) fit: see help('isSingular')
