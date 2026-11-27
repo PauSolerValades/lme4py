@@ -1662,3 +1662,16 @@ def nlminb(start, objective: Callable, gradient=None, hessian=None, scale=1.0,
             "convergence": 0 if 3 <= iv1 <= 6 else 1, "iterations": iv[NITER],
             "evaluations": {"function": iv[NFCALL], "gradient": iv[NGCALL]},
             "message": message}
+
+
+def nlminbwrap(par, fn: Callable, lower, upper, control: Mapping = {}) -> dict:
+    """lme4 2.0-6 utilities.R ``nlminbwrap``: ``maxfun`` -> ``eval.max``; R's list
+    (par, fval, conv, message; no feval, so lmer's optinfo$feval is NA)."""
+    control = dict(control)
+    if control.get("maxfun") is not None:
+        control["eval.max"] = control["maxfun"]
+        del control["maxfun"]
+    res = nlminb(par, fn, gradient=None, hessian=None, scale=1, lower=lower, upper=upper,
+                 control=control)
+    return {"par": res["par"], "fval": res["objective"], "conv": res["convergence"],
+            "message": res["message"]}

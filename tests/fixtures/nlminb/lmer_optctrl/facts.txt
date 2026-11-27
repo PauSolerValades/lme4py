@@ -1,0 +1,19 @@
+src	acc_intercept
+formula	Reaction ~ Days + (Days | Subject)
+REML	TRUE
+ctrl	optimizer="nlminbwrap"	optCtrl=list(rel.tol = 1e-12, iter.max = 300, eval.max = 500)
+start
+nreduc_uninitialised_calls
+cmp_names	ldL2	ldRX2	wrss	ussq	pwrss	drsum	REML	dev	sigmaML	sigmaREML
+dims	180	180	2	178	36	3	1	1	0	2	0	0	3
+dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM	npar
+optimizer	nlminbwrap
+feval	NA
+conv_opt	1
+message	singular convergence (7)
+control	rel.tol=9.9999999999999998e-13	iter.max=300	eval.max=500
+optwarnings
+lme4conv_null	FALSE
+lme4conv_messages
+lme4conv_code	NULL
+conditions	warning: convergence code 1 from nlminbwrap: singular convergence (7)

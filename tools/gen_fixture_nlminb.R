@@ -143,3 +143,158 @@ for (nm in names(NLM)) {
     if (length(traced$out)) writeLines(traced$out, file.path(W$out, "console.txt"))
     close_case(paste0("nlminb test problem ", nm))
 }
+
+## ---- part 2: traced genuine lmer(control = lmerControl(optimizer = "nlminbwrap")) ----
+## As tools/gen_fixture_optimizers.R (Track P): every devfun call (pp$theta after the
+## call, deviance, phase: 1 init, 3 optimizer (from optwrap's entry), 4 deriv12,
+## 5 optwrap's reset, 6 restart_edge, 7 check.boundary); fit, devcomp, optinfo,
+## conditions, console output; traced fit identical() to an untraced one. Also, for
+## optimizer-phase calls made by nlminb, its live v[6] (NREDUC): the calls where it
+## is DD7DGB's uninitialised NRED (a positive subnormal) are listed (see part 1).
+suppressMessages(library(lme4))
+stopifnot(packageVersion("lme4") == "2.0.6")
+rfacts <- function(case) {
+    l <- strsplit(readLines(file.path("tests/fixtures/random", case, "facts.txt")), "\t", fixed = TRUE)
+    setNames(lapply(l, `[`, -1L), vapply(l, `[`, "", 1L))
+}
+loadData <- function(src) {
+    F <- rfacts(src)
+    cls <- unlist(F[startsWith(names(F), "col_class_")])
+    names(cls) <- sub("^col_class_", "", names(cls))
+    read.csv(file.path("tests/data", F$data), colClasses = cls)
+}
+PHASES <- c(init = 1L, optimizer = 3L, derivs = 4L, reset = 5L, restart_edge = 6L,
+            check_boundary = 7L)
+tr <- new.env()
+setPhase <- function(p) tr$phase <- PHASES[[p]]
+stepOf <- function(f, expr) {
+    b <- as.list(body(f)); i <- which(vapply(b, function(e) identical(e, expr), NA))
+    stopifnot(length(i) == 1L); i
+}
+ns <- asNamespace("lme4")
+at_init <- stepOf(ns$mkLmerDevfun,
+                  quote(if (length(rho$resp$y) > 0) devfun(rho$mkPar(rho$pp$theta))))
+at_reset <- stepOf(ns$optwrap, quote(if (!use.last.params) { fn(opt$par) }))
+at_edge <- which(vapply(as.list(body(ns$optimizeLmer)), function(e)
+    is.call(e) && identical(e[[1]], as.name("if")) && identical(e[[2]], as.name("restart_edge")), NA))
+stopifnot(length(at_edge) == 1L)
+TRACED <- c("mkLmerDevfun", "deriv12", "optwrap", "optimizeLmer", "check.boundary")
+trace_on <- function() {
+    tr$phase <- NA_integer_; tr$theta <- list(); tr$dev <- numeric(); tr$ph <- integer()
+    tr$v6 <- numeric()
+    trace("mkLmerDevfun", where = ns, at = at_init, print = FALSE, tracer = quote({
+        rho$.orig_devfun <- devfun
+        rho$.rec <- function(d, v6) {
+            tr$theta[[length(tr$theta) + 1L]] <- rho$pp$theta + 0
+            tr$dev <- c(tr$dev, d); tr$ph <- c(tr$ph, tr$phase); tr$v6 <- c(tr$v6, v6)
+        }
+        devfun <- function(par) {
+            pf <- parent.frame()          # nlminb's rho when called by nlminb
+            v6 <- if (exists(".par", envir = pf, inherits = FALSE)) parent.env(pf)$v[6] + 0 else NA_real_
+            d <- .orig_devfun(par); .rec(d, v6); d
+        }
+        environment(devfun) <- rho
+        setPhase("init")
+    }))
+    trace("deriv12", where = ns, print = FALSE, tracer = quote(setPhase("derivs")))
+    trace("optwrap", where = ns, at = c(1L, at_reset), print = FALSE, tracer = quote(
+        if (!exists("opt", inherits = FALSE)) setPhase("optimizer") else setPhase("reset")))
+    trace("optimizeLmer", where = ns, at = at_edge, print = FALSE,
+          tracer = quote(setPhase("restart_edge")))
+    trace("check.boundary", where = ns, print = FALSE, tracer = quote(setPhase("check_boundary")))
+}
+trace_off <- function() for (f in TRACED) untrace(f, where = ns)
+fit <- function(cs, dat) {
+    args <- list(cs$form, dat, REML = cs$REML, control = do.call(lmerControl, cs$ctrl))
+    if (!is.null(cs$verbose)) args$verbose <- cs$verbose
+    if (!is.null(cs$start)) args$start <- cs$start
+    conds <- character()
+    out <- capture.output(m <- withCallingHandlers(do.call(lmer, args),
+        warning = function(w) { conds <<- c(conds, paste0("warning: ", conditionMessage(w))); invokeRestart("muffleWarning") },
+        message = function(mm) { conds <<- c(conds, paste0("message: ", sub("\n$", "", conditionMessage(mm)))); invokeRestart("muffleMessage") }))
+    list(m = m, conds = conds, out = out)
+}
+run_case <- function(cs) {
+    dat <- loadData(cs$src)
+    if (!is.null(cs$y)) dat$y <- cs$y(dat)
+    ref <- fit(cs, dat)
+    suppressMessages({ trace_on(); r <- fit(cs, dat); trace_off() })
+    m <- r$m; m0 <- ref$m
+    stopifnot(identical(fixef(m), fixef(m0)), identical(getME(m, "theta"), getME(m0, "theta")),
+              identical(m@devcomp, m0@devcomp), identical(m@optinfo, m0@optinfo),
+              identical(r$conds, ref$conds), identical(r$out, ref$out), !anyNA(tr$ph))
+    open_case(cs$case)
+    fact("src", cs$src); fact("formula", deparse1(cs$form)); fact("REML", cs$REML)
+    fact("ctrl", paste0(names(cs$ctrl), "=", vapply(cs$ctrl, function(v) deparse1(v), "")))
+    fact("start", if (is.null(cs$start)) character(0) else cs$start)
+    if (!is.null(cs$y)) put("y", dat$y)
+    put("trace_phase", tr$ph, type = "i4")
+    put("trace_theta", do.call(cbind, tr$theta), c(length(tr$theta[[1]]), length(tr$dev)))
+    put("trace_deviance", tr$dev)
+    stopifnot(!any(tr$v6 < 0 & tr$v6 > -.Machine$double.xmin, na.rm = TRUE))
+    fact("nreduc_uninitialised_calls", which(tr$v6 > 0 & tr$v6 < .Machine$double.xmin) - 1L)
+    put("fixef", fixef(m)); put("theta", getME(m, "theta")); put("sigma", sigma(m))
+    put("logLik", logLik(m))
+    dc <- m@devcomp
+    put("cmp", dc$cmp); fact("cmp_names", names(dc$cmp))
+    fact("dims", dc$dims); fact("dims_names", names(dc$dims))
+    oi <- m@optinfo
+    fact("optimizer", oi$optimizer); fact("feval", oi$feval); fact("conv_opt", oi$conv$opt)
+    fact("message", oi$message)
+    if (length(oi$control))
+        fact("control", paste0(names(oi$control), "=", vapply(oi$control, function(v)
+            paste(fmt(v), collapse = ","), "")))
+    else fact("control", character(0))
+    fact("optwarnings", unlist(oi$warnings))
+    fact("lme4conv_null", is.null(oi$conv$lme4))
+    fact("lme4conv_messages", unlist(oi$conv$lme4$messages))
+    fact("lme4conv_code", if (is.null(oi$conv$lme4$code)) "NULL" else oi$conv$lme4$code)
+    put("optinfo_val", oi$val)
+    if (!is.null(oi$derivs)) {
+        put("gradient", oi$derivs$gradient)
+        put("Hessian", oi$derivs$Hessian, dim(oi$derivs$Hessian))
+    }
+    fact("conditions", r$conds)
+    if (length(r$out)) writeLines(r$out, file.path(W$out, "verbose.txt"))
+    print(table(names(PHASES)[match(tr$ph, PHASES)]))
+    close_case(paste0("lmer(", deparse1(cs$form), ", REML = ", cs$REML, ", ", fmt(cs$ctrl), ")"))
+}
+## responses as tools/gen_fixture_optimizers.R: Days slope variance 0 (theta[3] on its
+## bound); and a subject-mean-free response for (1 | Subject) (theta on its bound)
+ySingular <- function(d) {
+    b <- sapply(split(d, d$Subject), function(s) unname(coef(lm(Reaction ~ Days, s))[2]))
+    d$Reaction - (b[as.character(d$Subject)] - mean(b)) * d$Days
+}
+yNoSubject <- function(d) d$Reaction - ave(d$Reaction, d$Subject) + mean(d$Reaction)
+SLEEP <- Reaction ~ Days + (Days | Subject)
+NB <- list(optimizer = "nlminbwrap")
+LMER <- list(
+    list(case = "lmer_sleepstudy_ml", src = "acc_intercept", form = SLEEP, REML = FALSE, ctrl = NB),
+    list(case = "lmer_sleepstudy_reml", src = "acc_intercept", form = SLEEP, REML = TRUE, ctrl = NB),
+    list(case = "lmer_penicillin_reml", src = "acc_penicillin", REML = TRUE,
+         form = diameter ~ 1 + (1 | plate) + (1 | sample), ctrl = NB),
+    list(case = "lmer_crossed_slope_ml", src = "crossed_slope", REML = FALSE,
+         form = Reaction ~ Days + (Days | Subject) + (1 | Days), ctrl = NB),
+    list(case = "lmer_singular_ml", src = "acc_intercept", form = y ~ Days + (Days | Subject),
+         REML = FALSE, y = ySingular, ctrl = NB),
+    list(case = "lmer_intercept_bound_reml", src = "acc_intercept", form = y ~ Days + (1 | Subject),
+         REML = TRUE, y = yNoSubject, ctrl = NB),
+    ## from start = 1 the step reaches the bound: an iteration with no free variable
+    ## (DD7DGB's uninitialised NRED decides "both X-convergence and relative convergence")
+    list(case = "lmer_intercept_bound_start", src = "acc_intercept", form = y ~ Days + (1 | Subject),
+         REML = FALSE, y = yNoSubject, ctrl = NB, start = 1),
+    ## optCtrl: maxfun -> eval.max (limit reached: convergence code 1 warning)
+    list(case = "lmer_maxfun", src = "acc_intercept", form = SLEEP, REML = FALSE,
+         ctrl = c(NB, list(optCtrl = list(maxfun = 10)))),
+    list(case = "lmer_optctrl", src = "acc_intercept", form = SLEEP, REML = TRUE,
+         ctrl = c(NB, list(optCtrl = list(rel.tol = 1e-12, iter.max = 300, eval.max = 500)))),
+    ## an unknown control name: nlminb's warning reaches optinfo$warnings
+    list(case = "lmer_unknown_ctrl", src = "acc_intercept", form = SLEEP, REML = FALSE,
+         ctrl = c(NB, list(optCtrl = list(xtol_rel = 1e-6)))),
+    ## verbose is not passed to nlminbwrap (optwrap's warning); trace is (ditsum lines)
+    list(case = "lmer_verbose", src = "acc_intercept", form = SLEEP, REML = FALSE, ctrl = NB,
+         verbose = 1L),
+    list(case = "lmer_trace", src = "acc_penicillin", REML = FALSE,
+         form = diameter ~ 1 + (1 | plate) + (1 | sample), ctrl = c(NB, list(optCtrl = list(trace = 1))))
+)
+for (cs in LMER) run_case(cs)

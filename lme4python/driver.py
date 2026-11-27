@@ -615,10 +615,11 @@ def optwrap(optimizer, fn, par, lower=-np.inf, upper=np.inf, control: Mapping = 
             verbose=0) -> dict:
     if calc_derivs is None:
         calc_derivs = True
-    # getOptfun: the optimizers ported (bobyqa: Track M; Nelder_Mead: Track P)
-    if optimizer not in ("nloptwrap", "bobyqa", "Nelder_Mead"):
+    # getOptfun: the optimizers ported (bobyqa: Track M; Nelder_Mead: Track P;
+    # nlminbwrap: Track S)
+    if optimizer not in ("nloptwrap", "bobyqa", "Nelder_Mead", "nlminbwrap"):
         raise NotImplementedError(f"optimizer {optimizer!r} not implemented "
-                                  "(nloptwrap, bobyqa, Nelder_Mead)")
+                                  "(nloptwrap, bobyqa, Nelder_Mead, nlminbwrap)")
     par = np.array(par, dtype=np.float64)
     lower = np.resize(np.asarray(lower, dtype=np.float64), par.size)   # rep_len
     upper = np.resize(np.asarray(upper, dtype=np.float64), par.size)
@@ -645,8 +646,11 @@ def optwrap(optimizer, fn, par, lower=-np.inf, upper=np.inf, control: Mapping = 
             control["iprint"] = min(int(verbose), 3)
     elif optimizer == "Nelder_Mead":
         control["verbose"] = verbose
-    else:
+    elif optimizer == "nloptwrap":
         control["print_level"] = min(float(verbose), 3)
+    elif verbose:      # switch's default arm; before withCallingHandlers: not in optinfo
+        warnings.warn(f"'verbose' not yet passed to optimizer '{optimizer}'; "
+                      "consider fixing optwrap()")
     # withCallingHandlers: record warnings raised by the optimizer, let them through
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
@@ -661,6 +665,9 @@ def optwrap(optimizer, fn, par, lower=-np.inf, upper=np.inf, control: Mapping = 
             # "Nelder_Mead treats running out of iterations as 'convergence' (!?)"
             if opt["NM_result"] == 4:
                 opt["convergence"] = 4
+        elif optimizer == "nlminbwrap":
+            from .nlminb import nlminbwrap
+            opt = nlminbwrap(par, fn, lower, upper, control)
         else:
             opt = nloptwrap(par, fn, lower, upper, control)
     # the C3 warning is ours, not R's: keep it out of optinfo$warnings (Track Q:
