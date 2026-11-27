@@ -78,7 +78,9 @@ CASES <- list(
     list(case = "penicillin", src = "acc_penicillin", REML = TRUE,
          form = diameter ~ 1 + (1 | plate) + (1 | sample)),
     list(case = "dyestuff2", src = "Dyestuff2", REML = TRUE,
-         form = Yield ~ 1 + (1 | Batch))
+         form = Yield ~ 1 + (1 | Batch)),
+    list(case = "diag_ml", src = "diag_slope", REML = FALSE,
+         form = Reaction ~ Days + diag(Days | Subject))
 )
 
 ## Wald: confint(m, method = "Wald") and parm/level variants
