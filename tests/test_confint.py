@@ -340,3 +340,27 @@ def test_bootmer_control():
     m, R, T = fit("dyestuff")
     bb = bootMer(m, _fun0, nsim=int(T["boot_nsim"][0]), seed=102)
     assert nan_bits(bb.t.ravel(order="F")) != nan_bits(R["boot_t"].ravel(order="F"))
+
+
+def test_varianceprof_control(monkeypatch):
+    """Control: keeping the sd-scale splines (not refitting them on the variance
+    scale) gives other intervals than R's varianceProf."""
+    import lme4python.profiling as P
+    from lme4python.confint import confint_profile
+    m, R, T = fit("dyestuff")
+    pr, _ = prof("dyestuff")
+    monkeypatch.setattr(P, "_refit_splines", lambda x, nm, rows: None)
+    q = P.varianceProf(pr)
+    q.forward = {k.replace("sig01", "sigsq01").replace(".sigma", ".sigmasq"): v for k, v in pr.forward.items()}
+    q.backward = {k.replace("sig01", "sigsq01").replace(".sigma", ".sigmasq"): v for k, v in pr.backward.items()}
+    ci = confint_profile(q)
+    assert nan_bits(ci.values.ravel(order="F")) != nan_bits(R["var_ci"].ravel(order="F"))
+
+
+def test_norm_inter_control():
+    """Control: numpy's percentile (linear interpolation) for boot's normal-scale
+    order-statistic interpolation gives other percentile limits."""
+    m, R, T = fit("penicillin")
+    bb, _ = boot("penicillin")
+    alt = np.array([np.percentile(bb.t[:, i], [2.5, 97.5]) for i in range(bb.t.shape[1])])
+    assert nan_bits(alt.ravel(order="F")) != nan_bits(R["bootci_perc_95"].ravel(order="F"))

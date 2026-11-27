@@ -27,7 +27,6 @@ from .modular import CSC, LmerResp, MerPredD, _csc_matmul, merPredD, mkMkTheta
 from .qgamma import qchisq
 from .linpack import dqrdc2
 from .rlapack import chol, eigen_sym
-from .rrng import qnorm
 
 
 # ---- covariance.R: profile-scale parameters (sd/cor) <-> par -------------------
