@@ -192,6 +192,10 @@ cases <- list(
         "sleepstudy, xtol_rel = ftol_abs = xtol_abs = 0: BOBYQA ends with",
         "NLOPT_ROUNDOFF_LIMITED (status -4)")),
         ctl("lmerControl(optCtrl = list(xtol_rel = 0, ftol_abs = 0, xtol_abs = 0))")),
+    force_derivs_singular = c(list(y = yslope(1, 0.3), note = paste(
+        "check_boundary's data with calc.derivs = TRUE: optwrap computes deriv12 although",
+        "the fit is singular (force.calc.derivs); checkConv stops at the singular check")),
+        ctl("lmerControl(calc.derivs = TRUE)")),
     roundoff_best = c(list(y = yslope(2, 1), note = paste(
         "as roundoff, other data: status -4 and NLopt's returned x is NOT its last",
         "evaluated point (tests which x Python must return, DESIGN C7)")),

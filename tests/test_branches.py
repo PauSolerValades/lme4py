@@ -40,6 +40,7 @@ CONTROLS = {
     "grad_stop": lmerControl(check_conv_grad=grad_cc("stop"), optCtrl={"maxeval": 40}),
     "grad_message": lmerControl(check_conv_grad=grad_cc("message"), optCtrl={"maxeval": 40}),
     "roundoff": lmerControl(optCtrl={"xtol_rel": 0, "ftol_abs": 0, "xtol_abs": 0}),
+    "force_derivs_singular": lmerControl(calc_derivs=True),
     "roundoff_best": lmerControl(optCtrl={"xtol_rel": 0, "ftol_abs": 0, "xtol_abs": 0}),
 }
 
@@ -162,6 +163,7 @@ CONTROL_CASES = {
     "maxeval40": (_cc(check_conv_grad=grad_cc("ignore"), optCtrl={"maxeval": 40}), "conditions"),
     "grad_stop": (_cc(optCtrl={"maxeval": 40}), "error"),
     "grad_message": (_cc(optCtrl={"maxeval": 40}), "error"),
+    "force_derivs_singular": (_cc(), "trace"),
 }
 
 
