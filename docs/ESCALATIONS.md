@@ -18,3 +18,26 @@ and the orchestrator's recommendation. Nothing here blocks other work unless not
 - Orchestrator: agree with (2). It is the mathematically right value
   (log det of a 0x0 matrix) and equals R whenever R's garbage is negligible, as
   observed. Needs your OK because it changes the C core.
+
+## E2 — `subset=` with integer indices: R (1-based) or Python (0-based)? `OPEN`
+
+- From: Track K (WP-DATA), full text `docs/tracks/ESCALATION_K.md` §1.
+- Either convention silently fits different rows for someone (R scripts ported
+  verbatim vs Python users).
+- Current state (safe): only boolean masks or an R expression string (`"Days > 0"`)
+  are accepted; integer arrays raise with a message showing how to build a mask.
+- Options: (A) numpy semantics; (B) R semantics; (C) masks only (current).
+- Worker and orchestrator: keep (C); add (A) later only if users ask, documented
+  as a deviation from R.
+
+## E3 — names on `fitted()`/`residuals()` (would reverse D11 E2) `OPEN`
+
+- From: Track K, `docs/tracks/ESCALATION_K.md` §2.
+- R returns named vectors (frame row names; with `na.exclude`, omitted rows
+  inserted). We return a plain `ndarray` (D11 E2); names are on the model
+  (`m.row_names`, `na_action(m)`), tested against R on 12 fits.
+- Options: (A) keep ndarray + names on the model (current); (B) dict name -> value
+  for all accessors; (C) ndarray subclass with `.names`; (D) `names=True` keyword.
+- Worker and orchestrator: (A), optionally a `rownames(m)` helper. Only choose (B)
+  if you want R's named vectors everywhere (then all accessors in one wave).
+

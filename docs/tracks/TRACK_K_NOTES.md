@@ -1,4 +1,7 @@
 Tests: `/tmp/lme4venv/bin/python -m pytest -q tests/test_data_handling.py` (all: `/tmp/lme4venv/bin/python -m pytest -q`; `make test`)
+
+> Integrated into DESIGN, pitfalls and ROADMAP after merge;
+> DESIGN entries are authoritative.
 Repro: `PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_data.R`
 
 # Track K notes — WP-DATA: data handling

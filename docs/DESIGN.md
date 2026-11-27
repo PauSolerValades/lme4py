@@ -505,3 +505,74 @@ REML fits; `tests/test_fixed_formula.py`).
 - **I4** `contrasts=` on `lmer`/`lFormula`: dict variable -> `"contr.*"` or matrix.
 - **I5/I6** `Formula.response`/`fixed` are text; `LFormula.offset` -> `mkRespMod`.
 - p = 0 escalated (lme4 leaves `ldRX2` uninitialized; ESCALATION_I).
+
+## D15 — `DESIGN` Data handling (Track K, WP-DATA) `DECIDED`
+
+`lmer(formula, data, ..., subset=, weights=, na_action=, offset=)` and
+`lmerControl` check options, bitwise equal to R on 38 genuine R calls
+(`tests/test_data_handling.py`, fixtures `data/`): model frame rows (subset,
+na.omit/na.exclude/na.fail, R's order: variables evaluated on all rows, then
+subset, then NA rows dropped, then unused levels dropped), prior weights (core
+lmResp; devCrit's ldW = R's sum(log(weights())), NA under na.exclude), offset
+argument + offset() terms, rank-deficient X dropped as chkRank.drop.cols (REML p
+after the drop), explicit grouping-factor levels (Categorical, D14 I2), checks
+check.nlev.*, nobs.vs.*, rankZ, rankX, scaleX (incl. rescale), formula.LHS.
+- **K1** `subset`: bool array or R expression string; `weights`/`offset`: array or
+  R expression string; `na_action`: "na.omit" (default) / "na.exclude" / "na.fail".
+  Integer subsets escalated (ESCALATION_K 1).
+- **K2** `m.row_names` (R row names "1".."N" of the data rows), `m.na_action` =
+  `na_action(m)` = `NaAction(kind, omit, names)`; fitted/residuals/weights pad nan
+  for na.exclude; still ndarrays (E2; names escalated, ESCALATION_K 2).
+- **K3** NA input: float NaN, None in object columns, Categorical code -1.
+- **K4** check options are `LmerControl` fields (R names, `.` -> `_`).
+- **K5** check "stop" -> ValueError, "warning" -> warnings.warn, message -> logger.
+- **K6** shortcut: rank(Z) by SVD with R's tolerance (R: sparse QR, CSparse).
+- **K7** rescaled X: fit/fixef as R; vcov/model_matrix/summary raise (R unscales).
+Supersedes D9's "rank-deficient X raises" and D10 TD4 (ldW = 0).
+
+## D16 — `DESIGN` predict / simulate / R's RNG (Track L, WP-PRED) `DECIDED`
+
+`lme4python/prediction.py` ports lme4 2.0-6 predict.R (`predict.merMod`,
+`mkNewReTrms`, `levelfun`, `.simulateFun` for LMMs, `isRE`) and utilities.R
+(`mkDataTemplate`, `mkParsTemplate`); `lme4python/rrng.py` ports R 4.5.3's
+default RNG (`set.seed` scrambling, Mersenne-Twister, `unif_rand` fixup,
+Inversion `norm_rand` with 2^27 refinement, `qnorm` AS 241 r <= 27). Bitwise vs R:
+29 predict and 21 simulate calls on 7 fits (crossed, nested, 3 terms, cs/diag,
+fixed factors, newdata with unseen levels), 9 error messages, the RNG on 40 seeds,
+de novo simulation (`tests/test_predict.py`, fixtures `predict/`).
+R's arithmetic order is kept: `X %*% beta` = BLAS dgemv; `b %*% Zt`,
+`t(Lambdat %*% Zt) %*% u` = CHOLMOD sdmult/ssmult order; new levels ordered as
+R's xlev (fit's levels, then unseen ones by appearance).
+- **L1** `re_form`: None = NULL (all), `math.nan` / `"~0"` = NA (none), formula string.
+- **L2** `predict` -> ndarray (names dropped, as E2).
+- **L3** RNG state global like `.Random.seed` (`rrng.set_seed`, `get_random_seed`,
+  `set_random_seed`); only R's default kinds.
+- **L4** `simulate` -> `SimFrame(columns, row_names, seed)`.
+- **L5** a str column that was a factor keeps the fit's levels in newdata (R's
+  `character` columns would take newdata's levels).
+- **L6** `mkDataTemplate` grouping columns: int labels (gl() level order).
+- **L7** `simulate("<formula>", newdata=, newparams=)` = R's simulate.formula.
+- **L8** module `prediction.py` (pitfall 22).
+Not ported: setParams for fits (`newparams`), `se.fit`, NA in newdata, predvars
+(`poly`/`scale` with newdata), fits with `contrasts=` with newdata (guarded).
+
+## D17 — `DESIGN` Model comparison (Track M, WP-CMP) `DECIDED`
+
+`lme4python/compare.py`: `anova` (several models: LRT table with REML refits;
+one model: sequential F table), `drop1`, `update` / `update_formula`, `refit`,
+`refitML`, `AnovaTable` + `print_anova` (print.anova/printCoefmat/format.pval).
+`lme4python/minqa.py`: minqa 1.2.8 bobyqa (Powell's Fortran) — refitML's optimizer,
+also `optwrap(optimizer="bobyqa")`. `lme4python/pchisq.py`: nmath pgamma for
+anova/drop1 p-values. All bitwise vs genuine R (tests/test_compare*.py, fixtures
+compare/): every devfun call of 10 traced refits, 9 bobyqa problems, 4307 pchisq
+values, 15 anova/drop1 tables and texts; multi-term summary/print/coef (D12 left
+them out) on 14 fits.
+- **M1** R named vector with repeated names (getME Tp of `||`): list of pairs.
+- **M2** anova row names: `model_names=`, default R's fallback MODEL1.. (no warning).
+- **M3** significance legend with UTF-8 curly quotes (R's UTF-8 output).
+- **M4** `AnovaTable(columns, row_names, heading)`, NA -> nan.
+- **M5** `m.call` = formula, REML, data (identity for anova), control/contrasts if given.
+- **M6** refit replaces the frame column only for a bare response name.
+- **M7** drop1 scope: term labels or a formula; sumFun/trace not implemented.
+- **M8** `fixed_part(assign_out=)` gives R's assign + term labels.
+minqa's RESCUE is not ported (minqa passes an uninitialised X; NotImplementedError).

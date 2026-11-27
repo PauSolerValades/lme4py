@@ -382,3 +382,103 @@ ordered factors).
 
 lme4's `ldRX2` for p = 0 is garbage
 in R too; never fixture it as a target.
+
+## 52. model.frame evaluates variables before `subset`
+
+`scale(x)`/`poly(x)` in a formula use every row of data, also the rows
+`subset=` then removes; subsetting the data first gives another X.
+**Check:** `subset_scale` fixture (X row 16 = (Days - mean(all))/sd(all)).
+
+## 53. A missing value in a comparison is NA, not FALSE
+
+`NaN > 2` is False in numpy; R's NA in a subset inserts an all-NA row, in a
+formula variable it drops the row. Never let numpy's comparison decide.
+
+## 54. An accessor's NA padding can reach a criterion
+
+`devCrit` sums `log(weights(m))`; under na.exclude `weights()` pads NA, so R's
+`logLik(m, REML = !isREML(m))` is NA. Port the accessor chain, not the formula.
+
+## 55. A `switch()` without a default is a silent no-op
+
+`check.nobs.vs.nlev = "message"` passes `checkCtrlLevels` and then does nothing;
+sibling checks with a default arm stop with "unknown check level".
+**Check:** each accepted level through each switch, in R.
+
+## 56. `X %*% beta` is BLAS dgemv, not a column-by-column sum
+
+R's matprod sends a matrix times a vector to dgemv (OpenBLAS kernel); summing
+`X[, j] * beta[j]` column by column differs in the last bit for most rows when p >= 3.
+
+**Check:** random X (p = 2..6) against R's `X %*% b` (`predict/matprod/`).
+
+## 57. New factor levels go after the old ones, not into sorted order
+
+predict/simulate with newdata: R's xlev is the fit's levels followed by unseen
+levels in order of appearance; it decides which random draw a new level gets.
+
+**Check:** `simulate(newdata=)` with a new level that sorts before old ones.
+
+## 58. mkReTrms orders terms by levels present in *newdata*
+
+So the term order (and which factor's new levels R reports first) can differ
+from the fit's.
+
+**Check:** a newdata where a small factor has the most present levels.
+
+## 59. A `character` column is not a factor to `model.frame`
+
+R keeps it character, so predict(newdata=) does not apply the fit's levels to it.
+Our str columns are factors (R's behaviour for factor columns).
+
+## 60. `rnorm()` uses two uniforms per draw
+
+Inversion: `u = (int)(2^27 * unif_rand()) + unif_rand(); qnorm(u / 2^27)`; and
+`set.seed(s)` runs 50 LCG steps before filling the 625-word state (mti = 624).
+
+**Check:** `.Random.seed` and `rnorm(700)` for many seeds vs R.
+
+## 61. `A*B**2` in Fortran is `A*(B*B)`
+
+Porting `x**2` as `x*x` must keep the grouping: `HALF*PQ(K)*W(K)**2` is
+`(HALF*PQ(K))*(W(K)*W(K))`; `half*pq*w*w` differs in the last bit and changes
+BOBYQA's path after a few steps.
+**Check:** grep the Fortran for `*X**2` and compare against a gfortran build.
+
+## 62. CPython's `math.lgamma` is not C's `lgamma`
+
+CPython has its own implementation; R's nmath (stirlerr) calls glibc's. Call libm
+through ctypes when the C you port calls a libm function CPython re-implements.
+**Check:** a control with `math.lgamma` must fail (test_compare_pchisq.py).
+
+## 63. A wrapper evaluates the objective outside the optimizer
+
+minqa's R `bobyqa` calls `fn(par)` before (type check) and `rval()` calls it after
+(that is `fval`); `feval` counts neither.
+**Check:** trace every call, not `feval`.
+
+## 64. Two orderings of the same random terms
+
+mkReTrms orders terms by `rev(order(nl))` (ties reversed), mmList by
+`order(nl, decreasing = TRUE)` (ties kept): `getME(m, "p_i")` names are not in
+`cnms` order.
+
+## 65. lmer's call holds the expanded formula
+
+`(x || g)` is printed (summary, print, anova, formula(m)) as
+`((1 | g) + (0 + x | g))`; deparse breaks lines past 60 chars and
+`cat(fill = TRUE)` wraps at 80 leaving the separator before the newline.
+
+## 66. R's NA_real_ is a NaN with a payload
+
+Bytes differ from numpy's nan: compare NA positions with `isnan`, the rest by bits.
+
+## 67. One ulp of input can round away
+
+A 1-ulp change of one response value left a whole refit trace bitwise unchanged;
+a control needs a perturbation the output can see.
+
+## 68. format(): NA widens a column to 2, NaN to 3
+
+`format(c(NA, 1, 2))` is `"NA" " 1" " 2"`: format with NA width 2 when the value
+is R's NA, not "NaN".

@@ -1,4 +1,7 @@
 Tests: `make -j8 && make shared && make test && /tmp/lme4venv/bin/python -m pytest -q` (Track M files: `tests/test_compare*.py`, 127 tests; whole suite 801 passed)
+
+> Integrated into DESIGN, pitfalls and ROADMAP after merge;
+> DESIGN entries are authoritative.
 Repro: `PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_compare.R` (re-run: identical bytes, checked with md5sum over `tests/fixtures/compare/`)
 
 # Track M notes — WP-CMP (anova, update, refit, refitML, drop1) + WP-INF multi-term
