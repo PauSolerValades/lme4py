@@ -7,3 +7,41 @@ fit_default f8 180
 sefit_default f8 180
 fit_nd f8 4
 sefit_nd f8 4
+terms_factors i4 2 1
+termsfr_factors i4 5 4
+termsre_factors i4 5 4
+mm_X f8 180 2
+L_x f8 406
+L_perm i4 76
+ST_1 f8 1 1
+ST_2 f8 2 2
+ST_3 f8 1 1
+Tlist_1 f8 1 1
+Tlist_2 f8 2 2
+Tlist_3 f8 1 1
+Ztlist_1.x f8 180
+Ztlist_1.i i4 180
+Ztlist_1.p i4 181
+Ztlist_1 csc 36 180
+Ztlist_2.x f8 180
+Ztlist_2.i i4 180
+Ztlist_2.p i4 181
+Ztlist_2 csc 18 180
+Ztlist_3.x f8 162
+Ztlist_3.i i4 162
+Ztlist_3.p i4 181
+Ztlist_3 csc 18 180
+Ztlist_4.x f8 180
+Ztlist_4.i i4 180
+Ztlist_4.p i4 181
+Ztlist_4 csc 4 180
+mmList_1 f8 180 1
+mmList_2 f8 180 2
+mmList_3 f8 180 1
+devarg f8 5
+devfun_at f8 2
+u_after_devfun f8 76
+b_after_devfun f8 76
+mu_after_devfun f8 180
+RX_after_devfun f8 4
+Lambdat_after_devfun f8 94

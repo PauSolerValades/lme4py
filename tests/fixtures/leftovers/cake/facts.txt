@@ -2,6 +2,7 @@ data	cake.csv
 formula	angle ~ recipe + temp + (1 | replicate)
 REML	TRUE
 na_action	
+contrasts	
 col_class_angle	integer
 col_class_recipe	factor
 col_class_temp	numeric
@@ -12,3 +13,34 @@ se_default
 se_NA_	re.form=NA
 se_nd	newdata=nd; allow.new.levels=TRUE
 se_nd_NA	newdata=nd; re.form=NA
+terms_variables	angle	recipe	temp
+terms_labels	recipe	temp
+terms_order	1	1
+terms_intercept	1
+terms_response	1
+terms_offset	NULL
+termsfr_variables	angle	recipe	temp	replicate
+termsfr_labels	recipe	temp	replicate
+termsfr_order	1	1	1
+termsfr_intercept	1
+termsfr_response	1
+termsfr_offset	NULL
+termsre_variables	angle	replicate
+termsre_labels	replicate
+termsre_order	1
+termsre_intercept	1
+termsre_response	1
+termsre_offset	NULL
+mm_colnames	(Intercept)	recipeB	recipeC	temp
+mm_assign	0	1	1	2
+mm_contrasts	recipe=contr.treatment
+ST_names	replicate
+Tlist_names	replicate
+Ztlist_names	replicate.(Intercept)
+mmList_names	1 | replicate
+mmList_1_colnames	(Intercept)
+mmList_1_assign	0
+mmList_1_contrasts	NULL
+devarg_names	replicate.(Intercept)
+nb_theta	NA
+ALL_names	X	Z	Zt	Ztlist	mmList	y	mu	u	b	Gp	Tp	L	Lambda	Lambdat	Lind	Tlist	A	RX	RZX	sigma	flist	fixef	beta	theta	ST	par	REML	is_REML	n_rtrms	n_rfacs	N	n	p	q	npar	p_i	l_i	q_i	k	m_i	m	cnms	devcomp	offset	lower	devfun	devarg	glmer.nb.theta

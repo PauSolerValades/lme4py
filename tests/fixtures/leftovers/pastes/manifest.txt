@@ -11,3 +11,30 @@ fit_nd_batch f8 5
 sefit_nd_batch f8 5
 fit_nd2 f8 3
 sefit_nd2 f8 3
+terms_factors i4 1 0
+termsfr_factors i4 3 2
+termsre_factors i4 3 2
+mm_X f8 60 1
+L_x f8 70
+L_perm i4 40
+ST_1 f8 1 1
+ST_2 f8 1 1
+Tlist_1 f8 1 1
+Tlist_2 f8 1 1
+Ztlist_1.x f8 60
+Ztlist_1.i i4 60
+Ztlist_1.p i4 61
+Ztlist_1 csc 30 60
+Ztlist_2.x f8 60
+Ztlist_2.i i4 60
+Ztlist_2.p i4 61
+Ztlist_2 csc 10 60
+mmList_1 f8 60 1
+mmList_2 f8 60 1
+devarg f8 2
+devfun_at f8 2
+u_after_devfun f8 40
+b_after_devfun f8 40
+mu_after_devfun f8 60
+RX_after_devfun f8 1
+Lambdat_after_devfun f8 40

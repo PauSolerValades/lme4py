@@ -2,6 +2,7 @@ data	sleepstudy_x.csv
 formula	Reaction ~ Days + (Days | Subject) + (1 | Subject:Half)
 REML	TRUE
 na_action	
+contrasts	
 col_class_Reaction	numeric
 col_class_Days	numeric
 col_class_Subject	factor
@@ -14,3 +15,37 @@ vcov_full_names	Subject:Half.308:a.(Intercept)	Subject:Half.308:b.(Intercept)	Su
 se_default	
 se_sub	re.form=~(Days | Subject)
 se_nd	newdata=nd; allow.new.levels=TRUE
+terms_variables	Reaction	Days
+terms_labels	Days
+terms_order	1
+terms_intercept	1
+terms_response	1
+terms_offset	NULL
+termsfr_variables	Reaction	Days	Subject	Half
+termsfr_labels	Days	Subject	Subject:Half
+termsfr_order	1	1	2
+termsfr_intercept	1
+termsfr_response	1
+termsfr_offset	NULL
+termsre_variables	Reaction	Days	Subject	Half
+termsre_labels	Days	Subject	Subject:Half
+termsre_order	1	1	2
+termsre_intercept	1
+termsre_response	1
+termsre_offset	NULL
+mm_colnames	(Intercept)	Days
+mm_assign	0	1
+mm_contrasts	NULL
+ST_names	Subject:Half	Subject
+Tlist_names	Subject:Half	Subject
+Ztlist_names	Subject:Half.(Intercept)	Subject.(Intercept)	Subject.Days
+mmList_names	1 | Subject:Half	Days | Subject
+mmList_1_colnames	(Intercept)
+mmList_1_assign	0
+mmList_1_contrasts	NULL
+mmList_2_colnames	(Intercept)	Days
+mmList_2_assign	0	1
+mmList_2_contrasts	NULL
+devarg_names	Subject:Half.(Intercept)	Subject.(Intercept)	Subject.Days.(Intercept)	Subject.Days
+nb_theta	NA
+ALL_names	X	Z	Zt	Ztlist	mmList	y	mu	u	b	Gp	Tp	L	Lambda	Lambdat	Lind	Tlist	A	RX	RZX	sigma	flist	fixef	beta	theta	ST	par	REML	is_REML	n_rtrms	n_rfacs	N	n	p	q	npar	p_i	l_i	q_i	k	m_i	m	cnms	devcomp	offset	lower	devfun	devarg	glmer.nb.theta

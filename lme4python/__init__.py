@@ -23,6 +23,8 @@ from .nlminb import nlminbwrap                                           # Track
 from .confint import ConfInt, confint, confint_profile                    # Track O
 from .bootmer import BootMer, bootMer, confint_bootMer
 from .profiling import Profile, logProf, profile, varianceProf
+from .inference import ModelMatrix, terms                                # Track U
+from .prediction import PredictSE                                        # Track U
 
 __all__ = ["CSC", "LFormula", "LmerResp", "MerPredD", "ReTrms", "lFormula", "merPredD",
            "mkLmerConstruction", "mkReTrms", "mkRespMod", "parse_formula",
@@ -52,4 +54,6 @@ __all__ = ["CSC", "LFormula", "LmerResp", "MerPredD", "ReTrms", "lFormula", "mer
            "nlminbwrap",
            # Track O (WP-CI)
            "ConfInt", "confint", "confint_profile", "Profile", "logProf", "profile",
-           "varianceProf", "BootMer", "bootMer", "confint_bootMer"]
+           "varianceProf", "BootMer", "bootMer", "confint_bootMer",
+           # Track U
+           "ModelMatrix", "terms", "PredictSE"]

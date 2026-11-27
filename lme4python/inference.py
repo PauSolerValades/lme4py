@@ -92,11 +92,14 @@ def _matprod(x: np.ndarray, y: np.ndarray) -> np.ndarray:
     from .linpack import _b
     from .diagnostics import _blas_matprod, _PD
     (nrx, ncx), (nry, ncy) = x.shape, y.shape
-    if not (np.isfinite(x).all() and np.isfinite(y).all()):
-        # shortcut: R's simple_matprod for NaN/Inf; unreachable for vcov_full (RX, RZX)
-        raise NotImplementedError("%*% with NaN/Inf (R's simple_matprod) not implemented")
     if 0 in (nrx, ncx, ncy):
         return np.zeros((nrx, ncy))
+    if _may_have_nan_or_inf(x) or _may_have_nan_or_inf(y):
+        z = np.zeros((nrx, ncy))                   # simple_matprod: a double sum from 0
+        with np.errstate(invalid="ignore", over="ignore"):
+            for j in range(ncx):
+                z += x[:, j][:, None] * y[j][None, :]
+        return z
     if ncy == 1 or nrx == 1:
         return _blas_matprod(x, nrx, ncx, y, nry, ncy).reshape(nrx, ncy)
     x, y = np.asfortranarray(x, dtype=np.float64), np.asfortranarray(y, dtype=np.float64)
@@ -109,6 +112,16 @@ def _matprod(x: np.ndarray, y: np.ndarray) -> np.ndarray:
                x.ctypes.data_as(_PD), i(nrx), y.ctypes.data_as(_PD), i(nry), d(0.0),
                z.ctypes.data_as(_PD), i(nrx), C.c_size_t(1), C.c_size_t(1))
     return np.ascontiguousarray(z)
+
+
+def _may_have_nan_or_inf(x: np.ndarray) -> bool:
+    """R array.c mayHaveNaNOrInf (column-major): the first value alone if the length
+    is odd, then pairwise sums (a finite pair summing to Inf also counts)."""
+    v = np.asarray(x, np.float64).ravel(order="F")
+    if len(v) % 2 and not np.isfinite(v[0]):
+        return True
+    with np.errstate(over="ignore", invalid="ignore"):
+        return not np.isfinite(v[len(v) % 2::2] + v[len(v) % 2 + 1::2]).all()
 
 
 def _crossprod_sparse(M: np.ndarray, Mm: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -344,7 +357,124 @@ def _theta_names(m: LmerMod, par: bool = False) -> list[str]:
     return [x for rc, (g, cn) in zip(m.reCovs, m.cnms) for x in f(rc, g, list(cn))]
 
 
-_GETME_NOT = ("L", "Ztlist", "mmList", "ST", "Tlist", "devfun", "devarg", "glmer.nb.theta", "ALL")
+# getME.merMod's formals()$name, in R's order ("ALL" returns them all)
+GETME_NAMES = ("X", "Z", "Zt", "Ztlist", "mmList", "y", "mu", "u", "b", "Gp", "Tp", "L", "Lambda",
+               "Lambdat", "Lind", "Tlist", "A", "RX", "RZX", "sigma", "flist", "fixef", "beta",
+               "theta", "ST", "par", "REML", "is_REML", "n_rtrms", "n_rfacs", "N", "n", "p", "q",
+               "npar", "p_i", "l_i", "q_i", "k", "m_i", "m", "cnms", "devcomp", "offset", "lower",
+               "devfun", "devarg", "glmer.nb.theta")
+
+
+def _vcomp_names(m: LmerMod) -> list:
+    """unlist(getVCNames(object)$vcomp): per term, us: the diagonal par names;
+    diag: all; cs/ar1: the first nc (R's NA, here None, past the end)."""
+    out = []
+    for rc, (g, cn) in zip(m.reCovs, m.cnms):
+        nms, nc = _par_names_1(rc, g, list(cn)), len(cn)
+        if rc.kind == "us":
+            out += [nms[d] for d in _diag_pos(nc)]
+        elif rc.kind == "diag" or nc <= 1:
+            out += nms
+        else:
+            out += [nms[k] if k < len(nms) else None for k in range(nc)]
+    return out
+
+
+def _csc_rows(A, rows: np.ndarray):
+    """Matrix ``A[rows, ]`` for ascending rows (a dgCMatrix row subset)."""
+    from .modular import CSC
+    new = np.full(A.shape[0], -1, np.int32)
+    new[rows] = np.arange(len(rows), dtype=np.int32)
+    keep = new[A.i] >= 0
+    p = np.r_[0, np.cumsum([keep[A.p[j]:A.p[j + 1]].sum() for j in range(A.shape[1])])].astype(np.int32)
+    return CSC(A.x[keep].copy(), new[A.i[keep]], p, (len(rows), A.shape[1]))
+
+
+def _Ztlist(m: LmerMod, nl: list[int], nc: list[int]):
+    """getME(m, "Ztlist"): per term and column j, ``Zt[Gp[i] + seq(j, n_i, by = nc_i), ]``,
+    named by getVCNames' vcomp (R's setNames pads a shorter name vector with NA: None)."""
+    Zt, gps = m.pp.pp.Zt, np.r_[0, np.cumsum(np.multiply(nl, nc))]
+    mats = [_csc_rows(Zt, gps[i] + j + np.arange(0, nl[i] * nc[i], nc[i]))
+            for i in range(len(nc)) for j in range(nc[i])]
+    names = _vcomp_names(m)
+    return _named((names + [None] * len(mats))[:len(mats)], mats)
+
+
+def _ST(m: LmerMod) -> list[np.ndarray]:
+    """vec2STlist(theta, n = lengths(cnms)): per term, L (lower.tri filled from theta,
+    column-major), ``ST <- L %*% sdiag(1/sdiag(L))`` (R's matprod), ``diag(ST) <- diag(L)``."""
+    out, it = [], 0
+    for _, cn in m.cnms:
+        nc = len(cn)
+        L = np.eye(nc)
+        r, c = np.triu_indices(nc)
+        L[c, r] = m.theta[it:it + nc * (nc + 1) // 2]
+        it += nc * (nc + 1) // 2
+        with np.errstate(divide="ignore"):
+            ST = _matprod(L, np.diag(1.0 / np.diag(L)))
+        ST[np.diag_indices(nc)] = np.diag(L)
+        out.append(ST)
+    return out
+
+
+def _mmList(m: LmerMod) -> list:
+    """lme4 mmList.merMod: per bar of formula(m), ``model.matrix(~ lhs, frame)`` as a
+    ModelMatrix, named by the deparsed bar, ordered by nlevels (decreasing, stable)
+    if any increase (as _mmList_ncol). shortcut: a variable not in m.frame is
+    evaluated from m.frame's columns (R: in the frame, then the formula's env)."""
+    from .modular import parse_formula
+    from .rformula import _Eval, data_column, model_matrix as _mm, parse, terms_formula
+    bars = parse_formula(m.call["formula"]).bars
+    ev = _Eval(m.frame)
+    mms = []
+    for b in bars:
+        t = terms_formula(parse("~" + b.name.rsplit(" | ", 1)[0]))
+        vals = [data_column(m.frame, nm) if nm in m.frame else ev(v)
+                for v, nm in zip(t.variables, t.varnames)]
+        asg: list = []
+        if vals:
+            X, cn = _mm(t, vals, assign_out=asg)
+        else:                                       # ~ 1
+            X, cn, asg = np.ones((len(m.y), 1)), ["(Intercept)"], [0]
+        contr = {nm: "contr.poly" if getattr(v, "ordered", False) else "contr.treatment"
+                 for nm, v in zip(t.varnames, vals)
+                 if getattr(v, "levels", None) is not None or
+                 (isinstance(v, np.ndarray) and v.dtype.kind in "UOb")}
+        mms.append(ModelMatrix(X, cn, asg, contr or None))
+    nl = [len(m.flist[b.gname].levels) for b in bars]
+    order = list(range(len(bars)))
+    if any(y > x for x, y in zip(nl, nl[1:])):
+        order = sorted(order, key=lambda k: -nl[k])
+    return _named([bars[k].name for k in order], [mms[k] for k in order])
+
+
+def _u_slot(m: LmerMod) -> np.ndarray:
+    """R ``object@u``: the live pp's u until getME(m, "devfun") moves the C objects."""
+    return m._u_slot.copy() if hasattr(m, "_u_slot") else m.pp.u(1.0)
+
+
+def _b_slot(m: LmerMod) -> np.ndarray:
+    """R ``crossprod(PR$Lambdat, object@u)`` (live Lambdat, the u slot: cholmod_sdmult
+    order); the C++ b() while devfun has not moved the C objects (same bits there)."""
+    if not hasattr(m, "_u_slot"):
+        return m.pp.b(1.0)
+    from .prediction import _b_Zt
+    return _b_Zt(m._u_slot, m.pp.pp.Lambdat)
+
+
+def _devfun(m: LmerMod):
+    """getME(m, "devfun") for an lmer fit (mkdevfun, lmerResp): ``devfun(par) =
+    lmer_Deviance(pp$ptr(), resp$ptr(), mkTheta(par))`` on the fit's own C objects,
+    so a call changes the fit's live state (getME(m, "u"), ...) exactly as in R."""
+    from ._capi import lmer_Deviance
+    from .modular import mkMkTheta
+    mkTheta = mkMkTheta(m.reCovs)
+    if not hasattr(m, "_u_slot"):
+        m._u_slot = m.pp.u(1.0)                    # R's object@u, which devfun never moves
+
+    def devfun(par) -> float:
+        return lmer_Deviance(m.pp, m.resp, mkTheta(np.array(par, dtype=np.float64)))
+    return devfun
 
 
 def _named(names: list[str], values: list):
@@ -378,12 +508,12 @@ def getME(m: LmerMod, name: str):
     pp, dims = m.pp.pp, m.devcomp.dims
     nc = [len(cn) for _, cn in m.cnms]
     nl = [len(m.flist[g].levels) for g, _ in m.cnms]
-    if name in _GETME_NOT:
-        raise NotImplementedError(f"getME(m, {name!r}) not implemented")
+    if name == "ALL":
+        return {nm: getME(m, nm) for nm in GETME_NAMES}
     simple = {
         "X": lambda: pp.X.copy(), "Zt": lambda: _csc_copy(pp.Zt), "Z": lambda: _csc_t(pp.Zt),
         "y": lambda: m.resp.resp.y.copy(), "mu": lambda: m.resp.resp.mu.copy(),
-        "u": lambda: m.pp.u(1.0), "b": lambda: m.pp.b(1.0),
+        "u": lambda: _u_slot(m), "b": lambda: _b_slot(m),
         "Lambdat": lambda: _csc_copy(pp.Lambdat), "Lambda": lambda: _csc_t(pp.Lambdat),
         "A": lambda: _csc_matmul(pp.Lambdat, pp.Zt), "Lind": lambda: pp.Lind.copy(),
         "RX": lambda: m.pp.RX(), "RZX": lambda: pp.RZX.copy(), "sigma": lambda: m.sigma,
@@ -395,6 +525,15 @@ def getME(m: LmerMod, name: str):
         "p": lambda: dims["p"], "q": lambda: dims["q"], "npar": lambda: dims.get("npar", len(m.lf.reTrms.lower)),   # R: %||% length(getLower)
         "k": lambda: len(m.cnms), "m": lambda: dims["nth"], "cnms": lambda: list(m.cnms),
         "devcomp": lambda: m.devcomp, "offset": lambda: m.resp.resp.offset.copy(),
+        # Track U: the names H3 left out
+        "L": lambda: m.pp.L(),                       # CHMfactor (DESIGN N3)
+        "ST": lambda: _named([g for g, _ in m.cnms], _ST(m)),
+        "Tlist": lambda: _named([g for g, _ in m.cnms], [rc.getLambda() for rc in m.reCovs]),
+        "Ztlist": lambda: _Ztlist(m, nl, nc),
+        "mmList": lambda: _mmList(m),
+        "devfun": lambda: _devfun(m),
+        "devarg": lambda: dict(zip(_theta_names(m, par=True), np.asarray(m.optinfo.val).tolist())),
+        "glmer.nb.theta": lambda: math.nan,          # NA_real_ for a non-NB model
     }
     if name in simple:
         return simple[name]()
@@ -570,16 +709,104 @@ def formula(m: LmerMod, fixed_only: bool = False, random_only: bool = False) -> 
     f = expand_double_verts(m.call["formula"])      # lFormula's (R's m@call$formula)
     if not (fixed_only or random_only):
         return _deparse(f)
-    lhs, terms = _rhs_terms(f)
-    keep = [t for t in terms if _is_bar(t) == random_only] or ["1"]
+    from .modular import parse_formula
+    from .rformula import deparse, nobars_, parse
+    lhs, _ = _rhs_terms(f)
+    if fixed_only:                                  # getFixedFormula: RHS <- nobars(RHS)
+        rhs = nobars_(parse(f).args[-1][1])
+        keep = ["1" if rhs is None else deparse(rhs)]
+    else:                                           # lme4_reOnly: (bar) per findbars_x term
+        keep = []
+        for b in parse_formula(m.call["formula"]).bars:
+            t = b.name
+            if b.special != "us":                   # shortcut: an explicit us() prints bare
+                hom = "" if b.hom is None else f", hom = {'TRUE' if b.hom else 'FALSE'}"
+                t = f"{b.special}({t}{hom})"
+            keep.append(f"({t})")
     return _deparse(f"{lhs} ~ {' + '.join(keep)}")
 
 
-def model_matrix(m: LmerMod) -> np.ndarray:
-    """R ``model.matrix(m)`` (type "fixed") = ``m@pp$X``; column names are
-    ``list(m.fixef)`` (R's colnames)."""
+class ModelMatrix(np.ndarray):
+    """An R ``model.matrix`` with R's attributes (DESIGN U2): ``colnames``,
+    ``assign`` (list of int) and ``contrasts`` (variable -> ``"contr.*"`` name or
+    matrix; None = R has no such attribute). Arrays derived from it by numpy
+    (slices, arithmetic) carry no attributes (None), as R drops them on subsetting."""
+    colnames: list | None
+    assign: list | None
+    contrasts: dict | None
+
+    def __new__(cls, x, colnames, assign, contrasts=None):
+        obj = np.array(x, dtype=np.float64, copy=True, order="K").view(cls)
+        obj.colnames, obj.assign, obj.contrasts = list(colnames), list(assign), contrasts
+        return obj
+
+    def __array_finalize__(self, obj) -> None:
+        self.colnames = self.assign = self.contrasts = None
+
+
+def _fixed_attrs(m: LmerMod) -> tuple[list[int], dict | None]:
+    """attr(X, "assign") and attr(X, "contrasts") of lme4's X: model.matrix(fixedform,
+    fr, contrasts) (model.matrix.default: every factor/character/logical variable of
+    the fixed terms gets contrasts.arg[[v]], its own contrasts, or
+    options("contrasts")), then chkRank.drop.cols keeps asgn[keep]."""
+    from .rformula import RFactor, data_column, fixed_part
+    c = m.call
+    info: dict = {}
+    fx = fixed_part(c["formula"], c["data"], c.get("contrasts"), c.get("subset"), c.get("weights"),
+                    c.get("offset"), c.get("na_action", "na.omit"), assign_out=info)
+    keep = [fx.X_colnames.index(nm) for nm in m.lf.X_colnames]   # names are unique
+    assign = [info["assign"][k] for k in keep]
+    t = terms(m)
+    carg = c.get("contrasts") or {}
+    contr = {}
+    for k, nm in enumerate(t.varnames):
+        if k == t.response - 1 and t.response:
+            continue
+        v = data_column(m.frame, nm) if nm in m.frame else None
+        if isinstance(v, RFactor) or (isinstance(v, np.ndarray) and v.dtype.kind in "UOb"):
+            if nm in carg:
+                contr[nm] = carg[nm]
+            elif isinstance(v, RFactor) and v.contrasts is not None:
+                contr[nm] = v.contrasts
+            else:
+                contr[nm] = "contr.poly" if isinstance(v, RFactor) and v.ordered else "contr.treatment"
+    return assign, (contr or None)
+
+
+def model_matrix(m: LmerMod, type: str = "fixed"):
+    """R ``model.matrix(m, type)``: "fixed" = ``m@pp$X`` as a :class:`ModelMatrix`
+    (colnames ``list(m.fixef)``, R's ``assign`` and ``contrasts``); "random" =
+    ``getME(m, "Z")`` (CSC); "randomListRaw" = ``getME(m, "mmList")``."""
+    if type == "random":
+        return getME(m, "Z")
+    if type == "randomListRaw":
+        return getME(m, "mmList")
+    if type != "fixed":
+        return None                                # R: switch(type[1], ...) without a default
     _no_rescale(m, "model_matrix()")
-    return m.pp.pp.X.copy()
+    assign, contr = _fixed_attrs(m)
+    return ModelMatrix(m.pp.pp.X, list(m.fixef), assign, contr)
+
+
+def terms(m: LmerMod, fixed_only: bool | None = None, random_only: bool = False):
+    """R ``terms(m, fixed.only = TRUE, random.only = FALSE)`` (terms.merMod) as an
+    ``rformula.Terms``: fixed only = terms of ``formula(m, fixed.only = TRUE)``;
+    random only = terms of ``noSpecials(subbars(formula(m, random.only = TRUE)))``;
+    neither = the model frame's terms (``subbars`` of the formula, data columns
+    for '.'). ``fixed_only=None`` is R's missing (FALSE when ``random_only``).
+    R's predvars / dataClasses attributes are not carried (DESIGN U3)."""
+    from .rformula import no_specials_, parse, subbars, terms_formula
+    if fixed_only is None:
+        fixed_only = not random_only
+    if fixed_only and random_only:
+        raise ValueError("can't specify 'only fixed' and 'only random' terms")
+    if fixed_only:
+        return terms_formula(parse(formula(m, fixed_only=True)))
+    if random_only:
+        return terms_formula(no_specials_(subbars(parse(formula(m, random_only=True)))))
+    data = m.call.get("data")
+    return terms_formula(subbars(no_specials_(parse(expand_double_verts(m.call["formula"])))),
+                         list(data) if data is not None else None)
 
 
 def model_frame(m: LmerMod, fixed_only: bool = False) -> dict[str, np.ndarray]:

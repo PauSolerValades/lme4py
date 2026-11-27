@@ -47,6 +47,8 @@ def fit(case: str):
     F = facts(case)
     classes = {k[len("col_class_"):]: v for k, v in F.items() if k.startswith("col_class_")}
     kw = {"na_action": F["na_action"]} if F["na_action"] else {}
+    if F["contrasts"]:
+        kw["contrasts"] = dict(kv.split("=") for kv in F["contrasts"].split(";"))
     return lmer(F["formula"], read_csv(HERE / "data" / F["data"], classes),
                 REML=F["REML"] == "TRUE", **kw)
 
@@ -108,6 +110,96 @@ def test_predict_se_fit_as_R(case, call) -> None:
     assert same(predict(m, **kw), R[f"fit_{call}"])          # se_fit=False: the same fit
 
 
+# ---- WP-INF leftovers: terms, model.matrix attributes, getME names ----------------------
+
+def items(F, key) -> list[str]:
+    return F[key].split("\t") if F[key] else []
+
+
+@pytest.mark.parametrize("case", CASES)
+@pytest.mark.parametrize("which,kw", [("terms", {}), ("termsfr", {"fixed_only": False}),
+                                      ("termsre", {"random_only": True})])
+def test_terms_as_R(case, which, kw) -> None:
+    F, R, m = facts(case), read_fixture(FX / case), fit(case)
+    from lme4python.rformula import deparse
+    t = I.terms(m, **kw)
+    assert [deparse(v) for v in t.variables] == items(F, f"{which}_variables")
+    assert t.term_labels == items(F, f"{which}_labels")
+    assert t.order == [int(x) for x in items(F, f"{which}_order")]
+    assert (t.intercept, t.response) == (int(F[f"{which}_intercept"]), int(F[f"{which}_response"]))
+    off = F[f"{which}_offset"]
+    assert [k + 1 for k in t.offset] == ([] if off == "NULL" else [int(x) for x in off.split("\t")])
+    assert np.array_equal(t.factors, R[f"{which}_factors"])
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_model_matrix_attributes_as_R(case) -> None:
+    F, R, m = facts(case), read_fixture(FX / case), fit(case)
+    X = I.model_matrix(m)
+    assert isinstance(X, I.ModelMatrix) and same(X, R["mm_X"])
+    assert X.colnames == items(F, "mm_colnames")
+    assert X.assign == [int(a) for a in items(F, "mm_assign")]
+    ctr = "NULL" if X.contrasts is None else ";".join(f"{k}={v}" for k, v in X.contrasts.items())
+    assert ctr == F["mm_contrasts"]
+    assert X[:, :1].assign is None                        # R drops attributes on subsetting
+    Z = I.model_matrix(m, "random")
+    assert same(Z.x, I.getME(m, "Z").x) and I.model_matrix(m, "nonsense") is None
+
+
+def _names(v) -> list:
+    return [k for k, _ in v] if isinstance(v, list) else list(v)
+
+
+def _vals(v) -> list:
+    return [x for _, x in v] if isinstance(v, list) else list(v.values())
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_getME_names_as_R(case) -> None:
+    F, R, m = facts(case), read_fixture(FX / case), fit(case)
+    L = I.getME(m, "L")
+    assert same(L.x, R["L_x"]) and np.array_equal(L.perm, R["L_perm"])
+    for nm in ("ST", "Tlist"):
+        v = I.getME(m, nm)
+        assert _names(v) == items(F, f"{nm}_names")
+        for k, a in enumerate(_vals(v), 1):
+            assert same(a, R[f"{nm}_{k}"]), (nm, k)
+    zl = I.getME(m, "Ztlist")
+    assert [("NA" if k is None else k) for k in _names(zl)] == items(F, "Ztlist_names")
+    for k, A in enumerate(_vals(zl), 1):
+        r = R[f"Ztlist_{k}"]
+        assert A.shape == r["shape"] and same(A.x, r["x"])
+        assert np.array_equal(A.i, r["i"]) and np.array_equal(A.p, r["p"])
+    mm = I.getME(m, "mmList")
+    assert _names(mm) == items(F, "mmList_names")
+    for k, X in enumerate(_vals(mm), 1):
+        assert same(X, R[f"mmList_{k}"]) and X.colnames == items(F, f"mmList_{k}_colnames")
+        assert X.assign == [int(a) for a in items(F, f"mmList_{k}_assign")]
+        ctr = "NULL" if X.contrasts is None else ";".join(f"{a}={b}" for a, b in X.contrasts.items())
+        assert ctr == F[f"mmList_{k}_contrasts"]
+    da = I.getME(m, "devarg")
+    assert list(da) == items(F, "devarg_names") and same(list(da.values()), R["devarg"])
+    assert math.isnan(I.getME(m, "glmer.nb.theta")) and F["nb_theta"] == "NA"
+    assert list(I.getME(m, "ALL")) == items(F, "ALL_names")
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_getME_devfun_as_R(case) -> None:
+    """getME(m, "devfun") works on the fit's own C objects: evaluating it moves the
+    fit's live state (u) as in R. A fresh fit, so other tests keep theirs."""
+    fit.cache_clear()
+    try:
+        R, m = read_fixture(FX / case), fit(case)
+        df = I.getME(m, "devfun")
+        da = np.array(list(I.getME(m, "devarg").values()))
+        assert same([df(da), df(da * 1.1 + 0.01)], R["devfun_at"])
+        for nm in ("u", "b", "mu", "RX"):
+            assert same(np.ravel(I.getME(m, nm), order="F"), R[f"{nm}_after_devfun"]), nm
+        assert same(I.getME(m, "Lambdat").x, R["Lambdat_after_devfun"])
+    finally:
+        fit.cache_clear()
+
+
 # ---- controls: each mechanism the port copies from R must be visible in the fixtures ----
 
 def test_control_numpy_quadratic_form_fails() -> None:
@@ -159,3 +251,41 @@ def test_control_intended_subset_fails() -> None:
     for j in range(ZX.shape[1]):
         acc += (tc * ZX)[:, j]
     assert not same(np.sqrt(acc), read_fixture(FX / "penicillin")["sefit_sample"])
+
+
+def test_control_frame_terms_need_expanded_formula() -> None:
+    """R's frame formula is (x || g) expanded: subbars of `(0 + Days | Subject)` drops
+    the intercept; the unexpanded formula keeps it."""
+    from lme4python.rformula import no_specials_, parse, subbars, terms_formula
+    m = fit("dblvert")
+    t = terms_formula(subbars(no_specials_(parse(m.call["formula"]))))
+    assert t.intercept == 1 and facts("dblvert")["termsfr_intercept"] == "0"
+
+
+def test_control_rankdef_assign_needs_keep() -> None:
+    """chkRank.drop.cols keeps asgn[keep]: the model.matrix assign before the drop is longer."""
+    from lme4python.rformula import fixed_part
+    m, info = fit("cake_rankdef"), {}
+    c = m.call
+    fixed_part(c["formula"], c["data"], assign_out=info)
+    assert info["assign"] != [int(a) for a in items(facts("cake_rankdef"), "mm_assign")]
+
+
+def test_control_devfun_live_u_and_sorted_mmList_fail() -> None:
+    """After devfun the live u is not R's u slot; mmList unsorted is not R's order;
+    ST without diag(ST) <- diag(L) is not R's."""
+    fit.cache_clear()
+    try:
+        m = fit("sleepstudy")
+        df = I.getME(m, "devfun")
+        df(np.array(list(I.getME(m, "devarg").values())) * 1.1 + 0.01)
+        assert not same(m.pp.u(1.0), read_fixture(FX / "sleepstudy")["u_after_devfun"])
+    finally:
+        fit.cache_clear()
+    from lme4python.modular import parse_formula
+    m = fit("three_terms")
+    assert [b.name for b in parse_formula(m.call["formula"]).bars] != items(facts("three_terms"), "mmList_names")
+    st = I.getME(fit("sleepstudy"), "ST")["Subject"]
+    L = np.array([[m_ := fit("sleepstudy").theta[0], 0], fit("sleepstudy").theta[1:]])
+    assert not same(L @ np.diag(1 / np.diag(L)), read_fixture(FX / "sleepstudy")["ST_1"])
+    assert same(st, read_fixture(FX / "sleepstudy")["ST_1"]) and m_ > 0

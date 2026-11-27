@@ -158,8 +158,8 @@ def test_getME(name) -> None:
     for gr, f in g("flist").items():
         assert list(f.levels) == T[f"getME_flist_{gr}"]
     assert g("devcomp") is m.devcomp
-    with pytest.raises(NotImplementedError):
-        g("L")
+    # getME(m, "L") ported by Track U (was NotImplementedError); bitwise in test_leftovers.py
+    assert g("L").Dim == (len(m.b), len(m.b))
     with pytest.raises(ValueError):
         g("nonsense")
 

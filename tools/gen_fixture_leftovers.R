@@ -116,6 +116,12 @@ CASES <- list(
          nd = list(nd2 = ND_SS2, nd = ND_SS),
          se = list(default = list(), nd2 = list(newdata = "nd2"),
                    nd = list(newdata = "nd", allow.new.levels = TRUE))),
+    list(case = "cake_int", data = "cake", form = angle ~ recipe * temp + offset(temp / 10) + (1|replicate),
+         se = list(default = list())),
+    list(case = "cake_contr", data = "cake", form = angle ~ recipe + temp + (recipe|replicate),
+         contrasts = list(recipe = "contr.sum"), se = list(default = list())),
+    list(case = "cake_rankdef", data = "cake", form = angle ~ temp + recipe + I(2 * temp) + (1|replicate),
+         se = list(default = list())),
     list(case = "na_exclude", data = "sleepstudy_na", form = Reaction ~ Days + (Days|Subject),
          na.action = "na.exclude", nd = list(nd2 = ND_SS2),
          se = list(default = list(), NA_ = list(re.form = NA), nd2 = list(newdata = "nd2"))))
@@ -128,10 +134,14 @@ runCase <- function(cs) {
     classes <- COLS[[cs$data]]
     d <- readTyped(file.path(DATA, paste0(cs$data, ".csv")), classes)
     REML <- if (is.null(cs$REML)) TRUE else cs$REML
-    m <- if (is.null(cs$na.action)) lmer(cs$form, d, REML = REML)
-         else lmer(cs$form, d, REML = REML, na.action = cs$na.action)
+    args <- list(cs$form, d, REML = REML)
+    if (!is.null(cs$na.action)) args$na.action <- cs$na.action
+    if (!is.null(cs$contrasts)) args$contrasts <- cs$contrasts
+    m <- do.call(lmer, args)
     facts <- list(data = paste0(cs$data, ".csv"), formula = deparse1(cs$form), REML = REML,
-                  na_action = if (is.null(cs$na.action)) "" else cs$na.action)
+                  na_action = if (is.null(cs$na.action)) "" else cs$na.action,
+                  contrasts = if (is.null(cs$contrasts)) ""
+                              else paste(names(cs$contrasts), unlist(cs$contrasts), sep = "=", collapse = ";"))
     facts <- c(facts, setNames(as.list(classes), paste0("col_class_", names(classes))))
     for (nm in names(cs$nd)) {
         nd <- cs$nd[[nm]]
@@ -161,10 +171,69 @@ runCase <- function(cs) {
         P$put(paste0("fit_", nm), unname(r$fit), "f8")
         P$put(paste0("sefit_", nm), unname(r$se.fit), "f8")
     }
+    facts <- c(facts, infFacts(m, P))
     writeFacts(out, facts)
     writeLines(c(paste0("# Track U: ", cs$case, " (tools/gen_fixture_leftovers.R)"), P$manifest()),
                file.path(out, "manifest.txt"))
 }
+## ---- WP-INF leftovers: terms, model.matrix attributes, getME names ----------------------
+termsFacts <- function(tt, key, P) {
+    a <- attributes(tt)
+    P$put(paste0(key, "_factors"), a$factors, "i4",
+          if (length(a$factors)) dim(a$factors) else c(length(a$variables) - 1L, 0L))
+    list2 <- list(vapply(as.list(a$variables)[-1], deparse1, ""), a$term.labels, a$order,
+                  a$intercept, a$response, if (is.null(a$offset)) "NULL" else a$offset)
+    setNames(list2, paste0(key, c("_variables", "_labels", "_order", "_intercept", "_response", "_offset")))
+}
+csc <- function(P, name, A) {
+    A <- as(as(A, "generalMatrix"), "CsparseMatrix")
+    P$put(paste0(name, ".x"), A@x, "f8"); P$put(paste0(name, ".i"), A@i, "i4")
+    P$put(paste0(name, ".p"), A@p, "i4")
+    environment(P$put)$manifest <- c(environment(P$put)$manifest, paste(name, "csc", A@Dim[1], A@Dim[2]))
+}
+infFacts <- function(m, P) {
+    f <- c(termsFacts(terms(m), "terms", P),
+           termsFacts(terms(m, fixed.only = FALSE), "termsfr", P),
+           termsFacts(terms(m, random.only = TRUE), "termsre", P))
+    X <- model.matrix(m)
+    P$put("mm_X", X, "f8", dim(X))
+    f$mm_colnames <- colnames(X); f$mm_assign <- attr(X, "assign")
+    ctr <- attr(X, "contrasts")
+    stopifnot(all(vapply(ctr, is.character, NA)))       # no matrix contrasts in these cases
+    f$mm_contrasts <- if (is.null(ctr)) "NULL" else paste(names(ctr), vapply(ctr, function(v)
+        if (is.character(v)) v else "<matrix>", ""), sep = "=", collapse = ";")
+    stopifnot(identical(model.matrix(m, "random"), getME(m, "Z")),
+              is.null(model.matrix(m, "nonsense")))
+    L <- getME(m, "L")
+    P$put("L_x", L@x, "f8"); P$put("L_perm", L@perm, "i4")
+    ST <- getME(m, "ST"); Tl <- getME(m, "Tlist"); Zl <- getME(m, "Ztlist"); mm <- getME(m, "mmList")
+    f$ST_names <- names(ST); f$Tlist_names <- names(Tl)
+    for (k in seq_along(ST)) P$put(paste0("ST_", k), ST[[k]], "f8", dim(ST[[k]]))
+    for (k in seq_along(Tl)) P$put(paste0("Tlist_", k), Tl[[k]], "f8", dim(Tl[[k]]))
+    f$Ztlist_names <- ifelse(is.na(names(Zl)), "NA", names(Zl))
+    for (k in seq_along(Zl)) csc(P, paste0("Ztlist_", k), Zl[[k]])
+    f$mmList_names <- names(mm)
+    for (k in seq_along(mm)) {
+        P$put(paste0("mmList_", k), mm[[k]], "f8", dim(mm[[k]]))
+        f[[paste0("mmList_", k, "_colnames")]] <- colnames(mm[[k]])
+        f[[paste0("mmList_", k, "_assign")]] <- attr(mm[[k]], "assign")
+        ctr <- attr(mm[[k]], "contrasts")
+        f[[paste0("mmList_", k, "_contrasts")]] <- if (is.null(ctr)) "NULL" else
+            paste(names(ctr), unlist(ctr), sep = "=", collapse = ";")
+    }
+    da <- getME(m, "devarg")
+    f$devarg_names <- names(da); P$put("devarg", da, "f8")
+    df <- getME(m, "devfun")
+    th2 <- da * 1.1 + 0.01
+    P$put("devfun_at", c(df(da), df(th2)), "f8")
+    ## the fit's own pp/resp were moved to th2: live fields change, slots (u) do not
+    for (nm in c("u", "b", "mu", "RX")) P$put(paste0(nm, "_after_devfun"), as.vector(getME(m, nm)), "f8")
+    P$put("Lambdat_after_devfun", getME(m, "Lambdat")@x, "f8")
+    f$nb_theta <- getME(m, "glmer.nb.theta")
+    f$ALL_names <- names(getME(m, "ALL"))
+    f
+}
+
 ## the fitted model's vcov(full = TRUE) is lme4's vcov_full (checked once per case)
 vcov_full_ref <- function(m) lme4:::vcov_full(m, sigma(m))
 

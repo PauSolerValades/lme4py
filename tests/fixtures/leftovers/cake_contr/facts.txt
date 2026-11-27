@@ -1,0 +1,42 @@
+data	cake.csv
+formula	angle ~ recipe + temp + (recipe | replicate)
+REML	TRUE
+na_action	
+contrasts	recipe=contr.sum
+col_class_angle	integer
+col_class_recipe	factor
+col_class_temp	numeric
+col_class_replicate	integer
+vcov_full_names	replicate.1.(Intercept)	replicate.1.recipeB	replicate.1.recipeC	replicate.2.(Intercept)	replicate.2.recipeB	replicate.2.recipeC	replicate.3.(Intercept)	replicate.3.recipeB	replicate.3.recipeC	replicate.4.(Intercept)	replicate.4.recipeB	replicate.4.recipeC	replicate.5.(Intercept)	replicate.5.recipeB	replicate.5.recipeC	replicate.6.(Intercept)	replicate.6.recipeB	replicate.6.recipeC	replicate.7.(Intercept)	replicate.7.recipeB	replicate.7.recipeC	replicate.8.(Intercept)	replicate.8.recipeB	replicate.8.recipeC	replicate.9.(Intercept)	replicate.9.recipeB	replicate.9.recipeC	replicate.10.(Intercept)	replicate.10.recipeB	replicate.10.recipeC	replicate.11.(Intercept)	replicate.11.recipeB	replicate.11.recipeC	replicate.12.(Intercept)	replicate.12.recipeB	replicate.12.recipeC	replicate.13.(Intercept)	replicate.13.recipeB	replicate.13.recipeC	replicate.14.(Intercept)	replicate.14.recipeB	replicate.14.recipeC	replicate.15.(Intercept)	replicate.15.recipeB	replicate.15.recipeC	(Intercept)	recipe1	recipe2	temp
+se_default	
+terms_variables	angle	recipe	temp
+terms_labels	recipe	temp
+terms_order	1	1
+terms_intercept	1
+terms_response	1
+terms_offset	NULL
+termsfr_variables	angle	recipe	temp	replicate
+termsfr_labels	recipe	temp	replicate
+termsfr_order	1	1	1
+termsfr_intercept	1
+termsfr_response	1
+termsfr_offset	NULL
+termsre_variables	angle	recipe	replicate
+termsre_labels	recipe	replicate
+termsre_order	1	1
+termsre_intercept	1
+termsre_response	1
+termsre_offset	NULL
+mm_colnames	(Intercept)	recipe1	recipe2	temp
+mm_assign	0	1	1	2
+mm_contrasts	recipe=contr.sum
+ST_names	replicate
+Tlist_names	replicate
+Ztlist_names	replicate.(Intercept)	replicate.recipeB	replicate.recipeC
+mmList_names	recipe | replicate
+mmList_1_colnames	(Intercept)	recipeB	recipeC
+mmList_1_assign	0	1	1
+mmList_1_contrasts	recipe=contr.treatment
+devarg_names	replicate.(Intercept)	replicate.recipeB.(Intercept)	replicate.recipeC.(Intercept)	replicate.recipeB	replicate.recipeC.recipeB	replicate.recipeC
+nb_theta	NA
+ALL_names	X	Z	Zt	Ztlist	mmList	y	mu	u	b	Gp	Tp	L	Lambda	Lambdat	Lind	Tlist	A	RX	RZX	sigma	flist	fixef	beta	theta	ST	par	REML	is_REML	n_rtrms	n_rfacs	N	n	p	q	npar	p_i	l_i	q_i	k	m_i	m	cnms	devcomp	offset	lower	devfun	devarg	glmer.nb.theta

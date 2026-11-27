@@ -25,3 +25,27 @@ fit_nd2_NA f8 4
 sefit_nd2_NA f8 4
 fit_nd2_ronly f8 4
 sefit_nd2_ronly f8 4
+terms_factors i4 2 1
+termsfr_factors i4 3 2
+termsre_factors i4 3 2
+mm_X f8 180 2
+L_x f8 54
+L_perm i4 36
+ST_1 f8 2 2
+Tlist_1 f8 2 2
+Ztlist_1.x f8 180
+Ztlist_1.i i4 180
+Ztlist_1.p i4 181
+Ztlist_1 csc 18 180
+Ztlist_2.x f8 162
+Ztlist_2.i i4 162
+Ztlist_2.p i4 181
+Ztlist_2 csc 18 180
+mmList_1 f8 180 2
+devarg f8 3
+devfun_at f8 2
+u_after_devfun f8 36
+b_after_devfun f8 36
+mu_after_devfun f8 180
+RX_after_devfun f8 4
+Lambdat_after_devfun f8 54

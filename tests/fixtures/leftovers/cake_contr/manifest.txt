@@ -1,0 +1,35 @@
+# Track U: cake_contr (tools/gen_fixture_leftovers.R)
+fixef f8 4
+theta f8 6
+sigma f8 1
+vcov_full f8 49 49
+fit_default f8 270
+sefit_default f8 270
+terms_factors i4 3 2
+termsfr_factors i4 4 3
+termsre_factors i4 3 2
+mm_X f8 270 4
+L_x f8 90
+L_perm i4 45
+ST_1 f8 3 3
+Tlist_1 f8 3 3
+Ztlist_1.x f8 270
+Ztlist_1.i i4 270
+Ztlist_1.p i4 271
+Ztlist_1 csc 15 270
+Ztlist_2.x f8 90
+Ztlist_2.i i4 90
+Ztlist_2.p i4 271
+Ztlist_2 csc 15 270
+Ztlist_3.x f8 90
+Ztlist_3.i i4 90
+Ztlist_3.p i4 271
+Ztlist_3 csc 15 270
+mmList_1 f8 270 3
+devarg f8 6
+devfun_at f8 2
+u_after_devfun f8 45
+b_after_devfun f8 45
+mu_after_devfun f8 270
+RX_after_devfun f8 16
+Lambdat_after_devfun f8 90

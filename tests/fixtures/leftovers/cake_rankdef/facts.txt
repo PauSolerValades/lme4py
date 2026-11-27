@@ -1,0 +1,42 @@
+data	cake.csv
+formula	angle ~ temp + recipe + I(2 * temp) + (1 | replicate)
+REML	TRUE
+na_action	
+contrasts	
+col_class_angle	integer
+col_class_recipe	factor
+col_class_temp	numeric
+col_class_replicate	integer
+vcov_full_names	replicate.1.(Intercept)	replicate.2.(Intercept)	replicate.3.(Intercept)	replicate.4.(Intercept)	replicate.5.(Intercept)	replicate.6.(Intercept)	replicate.7.(Intercept)	replicate.8.(Intercept)	replicate.9.(Intercept)	replicate.10.(Intercept)	replicate.11.(Intercept)	replicate.12.(Intercept)	replicate.13.(Intercept)	replicate.14.(Intercept)	replicate.15.(Intercept)	(Intercept)	temp	recipeB	recipeC
+se_default	
+terms_variables	angle	temp	recipe	I(2 * temp)
+terms_labels	temp	recipe	I(2 * temp)
+terms_order	1	1	1
+terms_intercept	1
+terms_response	1
+terms_offset	NULL
+termsfr_variables	angle	temp	recipe	I(2 * temp)	replicate
+termsfr_labels	temp	recipe	I(2 * temp)	replicate
+termsfr_order	1	1	1	1
+termsfr_intercept	1
+termsfr_response	1
+termsfr_offset	NULL
+termsre_variables	angle	replicate
+termsre_labels	replicate
+termsre_order	1
+termsre_intercept	1
+termsre_response	1
+termsre_offset	NULL
+mm_colnames	(Intercept)	temp	recipeB	recipeC
+mm_assign	0	1	2	2
+mm_contrasts	recipe=contr.treatment
+ST_names	replicate
+Tlist_names	replicate
+Ztlist_names	replicate.(Intercept)
+mmList_names	1 | replicate
+mmList_1_colnames	(Intercept)
+mmList_1_assign	0
+mmList_1_contrasts	NULL
+devarg_names	replicate.(Intercept)
+nb_theta	NA
+ALL_names	X	Z	Zt	Ztlist	mmList	y	mu	u	b	Gp	Tp	L	Lambda	Lambdat	Lind	Tlist	A	RX	RZX	sigma	flist	fixef	beta	theta	ST	par	REML	is_REML	n_rtrms	n_rfacs	N	n	p	q	npar	p_i	l_i	q_i	k	m_i	m	cnms	devcomp	offset	lower	devfun	devarg	glmer.nb.theta

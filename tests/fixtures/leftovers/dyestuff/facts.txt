@@ -2,6 +2,7 @@ data	Dyestuff.csv
 formula	Yield ~ 1 + (1 | Batch)
 REML	TRUE
 na_action	
+contrasts	
 col_class_Yield	numeric
 col_class_Batch	factor
 ndclass_nd	Batch=character
@@ -9,3 +10,34 @@ vcov_full_names	Batch.A.(Intercept)	Batch.B.(Intercept)	Batch.C.(Intercept)	Batc
 se_default	
 se_NA_	re.form=NA
 se_nd	newdata=nd; allow.new.levels=TRUE
+terms_variables	Yield
+terms_labels	
+terms_order	
+terms_intercept	1
+terms_response	1
+terms_offset	NULL
+termsfr_variables	Yield	Batch
+termsfr_labels	Batch
+termsfr_order	1
+termsfr_intercept	1
+termsfr_response	1
+termsfr_offset	NULL
+termsre_variables	Yield	Batch
+termsre_labels	Batch
+termsre_order	1
+termsre_intercept	1
+termsre_response	1
+termsre_offset	NULL
+mm_colnames	(Intercept)
+mm_assign	0
+mm_contrasts	NULL
+ST_names	Batch
+Tlist_names	Batch
+Ztlist_names	Batch.(Intercept)
+mmList_names	1 | Batch
+mmList_1_colnames	(Intercept)
+mmList_1_assign	0
+mmList_1_contrasts	NULL
+devarg_names	Batch.(Intercept)
+nb_theta	NA
+ALL_names	X	Z	Zt	Ztlist	mmList	y	mu	u	b	Gp	Tp	L	Lambda	Lambdat	Lind	Tlist	A	RX	RZX	sigma	flist	fixef	beta	theta	ST	par	REML	is_REML	n_rtrms	n_rfacs	N	n	p	q	npar	p_i	l_i	q_i	k	m_i	m	cnms	devcomp	offset	lower	devfun	devarg	glmer.nb.theta

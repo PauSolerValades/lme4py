@@ -2,6 +2,7 @@ data	Penicillin.csv
 formula	diameter ~ 1 + (1 | plate) + (1 | sample)
 REML	TRUE
 na_action	
+contrasts	
 col_class_diameter	numeric
 col_class_plate	factor
 col_class_sample	factor
@@ -16,3 +17,37 @@ se_nd_sample	newdata=nd; re.form=~(1 | sample)
 se_nd_plate	newdata=nd; re.form=~(1 | plate); allow.new.levels=TRUE
 se_nd2	newdata=nd2
 se_nd2_sample	newdata=nd2; re.form=~(1 | sample)
+terms_variables	diameter
+terms_labels	
+terms_order	
+terms_intercept	1
+terms_response	1
+terms_offset	NULL
+termsfr_variables	diameter	plate	sample
+termsfr_labels	plate	sample
+termsfr_order	1	1
+termsfr_intercept	1
+termsfr_response	1
+termsfr_offset	NULL
+termsre_variables	diameter	plate	sample
+termsre_labels	plate	sample
+termsre_order	1	1
+termsre_intercept	1
+termsre_response	1
+termsre_offset	NULL
+mm_colnames	(Intercept)
+mm_assign	0
+mm_contrasts	NULL
+ST_names	plate	sample
+Tlist_names	plate	sample
+Ztlist_names	plate.(Intercept)	sample.(Intercept)
+mmList_names	1 | plate	1 | sample
+mmList_1_colnames	(Intercept)
+mmList_1_assign	0
+mmList_1_contrasts	NULL
+mmList_2_colnames	(Intercept)
+mmList_2_assign	0
+mmList_2_contrasts	NULL
+devarg_names	plate.(Intercept)	sample.(Intercept)
+nb_theta	NA
+ALL_names	X	Z	Zt	Ztlist	mmList	y	mu	u	b	Gp	Tp	L	Lambda	Lambdat	Lind	Tlist	A	RX	RZX	sigma	flist	fixef	beta	theta	ST	par	REML	is_REML	n_rtrms	n_rfacs	N	n	p	q	npar	p_i	l_i	q_i	k	m_i	m	cnms	devcomp	offset	lower	devfun	devarg	glmer.nb.theta

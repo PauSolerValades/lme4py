@@ -2,6 +2,7 @@ data	sleepstudy_x.csv
 formula	Reaction ~ Days + (1 | Subject:Half) + cs(Days | Subject) + diag(1 | Phase)
 REML	TRUE
 na_action	
+contrasts	
 col_class_Reaction	numeric
 col_class_Days	numeric
 col_class_Subject	factor
@@ -13,3 +14,40 @@ ndclass_nd	Days=numeric;Subject=character;Half=character;Phase=character
 vcov_full_names	Subject:Half.308:a.(Intercept)	Subject:Half.308:b.(Intercept)	Subject:Half.309:a.(Intercept)	Subject:Half.309:b.(Intercept)	Subject:Half.310:a.(Intercept)	Subject:Half.310:b.(Intercept)	Subject:Half.330:a.(Intercept)	Subject:Half.330:b.(Intercept)	Subject:Half.331:a.(Intercept)	Subject:Half.331:b.(Intercept)	Subject:Half.332:a.(Intercept)	Subject:Half.332:b.(Intercept)	Subject:Half.333:a.(Intercept)	Subject:Half.333:b.(Intercept)	Subject:Half.334:a.(Intercept)	Subject:Half.334:b.(Intercept)	Subject:Half.335:a.(Intercept)	Subject:Half.335:b.(Intercept)	Subject:Half.337:a.(Intercept)	Subject:Half.337:b.(Intercept)	Subject:Half.349:a.(Intercept)	Subject:Half.349:b.(Intercept)	Subject:Half.350:a.(Intercept)	Subject:Half.350:b.(Intercept)	Subject:Half.351:a.(Intercept)	Subject:Half.351:b.(Intercept)	Subject:Half.352:a.(Intercept)	Subject:Half.352:b.(Intercept)	Subject:Half.369:a.(Intercept)	Subject:Half.369:b.(Intercept)	Subject:Half.370:a.(Intercept)	Subject:Half.370:b.(Intercept)	Subject:Half.371:a.(Intercept)	Subject:Half.371:b.(Intercept)	Subject:Half.372:a.(Intercept)	Subject:Half.372:b.(Intercept)	Subject.308.(Intercept)	Subject.308.Days	Subject.309.(Intercept)	Subject.309.Days	Subject.310.(Intercept)	Subject.310.Days	Subject.330.(Intercept)	Subject.330.Days	Subject.331.(Intercept)	Subject.331.Days	Subject.332.(Intercept)	Subject.332.Days	Subject.333.(Intercept)	Subject.333.Days	Subject.334.(Intercept)	Subject.334.Days	Subject.335.(Intercept)	Subject.335.Days	Subject.337.(Intercept)	Subject.337.Days	Subject.349.(Intercept)	Subject.349.Days	Subject.350.(Intercept)	Subject.350.Days	Subject.351.(Intercept)	Subject.351.Days	Subject.352.(Intercept)	Subject.352.Days	Subject.369.(Intercept)	Subject.369.Days	Subject.370.(Intercept)	Subject.370.Days	Subject.371.(Intercept)	Subject.371.Days	Subject.372.(Intercept)	Subject.372.Days	Phase.p0.(Intercept)	Phase.p1.(Intercept)	Phase.p2.(Intercept)	Phase.p3.(Intercept)	(Intercept)	Days
 se_default	
 se_nd	newdata=nd; allow.new.levels=TRUE
+terms_variables	Reaction	Days
+terms_labels	Days
+terms_order	1
+terms_intercept	1
+terms_response	1
+terms_offset	NULL
+termsfr_variables	Reaction	Days	Subject	Half	Phase
+termsfr_labels	Days	Subject	Phase	Subject:Half
+termsfr_order	1	1	1	2
+termsfr_intercept	1
+termsfr_response	1
+termsfr_offset	NULL
+termsre_variables	Reaction	Subject	Half	Days	Phase
+termsre_labels	Days	Subject	Phase	Subject:Half
+termsre_order	1	1	1	2
+termsre_intercept	1
+termsre_response	1
+termsre_offset	NULL
+mm_colnames	(Intercept)	Days
+mm_assign	0	1
+mm_contrasts	NULL
+ST_names	Subject:Half	Subject	Phase
+Tlist_names	Subject:Half	Subject	Phase
+Ztlist_names	Subject:Half.(Intercept)	Subject.(Intercept)	Subject.Days	Phase.(Intercept)
+mmList_names	1 | Subject:Half	Days | Subject	1 | Phase
+mmList_1_colnames	(Intercept)
+mmList_1_assign	0
+mmList_1_contrasts	NULL
+mmList_2_colnames	(Intercept)	Days
+mmList_2_assign	0	1
+mmList_2_contrasts	NULL
+mmList_3_colnames	(Intercept)
+mmList_3_assign	0
+mmList_3_contrasts	NULL
+devarg_names	Subject:Half.(Intercept)	Subject.(Intercept)	Subject.Days	Subject.rho	Phase.(Intercept)
+nb_theta	NA
+ALL_names	X	Z	Zt	Ztlist	mmList	y	mu	u	b	Gp	Tp	L	Lambda	Lambdat	Lind	Tlist	A	RX	RZX	sigma	flist	fixef	beta	theta	ST	par	REML	is_REML	n_rtrms	n_rfacs	N	n	p	q	npar	p_i	l_i	q_i	k	m_i	m	cnms	devcomp	offset	lower	devfun	devarg	glmer.nb.theta

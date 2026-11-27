@@ -2,6 +2,7 @@ data	sleepstudy_na.csv
 formula	Reaction ~ Days + (Days | Subject)
 REML	TRUE
 na_action	na.exclude
+contrasts	
 col_class_Reaction	numeric
 col_class_Days	numeric
 col_class_Subject	factor
@@ -14,3 +15,34 @@ vcov_full_names	Subject.308.(Intercept)	Subject.308.Days	Subject.310.(Intercept)
 se_default	
 se_NA_	re.form=NA
 se_nd2	newdata=nd2
+terms_variables	Reaction	Days
+terms_labels	Days
+terms_order	1
+terms_intercept	1
+terms_response	1
+terms_offset	NULL
+termsfr_variables	Reaction	Days	Subject
+termsfr_labels	Days	Subject
+termsfr_order	1	1
+termsfr_intercept	1
+termsfr_response	1
+termsfr_offset	NULL
+termsre_variables	Reaction	Days	Subject
+termsre_labels	Days	Subject
+termsre_order	1	1
+termsre_intercept	1
+termsre_response	1
+termsre_offset	NULL
+mm_colnames	(Intercept)	Days
+mm_assign	0	1
+mm_contrasts	NULL
+ST_names	Subject
+Tlist_names	Subject
+Ztlist_names	Subject.(Intercept)	Subject.Days
+mmList_names	Days | Subject
+mmList_1_colnames	(Intercept)	Days
+mmList_1_assign	0	1
+mmList_1_contrasts	NULL
+devarg_names	Subject.(Intercept)	Subject.Days.(Intercept)	Subject.Days
+nb_theta	NA
+ALL_names	X	Z	Zt	Ztlist	mmList	y	mu	u	b	Gp	Tp	L	Lambda	Lambdat	Lind	Tlist	A	RX	RZX	sigma	flist	fixef	beta	theta	ST	par	REML	is_REML	n_rtrms	n_rfacs	N	n	p	q	npar	p_i	l_i	q_i	k	m_i	m	cnms	devcomp	offset	lower	devfun	devarg	glmer.nb.theta
