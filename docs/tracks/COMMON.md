@@ -45,11 +45,33 @@ Read-only for everyone: `src/`, `vendor/`, `Makefile`, `docs/DESIGN.md`,
 `AGENTS.md`, `docs/TRANSLATION_R_TO_PYTHON.md`, existing fixtures. A needed
 C-side change: stop and record it.
 
+## Escalation: when to stop and hand to the human owner
+
+Stop work on an item (not the whole brief) and escalate when it needs a human:
+- a user-facing API or behaviour choice with **no R-faithful default** (e.g. a
+  Python-only convention that changes what users see), or reversing an accepted
+  `DESIGN` decision;
+- a **new runtime dependency**, a license question, or anything about packaging;
+- a change to the C++ core's logic, `vendor/`, the build, or existing fixtures'
+  bytes (adding C API entries that mirror lme4's CALLDEF table one-to-one is
+  allowed: additive, bump `LME4_CAPI_VERSION`, log it);
+- R cannot be matched bitwise and the cause is outside the port (platform, BLAS,
+  locale): the owner decides whether a tolerance is acceptable;
+- deleting or weakening an existing test or check.
+How: write `docs/tracks/ESCALATION_<X>.md` with **Question**, **Why a human is
+needed**, **Options** (each with consequences), **Recommendation**, **Evidence**;
+commit; skip that item and continue with the independent ones; mention it first
+in your final message. Never guess on an escalated item.
+
 ## Notes and finishing
 
 Write `docs/tracks/TRACK_<X>_NOTES.md`: results with evidence, findings, the
 `DESIGN` decisions you took (options + choice), what you did not verify,
-proposed doc changes and new translation pitfalls.
+proposed doc changes and new translation pitfalls. To make merging fast, end the
+notes with three ready-to-paste blocks: `## DESIGN entry` (text for
+`docs/DESIGN.md`), `## Pitfalls` (numbered from the next free number in
+`docs/TRANSLATION_R_TO_PYTHON.md`), `## ROADMAP status` (which items you finished),
+and two lines at the top: `Tests: <command>` and `Repro: <fixture generator command>`.
 You are in a git worktree on branch `track-<x>`: commit there after each
 verified step; never touch other branches/worktrees; never push. One step at a
 time, each run on real input before the next. Stop when acceptance holds or
