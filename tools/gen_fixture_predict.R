@@ -9,6 +9,8 @@
 #            per-seed lengths and the final .Random.seed; qnorm() on a p grid
 #            reaching both AS 241 tail branches.
 #  matprod/  R's X %*% beta (BLAS dgemv) on random X (p = 2..6), beta.
+#  denovo/   mkDataTemplate (rfunc = rnorm after set.seed), mkParsTemplate and
+#            simulate(<formula>, newdata, newparams) (lme4 .simulateFun, object missing).
 #  <model>/  a genuine lmer() fit on tests/data/<dataset>.csv read back with R's
 #            column classes, then genuine predict()/simulate() calls; the
 #            newdata frame is written to newdata.csv (read back, identical).
@@ -236,7 +238,51 @@ runCase <- function(cs) {
                file.path(out, "manifest.txt"))
 }
 
+## ---- 3. de novo: mkDataTemplate, mkParsTemplate, simulate(<formula>) --------------------
+denovo <- function() {
+    out <- newdir("denovo"); P <- mkPut(out); facts <- list()
+    named <- function(prefix, v) setNames(list(paste(names(v), collapse = "\t"), unname(v)),
+                                          paste0(prefix, c("_names", "_values")))
+    ## 1: one-sided, covariate from rnorm
+    f1 <- ~ Days + (Days|Subject)
+    set.seed(41); dt1 <- mkDataTemplate(f1, nGrps = 6, nPerGrp = 3, rfunc = rnorm)
+    stopifnot(identical(names(dt1), c("Subject", "Days")), identical(levels(dt1$Subject), as.character(1:6)))
+    P$put("dt1_Subject", as.integer(dt1$Subject), "i4"); P$put("dt1_Days", dt1$Days, "f8")
+    pr1 <- mkParsTemplate(f1)
+    facts <- c(facts, named("pt1_beta", pr1$beta), named("pt1_theta", pr1$theta), pt1_sigma = pr1$sigma)
+    pr1$beta[] <- c(250, 10); pr1$theta[] <- c(0.9, 0.1, 0.3); pr1$sigma <- 25
+    s1 <- simulate(f1, nsim = 2, seed = 42, newdata = dt1, newparams = pr1)
+    P$put("sim1", as.matrix(s1), "f8", dim(s1)); P$put("simseed1", attr(s1, "seed"), "i4")
+    facts <- c(facts, named("p1_beta", pr1$beta), named("p1_theta", pr1$theta), p1_sigma = pr1$sigma,
+               sim1 = "formula=~Days + (Days | Subject); nsim=2; seed=42")
+    ## 2: two-sided (LHS evaluated in newdata), crossed, >= 10 levels, rfunc arguments,
+    ##    theta given in another order than R's (matchNames reorders)
+    f2 <- y ~ x + (1|a) + (1|b)
+    set.seed(43); dt2 <- mkDataTemplate(f2, nGrps = 12, nPerGrp = 2, rfunc = rnorm, mean = 5, sd = 2)
+    stopifnot(identical(names(dt2), c("a", "b", "y", "x")))
+    for (nm in c("a", "b")) { stopifnot(identical(levels(dt2[[nm]]), as.character(1:12)))
+                              P$put(paste0("dt2_", nm), as.integer(dt2[[nm]]), "i4") }
+    P$put("dt2_y", dt2$y, "f8"); P$put("dt2_x", dt2$x, "f8")
+    pr2 <- mkParsTemplate(f2, dt2)
+    facts <- c(facts, named("pt2_beta", pr2$beta), named("pt2_theta", pr2$theta))
+    pr2$beta[] <- c(1, -0.5); pr2$theta <- c(b.Intercept = 1.3, a.Intercept = 0.7)
+    names(pr2$theta) <- rev(names(mkParsTemplate(f2, dt2)$theta)); pr2$sigma <- 0.8
+    s2 <- simulate(f2, nsim = 3, seed = 44, newdata = dt2, newparams = pr2)
+    P$put("sim2", as.matrix(s2), "f8", dim(s2)); P$put("simseed2", attr(s2, "seed"), "i4")
+    facts <- c(facts, named("p2_beta", pr2$beta), named("p2_theta", pr2$theta), p2_sigma = pr2$sigma)
+    ## 3: mkParsTemplate without data (mkMinimalData); errors
+    pr3 <- mkParsTemplate(y ~ x + f + (x|g) + (1|h))
+    facts <- c(facts, named("pt3_beta", pr3$beta), named("pt3_theta", pr3$theta))
+    facts$err_nosigma <- errMsg(simulate(f1, newdata = dt1, newparams = pr1[c("beta", "theta")]))
+    facts$err_badname <- errMsg(simulate(f1, newdata = dt1, newparams = c(pr1, list(phi = 1))))
+    facts$err_len <- errMsg(simulate(f1, newdata = dt1, newparams = list(beta = 1, theta = pr1$theta, sigma = 1)))
+    writeFacts(out, facts)
+    writeLines(c("# Track L: de novo simulation (tools/gen_fixture_predict.R)", P$manifest()),
+               file.path(out, "manifest.txt"))
+}
+
 rng()
 matprod()
+denovo()
 for (cs in CASES) runCase(cs)
 cat("done\n")

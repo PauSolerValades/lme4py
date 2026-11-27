@@ -345,39 +345,30 @@ class SimFrame:
 _MISSING = object()
 
 
-def simulate(m, nsim: int = 1, seed=None, use_u: bool | None = None, re_form=_MISSING,
-             newdata: Mapping[str, Any] | None = None, newparams=None,
-             allow_new_levels: bool = False) -> SimFrame:
-    """R ``simulate(m, nsim, seed, use.u, re.form, newdata, newparams,
-    allow.new.levels)`` for an lmer fit, with R's RNG (:mod:`rrng`): the same seed
-    gives R's numbers. ``use_u`` None and ``re_form`` unset = R's missing (re.form NA)."""
-    if newparams is not None:
-        raise NotImplementedError("simulate(newparams=) (setParams) not implemented")
+def _nsim(nsim) -> int:
     if isinstance(nsim, (bool, np.bool_)) or int(nsim) != nsim or int(nsim) <= 0:
         raise ValueError("(nsim <- as.integer(nsim[1])) > 0 is not TRUE")
-    nsim = int(nsim)
-    if use_u is not None:
-        if re_form is not _MISSING:
-            raise ValueError("should specify only one of 'use.u' and 're.form'")
-        re_form = None if use_u else "~0"
-    elif re_form is _MISSING:
-        re_form = math.nan
-    full = _all_bars(m)
-    bars = (full if re_form is None else _re_bars(re_form)) if isRE(re_form) else None
+    return int(nsim)
+
+
+def _seed(seed) -> np.ndarray:
+    """.simulateFun: set.seed(seed) if given; initialize the RNG if necessary;
+    the state is returned (R's attr(, "seed"))."""
     if seed is not None:
         rrng.set_seed(seed)
     if rrng.get_random_seed() is None:
-        rrng.runif(1)                                      # initialize the RNG if necessary
-    RNGstate = rrng.get_random_seed()
-    sigma = m.sigma
-    etapred = _predict(m, newdata, bars, False, allow_new_levels)
+        rrng.runif(1)
+    return rrng.get_random_seed()
+
+
+def _simulate_values(etapred: np.ndarray, Lambdat: CSC | None, Zt: CSC | None, sigma: float,
+                     nsim: int, RNGstate: np.ndarray) -> SimFrame:
+    """.simulateFun from ``sim.reff`` on, LMM: ``etapred + sigma * (sim.reff + rnorm)``
+    with ``sim.reff = t(Lambdat %*% Zt) %*% matrix(rnorm(q * nsim), ncol = nsim)``
+    (no random part to simulate: ``Lambdat`` None, sim.reff = 0)."""
     n = len(etapred)
-    # compReForm: the model's RE terms minus those conditioned on (update(.~.-XX))
-    cond = {_bar_key(b) for b in bars} if bars is not None else set()
-    comp = [b for b in full if _bar_key(b) not in cond]
-    if comp:
-        newRE = mkNewReTrms(m, m.frame if newdata is None else newdata, comp, allow_new_levels)
-        LZ = _csc_matmul(newRE.Lambdat, newRE.Zt)         # Lambdat %*% Zt (cholmod_ssmult)
+    if Lambdat is not None:
+        LZ = _csc_matmul(Lambdat, Zt)                      # Lambdat %*% Zt (cholmod_ssmult)
         q = LZ.shape[0]
         u = rrng.rnorm(q * nsim)                           # cluster.rand(ncol(U) * nsim)
         sim_reff = np.empty((n, nsim))
@@ -394,3 +385,190 @@ def simulate(m, nsim: int = 1, seed=None, use_u: bool | None = None, re_form=_MI
     val = etapred[:, None] + sigma * (sim_reff + z)
     rn = [str(k) for k in range(1, n + 1)]                 # names(fitted) / rownames(newdata)
     return SimFrame({f"sim_{k + 1}": val[:, k].copy() for k in range(nsim)}, rn, RNGstate)
+
+
+def simulate(m, nsim: int = 1, seed=None, use_u: bool | None = None, re_form=_MISSING,
+             newdata: Mapping[str, Any] | None = None, newparams=None,
+             allow_new_levels: bool = False, family=None) -> SimFrame:
+    """R ``simulate(m, nsim, seed, use.u, re.form, newdata, newparams,
+    allow.new.levels)`` for an lmer fit, with R's RNG (:mod:`rrng`): the same seed
+    gives R's numbers. ``use_u`` None and ``re_form`` unset = R's missing (re.form NA).
+    ``m`` a formula string: R's ``simulate.formula`` (de novo simulation from
+    ``newdata`` and ``newparams``; see :func:`simulate_formula`)."""
+    if isinstance(m, str):
+        if use_u is not None or re_form is not _MISSING or allow_new_levels:
+            raise NotImplementedError("simulate(<formula>) with use.u / re.form / "
+                                      "allow.new.levels not implemented")
+        return simulate_formula(m, nsim, seed, newdata=newdata, newparams=newparams,
+                                family=family)
+    if family is not None:
+        raise NotImplementedError("simulate(<merMod>, family=) not implemented")
+    if newparams is not None:
+        raise NotImplementedError("simulate(newparams=) (setParams) not implemented")
+    nsim = _nsim(nsim)
+    if use_u is not None:
+        if re_form is not _MISSING:
+            raise ValueError("should specify only one of 'use.u' and 're.form'")
+        re_form = None if use_u else "~0"
+    elif re_form is _MISSING:
+        re_form = math.nan
+    full = _all_bars(m)
+    bars = (full if re_form is None else _re_bars(re_form)) if isRE(re_form) else None
+    RNGstate = _seed(seed)
+    etapred = _predict(m, newdata, bars, False, allow_new_levels)
+    # compReForm: the model's RE terms minus those conditioned on (update(.~.-XX))
+    cond = {_bar_key(b) for b in bars} if bars is not None else set()
+    comp = [b for b in full if _bar_key(b) not in cond]
+    if not comp:
+        return _simulate_values(etapred, None, None, m.sigma, nsim, RNGstate)
+    newRE = mkNewReTrms(m, m.frame if newdata is None else newdata, comp, allow_new_levels)
+    return _simulate_values(etapred, newRE.Lambdat, newRE.Zt, m.sigma, nsim, RNGstate)
+
+
+# ---- de novo: simulate.formula, mkParsTemplate, mkDataTemplate (utilities.R) ---------------
+
+def _formula_parts(formula: str, data: Mapping[str, Any]):
+    """What ``lFormula(formula, data, control = lmerControl(check.formula.LHS = "ignore"))``
+    gives the simulation: X (+ column names, offset) of the right-hand side and the
+    random-effects terms (modular.mkReTrms, us only). The response is ignored."""
+    lhs, tilde, rhs = formula.partition("~")
+    if not tilde:
+        raise ValueError(f"not a formula: {formula!r}")
+    form = no_specials_(parse("~" + rhs))
+    rhs_e = nobars_(form.args[-1][1])
+    t = terms_formula(Call("~", ((None, Num(1.0) if rhs_e is None else rhs_e),)), list(data))
+    ev = _Eval(data)
+    n = _nrow(data)
+    vals = [_drop_unused(v) if isinstance(v, RFactor) else v for v in (ev(x) for x in t.variables)]
+    if vals:
+        X, names = model_matrix(t, vals)
+    elif t.intercept:
+        X, names = np.ones((n, 1), order="F"), ["(Intercept)"]
+    else:
+        raise NotImplementedError("a fixed part without columns (p = 0) not implemented")
+    offset = 0.0
+    for i in t.offset:
+        offset = offset + np.asarray(vals[i], np.float64)
+    bars = parse_formula("y ~" + rhs).bars
+    if any(b.special != "us" for b in bars):
+        raise NotImplementedError("covariance specials in simulate(<formula>) / templates "
+                                  "not implemented")
+    cols = {k: _column(data, k) for k in dict.fromkeys(
+        v for b in bars for t_ in b.vars + b.group for v in _all_vars(t_))}
+    return X, names, offset, mkReTrms(bars, cols, n)
+
+
+def _theta_names(cnms) -> list[str]:
+    """mapply(mkPfun(), names(cnms), cnms): "g.c" on the diagonal, "g.ci.cj" below,
+    column-major lower triangle."""
+    out = []
+    for g, cn in cnms:
+        nc = len(cn)
+        out += [f"{g}.{cn[i]}" if i == j else f"{g}.{cn[i]}.{cn[j]}"
+                for j in range(nc) for i in range(j, nc)]
+    return out
+
+
+def mkParsTemplate(formula: str, data: Mapping[str, Any] | None = None) -> dict:
+    """lme4 ``mkParsTemplate(formula, data)``: ``{"beta": {name: 0.0}, "theta":
+    {name: value}, "sigma": 1.0}`` (R's named list of named vectors). Without
+    ``data``, R's ``mkMinimalData``: every variable 0, two rows."""
+    if data is None:
+        data = {v: np.zeros(2) for v in _formula_vars(formula)}
+    _, xnames, _, rt = _formula_parts(formula, data)
+    return {"beta": {nm: 0.0 for nm in xnames},
+            "theta": dict(zip(_theta_names(rt.cnms), rt.theta.tolist())), "sigma": 1.0}
+
+
+def mkDataTemplate(formula: str, nGrps: int = 2, nPerGrp: int = 1, rfunc=None,
+                   **kwargs) -> dict[str, np.ndarray]:
+    """lme4 ``mkDataTemplate(formula, nGrps, nPerGrp, rfunc, ...)``: every
+    combination of the grouping factors (``expand.grid`` of ``gl(nGrps, nPerGrp)``,
+    first factor fastest), covariates from ``rfunc(nObs, **kwargs)`` (default 0)
+    in ``all.vars`` order. Grouping columns are int labels 1..nGrps (DESIGN L6:
+    their sorted order is gl's level order). R's unused ``data`` argument is dropped."""
+    bars = parse_formula("y ~" + formula.partition("~")[2]).bars
+    grp = list(dict.fromkeys(b.gname for b in bars))          # unique(barnames(findbars))
+    cov = [v for v in _formula_vars(formula) if v not in grp]
+    gl = np.repeat(np.arange(1, nGrps + 1), nPerGrp)
+    out: dict[str, np.ndarray] = {}
+    nObs = len(gl) ** len(grp)
+    for k, g in enumerate(grp):                                # expand.grid
+        out[g] = np.tile(np.repeat(gl, len(gl) ** k), len(gl) ** (len(grp) - 1 - k))
+    if rfunc is None:
+        rfunc = lambda n, **kw: np.zeros(n)                    # noqa: E731
+    for v in cov:
+        out[v] = np.asarray(rfunc(nObs, **kwargs), dtype=np.float64)
+    return out
+
+
+def _formula_vars(formula: str) -> list[str]:
+    """all.vars(formula), in order of appearance."""
+    out: list[str] = []
+
+    def walk(e):
+        if isinstance(e, Sym):
+            out.append(e.name)
+        elif isinstance(e, Call):
+            for _, a in e.args:
+                walk(a)
+    walk(parse(formula))
+    return list(dict.fromkeys(out))
+
+
+def _named(x, names: list[str], what: str) -> np.ndarray:
+    """setParams' length check and matchNames (a dict = R's named vector)."""
+    if isinstance(x, Mapping):
+        if len(x) != len(names):
+            raise ValueError(f"length mismatch in {what} ({len(x)} != {len(names)})")
+        if set(x) != set(names):
+            raise ValueError(f"mismatch between '{what}' parameter vector names and internal "
+                             f"names ({','.join(names)})")
+        return np.array([float(x[k]) for k in names])
+    a = np.asarray(x, dtype=np.float64).ravel()
+    if a.size != len(names):
+        raise ValueError(f"length mismatch in {what} ({a.size} != {len(names)})")
+    return a
+
+
+def simulate_formula(formula: str, nsim: int = 1, seed=None, newdata: Mapping[str, Any] | None = None,
+                     newparams: Mapping[str, Any] | None = None, family=None) -> SimFrame:
+    """R ``simulate(formula, nsim, seed, newdata, newparams, family)`` for a gaussian
+    LMM (``.simulateFun`` with ``object`` missing): builds the model from ``newdata``,
+    sets ``newparams`` (``beta``, ``theta``, ``sigma``: R's setParams with
+    requireSigma) and simulates with re.form = NA."""
+    if newdata is None or newparams is None:
+        raise ValueError("if 'object' is missing, must specify all of 'formula', 'newdata', "
+                         "and 'newparams'")
+    if family not in (None, "gaussian"):
+        raise NotImplementedError("simulate(<formula>, family=) other than gaussian (glmer) "
+                                  "not implemented")
+    lhs = parse(formula)
+    if isinstance(lhs, Call) and lhs.fn == "~" and len(lhs.args) == 2:
+        try:                                               # simulate.formula evaluates the LHS
+            _Eval(newdata)(lhs.arg(0))
+        except (KeyError, ValueError, NotImplementedError) as e:
+            raise ValueError(f"Error evaluating the left-hand side of the formula: {e}") from e
+    X, xnames, offset, rt = _formula_parts(formula, newdata)
+    nsim = _nsim(nsim)
+    pnames = ("beta", "theta", "par", "sigma")
+    if not isinstance(newparams, Mapping):
+        raise ValueError("params should be specifed as a list with elements from "
+                         "{'beta', 'theta', 'par', 'sigma'}")
+    if newparams.get("sigma") is None:
+        raise ValueError("must specify sigma when using a family with an estimated "
+                         "scale/dispersion parameter")
+    if set(newparams) - set(pnames):
+        raise ValueError("params should be specifed as a list with elements from "
+                         "{'beta', 'theta', 'par', 'sigma'}")
+    if newparams.get("beta") is None or newparams.get("theta") is None or "par" in newparams:
+        # R warns and keeps the unfitted object's values (or maps par via mkTheta)
+        raise NotImplementedError("newparams without both beta and theta, or with par, "
+                                  "not implemented")
+    beta = _named(newparams["beta"], xnames, "beta")
+    theta = _named(newparams["theta"], _theta_names(rt.cnms), "theta")
+    sigma = float(newparams["sigma"])
+    RNGstate = _seed(seed)
+    etapred = _dgemv(X, beta) + offset                     # predict(re.form = NA)
+    Lambdat = CSC(theta[rt.Lind - 1], rt.Lambdat.i, rt.Lambdat.p, rt.Lambdat.shape)
+    return _simulate_values(etapred, Lambdat, rt.Zt, sigma, nsim, RNGstate)

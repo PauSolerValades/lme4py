@@ -232,3 +232,80 @@ def test_control_simulate_level_order_can_fail(monkeypatch) -> None:
                         lambda m, data, group: sorted(set(P._labels(np.asarray(data[group[0]])))))
     s = P.simulate(fit("sleepstudy"), **call_args("sleepstudy", facts("sleepstudy")["sim_nd"]))
     assert not np.array_equal(bits(np.column_stack(list(s.columns.values()))), bits(R["sim_nd"]))
+
+
+# ---- de novo: mkDataTemplate, mkParsTemplate, simulate(<formula>) ----------------------------
+
+def _named(F: dict, prefix: str) -> dict[str, float]:
+    return dict(zip(F[prefix + "_names"].split("\t"), map(float, F[prefix + "_values"].split())))
+
+
+@pytest.fixture(scope="module")
+def DN():
+    return read_fixture(FX / "denovo"), facts("denovo")
+
+
+def _templates():
+    rrng.set_seed(41)
+    dt1 = P.mkDataTemplate("~ Days + (Days|Subject)", nGrps=6, nPerGrp=3, rfunc=rrng.rnorm)
+    rrng.set_seed(43)
+    dt2 = P.mkDataTemplate("y ~ x + (1|a) + (1|b)", nGrps=12, nPerGrp=2, rfunc=rrng.rnorm,
+                           mean=5, sd=2)
+    return dt1, dt2
+
+
+def test_mkDataTemplate_equal_to_R(DN) -> None:
+    R, _ = DN
+    dt1, dt2 = _templates()
+    assert list(dt1) == ["Subject", "Days"] and list(dt2) == ["a", "b", "y", "x"]
+    for nm, d in (("dt1", dt1), ("dt2", dt2)):
+        for col, v in d.items():
+            ref = R[f"{nm}_{col}"]
+            if ref.dtype == np.int32:
+                assert np.array_equal(v, ref), (nm, col)
+            else:
+                assert np.array_equal(bits(v), bits(ref)), (nm, col)
+
+
+def test_mkParsTemplate_equal_to_R(DN) -> None:
+    _, F = DN
+    dt1, dt2 = _templates()
+    cases = {"pt1": P.mkParsTemplate("~ Days + (Days|Subject)"),
+             "pt2": P.mkParsTemplate("y ~ x + (1|a) + (1|b)", dt2),
+             "pt3": P.mkParsTemplate("y ~ x + f + (x|g) + (1|h)")}
+    for k, pt in cases.items():
+        for part in ("beta", "theta"):
+            want = _named(F, f"{k}_{part}")
+            assert list(pt[part]) == list(want) and pt[part] == want, (k, part)
+        assert pt["sigma"] == 1.0
+
+
+def test_simulate_formula_bitwise_equal_to_R(DN) -> None:
+    R, F = DN
+    dt1, dt2 = _templates()
+    for k, form, dt, nsim, seed in ((1, "~ Days + (Days|Subject)", dt1, 2, 42),
+                                    (2, "y ~ x + (1|a) + (1|b)", dt2, 3, 44)):
+        pars = {"beta": _named(F, f"p{k}_beta"), "theta": _named(F, f"p{k}_theta"),
+                "sigma": float(F[f"p{k}_sigma"])}
+        s = P.simulate(form, nsim=nsim, seed=seed, newdata=dt, newparams=pars)
+        got = np.column_stack(list(s.columns.values()))
+        assert np.array_equal(bits(got), bits(R[f"sim{k}"])), k
+        assert np.array_equal(s.seed, R[f"simseed{k}"])
+    # control: theta in the order given (R reorders by name) changes the draws
+    pars = {"beta": _named(F, "p2_beta"), "theta": list(_named(F, "p2_theta").values()),
+            "sigma": float(F["p2_sigma"])}
+    s = P.simulate("y ~ x + (1|a) + (1|b)", nsim=3, seed=44, newdata=dt2, newparams=pars)
+    assert not np.array_equal(bits(np.column_stack(list(s.columns.values()))), bits(R["sim2"]))
+
+
+def test_simulate_formula_errors_as_R(DN) -> None:
+    _, F = DN
+    dt1, _ = _templates()
+    f1 = "~ Days + (Days|Subject)"
+    p1 = {"beta": _named(F, "p1_beta"), "theta": _named(F, "p1_theta"), "sigma": 25.0}
+    for key, pars in (("err_nosigma", {"beta": p1["beta"], "theta": p1["theta"]}),
+                      ("err_badname", {**p1, "phi": 1.0}),
+                      ("err_len", {"beta": [1.0], "theta": p1["theta"], "sigma": 1.0})):
+        with pytest.raises(ValueError) as e:
+            P.simulate(f1, newdata=dt1, newparams=pars)
+        assert str(e.value) == F[key], key
