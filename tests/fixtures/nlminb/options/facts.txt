@@ -1,0 +1,8 @@
+call	-1.2	1	3	|	-2	-Inf	0	|	Inf	2	Inf
+control	rel.tol=9.9999999999999998e-13	x.tol=1e-10	xf.tol=9.9999999999999998e-13	step.min=0.5	step.max=2	sing.tol=9.9999999999999998e-13	diff.g=1e-10
+nreduc_uninitialised_calls
+convergence	0
+iterations	40
+evaluations	54	150
+message	relative convergence (4)
+warnings

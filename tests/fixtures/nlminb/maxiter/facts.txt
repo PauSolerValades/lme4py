@@ -1,0 +1,8 @@
+call	-1.2	1	3	|	-2	-Inf	0	|	Inf	2	Inf
+control	iter.max=5
+nreduc_uninitialised_calls
+convergence	1
+iterations	5
+evaluations	10	18
+message	iteration limit reached without convergence (10)
+warnings

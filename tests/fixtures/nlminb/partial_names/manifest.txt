@@ -1,0 +1,7 @@
+# nlminb test problem partial_names; R 4.5.3, lme4 2.0-6; tools/gen_fixture_nlminb.R
+trace_x f8 2 8
+trace_f f8 8
+trace_iv i4 84 8
+trace_v f8 159 8
+par f8 2
+objective f8 1

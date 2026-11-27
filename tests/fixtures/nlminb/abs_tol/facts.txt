@@ -1,0 +1,8 @@
+call	3	3	|	-5	-5	|	5	5
+control	abs.tol=9.9999999999999995e-21
+nreduc_uninitialised_calls
+convergence	0
+iterations	61
+evaluations	62	131
+message	absolute function convergence (6)
+warnings

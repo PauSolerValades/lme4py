@@ -1,0 +1,7 @@
+# nlminb test problem on_bound; R 4.5.3, lme4 2.0-6; tools/gen_fixture_nlminb.R
+trace_x f8 3 11
+trace_f f8 11
+trace_iv i4 87 11
+trace_v f8 175 11
+par f8 3
+objective f8 1

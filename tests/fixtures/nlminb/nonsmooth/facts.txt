@@ -1,0 +1,8 @@
+call	1	1	|	-5	-5	|	5	5
+control	=
+nreduc_uninitialised_calls
+convergence	1
+iterations	73
+evaluations	126	172
+message	false convergence (8)
+warnings
