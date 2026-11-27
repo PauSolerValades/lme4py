@@ -1,0 +1,26 @@
+# Track L: sleepstudy (tools/gen_fixture_predict.R)
+fixef f8 2
+theta f8 3
+sigma f8 1
+pred_default f8 180
+pred_NA_ f8 180
+pred_zero f8 180
+pred_sub f8 180
+pred_full f8 180
+pred_ronly f8 180
+pred_nd f8 6
+pred_nd_NA f8 6
+pred_nd_sub f8 6
+pred_nd_ronly f8 6
+sim_a f8 180 3
+simseed_a i4 626
+sim_u f8 180 2
+simseed_u i4 626
+sim_sub f8 180 1
+simseed_sub i4 626
+sim_u0 f8 180 2
+simseed_u0 i4 626
+sim_nd f8 6 2
+simseed_nd i4 626
+sim_nd_u f8 6 1
+simseed_nd_u i4 626

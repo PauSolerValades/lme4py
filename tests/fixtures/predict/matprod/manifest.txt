@@ -1,0 +1,16 @@
+# Track L: R's X %*% beta (tools/gen_fixture_predict.R)
+X2 f8 300 2
+b2 f8 2
+y2 f8 300
+X3 f8 300 3
+b3 f8 3
+y3 f8 300
+X4 f8 300 4
+b4 f8 4
+y4 f8 300
+X5 f8 300 5
+b5 f8 5
+y5 f8 300
+X6 f8 300 6
+b6 f8 6
+y6 f8 300

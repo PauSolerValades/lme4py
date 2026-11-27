@@ -1,0 +1,14 @@
+# Track L: penicillin (tools/gen_fixture_predict.R)
+fixef f8 1
+theta f8 2
+sigma f8 1
+pred_sub f8 144
+pred_nd f8 4
+pred_nd_plate f8 4
+pred_nd_sample f8 4
+sim_a f8 144 2
+simseed_a i4 626
+sim_nd f8 4 1
+simseed_nd i4 626
+sim_plate f8 144 2
+simseed_plate i4 626

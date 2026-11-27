@@ -1,0 +1,11 @@
+# Track L: de novo simulation (tools/gen_fixture_predict.R)
+dt1_Subject i4 18
+dt1_Days f8 18
+sim1 f8 18 2
+simseed1 i4 626
+dt2_a i4 576
+dt2_b i4 576
+dt2_y f8 576
+dt2_x f8 576
+sim2 f8 576 3
+simseed2 i4 626

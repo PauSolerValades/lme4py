@@ -1,0 +1,10 @@
+# Track L: R's RNG (tools/gen_fixture_predict.R)
+seeds i4 40
+state0 i4 626 40
+unif f8 700 40
+norm f8 700 40
+mixlen i4 3 40
+mixed f8 40977
+stateEnd i4 626 40
+qnorm_p f8 1357
+qnorm_q f8 1357

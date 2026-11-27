@@ -1,0 +1,11 @@
+# Track L: pastes (tools/gen_fixture_predict.R)
+fixef f8 1
+theta f8 2
+sigma f8 1
+pred_full f8 60
+pred_nd f8 5
+pred_nd_batch f8 5
+sim_a f8 60 2
+simseed_a i4 626
+sim_nd f8 5 2
+simseed_nd i4 626

@@ -1,0 +1,16 @@
+# Track L: three_terms (tools/gen_fixture_predict.R)
+fixef f8 2
+theta f8 4
+sigma f8 1
+pred_NA_ f8 180
+pred_full f8 180
+pred_sub f8 180
+pred_nd f8 4
+sim_a f8 180 4
+simseed_a i4 626
+sim_u f8 180 1
+simseed_u i4 626
+sim_sub f8 180 3
+simseed_sub i4 626
+sim_nd f8 4 5
+simseed_nd i4 626
