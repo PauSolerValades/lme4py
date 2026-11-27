@@ -115,3 +115,22 @@ run_multi <- function(cs) {
     close_case(paste(deparse(cs$form), "REML =", cs$REML))
 }
 for (cs in MULTI) run_multi(cs)
+
+## ==== R's pchisq (anova Pr(>Chisq); lme4python/pchisq.py) on random input =========
+## every pgamma_raw branch: x < 1 (smallx), upper series, lower cf/series, ppois_asymp,
+## integer / half-integer / arbitrary df, both tails, log.p
+open_case("pchisq")
+set.seed(20250101)
+n <- 4000L
+df <- c(sample(1:12, n / 2, TRUE), round(runif(n / 4, 0.05, 40), 3), runif(n / 4, 0.01, 400))
+x <- df * exp(rnorm(n, 0, 0.6)) * sample(c(1, 1, 1, 0.01, 30), n, TRUE)
+x[sample(n, 40)] <- 0
+x <- c(x, 116.46, 42.139, 1e-300, 1e4, 0.999, 1, 1.0000001)
+df <- c(df, 1, 2, 3, 2, 0.5, 0.5, 7.3)
+big <- runif(300, 420, 20000)                   # ppois_asymp: x near a large df
+x <- c(x, big * (1 + rnorm(300, 0, 0.3) / sqrt(big)) * sample(c(1, 1, 1.2), 300, TRUE)); df <- c(df, big)
+put("x", x); put("df", df)
+put("upper", pchisq(x, df, lower.tail = FALSE)); put("lower", pchisq(x, df))
+put("upper_log", pchisq(x, df, lower.tail = FALSE, log.p = TRUE))
+put("lower_log", pchisq(x, df, log.p = TRUE))
+close_case("pchisq(x, df, lower.tail, log.p) on random input")
