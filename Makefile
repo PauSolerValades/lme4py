@@ -123,7 +123,7 @@ test: test-cholmod test-eigen test-lme4-cholmod test-sleepstudy-cholmod
 # --- Track A: ported lme4 2.0-6 C++ core + C interface (src/lme4_capi.h) ---
 # build/liblme4core.a holds core + capi only; link it with $(LIB) and BLAS.
 CORE_INC := -Isrc -Isrc/core $(EIGEN_INC)
-CORE_SRC := src/core/predModule.cpp src/core/respModule.cpp src/capi/lme4_capi.cpp
+CORE_SRC := src/core/predModule.cpp src/core/respModule.cpp src/capi/lme4_capi.cpp src/core/optimizer.cpp
 CORE_HDR := src/lme4_capi.h $(wildcard src/core/*.h) src/compat/lme4_rmath_support.h
 CORE_OBJ := $(patsubst %.cpp,$(BUILD)/%.o,$(CORE_SRC))
 CORE_LIB := $(BUILD)/liblme4core.a

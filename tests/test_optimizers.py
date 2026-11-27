@@ -31,6 +31,14 @@ CASES = {
     "bobyqa_optctrl": dict(control=lmerControl(optimizer="bobyqa",
                                                optCtrl={"rhobeg": 0.5, "rhoend": 1e-9, "npt": 6})),
     "bobyqa_maxfun": dict(control=lmerControl(optimizer="bobyqa", optCtrl={"maxfun": 20})),
+    "nm_sleepstudy_ml": dict(control=lmerControl(optimizer="Nelder_Mead")),
+    "nm_sleepstudy_reml": dict(control=lmerControl(optimizer="Nelder_Mead")),
+    "nm_penicillin_reml": dict(control=lmerControl(optimizer="Nelder_Mead")),
+    "nm_singular_ml": dict(control=lmerControl(optimizer="Nelder_Mead")),
+    "nm_optctrl": dict(control=lmerControl(optimizer="Nelder_Mead", optCtrl={
+        "FtolAbs": 1e-8, "FtolRel": 1e-10, "xst": [0.1, 0.05, 0.1], "xt": [1e-6, 1e-6, 1e-6]})),
+    "nm_maxfun": dict(control=lmerControl(optimizer="Nelder_Mead", optCtrl={"maxfun": 40})),
+    "nm_crossed_slope_ml": dict(control=lmerControl(optimizer="Nelder_Mead")),
 }
 
 
@@ -137,3 +145,62 @@ def test_lmer_equals_R(case) -> None:
     R = read_fixture(FX / case)
     print(f"{case}: calls ours {len(trace)}, R {len(R['trace_deviance'])}")
     assert mismatches(case, m, trace, conds) == []
+
+
+# Controls: a changed mechanism must make the comparison fail (each was run).
+CONTROLS = {
+    "optimizer choice": ("bobyqa_sleepstudy_ml", lmerControl()),
+    "bobyqa rhobeg reaches minqa": ("bobyqa_sleepstudy_ml", lmerControl(
+        optimizer="bobyqa", optCtrl={"rhobeg": 0.2 * (1 + 2**-52)})),
+    "bobyqa npt reaches minqa": ("bobyqa_optctrl", lmerControl(
+        optimizer="bobyqa", optCtrl={"rhobeg": 0.5, "rhoend": 1e-9})),
+    "bobyqa maxfun": ("bobyqa_maxfun", lmerControl(optimizer="bobyqa", optCtrl={"maxfun": 21})),
+    "NM vs bobyqa": ("nm_sleepstudy_ml", lmerControl(optimizer="bobyqa")),
+    "NM xst reaches the C++": ("nm_optctrl", lmerControl(optimizer="Nelder_Mead", optCtrl={
+        "FtolAbs": 1e-8, "FtolRel": 1e-10, "xt": [1e-6, 1e-6, 1e-6]})),
+    "NM xt reaches the C++": ("nm_optctrl", lmerControl(optimizer="Nelder_Mead", optCtrl={
+        "FtolAbs": 1e-8, "FtolRel": 1e-10, "xst": [0.1, 0.05, 0.1]})),
+    "NM maxfun reaches the C++": ("nm_maxfun", lmerControl(optimizer="Nelder_Mead",
+                                                           optCtrl={"maxfun": 41})),
+}
+
+
+@pytest.mark.parametrize("name", CONTROLS)
+def test_control_changed_mechanism_is_detected(name) -> None:
+    case, control = CONTROLS[name]
+    m, trace, conds = run(case, control=control)
+    bad = mismatches(case, m, trace, conds)
+    print(name, bad[:1])
+    assert bad
+
+
+def test_nelder_mead_ftol_and_xtolrel_are_inert() -> None:
+    """Finding (lme4 2.0-6 src/optimizer.cpp): Nelder_Mead never calls nl_stop::ftol
+    and R never sets xtol_rel, so FtolAbs/FtolRel/XtolRel change only optinfo's
+    control text, not one devfun call (upstream's setFtol_abs -> setFtol_rel quirk
+    is therefore invisible)."""
+    m, trace, conds = run("nm_optctrl", control=lmerControl(optimizer="Nelder_Mead", optCtrl={
+        "xst": [0.1, 0.05, 0.1], "xt": [1e-6] * 3, "FtolAbs": 1.0, "FtolRel": 0.5, "XtolRel": 0.3}))
+    bad = mismatches("nm_optctrl", m, trace, conds)
+    assert len(bad) == 1 and bad[0].startswith("control ")
+
+
+def test_NelderMead_class_checks_as_R() -> None:
+    """R's NelderMead$initialize stopifnot() messages (checked in R 4.5.3) and the
+    C boundary's own length check (R checks it in R; the core would read past xtol)."""
+    from lme4python._capi import NelderMead
+    with pytest.raises(ValueError, match=r"^all\(lower < upper\) is not TRUE$"):
+        NelderMead(lower=[0, 0], upper=[1, 0], xst=[1, 1], x0=[0, 0], xt=[1, 1])
+    with pytest.raises(ValueError, match=r"^length\(x0 <- as.numeric\(x0\)\) == n is not TRUE$"):
+        NelderMead(lower=[0, 0], upper=[1, 1], xst=[1, 1], x0=[0], xt=[1, 1])
+    nm = NelderMead(lower=[0, 0], upper=[1, 1], xst=[0.1, 0.1], x0=[0.5, 0.5], xt=[1e-3, 1e-3])
+    assert list(nm.xeval()) == [0.5, 0.5] and nm.value() == math.inf
+    assert nm.newf(1.0) == 0 and list(nm.xeval()) == [0.6, 0.5]   # first simplex vertex
+    # the C boundary itself (bypassing the R-level checks): xtol shorter than x
+    import ctypes as C
+    from lme4python import _capi
+    a, b = np.array([0.0, 0.0]), np.array([1e-3])
+    dv = lambda v: _capi._dvec(v.ctypes.data_as(_capi._P), v.size)
+    h = C.c_void_p()
+    st = _capi._lib.lme4_NelderMead_Create(dv(a), dv(a + 1), dv(a + 0.1), dv(a + 0.5), dv(b), C.byref(h))
+    assert st == -1 and _capi._lib.lme4_last_error() == b"xtol: length mismatch" and not h.value

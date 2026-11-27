@@ -119,7 +119,7 @@ run_case <- function(cs) {
     dat <- loadData(cs$src)
     if (!is.null(cs$y)) dat$y <- cs$y(dat)
     ref <- fit(cs, dat)
-    trace_on(); r <- fit(cs, dat); trace_off()
+    suppressMessages({ trace_on(); r <- fit(cs, dat); trace_off() })
     m <- r$m; m0 <- ref$m
     stopifnot(identical(fixef(m), fixef(m0)), identical(getME(m, "theta"), getME(m0, "theta")),
               identical(m@devcomp, m0@devcomp), identical(m@optinfo, m0@optinfo),
@@ -179,6 +179,26 @@ CASES <- list(
     list(case = "bobyqa_optctrl", src = "acc_intercept", form = SLEEP, REML = FALSE,
          ctrl = list(optimizer = "bobyqa", optCtrl = list(rhobeg = 0.5, rhoend = 1e-9, npt = 6))),
     list(case = "bobyqa_maxfun", src = "acc_intercept", form = SLEEP, REML = TRUE,
-         ctrl = list(optimizer = "bobyqa", optCtrl = list(maxfun = 20)))
+         ctrl = list(optimizer = "bobyqa", optCtrl = list(maxfun = 20))),
+    ## ---- item 2: optimizer = "Nelder_Mead" (lme4's C++ Nelder-Mead) ------------------
+    list(case = "nm_sleepstudy_ml", src = "acc_intercept", form = SLEEP, REML = FALSE,
+         ctrl = list(optimizer = "Nelder_Mead")),
+    list(case = "nm_sleepstudy_reml", src = "acc_intercept", form = SLEEP, REML = TRUE,
+         ctrl = list(optimizer = "Nelder_Mead")),
+    list(case = "nm_penicillin_reml", src = "acc_penicillin", REML = TRUE,
+         form = diameter ~ 1 + (1 | plate) + (1 | sample), ctrl = list(optimizer = "Nelder_Mead")),
+    list(case = "nm_singular_ml", src = "acc_intercept", form = y ~ Days + (Days | Subject),
+         REML = FALSE, y = ySingular, ctrl = list(optimizer = "Nelder_Mead")),
+    ## optCtrl: FtolAbs/FtolRel (both reach ftol_rel, upstream), xst, xt
+    list(case = "nm_optctrl", src = "acc_intercept", form = SLEEP, REML = FALSE,
+         ctrl = list(optimizer = "Nelder_Mead",
+                     optCtrl = list(FtolAbs = 1e-8, FtolRel = 1e-10, xst = c(0.1, 0.05, 0.1),
+                                    xt = c(1e-6, 1e-6, 1e-6)))),
+    ## maxfun reached: NM.result -4 -> warning, convergence 4
+    list(case = "nm_maxfun", src = "acc_intercept", form = SLEEP, REML = TRUE,
+         ctrl = list(optimizer = "Nelder_Mead", optCtrl = list(maxfun = 40))),
+    ## three-term model (6 parameters)
+    list(case = "nm_crossed_slope_ml", src = "crossed_slope", REML = FALSE,
+         form = Reaction ~ Days + (Days | Subject) + (1 | Days), ctrl = list(optimizer = "Nelder_Mead"))
 )
 for (cs in CASES) run_case(cs)

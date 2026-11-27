@@ -548,8 +548,10 @@ def optwrap(optimizer, fn, par, lower=-np.inf, upper=np.inf, control: Mapping = 
             verbose=0) -> dict:
     if calc_derivs is None:
         calc_derivs = True
-    if optimizer not in ("nloptwrap", "bobyqa"):     # bobyqa: Track M (refitML)
-        raise NotImplementedError(f"optimizer {optimizer!r} not implemented (nloptwrap only)")
+    # getOptfun: the optimizers ported (bobyqa: Track M; Nelder_Mead: Track P)
+    if optimizer not in ("nloptwrap", "bobyqa", "Nelder_Mead"):
+        raise NotImplementedError(f"optimizer {optimizer!r} not implemented "
+                                  "(nloptwrap, bobyqa, Nelder_Mead)")
     par = np.array(par, dtype=np.float64)
     lower = np.resize(np.asarray(lower, dtype=np.float64), par.size)   # rep_len
     upper = np.resize(np.asarray(upper, dtype=np.float64), par.size)
@@ -559,18 +561,26 @@ def optwrap(optimizer, fn, par, lower=-np.inf, upper=np.inf, control: Mapping = 
             par[:] = 0.001                           # "minor kludge"
         if not isinstance(control.get("iprint"), (int, float)):
             control["iprint"] = min(int(verbose), 3)
+    elif optimizer == "Nelder_Mead":
+        control["verbose"] = verbose
     else:
         control["print_level"] = min(float(verbose), 3)
-    if verbose:
+    if verbose and optimizer != "Nelder_Mead":
         raise NotImplementedError("verbose > 0 (NLopt progress printing) not implemented")
     # withCallingHandlers: record warnings raised by the optimizer, let them through
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
+        _set_phase("optimizer")
         if optimizer == "bobyqa":
             from .minqa import bobyqa
-            _set_phase("optimizer")
             opt = bobyqa(par, fn, lower, upper, control)
             opt["convergence"] = opt["ierr"]
+        elif optimizer == "Nelder_Mead":
+            from .optimizer import Nelder_Mead
+            opt = Nelder_Mead(fn, par, lower, upper, control)
+            # "Nelder_Mead treats running out of iterations as 'convergence' (!?)"
+            if opt["NM_result"] == 4:
+                opt["convergence"] = 4
         else:
             opt = nloptwrap(par, fn, lower, upper, control)
     curWarnings = [str(w.message) for w in caught]

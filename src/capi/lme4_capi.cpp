@@ -11,7 +11,11 @@
 //     its own code; a C caller can pass anything, and a mismatch would make the
 //     core read/write out of bounds (Eigen asserts are off: -DNDEBUG).
 //   - lmer_dev: verbatim except XPtr -> pointer.
+//   - v5 (Track P): NelderMead_* entries of the CALLDEF table, verbatim switch /
+//     setter calls (incl. upstream's NelderMead_setFtol_abs -> setFtol_rel);
+//     Rf_asReal/asInteger/asLogical done by the caller.
 #include "lme4_capi.h"
+#include "optimizer.h"
 #include "predModule.h"
 #include "respModule.h"
 
@@ -25,6 +29,7 @@ using lme4::merPredD;
 
 struct lme4_merPredD : merPredD { using merPredD::merPredD; };
 struct lme4_lmerResp : lmerResp { using lmerResp::lmerResp; };
+struct lme4_NelderMead : optimizer::Nelder_Mead { using optimizer::Nelder_Mead::Nelder_Mead; };
 
 namespace {
     typedef Eigen::Map<Eigen::MatrixXd>              MMat;
@@ -254,6 +259,74 @@ int lme4_lmer_Deviance(lme4_merPredD *pp, lme4_lmerResp *resp,
         need_ptr(pp); need_ptr(resp); need_ptr(out);
         need(n_theta >= 0 && (theta || n_theta == 0), "theta: bad vector");
         *out = lmer_dev(pp, resp, Eigen::Map<const Eigen::VectorXd>(theta, n_theta));
+    });
+}
+
+// ---- v5: external.cpp NelderMead_* -------------------------------------------
+int lme4_NelderMead_Create(lme4_dvec lb, lme4_dvec ub, lme4_dvec xstep0, lme4_dvec x,
+                           lme4_dvec xtol, lme4_NelderMead **out) {
+    return guard([&] {
+        need_ptr(out);
+        *out = nullptr;
+        chk(x, -1, "x");
+        chk(lb, x.len, "lb"); chk(ub, x.len, "ub"); chk(xstep0, x.len, "xstep0");
+        chk(xtol, x.len, "xtol");      // the core reads xtol_abs[i] for i < n unchecked
+        *out = new lme4_NelderMead(map(lb), map(ub), map(xstep0), map(x),
+                                   optimizer::nl_stop(map(xtol)));
+    });
+}
+
+void lme4_NelderMead_free(lme4_NelderMead *nm) { delete nm; }
+
+int lme4_NelderMead_newf(lme4_NelderMead *nm, double f, int *status) {
+    return guard([&] {
+        need_ptr(nm); need_ptr(status);
+        switch (nm->newf(f)) {
+        case optimizer::nm_evals:         *status = -4; break;
+        case optimizer::nm_forced:        *status = -3; break;
+        case optimizer::nm_nofeasible:    *status = -2; break;
+        case optimizer::nm_x0notfeasible: *status = -1; break;
+        case optimizer::nm_active:        *status =  0; break;
+        case optimizer::nm_minf_max:      *status =  1; break;
+        case optimizer::nm_fcvg:          *status =  2; break;
+        case optimizer::nm_xcvg:          *status =  3; break;
+        }
+    });
+}
+
+int lme4_NelderMead_setForce_stop(lme4_NelderMead *nm, int stp) {
+    return guard([&] { need_ptr(nm); nm->setForce_stop(stp); });
+}
+int lme4_NelderMead_setFtol_abs(lme4_NelderMead *nm, double fta) {
+    return guard([&] { need_ptr(nm); nm->setFtol_rel(fta); });   // sic (upstream)
+}
+int lme4_NelderMead_setFtol_rel(lme4_NelderMead *nm, double ftr) {
+    return guard([&] { need_ptr(nm); nm->setFtol_rel(ftr); });
+}
+int lme4_NelderMead_setIprint(lme4_NelderMead *nm, int ip) {
+    return guard([&] { need_ptr(nm); nm->set_Iprint(ip); });
+}
+int lme4_NelderMead_setMaxeval(lme4_NelderMead *nm, int mm) {
+    return guard([&] { need_ptr(nm); nm->set_Maxeval(mm); });
+}
+int lme4_NelderMead_setMinf_max(lme4_NelderMead *nm, double mm) {
+    return guard([&] { need_ptr(nm); nm->setMinf_max(mm); });
+}
+int lme4_NelderMead_value(lme4_NelderMead *nm, double *out) {
+    return guard([&] { need_ptr(nm); need_ptr(out); *out = nm->value(); });
+}
+int lme4_NelderMead_xeval(lme4_NelderMead *nm, double *out) {
+    return guard([&] {
+        need_ptr(nm); need_ptr(out);
+        const Eigen::VectorXd &v = nm->xeval();
+        std::copy(v.data(), v.data() + v.size(), out);
+    });
+}
+int lme4_NelderMead_xpos(lme4_NelderMead *nm, double *out) {
+    return guard([&] {
+        need_ptr(nm); need_ptr(out);
+        const Eigen::VectorXd &v = nm->xpos();
+        std::copy(v.data(), v.data() + v.size(), out);
     });
 }
 

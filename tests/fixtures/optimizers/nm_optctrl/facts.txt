@@ -1,0 +1,18 @@
+src	acc_intercept
+formula	Reaction ~ Days + (Days | Subject)
+REML	FALSE
+ctrl	optimizer="Nelder_Mead"	optCtrl=list(FtolAbs = 1e-08, FtolRel = 1e-10, xst = c(0.1, 0.05, 0.1), xt = c(1e-06, 1e-06, 1e-06))
+cmp_names	ldL2	ldRX2	wrss	ussq	pwrss	drsum	REML	dev	sigmaML	sigmaREML
+dims	180	180	2	178	36	3	1	1	0	0	0	0	3
+dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM	npar
+optimizer	Nelder_Mead
+feval	239
+conv_opt	0
+message	parameter values converged to within tolerance
+control	FtolAbs=1e-08	FtolRel=1e-10	xst=0.10000000000000001,0.050000000000000003,0.10000000000000001	xt=9.9999999999999995e-07,9.9999999999999995e-07,9.9999999999999995e-07	verbose=0
+control_types	double	double	double	double	integer
+optwarnings
+lme4conv_null	FALSE
+lme4conv_messages
+lme4conv_code	NULL
+conditions
