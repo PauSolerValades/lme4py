@@ -230,4 +230,51 @@ run <- function(cs) {
     writeLines(txt, file.path(out, "facts.txt"))
 }
 
-if (sys.nframe() == 0L) for (cs in CASES) run(cs)
+## ---- the core's runtime errors (C API LME4_ERR_RUNTIME; DESIGN D6) ---------------------
+## 1. lmer() with an exactly duplicated X column kept (check.rankX = "ignore"): the
+##    C++ updateDecomp throws "Downdated VtV is not positive definite" when
+##    mkLmerDevfun builds pp (merPredD$initializePtr, before any devfun call).
+## 2. merPredD's constructor (merPredDCreate) with an LamtUt whose cancelling
+##    entries were dropped (drop0; theta = (1, -1, 1) cancels them): updateLamtUt throws
+##    "logic error in updateLamtUt" (pitfall 15).
+runtimeErrors <- function() {
+    out <- file.path(OUT, "runtime_error")
+    d <- sleepstudy; d$Days2 <- d$Days
+    form <- Reaction ~ Days + Days2 + (Days|Subject)
+    ctrl <- lmerControl(check.rankX = "ignore")
+    lmerErr <- function(REML) {
+        stack <- NULL
+        e <- tryCatch(withCallingHandlers(lmer(form, d, REML = REML, control = ctrl),
+                          error = function(e) stack <<- vapply(sys.calls(), function(cl) deparse(cl[[1]])[1], "")),
+                      error = identity)
+        stopifnot(inherits(e, "error"), "initializePtr" %in% stack, !"devfun" %in% stack)
+        paste0(class(e)[1], ": ", conditionMessage(e))
+    }
+    lf <- lFormula(Reaction ~ Days + (Days|Subject), sleepstudy)
+    th <- c(1, -1, 1)                               # LamtUt[1, j] = 1 - Days_j = 0 if Days_j = 1
+    Lt <- lf$reTrms$Lambdat; Lt@x <- th[lf$reTrms$Lind]
+    pp <- merPredD$new(X = lf$X, Zt = lf$reTrms$Zt, Lambdat = Lt, Lind = lf$reTrms$Lind,
+                       theta = th, n = nrow(lf$X))
+    LamtUt <- drop0(pp$LamtUt)                     # fields are locked: initializePtr's .Call
+    e <- tryCatch(.Call(lme4:::merPredDCreate, pp$X, pp$Lambdat, LamtUt, pp$Lind, pp$RZX, pp$Ut,
+                        pp$Utr, pp$V, pp$VtV, pp$Vtr, pp$Xwts, pp$Zt, pp$beta0, pp$delb, pp$delu,
+                        pp$theta, pp$u0),
+                  error = identity)
+    stopifnot(inherits(e, "error"), length(LamtUt@x) < length(pp$LamtUt@x))
+    dir.create(out, showWarnings = FALSE, recursive = TRUE)
+    writeLines(c(
+        "lmer_formula\tReaction ~ Days + Days2 + (Days | Subject)",
+        "lmer_data\tsleepstudy.csv, Days2 = Days",
+        "lmer_control\tcheck.rankX = ignore",
+        paste0("lmer_error_REML\t", lmerErr(TRUE)),
+        paste0("lmer_error_ML\t", lmerErr(FALSE)),
+        "lmer_error_in\tmerPredD initializePtr (merPredDupdateDecomp), before any devfun call",
+        "create_formula\tReaction ~ Days + (Days | Subject)",
+        "create_theta\t1 -1 1",
+        paste0("create_LamtUt_nnz\t", length(pp$LamtUt@x)),
+        paste0("create_LamtUt_nnz_drop0\t", length(LamtUt@x)),
+        paste0("create_error\t", class(e)[1], ": ", conditionMessage(e))), file.path(out, "facts.txt"))
+    cat("runtime_error:", readLines(file.path(out, "facts.txt")), sep = "\n  ")
+}
+
+if (sys.nframe() == 0L) { for (cs in CASES) run(cs); runtimeErrors() }
