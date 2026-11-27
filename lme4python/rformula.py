@@ -287,6 +287,32 @@ def nobars_(term):
     return Call(term.fn, ((term.args[0][0], nb2), (term.args[1][0], nb3)) + term.args[2:])
 
 
+LME4_SPECIALS = ("us", "diag", "cs", "ar1")          # lme4 2.0-6 R/utilities.R:1
+
+
+def no_specials_(term):
+    """reformulas noSpecials_(term, delete = FALSE, specials = lme4_specials):
+    ``diag(x | g)`` -> ``(x | g)`` (mkFormula's fr.form.)."""
+    if not (set(LME4_SPECIALS) & _call_heads(term)) or not isinstance(term, Call):
+        return term
+    if term.fn in LME4_SPECIALS:
+        return _call("(", term.arg(0))
+    nb2 = no_specials_(term.arg(0))
+    nb3 = no_specials_(term.arg(1)) if len(term.args) == 2 else None
+    if nb3 is None:
+        return Call(term.fn, ((term.args[0][0], nb2),)) if term.fn == "~" and len(term.args) == 1 else nb2
+    return Call(term.fn, ((term.args[0][0], nb2), (term.args[1][0], nb3)) + term.args[2:])
+
+
+def _call_heads(e) -> set:
+    if not isinstance(e, Call):
+        return set()
+    out = {e.fn}
+    for _, a in e.args:
+        out |= _call_heads(a)
+    return out
+
+
 def subbars(term):
     """reformulas subbars = sub_specials(term, c("|", "||"), keep_args = 2)."""
     if not isinstance(term, Call):
@@ -1035,6 +1061,16 @@ def model_matrix(t: Terms, values: list, contrasts_arg: Mapping[str, Any] | None
     return np.asfortranarray(np.column_stack(cols)), names
 
 
+def _bar_in_call(e, in_call: bool = False) -> bool:
+    """True if a `|`/`||` sits inside a function call (not formula operators)."""
+    if not isinstance(e, Call):
+        return False
+    if _is_bar(e):
+        return in_call
+    inner = in_call or e.fn not in ("+", "-", "*", "/", ":", "^", "%in%", "(")
+    return any(_bar_in_call(a, inner) for _, a in e.args)
+
+
 def _plus_operands(e) -> list:
     """Operands of the top-level ``+`` chain."""
     if isinstance(e, Call) and e.fn == "+" and len(e.args) == 2:
@@ -1060,13 +1096,19 @@ def fixed_part(formula: str, data: Mapping[str, Any],
     form = parse(formula)
     if not (isinstance(form, Call) and form.fn == "~" and len(form.args) == 2):
         raise NotImplementedError(f"one-sided formulas (no response) not implemented; got {formula!r}")
+    form = no_specials_(form)
     if "||" in _all_names(form) and "." in _all_names(form):
         raise NotImplementedError("'.' together with '||' terms not implemented")
     for t in _plus_operands(form.arg(1)):
-        if {"|", "||"} & _all_names(t) and not (isinstance(t, Call) and t.fn == "(" and _is_bar(t.arg(0))):
+        if not {"|", "||"} & _all_names(t) or (isinstance(t, Call) and t.fn == "(" and _is_bar(t.arg(0))):
+            continue
+        if _bar_in_call(t):
             # lme4 (findbars) takes any `|` for a random-effects term and stops later
             raise ValueError(f"`|` outside a random-effects term `(lhs | g)`: `{deparse(t)}` "
                              "(lme4 reads it as a grouping-factor bar and stops)")
+        # e.g. `x + (1|g) - 1`: modular.parse_formula only finds bars joined by `+`
+        raise NotImplementedError(f"a random-effects term not joined by `+` (`{deparse(t)}`) "
+                                  "not implemented")
     # model frame: variables of subbars(formula), '.' = data columns
     fr_terms = terms_formula(subbars(form), list(data.keys()))
     fr_names = fr_terms.varnames

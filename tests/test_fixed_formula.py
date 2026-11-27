@@ -338,6 +338,8 @@ def test_no_fixed_effects_ml_fit_matches_R_when_allowed(monkeypatch) -> None:
     ("Reaction ~ Days[1] + (1|Subject)", "operator `\\[`"),
     ("Reaction ~ . + (Days||Subject)", "'.' together with '||'"),
     ("cbind(Reaction, Days) ~ Days + (1|Subject)", "function or operator `cbind`"),
+    ("Reaction ~ Days + (1|Subject) - 1", "random-effects term not joined by `\\+`"),
+    ("Reaction ~ Days + (1|Subject) + (0 + Days|Subject) - 1", "random-effects term not joined"),
 ])
 def test_unsupported_fixed_terms_raise(formula, feature) -> None:
     with pytest.raises(NotImplementedError, match=feature):

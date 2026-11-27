@@ -403,9 +403,10 @@ def lFormula(formula: str, data: Mapping[str, Any], REML: bool = True,
     """R ``lFormula(formula, data, REML, contrasts)`` with default control and no
     subset/weights/offset argument/na.action. ``contrasts``: R's named list, a dict
     variable -> contr.* name or numeric matrix (Track I)."""
-    f = parse_formula(formula)
-    # fixed part: model.response, model.offset, model.matrix (rformula, Track I)
+    # fixed part: model.response, model.offset, model.matrix (rformula, Track I);
+    # first, as it also rejects bars that parse_formula's `+` split cannot see
     fx = fixed_part(formula, data, contrasts)
+    f = parse_formula(formula)
     n = fx.n
     names = list(dict.fromkeys(v for b in f.bars for v in b.vars + b.group))
     cols = {k: _column(data, k) for k in names}
