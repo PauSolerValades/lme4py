@@ -1,0 +1,17 @@
+formula	diameter ~ 1 + (1 | plate) + (1 | sample)
+data	Penicillin.csv
+REML	TRUE
+col_class_diameter	numeric
+col_class_plate	character
+col_class_sample	character
+groups_arg	plate
+names	fixed.effects	fixed.effects[-plate]	var.cov.comps	var.cov.comps[-plate]	vcov	vcov[-plate]	groups	deleted	converged	function.evals
+fixed_names	(Intercept)
+rownames	a	b	c	d	e	f	g	h	i	j	k	l	m	n	o	p	q	r	s	t	u	v	w	x
+vc_names	sigma^2	plate:v[(Intercept)]	sample:v[(Intercept)]
+groups	plate
+deleted	a	b	c	d	e	f	g	h	i	j	k	l	m	n	o	p	q	r	s	t	u	v	w	x
+deleted_class	character
+dfbetas_error	non-conformable arrays
+cooks_names	NULL
+messages	

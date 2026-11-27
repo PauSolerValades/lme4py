@@ -1,0 +1,5 @@
+# start_ss: lmer(Reaction ~ Days + (Days | Subject), data = d, REML = FALSE) on sleepstudy.csv, lme4 2.0-6, Matrix 1.7-5, R 4.5.3; tools/gen_fixture_followups.R
+start_num f8 3
+num_theta f8 3
+num_fixef f8 2
+num_feval f8 1

@@ -1,0 +1,11 @@
+formula	Reaction ~ Days + (Days | Subject)
+data	sleepstudy_k.csv
+REML	FALSE
+col_class_Reaction	numeric
+col_class_Days	numeric
+col_class_Subject	character
+col_class_obs	integer
+col_class_w	numeric
+col_class_off	numeric
+arg_offset	off
+fit_conditions	

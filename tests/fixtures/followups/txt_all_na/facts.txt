@@ -1,0 +1,15 @@
+formula	Reaction ~ Days + (Days | Subject)
+data	sleepstudy_na.csv
+REML	TRUE
+col_class_Reaction	numeric
+col_class_Days	numeric
+col_class_Subject	character
+col_class_obs	integer
+col_class_w	numeric
+col_class_off	numeric
+col_class_junk	numeric
+arg_weights	w
+arg_offset	off
+arg_subset	obs > 15
+arg_na.action	na.exclude
+fit_conditions	

@@ -1,0 +1,10 @@
+formula	Reaction ~ Days + (Days | Subject)
+data	sleepstudy.csv
+REML	FALSE
+col_class_Reaction	numeric
+col_class_Days	numeric
+col_class_Subject	character
+both_messages	ignoring start$theta\n
+err_fixef	'start' has invalid names "fixef"
+err_two	'start' has invalid names c("a", "b")
+err_length	starting value of 'par' has length not equal to 3

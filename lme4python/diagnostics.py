@@ -252,8 +252,11 @@ def rankMatrix(x: np.ndarray) -> int:
 def cooks_distance(m) -> np.ndarray:
     """R ``cooks.distance(m)`` (lme4 2.0-6 cooks.distance.merMod):
     (res / (1 - hat))^2 * hat / (sigma^2 * rankMatrix(X)), res = pearson residuals;
-    Inf -> NaN. na.exclude: NA where R pads."""
+    Inf -> NaN. na.exclude: NA where R pads. On ``influence(m)``'s result:
+    cooks.distance.influence.merMod (Track Q)."""
     from .accessors import residuals
+    if isinstance(m, InfluenceMerMod):
+        return _cooks_distance_influence(m)
     p = rankMatrix(m.pp.pp.X)
     hat = hatvalues(m)
     dispersion = m.sigma * m.sigma
@@ -363,3 +366,198 @@ def rePCA(m) -> dict[str, Prcomp]:
         d, u = _la_svd(bd)
         out[g] = Prcomp(d, u)
     return out
+
+
+# ---- influence (Track Q): leave-one-group-out refits ----------------------------------
+
+@dataclass
+class InfluenceMerMod:
+    """R's ``influence.merMod`` list (DESIGN Q1). R names -> fields: ``fixed.effects``
+    -> ``fixed_effects`` (dict), ``fixed.effects[-<g>]`` -> ``fixed_effects_sub``
+    (rows: ``deleted``, columns: ``list(fixed_effects)``), ``var.cov.comps`` ->
+    ``var_cov_comps`` (dict, R's names), ``var.cov.comps[-<g>]`` -> ``var_cov_comps_sub``,
+    ``vcov``, ``vcov[-<g>]`` -> ``vcov_sub`` (n_deleted x p x p), ``groups`` ("case"
+    for single observations), ``deleted`` (the deleted values, R's unique() order),
+    ``converged``, ``function.evals`` -> ``function_evals``. ``influence(m,
+    do_coef=False)`` sets only ``hat`` (R: ``list(hat = hatvalues(m))``)."""
+    hat: np.ndarray | None = None
+    fixed_effects: dict | None = None
+    fixed_effects_sub: np.ndarray | None = None
+    var_cov_comps: dict | None = None
+    var_cov_comps_sub: np.ndarray | None = None
+    vcov: np.ndarray | None = None
+    vcov_sub: np.ndarray | None = None
+    groups: str | None = None
+    deleted: list | None = None
+    converged: np.ndarray | None = None
+    function_evals: np.ndarray | None = None
+
+
+def _vc_comps(m) -> dict:
+    """sigma^2, then per VarCorr term its covariance's lower triangle (column-major),
+    named as influence.merMod names them."""
+    from .accessors import VarCorr
+    vs = VarCorr(m).groups
+    nms, sep = (list(vs), ":") if len(vs) > 1 else ([""] * len(vs), "")
+    vc = {"sigma^2": m.sigma * m.sigma}                     # getME(m, "sigma")^2 = x*x
+    for nm, V in zip(nms, vs.values()):
+        cn = V.names
+        for j in range(len(cn)):
+            for i in range(j, len(cn)):
+                e = f"v[{cn[i]}]" if i == j else f"C[{cn[i]},{cn[j]}]"
+                vc[f"{nm}{sep}{e}"] = float(V.cov[i, j])
+    return vc
+
+
+def _r_unique(v) -> list:
+    """unique() of a column, first-appearance order; NA (None / nan) kept once."""
+    seen, out = set(), []
+    for x in v:
+        k = None if x is None or (isinstance(x, float) and x != x) else x
+        if k not in seen:
+            seen.add(k)
+            out.append(x)
+    return out
+
+
+def influence(m, groups: str | None = None, data=None, maxfun: int = 1000,
+              do_coef: bool = True, start=None, parallel: str = "no", **kw) -> InfluenceMerMod:
+    """R ``influence(m, groups, data, maxfun, do.coef, start)`` (lme4 2.0-6
+    influence.merMod, methods.R:1-152): refit the model without each value of
+    ``groups`` (default: each row of ``data``, groups "case") by
+    ``update(m, data = data, subset = (.groups != del), start = list(theta =
+    theta(m)), control = lmerControl(optCtrl = list(maxfun = maxfun)))`` with
+    warnings suppressed. Sequential only (R's ``parallel = "no"``)."""
+    import warnings
+    from .compare import update
+    from .driver import lmerControl
+    from .inference import vcov
+    from .rformula import _nrow, data_column
+    if parallel != "no":
+        raise NotImplementedError("influence(parallel != 'no') not implemented")
+    if kw:
+        warnings.warn("disregarded additional arguments")
+    if not do_coef:
+        return InfluenceMerMod(hat=hatvalues(m))
+    if data is None:
+        data = m.call.get("data")
+        if data is None:
+            raise ValueError("model did not use the data argument")
+    data = dict(data)
+    n = _nrow(data_column(data, next(iter(data))))
+    if groups is None:
+        groups = ".case"
+        data[".case"] = np.array([str(i + 1) for i in range(n)], dtype=object)   # rownames
+    elif not isinstance(groups, str):
+        # shortcut: R pastes every column of as.matrix(data) per row; port when needed
+        raise NotImplementedError("influence(groups = <several columns>) not implemented")
+    g = data_column(data, groups)
+    if hasattr(g, "levels"):                                 # factor: compare its labels
+        g = np.array([None if c < 0 else g.levels[c] for c in g.codes], dtype=object)
+    deleted = _r_unique(g)
+    data[".groups"] = g
+    par = {"theta": m.theta.copy()} if start is None else start
+    fixed = dict(m.fixef)
+    vc = _vc_comps(m)
+    control = lmerControl(optCtrl={"maxfun": maxfun})
+    fixed_1, vc_1, vcov_1, conv, feval = [], [], [], [], []
+    for d in deleted:
+        dd = dict(data)
+        dd["del"] = np.array([d] * n, dtype=g.dtype)
+        with warnings.catch_warnings():                      # suppressWarnings(update(...))
+            warnings.simplefilter("ignore")
+            m1 = update(m, data=dd, subset="(.groups != del)", start=par, control=control)
+        opt = m1.optinfo
+        feval.append(opt.feval)
+        conv.append(opt.conv.opt == 0 and len(opt.warnings) == 0)
+        fixed_1.append(list(m1.fixef.values()))
+        vc_1.append(list(_vc_comps(m1).values()))
+        vcov_1.append(vcov(m1))
+    return InfluenceMerMod(
+        fixed_effects=fixed, fixed_effects_sub=np.array(fixed_1, dtype=np.float64),
+        var_cov_comps=vc, var_cov_comps_sub=np.array(vc_1, dtype=np.float64), vcov=vcov(m),
+        vcov_sub=np.array(vcov_1, dtype=np.float64), groups="case" if groups == ".case" else groups,
+        deleted=deleted, converged=np.array(conv, dtype=bool),
+        function_evals=np.array(feval, dtype=np.float64))
+
+
+def dfbeta(model: InfluenceMerMod, which: str = "fixed") -> np.ndarray:
+    """R ``dfbeta(<influence.merMod>, which)``: the deleted fits' fixed effects
+    ("fixed") or variance-covariance components ("var.cov") minus the full fit's."""
+    from .accessors import _match_arg
+    which = _match_arg(which, ("fixed", "var.cov"))
+    b, b0 = ((model.fixed_effects_sub, model.fixed_effects) if which == "fixed" else
+             (model.var_cov_comps_sub, model.var_cov_comps))
+    if b is None:
+        raise IndexError("subscript out of bounds")          # R on influence(do.coef = FALSE)
+    return b - np.array(list(b0.values()))[None, :]
+
+
+def dfbetas(model: InfluenceMerMod) -> np.ndarray:
+    """R ``dfbetas(<influence.merMod>)``: dfbeta / the deleted fits' standard errors."""
+    vmat = np.sqrt(np.diagonal(model.vcov_sub, axis1=1, axis2=2))
+    db = dfbeta(model)
+    if db.shape[1] == 1 and db.shape[0] != 1:
+        # R: t(vapply(..., numeric(1))) is 1 x n, not n x 1
+        raise ValueError("non-conformable arrays")
+    return db / vmat
+
+
+def _blas_matprod(x: np.ndarray, nrx: int, ncx: int, y: np.ndarray, nry: int, ncy: int) -> np.ndarray:
+    """R 4.5.3 array.c matprod for ``ncy == 1`` (dgemv "N") or ``nrx == 1`` (dgemv
+    "T" of y), the cases ``v %*% M %*% v`` takes; the BLAS R links (OpenBLAS)."""
+    from .linpack import _b
+    if not (np.isfinite(x).all() and np.isfinite(y).all()):
+        # shortcut: R's simple_matprod (long double) for NaN/Inf; port when needed
+        raise NotImplementedError("%*% with NaN/Inf (R's simple_matprod) not implemented")
+    x, y = np.asfortranarray(x, dtype=np.float64), np.asfortranarray(y, dtype=np.float64)
+    i = lambda v: C.byref(C.c_int(v))                         # noqa: E731
+    d = lambda v: C.byref(C.c_double(v))                      # noqa: E731
+    lib = _b()
+    lib.dgemv_.restype = None
+    if ncy == 1:
+        z = np.zeros(nrx)
+        lib.dgemv_(C.c_char_p(b"N"), i(nrx), i(ncx), d(1.0), x.ctypes.data_as(_PD), i(nrx),
+                   y.ctypes.data_as(_PD), i(1), d(0.0), z.ctypes.data_as(_PD), i(1), C.c_size_t(1))
+    else:
+        assert nrx == 1
+        z = np.zeros(ncy)
+        lib.dgemv_(C.c_char_p(b"T"), i(nry), i(ncy), d(1.0), y.ctypes.data_as(_PD), i(nry),
+                   x.ctypes.data_as(_PD), i(1), d(0.0), z.ctypes.data_as(_PD), i(1), C.c_size_t(1))
+    return z
+
+
+def _solve_default(a: np.ndarray) -> np.ndarray:
+    """base R ``solve(a)`` (solve.default, La_solve): LAPACK dgesv against the
+    identity, then the rcond check (dlange "1", dgecon) with tol = eps."""
+    lib, n = _lapack(), a.shape[0]
+    lib.dgesv_.restype = None
+    i = lambda v: C.byref(C.c_int(v))                         # noqa: E731
+    pd = lambda z: z.ctypes.data_as(_PD)                      # noqa: E731
+    lu = np.array(a, dtype=np.float64, order="F", copy=True)
+    b = np.asfortranarray(np.eye(n))
+    piv, info = np.zeros(n, dtype=np.int32), C.c_int(0)
+    lib.dgesv_(i(n), i(n), pd(lu), i(n), piv.ctypes.data_as(_PI), pd(b), i(n), C.byref(info))
+    if info.value > 0:
+        raise ValueError(f"Lapack routine dgesv: system is exactly singular: "
+                         f"U[{info.value},{info.value}] = 0")
+    a_f = np.asfortranarray(a, dtype=np.float64)
+    work, iwork = np.zeros(4 * n), np.zeros(n, dtype=np.int32)
+    anorm = lib.dlange_(b"1", i(n), i(n), pd(a_f), i(n), pd(work), C.c_size_t(1))
+    rc = C.c_double(0.0)
+    lib.dgecon_(b"1", i(n), pd(lu), i(n), C.byref(C.c_double(anorm)), C.byref(rc), pd(work),
+                iwork.ctypes.data_as(_PI), C.byref(info), C.c_size_t(1))
+    if rc.value < np.finfo(float).eps:
+        raise ValueError("system is computationally singular: reciprocal condition "
+                         f"number = {rc.value:g}")
+    return b
+
+
+def _cooks_distance_influence(model: InfluenceMerMod) -> np.ndarray:
+    """R cooks.distance.influence.merMod: per deleted group,
+    ``db[i, ] %*% vcov.inv %*% db[i, ]`` with vcov.inv = (n - p)/(n p) solve(vcov)."""
+    db = dfbeta(model)
+    n, p = db.shape
+    vcov_inv = (n - p) / (n * p) * _solve_default(model.vcov)
+    return np.array([_blas_matprod(_blas_matprod(db[k], 1, p, vcov_inv, p, p), 1, p, db[k], p, 1)[0]
+                     for k in range(n)])

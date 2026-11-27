@@ -1,0 +1,17 @@
+Linear mixed model fit by maximum likelihood  ['lmerMod']
+Formula: Reaction ~ Days1e4 + Days2 + (1 | Subject)
+   Data: d
+      AIC       BIC    logLik -2*log(L)  df.resid 
+1802.0786 1814.8505 -897.0393 1794.0786       176 
+Random effects:
+ Groups   Name        Std.Dev.
+ Subject  (Intercept) 36.01   
+ Residual             30.90   
+Number of obs: 180, groups:  Subject, 18
+Fixed Effects:
+(Intercept)      Days1e4  
+  2.514e+02    1.047e-03  
+fit warnings:
+fixed-effect model matrix is rank deficient so dropping 1 column / coefficient
+Some predictor variables are on very different scales: consider rescaling. 
+You may also use (g)lmerControl(autoscale = TRUE) to improve numerical stability.

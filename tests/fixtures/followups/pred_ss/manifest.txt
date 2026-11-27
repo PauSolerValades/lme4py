@@ -1,0 +1,17 @@
+# pred_ss: lmer(Reaction ~ Days + (Days | Subject), data = d, REML = TRUE) on sleepstudy.csv, lme4 2.0-6, Matrix 1.7-5, R 4.5.3; tools/gen_fixture_followups.R
+fixef f8 2
+theta f8 3
+sigma f8 1
+nd_a_Days f8 5
+nd_b_Days f8 3
+nd_c_Days f8 3
+nd_f_Days f8 4
+pred_2 f8 5
+pred_3 f8 5
+pred_4 f8 3
+pred_5 f8 3
+pred_6 f8 3
+pred_8 f8 3
+pred_9 f8 3
+pred_10 f8 4
+pred_11 f8 4

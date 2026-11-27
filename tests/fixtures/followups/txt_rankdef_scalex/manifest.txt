@@ -1,0 +1,4 @@
+# txt_rankdef_scalex: lmer(Reaction ~ Days1e4 + Days2 + (1 | Subject), data = d, REML = FALSE) on sleepstudy_r.csv, lme4 2.0-6, Matrix 1.7-5, R 4.5.3; tools/gen_fixture_followups.R
+fixef f8 2
+theta f8 1
+sigma f8 1

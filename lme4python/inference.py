@@ -732,7 +732,7 @@ def summary(m: LmerMod, correlation: bool | None = None,
         sigma=sig, vcov=np.triu(x) + np.triu(x, 1).T, vcov_correlation=corr,
         varcor=VarCorr(m), AICtab=la["AICtab"], call=dict(m.call),
         residuals=m.resp.resp.wtres / sig,     # residuals(m, "pearson", scaled = TRUE)
-        fitMsgs=[], optinfo=m.optinfo, corrSet=corrSet)
+        fitMsgs=_merMod_msgs(m), optinfo=m.optinfo, corrSet=corrSet)
 
 
 # ---- 2/3. printed text (print.summary.merMod, print.merMod) -----------------------
@@ -744,9 +744,45 @@ def _prt_methTit(mtit: str, cls: str) -> str:
 
 
 def _prt_call(call: dict) -> str:
-    """.prt.call: "Formula:" only. R's "   Data: <name>" line is omitted: Python
-    cannot know the name of the data object (DESIGN H6); no "Control:" line."""
-    return rformat.cat_fill("Formula:", *deparse_lines(expand_double_verts(call["formula"])))
+    """.prt.call: "Formula:", then "Weights:", " Offset:", " Subset:" for arguments
+    given as R expression strings (deparsed as R does; Track Q). R's "   Data:
+    <name>" line is omitted: Python cannot know the name of the data object (DESIGN
+    H6); for the same reason so is the line of an argument given as an array
+    (DESIGN Q3); no "Control:" line."""
+    out = rformat.cat_fill("Formula:", *deparse_lines(expand_double_verts(call["formula"])))
+    for key, label in (("weights", "Weights:"), ("offset", " Offset:"), ("subset", " Subset:")):
+        if isinstance(call.get(key), str):
+            out += rformat.cat_fill(label, *deparse_lines(call[key]))
+    return out
+
+
+def _merMod_msgs(m: LmerMod) -> list[str]:
+    """lme4 .merMod.msgs: the X attributes msgRankdrop (chkRank.drop.cols dropped
+    columns) and msgScaleX (checkScaleX), in that order, non-empty only. Not kept
+    by lFormula here, so recomputed (Track Q): the dropped count from the fixed
+    part rebuilt from m.call, the scale message from checkScaleX on the fit's X."""
+    import warnings
+    from .driver import LmerControl
+    from .modular import checkScaleX
+    from .rformula import fixed_part
+    c = m.call
+    ctrl = c.get("control") or LmerControl()
+    msgs = []
+    fx = fixed_part(c["formula"], c["data"], c.get("contrasts"), c.get("subset"),
+                    c.get("weights"), c.get("offset"), c.get("na_action", "na.omit"))
+    k = fx.X.shape[1] - len(m.lf.X_colnames)
+    if k > 0:
+        msgs.append(f"fixed-effect model matrix is rank deficient so dropping {k} "
+                    + ("column / coefficient" if k == 1 else "columns / coefficients"))
+    if m.lf.X_scale is not None:                  # a *rescale kind rescaled X
+        msgs.append("Some predictor variables are on very different scales: "
+                    "auto-rescaled (results NOT adjusted)")
+    elif ctrl.check_scaleX in ("warning", "stop"):
+        with warnings.catch_warnings(record=True) as w:   # its warning text = msgScaleX
+            warnings.simplefilter("always")
+            checkScaleX(m.lf.X, m.lf.X_colnames, "warning")
+        msgs += [str(x.message) for x in w]
+    return msgs
 
 
 def _prt_aictab(tab: dict, digits: int) -> str:
@@ -869,4 +905,6 @@ def print_merMod(m: LmerMod, digits: int = 4, ranef_comp=("Std.Dev.",)) -> str:
         out += rformat.print_named(list(f), list(m.fixef), gap=2)
     else:
         out += "No fixed effect coefficients\n"
+    if fitMsgs := _merMod_msgs(m):
+        out += "fit warnings:\n" + "\n".join(fitMsgs) + "\n"
     return out + _prt_warn(m.optinfo, summary=True)

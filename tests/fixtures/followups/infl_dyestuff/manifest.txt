@@ -1,0 +1,17 @@
+# infl_dyestuff: lmer(Yield ~ 1 + (1 | Batch), data = d, REML = TRUE) on Dyestuff.csv, lme4 2.0-6, Matrix 1.7-5, R 4.5.3; tools/gen_fixture_followups.R
+fixef f8 1
+theta f8 1
+sigma f8 1
+fixed f8 1
+fixed_sub f8 6 1
+vc f8 2
+vc_sub f8 6 2
+vcov f8 1 1
+vcov_sub f8 1 1 6
+converged i4 6
+function_evals f8 6
+dfbeta_fixed f8 6 1
+dfbeta_varcov f8 6 2
+cooks f8 6
+init_theta_nostart f8 1
+init_theta_start f8 1

@@ -1,0 +1,15 @@
+# infl_penicillin: lmer(diameter ~ 1 + (1 | plate) + (1 | sample), data = d, REML = TRUE) on Penicillin.csv, lme4 2.0-6, Matrix 1.7-5, R 4.5.3; tools/gen_fixture_followups.R
+fixef f8 1
+theta f8 2
+sigma f8 1
+fixed f8 1
+fixed_sub f8 24 1
+vc f8 3
+vc_sub f8 24 3
+vcov f8 1 1
+vcov_sub f8 1 1 24
+converged i4 24
+function_evals f8 24
+dfbeta_fixed f8 24 1
+dfbeta_varcov f8 24 3
+cooks f8 24

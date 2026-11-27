@@ -1,0 +1,33 @@
+formula	angle ~ recipe + temp + (1 | replicate)
+data	cake.csv
+REML	TRUE
+col_class_angle	numeric
+col_class_recipe	character
+col_class_temp	numeric
+col_class_replicate	integer
+ndclass_k_recipe	factor
+ndlevels_k_recipe	C	Z	B	A
+nd_k_recipe	A	C	B	B	C
+ndclass_k_temp	numeric
+ndclass_k_replicate	integer
+nd_k_replicate	1	2	3	NA	16
+ndclass_n_recipe	character
+nd_n_recipe	A	D
+ndclass_n_temp	numeric
+ndclass_n_replicate	integer
+nd_n_replicate	1	2
+ndclass_k2_recipe	character
+nd_k2_recipe	A	NA
+ndclass_k2_temp	numeric
+ndclass_k2_replicate	integer
+nd_k2_replicate	1	2
+call_1	k	allow.new.levels=TRUE
+prednames_1	1	2	3	4	5
+call_2	k	re.form=NA
+prednames_2	1	2	3	4	5
+call_3	k
+error_3	NAs are not allowed in prediction data for grouping variables unless allow.new.levels is TRUE
+call_4	n	re.form=NA
+error_4	non-conformable arguments
+call_5	k2	re.form=NA
+error_5	non-conformable arguments

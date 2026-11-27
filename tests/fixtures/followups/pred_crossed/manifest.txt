@@ -1,0 +1,6 @@
+# pred_crossed: lmer(diameter ~ 1 + (1 | plate) + (1 | sample), data = d, REML = TRUE) on Penicillin.csv, lme4 2.0-6, Matrix 1.7-5, R 4.5.3; tools/gen_fixture_followups.R
+fixef f8 1
+theta f8 2
+sigma f8 1
+pred_2 f8 4
+pred_3 f8 4

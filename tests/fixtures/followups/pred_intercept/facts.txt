@@ -1,0 +1,13 @@
+formula	Reaction ~ Days + (1 | Subject)
+data	sleepstudy.csv
+REML	TRUE
+col_class_Reaction	numeric
+col_class_Days	numeric
+col_class_Subject	character
+ndclass_c_Days	numeric
+ndclass_c_Subject	character
+nd_c_Subject	308	NA	309
+call_1	c
+error_1	NAs are not allowed in prediction data for grouping variables unless allow.new.levels is TRUE
+call_2	c	allow.new.levels=TRUE
+prednames_2	1	2	3

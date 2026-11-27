@@ -18,6 +18,7 @@ from .compare import (AnovaTable, anova, drop1, print_anova, refit, refitML, upd
 from .diagnostics import Prcomp, cooks_distance, hatvalues, rePCA, rstudent   # Track N
 from .optimizer import Nelder_Mead                                       # Track P (WP-OPT)
 from .allfit import AllFit, SummaryAllFit, allFit, print_allFit, summary_allFit  # Track P
+from .diagnostics import InfluenceMerMod, dfbeta, dfbetas, influence      # Track Q
 
 __all__ = ["CSC", "LFormula", "LmerResp", "MerPredD", "ReTrms", "lFormula", "merPredD",
            "mkLmerConstruction", "mkReTrms", "mkRespMod", "parse_formula",
@@ -40,4 +41,6 @@ __all__ = ["CSC", "LFormula", "LmerResp", "MerPredD", "ReTrms", "lFormula", "mer
            # Track N (WP-DIAG)
            "Prcomp", "cooks_distance", "hatvalues", "rePCA", "rstudent",
            # Track P (WP-OPT)
-           "Nelder_Mead", "AllFit", "SummaryAllFit", "allFit", "print_allFit", "summary_allFit"]
+           "Nelder_Mead", "AllFit", "SummaryAllFit", "allFit", "print_allFit", "summary_allFit",
+           # Track Q
+           "InfluenceMerMod", "dfbeta", "dfbetas", "influence"]

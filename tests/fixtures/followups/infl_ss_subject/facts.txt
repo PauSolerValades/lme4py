@@ -1,0 +1,16 @@
+formula	Reaction ~ Days + (Days | Subject)
+data	sleepstudy.csv
+REML	TRUE
+col_class_Reaction	numeric
+col_class_Days	numeric
+col_class_Subject	character
+groups_arg	Subject
+names	fixed.effects	fixed.effects[-Subject]	var.cov.comps	var.cov.comps[-Subject]	vcov	vcov[-Subject]	groups	deleted	converged	function.evals
+fixed_names	(Intercept)	Days
+rownames	308	309	310	330	331	332	333	334	335	337	349	350	351	352	369	370	371	372
+vc_names	sigma^2	v[(Intercept)]	C[Days,(Intercept)]	v[Days]
+groups	Subject
+deleted	308	309	310	330	331	332	333	334	335	337	349	350	351	352	369	370	371	372
+deleted_class	character
+cooks_names	NULL
+messages	

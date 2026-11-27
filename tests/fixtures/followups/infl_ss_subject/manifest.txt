@@ -1,0 +1,17 @@
+# infl_ss_subject: lmer(Reaction ~ Days + (Days | Subject), data = d, REML = TRUE) on sleepstudy.csv, lme4 2.0-6, Matrix 1.7-5, R 4.5.3; tools/gen_fixture_followups.R
+fixef f8 2
+theta f8 3
+sigma f8 1
+fixed f8 2
+fixed_sub f8 18 2
+vc f8 4
+vc_sub f8 18 4
+vcov f8 2 2
+vcov_sub f8 2 2 18
+converged i4 18
+function_evals f8 18
+dfbeta_fixed f8 18 2
+dfbeta_varcov f8 18 4
+dfbetas f8 18 2
+cooks f8 18
+hat f8 180

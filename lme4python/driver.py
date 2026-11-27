@@ -663,7 +663,10 @@ def optwrap(optimizer, fn, par, lower=-np.inf, upper=np.inf, control: Mapping = 
                 opt["convergence"] = 4
         else:
             opt = nloptwrap(par, fn, lower, upper, control)
-    curWarnings = [str(w.message) for w in caught]
+    # the C3 warning is ours, not R's: keep it out of optinfo$warnings (Track Q:
+    # influence()'s converged = no optinfo warnings, R's maxfun option for nloptwrap)
+    curWarnings = [str(w.message) for w in caught
+                   if not str(w.message).startswith("optCtrl: unknown NLopt option(s)")]
     for w in caught:
         warnings.warn_explicit(w.message, w.category, w.filename, w.lineno)
     if (optconv := getConv(opt)) != 0:

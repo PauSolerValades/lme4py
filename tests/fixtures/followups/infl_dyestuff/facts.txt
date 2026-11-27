@@ -1,0 +1,16 @@
+formula	Yield ~ 1 + (1 | Batch)
+data	Dyestuff.csv
+REML	TRUE
+col_class_Yield	numeric
+col_class_Batch	character
+groups_arg	Batch
+names	fixed.effects	fixed.effects[-Batch]	var.cov.comps	var.cov.comps[-Batch]	vcov	vcov[-Batch]	groups	deleted	converged	function.evals
+fixed_names	(Intercept)
+rownames	A	B	C	D	E	F
+vc_names	sigma^2	v[(Intercept)]
+groups	Batch
+deleted	A	B	C	D	E	F
+deleted_class	character
+dfbetas_error	non-conformable arrays
+cooks_names	NULL
+messages	

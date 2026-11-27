@@ -1,0 +1,16 @@
+# infl_weights_na: lmer(Reaction ~ Days + (Days | Subject), data = d, REML = FALSE, weights = w, na.action = na.exclude) on sleepstudy_na.csv, lme4 2.0-6, Matrix 1.7-5, R 4.5.3; tools/gen_fixture_followups.R
+fixef f8 2
+theta f8 3
+sigma f8 1
+fixed f8 2
+fixed_sub f8 180 2
+vc f8 4
+vc_sub f8 180 4
+vcov f8 2 2
+vcov_sub f8 2 2 180
+converged i4 180
+function_evals f8 180
+dfbeta_fixed f8 180 2
+dfbeta_varcov f8 180 4
+dfbetas f8 180 2
+cooks f8 180
