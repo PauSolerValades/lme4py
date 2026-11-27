@@ -159,3 +159,14 @@ $(CORE_SO): $(CORE_OBJ) $(LIB) src/capi/exports.map
 		-Wl,--version-script=src/capi/exports.map -Wl,-z,defs
 shared: $(CORE_SO)
 .PHONY: shared
+
+# Track R: CHOLMOD's METIS does not read the R RNG shim (src/compat/R_ext/Random.h):
+# same ordering after the shim's RNG advanced; control: METIS's own seed matters.
+test-metis-rng: $(LIB)
+	@mkdir -p $(BUILD)/tests
+	$(CC) $(CFLAGS) $(CPPFLAGS_COMMON) $(CHOLMOD_INC_TEST) -I$(VENDOR)/CHOLMOD/SuiteSparse_metis/include \
+		$(TESTS_DIR)/test_metis_rng.c $(LIB) $(BLAS_LIBS) -lm -o $(BUILD)/tests/test_metis_rng
+	@$(BUILD)/tests/test_metis_rng
+
+.PHONY: test-metis-rng
+test: test-metis-rng

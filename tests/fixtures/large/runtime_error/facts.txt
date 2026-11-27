@@ -1,0 +1,11 @@
+lmer_formula	Reaction ~ Days + Days2 + (Days | Subject)
+lmer_data	sleepstudy.csv, Days2 = Days
+lmer_control	check.rankX = ignore
+lmer_error_REML	Rcpp::exception: Downdated VtV is not positive definite
+lmer_error_ML	Rcpp::exception: Downdated VtV is not positive definite
+lmer_error_in	merPredD initializePtr (merPredDupdateDecomp), before any devfun call
+create_formula	Reaction ~ Days + (Days | Subject)
+create_theta	1 -1 1
+create_LamtUt_nnz	342
+create_LamtUt_nnz_drop0	324
+create_error	std::runtime_error: logic error in updateLamtUt
