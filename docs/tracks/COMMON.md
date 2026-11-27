@@ -63,6 +63,19 @@ needed**, **Options** (each with consequences), **Recommendation**, **Evidence**
 commit; skip that item and continue with the independent ones; mention it first
 in your final message. Never guess on an escalated item.
 
+## Shared structures (lesson from wave 1)
+
+Three wave-1 merge bugs were *semantic*: a track changed what a shared structure
+means (e.g. `Formula.fixed` became expressions; an import removed that another
+track used), and no text conflict showed it. So:
+- Prefer the existing APIs (`rformula` for formulas and model frames, `modular`
+  for random terms, `inference`/`accessors` for results) over re-deriving things.
+- If you change the meaning, type or fields of a shared structure (`Formula`,
+  `ReTrms`, `LFormula`, `LmerMod`, `rformula` functions...), list each change in
+  your notes under `## Shared-structure changes` (what, why, who reads it).
+- Before finishing: `/tmp/lme4venv/bin/python -m pyflakes lme4python/` must report
+  no undefined names.
+
 ## Notes and finishing
 
 Write `docs/tracks/TRACK_<X>_NOTES.md`: results with evidence, findings, the
