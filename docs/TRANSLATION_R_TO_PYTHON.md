@@ -533,3 +533,30 @@ optwrap's bobyqa `rhobeg = 2e-4, rhoend = 2e-7` are set only with `adj = TRUE`
 ## 76. `strwrap()` + `cat(sep = "")` drops the space at each break
 
 print.allFit shows `NELDERMEAD,nloptwrap` for `NELDERMEAD, nloptwrap`.
+
+## 77. One NA switches R's whole matrix product to a plain double loop
+
+`X %*% beta` with any NaN/Inf in X or beta goes to `simple_matprod` (double
+accumulator, every row), not BLAS dgemv and not long double.
+**Check:** a newdata with one NA row and many others (`pred_cake_matprod`).
+
+## 78. update() replaces the call's arguments
+
+influence.merMod refits with `update(model, subset = ..., control = ...)`: the
+model's own subset and control are dropped, not combined.
+
+## 79. A Python-only warning must stay out of R-visible state
+
+Our extra nloptr warning (C3) landed in `optinfo$warnings`, turning influence's
+`converged` FALSE and the printed warning count non-zero.
+**Check:** compare every field R derives from optinfo, not just the fit.
+
+## 80. NA in a newdata factor column becomes a level
+
+predict's get.orig.levs appends `unique(as.character(x))`, NA included, and
+model.frame's `factor(, exclude = NULL)` keeps it: X gains a column and R stops
+("non-conformable arguments"). A numeric NA just gives an NA prediction.
+
+## 81. `t(vapply(..., numeric(1)))` is a row, not a column
+
+dfbetas.influence.merMod fails for p = 1 in R itself.

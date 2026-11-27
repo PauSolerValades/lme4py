@@ -15,10 +15,10 @@ holds one context. Status: ✅ done · 🔄 in progress (track) · ⛔ blocked (
 | WP-FIX | 1 | fixed-effects formula breadth (interactions, `0+`, `I()`, transforms, poly, ordered factors) | ✅ items 1–7 · p = 0 ⛔ E1 |
 | WP-DATA | 2 | data handling (NA, subset, weights, offset, contrasts, explicit levels) | ✅ items 1–8 (K; contrasts by I) · integer `subset` ⛔ E2 · fitted names ⛔ E3 |
 | WP-RE | 2 | random-effects breadth + multi-term accessors + covariance structures | ✅ items 1–5 (ngrps in WP-INF) |
-| WP-PRED | 3 | predict / simulate (incl. R's RNG) | ✅ items 1–3 (L) · follow-up: newdata via `rformula.data_column` (NA, Categorical), se.fit |
+| WP-PRED | 3 | predict / simulate (incl. R's RNG) | ✅ items 1–3 (L), newdata NA/levels (Q) · se.fit open |
 | WP-CMP | 3 | model comparison (anova, update, refit, refitML, drop1) | ✅ items 1–3 (M) |
 | WP-CI | 4 | confidence intervals (Wald, profile, bootstrap) | ⬜ |
-| WP-DIAG | 5 | diagnostics (hatvalues, cooks, influence, rstudent, condVar, rePCA) | ✅ items 1–2 + rePCA (N) · influence() and plots open |
+| WP-DIAG | 5 | diagnostics (hatvalues, cooks, influence, rstudent, condVar, rePCA) | ✅ items 1–2, rePCA (N), influence/dfbeta(s) (Q) · plots 👤 (dependency) |
 | WP-OPT | 5 | other optimizers (bobyqa/minqa, Nelder_Mead, nlminbwrap, allFit) | ✅ bobyqa, Nelder_Mead (C++ port), None, start=, verbose=, allFit (P) · nlminbwrap ⬜ (PORT library port, ~1.5k Fortran lines) · optimx out of scope |
 | WP-HARD | 6 | engine hardening (CHOLMOD error handler, runtime-error path, METIS RNG, scale) | ⬜ |
 | WP-PKG | 6 | packaging / distribution | 👤 owner deferred |
@@ -126,3 +126,4 @@ nAGQ/AGQ, `glmerControl`), `glmer.nb`, `nlmer`, `lmList`, `allFit` for glmer.
 |---|---|---|---|
 | 1 | H, I, J | WP-INF, WP-FIX, WP-RE | merged (674 tests); 3 merge-only bugs fixed by orchestrator; E1 escalated |
 | 2 | K, L, M (+N started) | WP-DATA, WP-PRED, WP-CMP | merged (1028 tests); rate-limit outage survived (supervisor now unbounded); 2 merge-only fixes (`_column`, update() keeping K's args) + integration test vs R; E2, E3 escalated |
+| 3 | N, O, P, Q, R | WP-DIAG, WP-CI, WP-OPT, follow-ups, WP-HARD | N, P, Q merged (1234 tests); ~4.5 h rate-limit window survived by the unbounded supervisor; C API v6 (N and P both bumped to 5); P's getStart kept over Q's duplicate; O, R running |

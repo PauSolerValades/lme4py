@@ -1,4 +1,7 @@
 Tests: `make -j8 && make shared && /tmp/lme4venv/bin/python -m pytest -q tests/test_followups.py` (all suites: `make test`, `/tmp/lme4venv/bin/python -m pytest -q`)
+
+> Integrated into DESIGN, pitfalls and ROADMAP after merge;
+> DESIGN entries are authoritative.
 Repro: `PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_followups.R` (identical bytes on re-run, checked)
 
 # Track Q — follow-ups: influence, predict newdata (NA, levels), print lines

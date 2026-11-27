@@ -614,3 +614,21 @@ All bitwise vs genuine R (`tests/test_optimizers*.py`, fixtures `optimizers/`):
   PORT closure 23 routines / 1,517 Fortran statements; optimx out of scope).
 - **P7** `optimizer="none"` -> R's deprecation error.
 Finding: NM's FtolAbs/FtolRel/XtolRel are inert in lme4 2.0-6.
+
+## D20 — `DESIGN` Follow-ups (Track Q) `DECIDED`
+
+`influence(m)` (leave-one-group-out refits via update(), lme4 2.0-6
+influence.merMod) with `dfbeta`/`dfbetas`/`cooks_distance` of it; `lmer(start=)`
+(R's getStart, nAGQ = 0); `predict(m, newdata)` reading columns through
+`rformula.data_column` (Categoricals, NA as predict's default na.pass); print/summary
+`Weights:`/` Offset:`/` Subset:` lines and `fit warnings:`. All bitwise / byte-exact
+vs genuine R (tests/test_followups.py, fixtures followups/: 7 influence cases, 25
+predict calls, 8 texts, start=).
+- **Q1** `InfluenceMerMod`: fixed_effects, fixed_effects_sub, var_cov_comps,
+  var_cov_comps_sub, vcov, vcov_sub (n x p x p), groups, deleted, converged,
+  function_evals; `hat` only for do_coef=False.
+- **Q2** `start`: array (par) or dict with "par"/"theta"; kept in m.call.
+- **Q3** print lines of arguments given as arrays are omitted (no R expression; as H6).
+- **Q4** influence: parallel="no" only; several `groups` columns not implemented.
+- **Q5** predict: na.pass only; NA in interaction/nested grouping factors not implemented.
+- optinfo$warnings never holds our C3 warning (R has none there).
