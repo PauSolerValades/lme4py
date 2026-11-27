@@ -5,7 +5,7 @@ col_class_recipe	factor
 col_class_temperature	ordered
 col_class_angle	integer
 col_class_temp	numeric
-col_levels_recipe	CAB
+col_levels_recipe	CADB
 col_levels_temperature	175185195205215225
 y_class	integer
 X_colnames	(Intercept)recipeArecipeBtemprecipeA:temprecipeB:temp

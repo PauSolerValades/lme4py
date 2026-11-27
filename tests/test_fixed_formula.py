@@ -186,6 +186,13 @@ def test_inf_in_X_stops_as_R() -> None:
         lFormula("Reaction ~ log(Days) + (Days|Subject)", load("math_log"))
 
 
+def test_bar_inside_fixed_term_stops_like_R() -> None:
+    # lme4 reads any `|` as a random-effects bar; R stops (generator checks it).
+    # Without this check nobars() would silently drop the term from X.
+    with pytest.raises(ValueError, match="`\\|` outside a random-effects term"):
+        lFormula("Reaction ~ I(Days > 4 | Days == 9) + (1|Subject)", load("math_log"))
+
+
 def test_one_level_factor_contrasts_stop_as_R() -> None:
     data = load("interact_num_fac")
     data["recipe"] = np.full(len(data["recipe"]), "A", dtype=object)

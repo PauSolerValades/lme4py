@@ -225,11 +225,13 @@ def format_real(x: float) -> str:
     return ("-" if neg else "") + s
 
 
-def deparse(e) -> str:
+def deparse(e, keep_integer: bool = True) -> str:
+    """deparse(e); ``keep_integer=False`` is deparse1line's SIMPLEDEPARSE, which
+    terms() uses for variable names and term labels (``2L`` -> ``2``)."""
     if isinstance(e, Sym):
         return e.name
     if isinstance(e, Num):
-        if e.integer:
+        if e.integer and keep_integer:
             return f"{int(e.value)}L"
         return format_real(e.value)
     if isinstance(e, Lgl):
@@ -238,14 +240,15 @@ def deparse(e) -> str:
         return '"' + e.value + '"'
     fn, args = e.fn, e.args
     plain = all(n is None for n, _ in args)
+    d = lambda a: deparse(a, keep_integer)
     if fn == "(" and len(args) == 1:
-        return "(" + deparse(args[0][1]) + ")"
+        return "(" + d(args[0][1]) + ")"
     if plain and len(args) == 2 and (fn in _SPACED or fn in _TIGHT or fn.startswith("%")):
         sep = "" if fn in _TIGHT else " "
-        return deparse(args[0][1]) + sep + fn + sep + deparse(args[1][1])
+        return d(args[0][1]) + sep + fn + sep + d(args[1][1])
     if plain and len(args) == 1 and fn in ("-", "+", "!", "~"):
-        return fn + deparse(args[0][1])
-    return fn + "(" + ", ".join((f"{n} = " if n else "") + deparse(a) for n, a in args) + ")"
+        return fn + d(args[0][1])
+    return fn + "(" + ", ".join((f"{n} = " if n else "") + d(a) for n, a in args) + ")"
 
 
 # ---- reformulas nobars / subbars -----------------------------------------------------
@@ -471,7 +474,7 @@ def terms_formula(formula, framenames: list[str] | None = None) -> Terms:
     tf.extract(formula)
     terms = tf.encode(formula)
     nvar = len(tf.varlist)
-    varnames = [deparse(v) for v in tf.varlist]
+    varnames = [deparse(v, keep_integer=False) for v in tf.varlist]   # deparse1line
     offset = [i for i in range(tf.response, nvar) if varnames[i].startswith("offset(")]
     if offset:
         terms = [t for t in terms if not any(t >> i & 1 for i in offset)]
@@ -756,11 +759,12 @@ class _Eval:
             _recycle_ok(a, b, fn)
             return {"==": np.equal, "!=": np.not_equal, "<": np.less, ">": np.greater,
                     "<=": np.less_equal, ">=": np.greater_equal}[fn](a, b)
-        if fn in ("&", "|") and len(args) == 2 and not named:
+        if fn == "&" and len(args) == 2 and not named:      # (`|` is always an lme4 bar)
             a, b = self(pos[0]), self(pos[1])
             if not all(isinstance(x, np.ndarray) and x.dtype.kind == "b" for x in (a, b)):
                 raise NotImplementedError(f"`{fn}` of non-logical values not implemented")
-            return a & b if fn == "&" else a | b
+            _recycle_ok(a, b, fn)
+            return a & b
         if fn in _MATH1 and len(pos) == 1 and not named:
             return _elementwise(_MATH1[fn], _numeric(self(pos[0]), fn))
         if fn == "log" and len(args) == 2 and (not named or set(named) == {"base"}):
@@ -1027,6 +1031,13 @@ def model_matrix(t: Terms, values: list, contrasts_arg: Mapping[str, Any] | None
     return np.asfortranarray(np.column_stack(cols)), names
 
 
+def _plus_operands(e) -> list:
+    """Operands of the top-level ``+`` chain."""
+    if isinstance(e, Call) and e.fn == "+" and len(e.args) == 2:
+        return _plus_operands(e.arg(0)) + _plus_operands(e.arg(1))
+    return [e]
+
+
 # ---- the fixed part of lFormula ------------------------------------------------------------
 
 @dataclass
@@ -1047,6 +1058,11 @@ def fixed_part(formula: str, data: Mapping[str, Any],
         raise NotImplementedError(f"one-sided formulas (no response) not implemented; got {formula!r}")
     if "||" in _all_names(form) and "." in _all_names(form):
         raise NotImplementedError("'.' together with '||' terms not implemented")
+    for t in _plus_operands(form.arg(1)):
+        if {"|", "||"} & _all_names(t) and not (isinstance(t, Call) and t.fn == "(" and _is_bar(t.arg(0))):
+            # lme4 (findbars) takes any `|` for a random-effects term and stops later
+            raise ValueError(f"`|` outside a random-effects term `(lhs | g)`: `{deparse(t)}` "
+                             "(lme4 reads it as a grouping-factor bar and stops)")
     # model frame: variables of subbars(formula), '.' = data columns
     fr_terms = terms_formula(subbars(form), list(data.keys()))
     fr_names = fr_terms.varnames

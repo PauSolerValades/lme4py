@@ -34,10 +34,11 @@ DATASETS <- list(
     ## cake$replicate: integer it labels (levels 1..15 in numeric order, as shapes/cake)
     cake = list(csv = "fixed_cake.csv",
                 df = transform(cake, replicate = asInt(replicate))),
-    ## explicit (non-sorted) factor levels: recipe releveled C, A, B (D9 B2 "later")
+    ## explicit (non-sorted) factor levels: recipe releveled C, A, D, B, where D is
+    ## unused (model.frame drops it: drop.unused.levels = TRUE) (D9 B2 "later")
     cake_relevel = list(csv = "fixed_cake_relevel.csv",
                         df = transform(cake, replicate = asInt(replicate),
-                                       recipe = factor(recipe, levels = c("C", "A", "B")))),
+                                       recipe = factor(recipe, levels = c("C", "A", "D", "B")))),
     ## Arabidopsis subset; 'clipped' is a logical covariate made from amd (Track I)
     arabidopsis = list(csv = "fixed_arabidopsis.csv",
                        df = with(Arabidopsis, data.frame(total.fruits, amd, status, nutrient, gen,
@@ -84,6 +85,14 @@ CASES <- list(
              log(Days + 2, base = 3) + (1|Subject)),
     list(case = "log_response",     data = "sleepstudy", form = log(Reaction) ~ Days + (Days|Subject)),
     list(case = "sqrt_response_int", data = "cake", form = sqrt(angle) ~ recipe + temp + (1|replicate)),
+    list(case = "logic_ops",        data = "sleepstudy",
+         form = Reaction ~ I(Days > 2 & Days < 7) + I(!(Days > 4) & Days != 1) + (1|Subject)),
+    list(case = "factor_compare",   data = "arabidopsis",
+         form = total.fruits ~ I(status == "Normal") + I(amd != "clipped") + nutrient + (1|gen)),
+    list(case = "int_arith",        data = "arabidopsis",
+         form = I(total.fruits + 1L) ~ I(nutrient * 2L - 1L) + amd + (1|gen)),   # labels: "2", not "2L"
+    list(case = "misc_fns",         data = "sleepstudy",
+         form = Reaction ~ log(Days + 1, 2) + I(Days * pi) + as.factor(Days > 4) + (1|Subject)),
     ## WP-FIX 4: poly, scale
     list(case = "poly2",            data = "sleepstudy", form = Reaction ~ poly(Days, 2) + (Days|Subject)),
     list(case = "poly3_raw",        data = "sleepstudy",
@@ -196,11 +205,14 @@ TERMS <- c("y ~ a", "y ~ a + b", "y ~ b + a", "y ~ a*b", "y ~ a:b", "y ~ b:a + a
            "y ~ a*b + c:a - b", "y ~ (a + b)*(c + d)", "y ~ a:b:c + a", "y ~ a + offset(o)",
            "y ~ offset(o) + a*b + offset(o2)", "log(y) ~ log(a + 1) + I(a^2) + a:I(b > 2)",
            "y ~ poly(a, 2) + scale(b)", "y ~ (a + b)^2 - a:b", "y ~ a + (b)",
-           "y ~ -a + b", "y ~ a + b %in% a", "y ~ (a:b)^2", "y ~ a + I(a + b):c")
+           "y ~ -a + b", "y ~ a + b %in% a", "y ~ (a:b)^2", "y ~ a + I(a + b):c",
+           "y ~ I(a * 2L) + poly(b, 2L)")
 term_line <- function(s) {
     t <- terms(as.formula(s))
     fa <- attr(t, "factors")
-    vars <- vapply(as.list(attr(t, "variables"))[-1], function(v) deparse1(v), "")
+    ## as model.c's deparse1line (SIMPLEDEPARSE: 2L -> "2", backticks)
+    vars <- vapply(as.list(attr(t, "variables"))[-1], function(v)
+        paste(deparse(v, width.cutoff = 500L, backtick = TRUE, control = NULL), collapse = " "), "")
     paste(s, paste(attr(t, "term.labels"), collapse = "\x1f"), attr(t, "intercept"),
           attr(t, "response"), paste(vars, collapse = "\x1f"),
           paste(if (length(fa)) fa else integer(), collapse = " "),
@@ -208,7 +220,7 @@ term_line <- function(s) {
           sep = "\t")
 }
 dir.create(OUT, showWarnings = FALSE)
-writeLines(c("# formula\tterm.labels (\\x1f-separated)\tintercept\tresponse\tvariables (deparse1)\tfactors (column-major)\torder\toffset (1-based)",
+writeLines(c("# formula\tterm.labels (\\x1f-separated)\tintercept\tresponse\tvariables (deparse, control = NULL)\tfactors (column-major)\torder\toffset (1-based)",
              vapply(TERMS, term_line, "")), file.path(OUT, "terms.txt"))
 DEPARSE <- c("y~x", "log(y)~I(x^2)+log(x+1)", "y ~ x/2 + x*2 + x-2 + x^2 + x:z + x %in% z",
              "~ -x + !z + (x)", "f(x, 2, raw=TRUE, base = 1e-10)",
@@ -231,4 +243,7 @@ writeLines(c("# contr.poly(n) for n = 2..12, R 4.5.3 (OpenBLAS); tools/gen_fixtu
 err <- function(expr) tryCatch({expr; "no error"}, error = function(e) conditionMessage(e))
 stopifnot(identical(err(lFormula(Reaction ~ log(Days) + (Days|Subject), sleepstudy)),
                     "NA/NaN/Inf in foreign function call (arg 1)"))
+## any `|` is a random-effects bar for lme4, even inside I(): R stops
+stopifnot(grepl("^couldn't evaluate grouping factor Days == 9 within model frame",
+                err(lFormula(Reaction ~ I(Days > 4 | Days == 9) + (1|Subject), sleepstudy))))
 cat("done\n")
