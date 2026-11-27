@@ -23,9 +23,8 @@ from .modular import parse_formula
 def _model_frame(formula: str, data: Mapping[str, Any]) -> dict[str, np.ndarray]:
     """R ``m@frame``: the formula's variables, response first, in order of
     appearance (each once), as the user gave them (DESIGN D9 B1)."""
-    f = parse_formula(formula)
-    names = dict.fromkeys([f.response] + f.fixed + [v for b in f.bars for v in b.vars + b.group])
-    return {k: np.asarray(data[k]) for k in names}
+    from .rformula import model_frame as _rf_model_frame
+    return _rf_model_frame(formula, data)
 
 
 # ---- 1. vcov ----------------------------------------------------------------
@@ -354,8 +353,10 @@ def model_frame(m: LmerMod, fixed_only: bool = False) -> dict[str, np.ndarray]:
     ``fixed_only``: response + fixed-effects variables only."""
     if not fixed_only:
         return dict(m.frame)
-    f = parse_formula(m.call["formula"])
-    return {k: m.frame[k] for k in dict.fromkeys([f.response] + f.fixed)}
+    from .rformula import frame_varnames
+    # shortcut: framenames = the stored frame's names; a '.' formula expands over
+    # them rather than the original data columns (same set unless '.' is used).
+    return {k: m.frame[k] for k in frame_varnames(m.call["formula"], list(m.frame), fixed_only=True)}
 
 
 def weights(m: LmerMod, type: str = "prior") -> np.ndarray:

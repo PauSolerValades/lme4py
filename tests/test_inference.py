@@ -334,3 +334,16 @@ def test_summary_variants_text_equals_R(name) -> None:
     assert str(s) == r_text(name, "summary_nocor")
     assert inf.print_summary(inf.summary(m), digits=3, ranef_comp="Std.Dev.") == \
         r_text(name, "summary_sd_digits3")
+
+
+def test_model_frame_with_expressions_as_R() -> None:
+    """Merge of Tracks H+I: model.frame columns are R's *variables* (expressions
+    evaluated, named as R deparses them), not the raw data columns. Names and
+    values from R 4.5.3 / lme4 2.0-6 (printed with %.17g)."""
+    from lme4python import lmer
+    m = lmer("log(Reaction) ~ log(Days+1) + I(Days^2) + (Days|Subject)", load_sleepstudy())
+    assert list(inf.model_frame(m)) == ["log(Reaction)", "log(Days + 1)", "I(Days^2)", "Days", "Subject"]
+    fixed = inf.model_frame(m, fixed_only=True)
+    assert list(fixed) == ["log(Reaction)", "log(Days + 1)", "I(Days^2)"]
+    assert bits(np.asarray(fixed["log(Days + 1)"][:3], float)) == bits(
+        np.array([0.0, 0.69314718055994529, 1.0986122886681098]))

@@ -1089,6 +1089,34 @@ class FixedPart:
     n: int
 
 
+def model_frame(formula: str, data: Mapping[str, Any], fixed_only: bool = False) -> dict:
+    """R ``m@frame`` / ``model.frame(m, fixed.only=)``: one column per variable of
+    ``subbars(formula)`` (or of the fixed formula), named as R deparses it, response
+    first. Plain names are returned as the user gave them (D9 B1); expressions
+    (``log(Days)``, ``I(...)``) evaluated as model.frame does. (Merge of Tracks
+    H+I: H stored the frame by term label, I made terms expressions.)"""
+    form = no_specials_(parse(formula))
+    fr_terms = terms_formula(subbars(form), list(data.keys()))
+    ev = _Eval(data)
+    frame = {nm: (np.asarray(data[v.name]) if isinstance(v, Sym) else ev(v))
+             for v, nm in zip(fr_terms.variables, fr_terms.varnames)}
+    if not fixed_only:
+        return frame
+    return {nm: frame[nm] for nm in frame_varnames(formula, list(frame), fixed_only=True)}
+
+
+def frame_varnames(formula: str, framenames: list[str], fixed_only: bool = False) -> list[str]:
+    """Names of the model-frame variables (R deparse), response first; with
+    ``fixed_only`` those of ``nobars(formula)`` (R ``model.frame(m, fixed.only=TRUE)``)."""
+    form = no_specials_(parse(formula))
+    fr_terms = terms_formula(subbars(form), framenames)
+    if not fixed_only:
+        return fr_terms.varnames
+    rhs = nobars_(form.arg(1))
+    fixedform = Call("~", ((None, form.arg(0)), (None, Num(1.0) if rhs is None else rhs)))
+    return terms_formula(fixedform, fr_terms.varnames).varnames
+
+
 def fixed_part(formula: str, data: Mapping[str, Any],
                contrasts: Mapping[str, Any] | None = None) -> FixedPart:
     """model.response / model.offset / model.matrix(nobars(formula), fr, contrasts)
