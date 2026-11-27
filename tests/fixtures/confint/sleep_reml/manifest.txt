@@ -54,3 +54,13 @@ log_fc6 f8 19 4
 log_bk6 f8 19
 log_bc6 f8 19 4
 log_ci f8 6 2
+boot_t0 f8 3
+boot_t f8 40 3
+boot_seed i4 626
+bootci_perc_95 f8 3 2
+bootci_perc_90 f8 3 2
+bootci_norm_95 f8 3 2
+bootci_norm_90 f8 3 2
+bootci_basic_95 f8 3 2
+bootci_basic_90 f8 3 2
+ci_boot f8 6 2

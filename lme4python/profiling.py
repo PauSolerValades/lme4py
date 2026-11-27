@@ -55,7 +55,8 @@ def getVC(rc) -> tuple[np.ndarray, np.ndarray]:
     L[np.triu_indices(nc)[::-1]] = par                     # L[i1] <- par (column-major lower)
     S = _tcrossprod(L)
     vcomp = np.sqrt(np.diag(S))
-    ccomp = np.array([S[i, j] / vcomp[i] / vcomp[j] for i, j in _us_i0(nc)])
+    with np.errstate(divide="ignore", invalid="ignore"):          # R: NaN (0/0) silently
+        ccomp = np.array([np.float64(S[i, j]) / vcomp[i] / vcomp[j] for i, j in _us_i0(nc)])
     return vcomp, ccomp
 
 

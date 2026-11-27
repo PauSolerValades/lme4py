@@ -44,3 +44,33 @@ log_par	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	
 log_spline_names	.lsig01	.lsigma	(Intercept)
 log_ci_rownames	.lsig01	.lsigma	(Intercept)
 log_ci_colnames	2.5 %	97.5 %
+boot_nsim	40
+boot_conditions
+boot_names	(Intercept)	sigma
+boot_msgs_message	boundary (singular) fit: see help('isSingular')
+boot_counts_message	27
+boot_msgs_warning
+boot_counts_warning
+boot_msgs_error
+boot_counts_error
+bootci_perc_95_rownames	(Intercept)	sigma
+bootci_perc_95_colnames	2.5 %	97.5 %
+bootci_perc_95_warnings
+bootci_perc_90_rownames	(Intercept)	sigma
+bootci_perc_90_colnames	5 %	95 %
+bootci_perc_90_warnings
+bootci_norm_95_rownames	(Intercept)	sigma
+bootci_norm_95_colnames	2.5 %	97.5 %
+bootci_norm_95_warnings
+bootci_norm_90_rownames	(Intercept)	sigma
+bootci_norm_90_colnames	5 %	95 %
+bootci_norm_90_warnings
+bootci_basic_95_rownames	(Intercept)	sigma
+bootci_basic_95_colnames	2.5 %	97.5 %
+bootci_basic_95_warnings
+bootci_basic_90_rownames	(Intercept)	sigma
+bootci_basic_90_colnames	5 %	95 %
+bootci_basic_90_warnings
+ci_boot_rownames	.sig01	.sigma	(Intercept)
+ci_boot_colnames	2.5 %	97.5 %
+ci_boot_conditions	M: Computing bootstrap confidence intervals ...\n	M: \n21 message(s): boundary (singular) fit: see help('isSingular')\n\n

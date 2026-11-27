@@ -44,3 +44,13 @@ log_fc3 f8 21 4
 log_bk3 f8 21
 log_bc3 f8 21 4
 log_ci f8 3 2
+boot_t0 f8 2
+boot_t f8 40 2
+boot_seed i4 626
+bootci_perc_95 f8 2 2
+bootci_perc_90 f8 2 2
+bootci_norm_95 f8 2 2
+bootci_norm_90 f8 2 2
+bootci_basic_95 f8 2 2
+bootci_basic_90 f8 2 2
+ci_boot f8 3 2

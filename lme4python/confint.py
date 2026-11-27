@@ -94,7 +94,9 @@ def confint(m, parm=None, level: float = 0.95, method: str = "profile", zeta=Non
     useSc = bool(m.devcomp.dims["useSc"])
     vn = profnames(m, signames, useSc=useSc)
     an = vn + list(m.fixef)
-    idx = list(range(len(an))) if parm is None else get_which(parm, len(vn), len(an), an)
+    custom = method == "boot" and FUN is not None      # R: custom FUN, names not expanded
+    idx = (list(range(len(an))) if parm is None or custom
+           else get_which(parm, len(vn), len(an), an))
     if method == "wald":
         a = (1 - level) / 2
         a = np.array([a, 1 - a])
@@ -110,7 +112,30 @@ def confint(m, parm=None, level: float = 0.95, method: str = "profile", zeta=Non
             log.info("Computing profile confidence intervals ...")
         pr = profile(m, which=[an[i] for i in idx], signames=signames, **kw)
         return confint_profile(pr, level=level, zeta=zeta)
-    raise NotImplementedError(f"confint(method={method!r}) not implemented yet")
+    # method == "boot"
+    from .bootmer import bootMer, bootWarnings, confint_bootMer
+    if boot_scale != "sdcor":
+        raise NotImplementedError("boot_scale='vcov' (variance scale) not implemented")
+    if not quiet and FUN is None:
+        log.info("Computing bootstrap confidence intervals ...")
+    if FUN is None:
+        from .profiling import convParToProfPar
+
+        def FUN(x):
+            ss = convParToProfPar(x.optinfo.val, x.reCovs, "sdcor", sc=x.sigma)
+            return {**dict(zip(vn, ss.tolist())), **x.fixef}
+    bb = bootMer(m, FUN=FUN, nsim=nsim, **kw)
+    if np.all(np.isnan(bb.t)):
+        raise RuntimeError("*all* bootstrap runs failed!")
+    if (w := bootWarnings(bb)) is not None:
+        log.info(w)
+    citab = confint_bootMer(bb, level=level, type=boot_type)
+    if parm is None:
+        return citab
+    if custom:
+        rows = [parm] if isinstance(parm, str) else list(parm)
+        idx = [citab.rownames.index(r) for r in rows]
+    return ConfInt(citab.values[idx], [citab.rownames[i] for i in idx], citab.colnames)
 
 
 def _approx(x: np.ndarray, y: np.ndarray, v: float) -> float:

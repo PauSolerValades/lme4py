@@ -103,7 +103,7 @@ run_case <- function(cs) {
     pr <- withCallingHandlers(profile(m),
         warning = function(w) { cond <<- c(cond, paste("W:", conditionMessage(w))); invokeRestart("muffleWarning") },
         message = function(w) { cond <<- c(cond, paste("M:", conditionMessage(w))); invokeRestart("muffleMessage") })
-    fact("profile_conditions", gsub("\n", "\\n", cond))
+    fact("profile_conditions", gsub("\n", "\\\\n", cond))
     num <- as.matrix(pr[, names(pr) != ".par"])
     put("prof", num, dim(num)); fact("prof_colnames", colnames(num))
     fact("prof_par", as.character(pr$.par))
@@ -134,8 +134,33 @@ run_case <- function(cs) {
         }
         put_ci(paste0(tr, "_ci"), confint(q))
     }
+    ## bootMer(m, FUN, nsim, seed) and confint(<bootMer>); confint(m, method = "boot")
+    FUN0 <- function(x) c(fixef(x), sigma = sigma(x))
+    cond <- character()
+    bb <- withCallingHandlers(bootMer(m, FUN0, nsim = NSIM, seed = 101),
+        warning = function(w) { cond <<- c(cond, paste("W:", conditionMessage(w))); invokeRestart("muffleWarning") })
+    fact("boot_nsim", NSIM); fact("boot_conditions", cond)
+    put("boot_t0", bb$t0); fact("boot_names", names(bb$t0))
+    put("boot_t", bb$t, dim(bb$t)); put("boot_seed", bb$seed, type = "i4")
+    for (ty in c("message", "warning", "error")) {
+        tb <- attr(bb, "boot.all.msgs")[[paste0("factory-", ty)]]
+        fact(paste0("boot_msgs_", ty), names(tb)); fact(paste0("boot_counts_", ty), as.integer(tb))
+    }
+    for (ty in c("perc", "norm", "basic")) for (lv in c(0.95, 0.9)) {
+        nm <- paste0("bootci_", ty, "_", lv * 100)
+        cond <- character()
+        ci <- withCallingHandlers(confint(bb, type = ty, level = lv),
+            warning = function(w) { cond <<- c(cond, conditionMessage(w)); invokeRestart("muffleWarning") })
+        put_ci(nm, ci); fact(paste0(nm, "_warnings"), cond)
+    }
+    cond <- character()
+    ci <- withCallingHandlers(confint(m, method = "boot", nsim = NSIM, seed = 202),
+        warning = function(w) { cond <<- c(cond, paste("W:", conditionMessage(w))); invokeRestart("muffleWarning") },
+        message = function(w) { cond <<- c(cond, paste("M:", conditionMessage(w))); invokeRestart("muffleMessage") })
+    put_ci("ci_boot", ci); fact("ci_boot_conditions", gsub("\n", "\\\\n", cond))
     close_case(paste(deparse(cs$form), "REML =", cs$REML))
 }
+NSIM <- 40L
 for (cs in CASES) run_case(cs)
 
 ## ---- qchisq (profile()'s cutoff; lme4python/qgamma.py) on random input ------------

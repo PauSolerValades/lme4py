@@ -3,6 +3,7 @@ generator tools/gen_fixture_confint.R). Every value bitwise (0 ulps)."""
 from __future__ import annotations
 
 import csv
+import logging
 import math
 import warnings
 from functools import lru_cache
@@ -256,3 +257,86 @@ def test_variance_log_prof(name, tr):
         assert nan_bits(q.backward[nm].knots) == nan_bits(R[f"{tr}_bk{i}"])
         assert nan_bits(q.backward[nm].coefficients.ravel(order="F")) == nan_bits(R[f"{tr}_bc{i}"].ravel(order="F"))
     check_ci(confint_profile(q), R, T, f"{tr}_ci")
+
+
+# ---- bootMer / confint(method = "boot") (item 3) ------------------------------------
+
+def _fun0(x):
+    return {**x.fixef, "sigma": x.sigma}            # R: c(fixef(x), sigma = sigma(x))
+
+
+@lru_cache(maxsize=None)
+def boot(name: str):
+    from lme4python.bootmer import bootMer
+    m, R, T = fit(name)
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        bb = bootMer(m, _fun0, nsim=int(T["boot_nsim"][0]), seed=101)
+    return bb, ["W: " + str(x.message) for x in w]
+
+
+@pytest.mark.parametrize("name", CASES)
+def test_bootmer(name):
+    m, R, T = fit(name)
+    bb, conds = boot(name)
+    assert conds == [c for c in T["boot_conditions"] if c]
+    assert bb.names == T["boot_names"]
+    assert nan_bits(bb.t0) == nan_bits(R["boot_t0"])
+    assert nan_bits(bb.t.ravel(order="F")) == nan_bits(R["boot_t"].ravel(order="F"))
+    assert np.array_equal(bb.seed, R["boot_seed"])
+    for ty in ("message", "warning", "error"):
+        tab = bb.boot_all_msgs[ty]
+        assert list(tab) == [s for s in T[f"boot_msgs_{ty}"] if s]
+        assert [str(v) for v in tab.values()] == [s for s in T[f"boot_counts_{ty}"] if s]
+
+
+@pytest.mark.parametrize("name", CASES)
+def test_confint_bootmer(name):
+    from lme4python.bootmer import confint_bootMer
+    m, R, T = fit(name)
+    bb, _ = boot(name)
+    for ty in ("perc", "norm", "basic"):
+        for lv in (95, 90):
+            nm = f"bootci_{ty}_{lv}"
+            with warnings.catch_warnings(record=True) as w:
+                warnings.simplefilter("always")
+                ci = confint_bootMer(bb, type=ty, level=lv / 100)
+            assert [str(x.message) for x in w] == [s for s in T[nm + "_warnings"] if s]
+            check_ci(ci, R, T, nm)
+
+
+class _Msgs(logging.Handler):
+    def __init__(self):
+        super().__init__()
+        self.out = []
+
+    def emit(self, record):
+        self.out.append("M: " + record.getMessage() + "\n")
+
+
+@pytest.mark.parametrize("name", CASES)
+def test_confint_method_boot(name):
+    """confint(m, method = "boot", nsim, seed): R's default bootFun (sd/cor scale,
+    sigma, fixef), conditions incl. print.bootWarnings' message."""
+    m, R, T = fit(name)
+    lg = logging.getLogger("lme4python")
+    h = _Msgs()
+    old = lg.handlers[:]
+    lg.handlers = [h]
+    try:
+        with warnings.catch_warnings(record=True) as w:
+            warnings.simplefilter("always")
+            ci = confint(m, method="boot", nsim=int(T["boot_nsim"][0]), seed=202)
+    finally:
+        lg.handlers = old
+    got = [s.replace("\n", "\\n") for s in h.out] + ["W: " + str(x.message) for x in w]
+    assert got == [c for c in T["ci_boot_conditions"] if c]
+    check_ci(ci, R, T, "ci_boot")
+
+
+def test_bootmer_control():
+    """Control: another seed gives other replicates (the RNG path is what matches)."""
+    from lme4python.bootmer import bootMer
+    m, R, T = fit("dyestuff")
+    bb = bootMer(m, _fun0, nsim=int(T["boot_nsim"][0]), seed=102)
+    assert nan_bits(bb.t.ravel(order="F")) != nan_bits(R["boot_t"].ravel(order="F"))
