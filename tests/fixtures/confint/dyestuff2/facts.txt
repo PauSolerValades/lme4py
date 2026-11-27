@@ -22,3 +22,15 @@ wald5_level	0.98999999999999999
 wald5_parm	.sigma	(Intercept)
 wald5_rownames	.sigma	(Intercept)
 wald5_colnames	0.5 %	99.5 %
+profile_conditions
+prof_colnames	.zeta	.sig01	.sigma	(Intercept)
+prof_par	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)
+prof_lower	0	0
+prof_upper	Inf	Inf
+spline_names	.sig01	.sigma	(Intercept)
+ci_prof_rownames	.sig01	.sigma	(Intercept)
+ci_prof_colnames	2.5 %	97.5 %
+ci_prof90_rownames	.sig01	.sigma	(Intercept)
+ci_prof90_colnames	5 %	95 %
+ci_prof_m_rownames	.sig01	.sigma	(Intercept)
+ci_prof_m_colnames	2.5 %	97.5 %

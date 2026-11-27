@@ -98,6 +98,27 @@ run_case <- function(cs) {
         fact(paste0("wald", i, "_parm"), if (is.null(a$parm)) character() else a$parm)
         put_ci(paste0("wald", i), do.call(confint, c(list(m, method = "Wald"), a)))
     }
+    ## profile(m): the table (numeric columns + .par), splines, bounds, conditions
+    cond <- character()
+    pr <- withCallingHandlers(profile(m),
+        warning = function(w) { cond <<- c(cond, paste("W:", conditionMessage(w))); invokeRestart("muffleWarning") },
+        message = function(w) { cond <<- c(cond, paste("M:", conditionMessage(w))); invokeRestart("muffleMessage") })
+    fact("profile_conditions", gsub("\n", "\\n", cond))
+    num <- as.matrix(pr[, names(pr) != ".par"])
+    put("prof", num, dim(num)); fact("prof_colnames", colnames(num))
+    fact("prof_par", as.character(pr$.par))
+    fact("prof_lower", attr(pr, "lower")); fact("prof_upper", attr(pr, "upper"))
+    fw <- attr(pr, "forward"); bw <- attr(pr, "backward")
+    fact("spline_names", names(fw))
+    for (i in seq_along(fw)) {
+        put(paste0("fk", i), fw[[i]]$knots); put(paste0("fc", i), coef(fw[[i]]), dim(coef(fw[[i]])))
+        if (inherits(bw[[i]], "error")) fact(paste0("bw_error", i), conditionMessage(bw[[i]])) else {
+            put(paste0("bk", i), bw[[i]]$knots); put(paste0("bc", i), coef(bw[[i]]), dim(coef(bw[[i]])))
+        }
+    }
+    put_ci("ci_prof", confint(pr))
+    put_ci("ci_prof90", confint(pr, level = 0.9))
+    put_ci("ci_prof_m", suppressMessages(confint(m)))     # confint.merMod default = profile
     close_case(paste(deparse(cs$form), "REML =", cs$REML))
 }
 for (cs in CASES) run_case(cs)
@@ -141,3 +162,20 @@ for (k in seq_len(K)) {
     put(paste0("yp", k), yp); put(paste0("bp", k), predict(b, yp)$y)
 }
 close_case("interpSpline/backSpline/predict on random monotone data")
+
+## ---- semichol (setVC of us terms; chol, or eigen + LINPACK QR when singular) ------
+open_case("semichol")
+set.seed(20260103)
+mats <- list()
+for (r in c(1, -1, 0.3, -0.9999, runif(6, -1, 1))) { S <- diag(1, 2); S[3] <- r; mats <- c(mats, list(S)) }
+for (k in 1:6) {                         # 3x3 correlation matrices, some of rank 1 or 2
+    v <- matrix(rnorm(3 * (1 + k %% 3)), ncol = 3)
+    C <- cov2cor(crossprod(v)); C[lower.tri(C)] <- 0
+    mats <- c(mats, list(C))
+}
+fact("n", length(mats))
+for (k in seq_along(mats)) {
+    put(paste0("S", k), mats[[k]], dim(mats[[k]]))
+    put(paste0("R", k), lme4:::semichol(mats[[k]]), dim(mats[[k]]))
+}
+close_case("lme4:::semichol on correlation matrices (upper triangle)")

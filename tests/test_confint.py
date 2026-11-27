@@ -3,6 +3,7 @@ generator tools/gen_fixture_confint.R). Every value bitwise (0 ulps)."""
 from __future__ import annotations
 
 import csv
+import math
 import warnings
 from functools import lru_cache
 from pathlib import Path
@@ -128,3 +129,105 @@ def test_splines_control(monkeypatch):
     import lme4python.splines as S
     monkeypatch.setattr(S, "solve", lambda a, b: np.linalg.inv(np.asarray(a)) @ np.asarray(b))
     assert len(_spline_mismatches()) > 0
+
+
+
+# ---- profile (item 2) -------------------------------------------------------------
+
+@lru_cache(maxsize=None)
+def prof(name: str):
+    from lme4python.profiling import profile
+    m, R, T = fit(name)
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        pr = profile(m)
+    return pr, [str(x.message) for x in w]
+
+
+@pytest.mark.parametrize("name", CASES)
+def test_profile_table(name):
+    m, R, T = fit(name)
+    pr, conds = prof(name)
+    assert ["W: " + c for c in conds] == [c for c in T["profile_conditions"] if c]
+    assert list(pr.columns) == T["prof_colnames"]
+    assert pr.par == T["prof_par"]
+    M = np.column_stack(list(pr.columns.values()))
+    assert M.shape == R["prof"].shape
+    assert nan_bits(M.ravel(order="F")) == nan_bits(R["prof"].ravel(order="F"))
+    assert nan_bits(pr.lower) == nan_bits([float(v) for v in T["prof_lower"]])
+    assert nan_bits(pr.upper) == nan_bits([float(v) for v in T["prof_upper"]])
+
+
+@pytest.mark.parametrize("name", CASES)
+def test_profile_splines(name):
+    m, R, T = fit(name)
+    pr, _ = prof(name)
+    assert list(pr.forward) == T["spline_names"] == list(pr.backward)
+    for i, nm in enumerate(T["spline_names"], 1):
+        f, b = pr.forward[nm], pr.backward[nm]
+        assert nan_bits(f.knots) == nan_bits(R[f"fk{i}"])
+        assert nan_bits(f.coefficients.ravel(order="F")) == nan_bits(R[f"fc{i}"].ravel(order="F"))
+        assert f"bw_error{i}" not in T            # no failed backSpline in these cases
+        assert nan_bits(b.knots) == nan_bits(R[f"bk{i}"])
+        assert nan_bits(b.coefficients.ravel(order="F")) == nan_bits(R[f"bc{i}"].ravel(order="F"))
+
+
+@pytest.mark.parametrize("name", CASES)
+def test_confint_profile(name):
+    from lme4python.confint import confint_profile
+    m, R, T = fit(name)
+    pr, _ = prof(name)
+    check_ci(confint_profile(pr), R, T, "ci_prof")
+    check_ci(confint_profile(pr, level=0.9), R, T, "ci_prof90")
+
+
+@pytest.mark.parametrize("name", ["dyestuff", "dyestuff2"])
+def test_confint_method_profile(name):
+    """confint(m) (R's default method) profiles again and gives R's table."""
+    m, R, T = fit(name)
+    check_ci(confint(m, quiet=True), R, T, "ci_prof_m")
+
+
+def test_profile_control(monkeypatch):
+    """Control: one ulp off profile()'s step size (delta) moves the table's bits."""
+    from lme4python.profiling import profile
+    import lme4python.profiling as P
+    m, R, T = fit("dyestuff")
+    delta = math.sqrt(P.qchisq(0.99, 3)) / 8
+    pr = profile(m, delta=np.nextafter(delta, 1))
+    M = np.column_stack(list(pr.columns.values()))
+    assert M.shape != R["prof"].shape or nan_bits(M.ravel(order="F")) != nan_bits(R["prof"].ravel(order="F"))
+    assert nan_bits(np.column_stack(list(profile(m, delta=delta).columns.values())).ravel(order="F")) \
+        == nan_bits(R["prof"].ravel(order="F"))
+
+
+def _semichol_mismatches(fn) -> int:
+    R = read_fixture(FX / "semichol")
+    return sum(np.ravel(fn(R[f"S{k}"]), order="F").view("<i8").tolist()
+               != R[f"R{k}"].ravel(order="F").view("<i8").tolist() for k in range(1, 17))
+
+
+def test_semichol():
+    """semichol (us setVC): chol for PD, eigen + LINPACK QR for singular (2x2 |r| = 1,
+    3x3 of rank 1 and 2), incl. R's signed zeros."""
+    from lme4python.profiling import semichol
+    assert _semichol_mismatches(semichol) == 0
+
+
+def test_semichol_control():
+    """Control: numpy's QR (Householder, LAPACK) for the singular branch differs."""
+    from lme4python.profiling import semichol
+    from lme4python.rlapack import eigen_sym
+
+    def alt(S):
+        try:
+            return semichol(S) if np.all(np.linalg.eigvalsh(S + np.triu(S, 1).T) > 1e-12) else None
+        except Exception:
+            return None
+    def numpy_semichol(S):
+        r = alt(S)
+        if r is not None:
+            return r
+        v, V = eigen_sym(S.T)
+        return np.linalg.qr(np.sqrt(np.maximum(v, 0))[:, None] * V.T, mode="r")
+    assert _semichol_mismatches(numpy_semichol) > 0

@@ -14,6 +14,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from . import rformat
+from .driver import log
 from .rrng import qnorm
 
 
@@ -103,4 +104,85 @@ def confint(m, parm=None, level: float = 0.95, method: str = "profile", zeta=Non
         ses = np.sqrt(np.diag(vcov(m)))
         ci = np.vstack([np.full((len(vn), 2), np.nan), cf[:, None] + np.outer(ses, q)])
         return ConfInt(ci[idx], [an[i] for i in idx], cn)
+    if method == "profile":
+        from .profiling import profile
+        if not quiet:
+            log.info("Computing profile confidence intervals ...")
+        pr = profile(m, which=[an[i] for i in idx], signames=signames, **kw)
+        return confint_profile(pr, level=level, zeta=zeta)
     raise NotImplementedError(f"confint(method={method!r}) not implemented yet")
+
+
+def _approx(x: np.ndarray, y: np.ndarray, v: float) -> float:
+    """approxfun(x, y)(v) (linear, rule = 1) for distinct x: R's approx1 formula."""
+    o = np.argsort(x, kind="stable")
+    x, y = x[o], y[o]
+    if math.isnan(v) or v < x[0] or v > x[-1]:
+        return math.nan
+    i, j = 0, len(x) - 1
+    while i < j - 1:
+        ij = (i + j) // 2
+        if v < x[ij]:
+            j = ij
+        else:
+            i = ij
+    if v == x[j]:
+        return float(y[j])
+    if v == x[i]:
+        return float(y[i])
+    return float(y[i] + (y[j] - y[i]) * ((v - x[i]) / (x[j] - x[i])))
+
+
+def confint_profile(pr, parm=None, level: float = 0.95, zeta=None,
+                    non_mono_tol: float = 1e-2) -> ConfInt:
+    """R ``confint(<profile>, parm, level, zeta)`` (confint.thpr): the backward
+    spline at -/+ qnorm((1 - level)/2); NA (outside the profile) becomes the
+    parameter's bound (``pr.lower``/``pr.upper``, R's positional indexing)."""
+    from .splines import predict
+    bak = pr.backward
+    bnms = list(bak)
+    lower, upper = pr.lower, pr.upper
+    if parm is None:
+        parm = bnms
+    elif isinstance(parm, str):
+        if parm in ("theta_", "beta_"):
+            sig = [b for b in bnms if b.startswith(("sd_", "cor_", ".sig")) or b.endswith("sigma")]
+            parm = sig if parm == "theta_" else [b for b in bnms if b not in sig]
+        else:
+            parm = [parm] if parm in bnms else []
+    else:
+        parm = [b for b in parm if b in bnms]               # intersect(parm, bnms)
+    if zeta is None:
+        a = (1 - level) / 2
+        a = np.array([a, 1 - a])
+        zeta = np.array([qnorm(float(v)) for v in a])
+        cn = format_perc(a, 3)
+    else:
+        zeta = np.asarray(zeta, dtype=np.float64)
+        cn = None
+    ci = np.full((len(parm), 2), np.nan)
+    for i, nm in enumerate(parm):
+        badprof = False
+        p = np.full(2, np.nan)
+        b = bak[nm]
+        if not isinstance(b, Exception):
+            p = predict(b, zeta)
+        else:
+            rows = [k for k, q in enumerate(pr.par) if q == nm]
+            x, z = pr.columns[nm][rows], pr.columns[".zeta"][rows]
+            if np.all(np.isnan(z)):
+                badprof = True
+                warnings.warn(f"bad profile for {nm}")
+            elif np.nanmin(np.diff(z) < -non_mono_tol):
+                badprof = True
+                warnings.warn(f"non-monotonic profile for {nm}")
+            else:
+                warnings.warn(f"bad spline fit for {nm}: falling back to linear interpolation")
+                p = np.array([_approx(z, x, float(v)) for v in zeta])
+        if not badprof:
+            if math.isnan(p[0]):
+                p[0] = lower[i] if i < len(lower) else math.nan
+            if math.isnan(p[1]):
+                p[1] = upper[i] if i < len(upper) else math.nan
+        ci[i] = p
+    return ConfInt(ci, parm, cn)
