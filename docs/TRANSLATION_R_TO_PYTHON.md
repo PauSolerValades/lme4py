@@ -230,3 +230,53 @@ may not tell them apart.
 
 **Check:** fill `1:6` into a 3x3 in both languages.
 
+## 28. R's `mean()`/`var()`/`sum()` accumulate in long double
+
+`mean` and `var` also do a second correction pass. `np.mean`/`np.var` give other
+last bits (here: a different optimizer start).
+
+**Check:** compare call 1 of a traced fit.
+
+## 29. `a/b` in a grouping term means `b:a` and `a`
+
+and `b:a`'s levels are ordered by `b` first.
+
+**Check:** compare `levels(flist[[1]])` with R.
+
+## 30. `rev(order(x))` is not a stable decreasing sort
+
+Ties come out reversed.
+
+**Check:** a tied input.
+
+## 31. `write.csv` loses the double/integer distinction
+
+Integral doubles are written like integers. Carry column types explicitly (Track F
+records R's column classes in its fixtures).
+
+## 32. A data-dependent guard can skip a branch in R
+
+Pastes: `var(y) - sum(v) < 0`, so R does not use start values there.
+
+**Check:** know which branch R took for each fixture before claiming coverage.
+
+## 33. An R `switch()` without a matching arm falls to its default
+
+checkConv accepts "message" for every check, but only the singular switch has a
+"message" arm; for grad/hess R stops with "unknown check level".
+
+**Check:** for every value a validator accepts, follow each `switch` using it.
+
+## 34. Catching an exception to read a status can swallow the user's error
+
+PyPI nlopt reports an objective exception as status -5 before re-raising; R's
+`stop()` unwinds.
+
+**Check:** an objective that raises must propagate.
+
+## 35. A retry loop can be dead code
+
+nloptr's MAXTIME loop never repeats with NLopt 2.11.0.
+
+**Check:** read the library's source before trying to reproduce a branch.
+

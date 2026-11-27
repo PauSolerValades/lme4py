@@ -1,5 +1,8 @@
 # Track G notes — lmer driver branches verified against R
 
+> Integrated into DESIGN D10 (Track G update), pitfalls 33-35 after merge. Kept as the track's original record;
+> the DESIGN entries are authoritative.
+
 Brief: `docs/tracks/TRACK_G.md`. Upstream read: lme4 2.0-6 and nloptr 2.2.1
 (CRAN tarballs), NLopt 2.11.0 (GitHub tag `v2.11.0`, the version both R's
 nloptr and PyPI `nlopt==2.11.0` use). Line numbers below refer to those

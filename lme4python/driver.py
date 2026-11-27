@@ -24,7 +24,7 @@ import logging
 import math
 import sys
 import warnings
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from typing import Any, Callable, Mapping
 
 import nlopt
@@ -97,6 +97,16 @@ class LmerControl:
     check_conv_singular: dict = field(default_factory=lambda: _makeCC("message", getSingTol()))
     check_conv_hess: dict = field(default_factory=lambda: _makeCC("warning", 1e-6))
     optCtrl: dict = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        # R chk.cconv (lmerControl.R:52-60): a bare string such as "stop" is the
+        # check's default list with that action (found by Track G).
+        defaults = {f.name: f for f in fields(self)}
+        for name in ("check_conv_grad", "check_conv_singular", "check_conv_hess"):
+            if isinstance(getattr(self, name), str):
+                cc = defaults[name].default_factory()
+                cc["action"] = getattr(self, name)
+                setattr(self, name, cc)
 
 
 lmerControl = LmerControl

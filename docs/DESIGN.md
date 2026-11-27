@@ -53,7 +53,10 @@ reusing its exact validation semantics is lower-risk than a bespoke system.
 Open sub-question: whether a callable (lambda) form should also be accepted as a
 Pythonic alternative — decide only if a concrete need appears, not now. For the
 first slice the formula is effectively fixed; the parser is deferred.
-Revisit before adding a second model shape.
+**Update (Track F, F1):** a small parser for the supported subset, porting
+reformulas' expansions (`expandDoubleVerts`, `findbars_x`, `expandGrpVar`,
+`%i%`); everything else raises `NotImplementedError` naming the feature.
+`parse_formula` returns `Formula(response, fixed, bars)`.
 
 ## D3 — `DESIGN` How is an R named `list` (e.g. `VarCorr`) mapped? `DECIDED`
 
@@ -389,4 +392,51 @@ on the REML sleepstudy fit (400 values, 0 differences; todo: make it a fixture).
   it (`_tcrossprod`; exact FMA emulation on Python < 3.13), evidence: 2000 random
   cases from R (`tcrossprod/` fixture). Chain order unverified for nc >= 3.
   See AGENTS.md "What bit-for-bit means".
+
+### D9 update: general model construction (Track F, merged)
+
+Supported shapes, each bitwise equal to R (lFormula arrays, devfun-call trace, fit;
+`tests/test_shapes.py`, fixtures `shapes/<case>/`): `(1|g)`, intercept-only fixed
+part, crossed `(1|a) + (1|b)`, nested `(1|a/b)`, `(x||g)`, factor fixed effects
+with treatment contrasts. All 6 also checked once by hand under REML (default):
+fixef, theta, sigma, REMLcrit, 0 bitwise differences.
+- **F2** `ReTrms.cnms`: `list[(group, columns)]` in R's term order (names repeat
+  for `||`, which a dict cannot hold); plus `flist: dict[str, Factor]` (repeated
+  factors once, as R), `nl`, `term_names`.
+- **F3** factor levels: explicit levels (D9 B2 "later") still not implemented;
+  cake's `replicate` is passed as the integer it labels (same R levels).
+- **F4** column types: numpy float = R double, int = R integer, str/object = R
+  character/factor (code-point levels), bool raises (R codes logicals like factors).
+- **F5** `LFormula.y` keeps R's type (int vs double selects R's `mean()` path).
+- **F6** rank: port of LINPACK `dqrdc2` (shortcut: numpy norm/dot instead of
+  reference BLAS; a column within rounding of tol=1e-7 may decide differently).
+  Rank-deficient X still raises (R drops columns).
+- **F7** numeric grouping labels: `format(v, ".15g")` (R `as.character`).
+- R's `mean`/`var`/`sum` accumulate in **long double** (pitfall 28): ported for the
+  `(1|f)` start values (with numpy's, 3 of 4 cases start elsewhere than R).
+- Merge decision: accessors (D11) are verified for one random-effects term only;
+  with several terms `ranef`/`VarCorr` raise `NotImplementedError` until R's
+  output order/naming is checked.
+
+### D10 update: branches verified (Track G, merged)
+
+Every branch D10 listed as "not run" now has a genuine-R fixture
+(`tests/fixtures/branches/<case>/`, 13 cases) and matches bitwise (trace, fit,
+warnings/messages/errors in order): check_boundary (moved and kept), a real
+restart_edge restart, use_last_params, Hessian codes -2/2/3/-4/-3, relTol,
+"stop" level, NLopt status -4 (roundoff, incl. NLopt's x != last point),
+calc_derivs on a singular fit. Two bugs fixed (tests failed before, shown):
+`check.conv.grad/hess = "message"` must stop("unknown check level") as R does;
+an objective error must propagate out of nloptr (was swallowed as FORCED_STOP).
+- **C7 validated:** for BOBYQA our "first best point" equals NLopt's x (two R
+  fits + NLopt source analysis, Track G notes); other NLopt algorithms unchecked.
+- **MAXTIME retry loop: unreachable** with NLopt 2.11.0 (its condition excludes
+  the only way NLopt returns MAXTIME_REACHED); ported as is.
+- `lmerControl(check_conv_grad="stop")`: a string is R's default list with that
+  action (`chk.cconv`), fixed after Track G found it (`tests/test_usability.py`).
+- Known residual differences, only at tolerance thresholds: R's `eigen(symmetric=TRUE)`
+  uses LAPACK `dsyevr`, numpy `dsyevd`; R's `solve(chol(H), g)` vs numpy's. And
+  R's `sQuote()` gives curly quotes in a UTF-8 locale, ours are straight.
+- Not run: Hessian code -6 / gradient NAs (needs a NaN deviance near the optimum),
+  status < 0 for non-BOBYQA algorithms.
 

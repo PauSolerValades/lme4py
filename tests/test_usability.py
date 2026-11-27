@@ -44,3 +44,20 @@ def test_message_follows_redirected_stderr() -> None:
     with contextlib.redirect_stderr(buf):                 # redirected after import
         lmer(CASES["singular"][0], singular_data(), REML=False)
     assert "boundary (singular) fit" in buf.getvalue()
+
+
+def test_check_level_as_string_like_R() -> None:
+    """R chk.cconv: lmerControl(check.conv.grad = "stop") = default list, action "stop"."""
+    from lme4python.driver import _makeCC, getSingTol
+    c = lmerControl(check_conv_grad="stop", check_conv_singular="ignore", check_conv_hess="message")
+    assert c.check_conv_grad == _makeCC("stop", 2e-3, relTol=None)
+    assert c.check_conv_singular == _makeCC("ignore", getSingTol())
+    assert c.check_conv_hess == _makeCC("message", 1e-6)
+
+
+def test_check_level_string_reproduces_R_stop() -> None:
+    """End to end: Track G's grad_stop case (R's error text) with the string form."""
+    from test_branches import mismatches, run
+    out = run("grad_stop", control=lmerControl(check_conv_grad="stop", optCtrl={"maxeval": 40}))
+    assert isinstance(out[0], RuntimeError)
+    assert mismatches("grad_stop", *out) == []

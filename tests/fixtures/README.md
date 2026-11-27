@@ -51,3 +51,11 @@ facts). Subdirectory `singular/`: a model ending on a bound (covers
 `restart_edge`). Generator: `tools/gen_fixture_opt_sleepstudy.R`; details in
 `sleepstudy_ml_opt/README.md`.
 
+## shapes/<case> (Track F) and branches/<case> (Track G)
+
+`shapes/`: 6 model shapes (lFormula arrays + traced genuine `lmer()`), data in
+`tests/data/<dataset>.csv` with R's column classes; generator
+`tools/gen_fixture_shapes.R`. `branches/`: 13 genuine `lmer()` runs taking the
+driver branches D10 lists, conditions recorded in order (`facts.txt`, newlines
+escaped as `\n`); generator `tools/gen_fixture_branches.R`. Details in each README.
+

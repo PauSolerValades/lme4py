@@ -1,5 +1,8 @@
 # Track F notes — more model shapes
 
+> Integrated into DESIGN D2/D9 (Track F update), pitfalls 28-32 after merge. Kept as the track's original record;
+> the DESIGN entries are authoritative.
+
 Code: `lme4python/modular.py` (parser, `mkBlist`/`mkReTrms`/upReTrms, `dqrdc2_rank`,
 `lFormula`), `lme4python/driver.py` (`mkLmerDevfun` start-value branch + R's
 `mean`/`var`/`sum`/`ave`). Tests: `tests/test_shapes.py`. Generator:
