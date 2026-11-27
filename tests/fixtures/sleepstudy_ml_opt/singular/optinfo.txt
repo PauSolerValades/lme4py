@@ -1,0 +1,24 @@
+optinfo_message	NLOPT_XTOL_REACHED: Optimization stopped because xtol_rel or xtol_abs (above) was reached.
+optinfo_optimizer	nloptwrap
+optinfo_conv_lme4	messages=boundary (singular) fit: see help('isSingular')
+optinfo_warnings_count	0
+nloptr_version	2.2.1
+nlopt_version	2.11.0
+nloptr_opt_algorithm	NLOPT_LN_BOBYQA
+nloptr_opt_stopval	-Inf
+nloptr_opt_ftol_rel	0
+nloptr_opt_ftol_abs	1e-08
+nloptr_opt_xtol_rel	0.0001
+nloptr_opt_xtol_abs	1e-08
+nloptr_opt_maxeval	100000
+nloptr_opt_maxtime	-1
+nloptr_opt_tol_constraints_ineq	
+nloptr_opt_tol_constraints_eq	
+nloptr_opt_print_level	0
+nloptr_opt_check_derivatives	FALSE
+nloptr_opt_check_derivatives_tol	0.0001
+nloptr_opt_check_derivatives_print	all
+nloptr_opt_print_options_doc	FALSE
+nloptr_opt_population	0
+nloptr_opt_vector_storage	20
+nloptr_opt_ranseed	0

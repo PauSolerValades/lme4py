@@ -1,0 +1,633 @@
+"""lmer() driver (module name avoids shadowing by the exported function `lmer`),
+ported from R: lme4 2.0-6 and nloptr 2.2.1 (DESIGN D6, D10).
+
+Path (as R): ``lmer`` -> ``lFormula`` -> ``mkLmerDevfun`` -> ``optimizeLmer``
+-> ``optwrap`` -> ``nloptwrap`` -> ``nloptr`` (-> NLopt 2.11.0, PyPI ``nlopt``)
+-> ``deriv12`` -> ``checkConv`` -> ``mkMerMod``.
+
+Sources (line numbers: lme4 2.0-6 / nloptr 2.2.1 tarballs):
+  lme4/R/lmer.R        lmer (5-86), getOptfun, optwrap (2512-2627)
+  lme4/R/modular.R     mkLmerDevfun (652-708), optimizeLmer (713-786),
+                       check.boundary (925-955), getStart (551), doCheck, checkCtrlLevels
+  lme4/R/utilities.R   nloptwrap (836-857), getConv/getMsg/.optinfo (434-460),
+                       mkMerMod (479-574), getSingTol (974)
+  lme4/R/deriv.R       deriv12
+  lme4/R/checkConv.R   checkConv, checkHess
+  lme4/R/lmerControl.R merControl defaults
+  nloptr/R/nloptr.R, R/is.nloptr.R, R/nloptr.add.default.options.R,
+  R/nloptr.get.default.options.R, src/nloptr.c (getOptions, NLoptR_Optimize)
+Findings, the nloptr option list and DESIGN choices: docs/tracks/TRACK_C_NOTES.md.
+"""
+from __future__ import annotations
+
+import math
+import sys
+import warnings
+from dataclasses import dataclass, field
+from typing import Any, Callable, Mapping
+
+import nlopt
+import numpy as np
+
+from ._capi import lmer_Deviance, lmerRespPtr, merPredDPtr
+from .modular import LFormula, lFormula, mkLmerConstruction
+
+# ---- devfun-call trace (test instrumentation; mirrors the trace() points of
+# tools/gen_fixture_opt_sleepstudy.R). None = off. Entries: (phase, theta, deviance).
+PHASES = {"init": 1, "nloptr_x0": 2, "optimizer": 3, "derivs": 4, "reset": 5,
+          "restart_edge": 6, "check_boundary": 7}
+TRACE: list | None = None
+_phase = "init"
+
+
+def _set_phase(p: str) -> None:
+    global _phase
+    _phase = p
+
+
+def getSingTol() -> float:
+    return 1e-4          # getOption("lme4.singular.tolerance", 1e-4)
+
+
+# ---- control (lmerControl.R merControl, mod.type = "lmer") -------------------
+
+def _makeCC(action: str, tol: float, **extra) -> dict:
+    return {"action": action, "tol": tol, **extra}
+
+
+@dataclass
+class LmerControl:
+    """R ``lmerControl()``: the fields the lmer path reads. R's dotted names use
+    ``_`` (``boundary.tol`` -> ``boundary_tol``); ``optCtrl`` keeps R's name."""
+    optimizer: str = "nloptwrap"
+    restart_edge: bool = True
+    boundary_tol: float = 1e-5
+    calc_derivs: bool | None = None
+    use_last_params: bool = False
+    check_conv_nobsmax: float = 1e4
+    check_conv_nparmax: float = 10
+    check_conv_grad: dict = field(default_factory=lambda: _makeCC("warning", 2e-3, relTol=None))
+    check_conv_singular: dict = field(default_factory=lambda: _makeCC("message", getSingTol()))
+    check_conv_hess: dict = field(default_factory=lambda: _makeCC("warning", 1e-6))
+    optCtrl: dict = field(default_factory=dict)
+
+
+lmerControl = LmerControl
+
+
+# ---- result (DESIGN D3, D10) ----------------------------------------------------
+
+@dataclass
+class Derivs:
+    gradient: np.ndarray
+    Hessian: np.ndarray
+
+
+@dataclass
+class Lme4Conv:
+    """checkConv() result: R ``list(code=, messages=)``; absent entries are None/[]."""
+    messages: list[str] = field(default_factory=list)
+    code: Any = None
+
+
+@dataclass
+class OptConv:
+    opt: int
+    lme4: Lme4Conv | None
+
+
+@dataclass
+class OptInfo:
+    """R ``m@optinfo`` (utilities.R ``.optinfo``)."""
+    optimizer: str
+    control: dict
+    derivs: Derivs | None
+    conv: OptConv
+    feval: int | None
+    message: str
+    warnings: list[str]
+    val: np.ndarray
+
+
+@dataclass
+class LmerMod:
+    """R ``lmerMod`` (subset): ``fixef(m)``, ``getME(m, "theta")``, ``sigma(m)``,
+    ``logLik(m)``, ``deviance(m)``, ``m@optinfo``."""
+    fixef: dict[str, float]
+    theta: np.ndarray
+    sigma: float
+    logLik: float
+    deviance: float
+    optinfo: OptInfo
+    REML: bool = False
+
+
+# ---- mkLmerDevfun (modular.R:652-708) ----------------------------------------
+
+@dataclass
+class Rho:
+    """R's ``environment(devfun)``."""
+    pp: Any
+    resp: Any
+    ppPtr: merPredDPtr
+    respPtr: lmerRespPtr
+    mkPar: Callable
+    mkTheta: Callable
+    lower: np.ndarray = None
+    upper: np.ndarray = None
+
+
+def mkLmerDevfun(lf: LFormula) -> Callable:
+    pp, resp = mkLmerConstruction(lf)        # merPredD$new, mkRespMod
+    ppPtr, respPtr = merPredDPtr(pp), lmerRespPtr(resp)
+    # R initialises both lazily on the first pp$ptr()/resp$ptr(), in this order
+    ppPtr.initializePtr()
+    respPtr.initializePtr()
+    identity = lambda v: v                   # mkMkPar/mkMkTheta: all Covariance.us
+    rho = Rho(pp, resp, ppPtr, respPtr, identity, identity)
+
+    def devfun(par) -> float:
+        theta = rho.mkTheta(np.array(par, dtype=np.float64))     # as.double(par)
+        d = lmer_Deviance(ppPtr, respPtr, theta)
+        if TRACE is not None:
+            TRACE.append((_phase, pp.theta.copy(), d))
+        return d
+
+    devfun.rho = rho                          # R: environment(devfun)
+    # (start-value branch for all-(Intercept) terms: not reachable, modular.py)
+    _set_phase("init")
+    if len(resp.y) > 0:
+        devfun(rho.mkPar(pp.theta.copy()))    # one evaluation to set all values
+    rho.lower = lf.reTrms.lower.copy()
+    rho.upper = (lf.reTrms.upper.copy() if lf.reTrms.upper is not None
+                 else np.full(len(rho.lower), np.inf))
+    return devfun
+
+
+def getStart(start, rho: Rho) -> np.ndarray:
+    if start is not None:
+        raise NotImplementedError("start values not implemented (start=None only)")
+    return rho.mkPar(rho.pp.theta.copy())
+
+
+# ---- nloptr 2.2.1 ---------------------------------------------------------------
+
+# nloptr.get.default.options(): name -> default (the options getOptions() reads,
+# plus the ones nloptr.R reads). is_termination_condition marked by _TERMINATION.
+_NLOPTR_DEFAULTS = {
+    "algorithm": None, "stopval": -math.inf, "ftol_rel": 0.0, "ftol_abs": 0.0,
+    "xtol_rel": 1.0e-04, "xtol_abs": None,  # rep(0.0, length(x0))
+    "maxeval": 100, "maxtime": -1.0, "print_level": 0, "check_derivatives": False,
+    "population": 0, "vector_storage": 20, "ranseed": 0,
+}
+_TERMINATION = ("stopval", "ftol_rel", "ftol_abs", "xtol_rel", "xtol_abs", "maxeval", "maxtime")
+_STATUS_MESSAGE = {   # src/nloptr.c convertStatusToMessage
+    1: "NLOPT_SUCCESS: Generic success return value.",
+    2: "NLOPT_STOPVAL_REACHED: Optimization stopped because stopval (above) was reached.",
+    3: "NLOPT_FTOL_REACHED: Optimization stopped because ftol_rel or ftol_abs (above) was reached.",
+    4: "NLOPT_XTOL_REACHED: Optimization stopped because xtol_rel or xtol_abs (above) was reached.",
+    5: "NLOPT_MAXEVAL_REACHED: Optimization stopped because maxeval (above) was reached.",
+    6: "NLOPT_MAXTIME_REACHED: Optimization stopped because maxtime (above) was reached.",
+    -1: "NLOPT_FAILURE: Generic failure code.",
+    -2: "NLOPT_INVALID_ARGS: Invalid arguments (e.g. lower bounds are bigger than upper bounds, "
+        "an unknown algorithm was specified, etcetera).",
+    -3: "NLOPT_OUT_OF_MEMORY: Ran out of memory.",
+    -4: "NLOPT_ROUNDOFF_LIMITED: Roundoff errors led to a breakdown of the optimization algorithm. "
+        "In this case, the returned minimum may still be useful. (e.g. this error occurs in NEWUOA "
+        "if one tries to achieve a tolerance too close to machine precision.)",
+}
+
+
+def nloptr_add_default_options(opts_user: Mapping, x0: np.ndarray) -> dict:
+    """nloptr.add.default.options: every table option, user value else default.
+    Names not in the table are dropped silently, as in R."""
+    if not any(k in opts_user for k in _TERMINATION):
+        warnings.warn("No termination criterion specified, using default(relative x-tolerance = 1e-04)")
+    opts = {}
+    for name, default in _NLOPTR_DEFAULTS.items():
+        if opts_user.get(name) is not None:
+            opts[name] = opts_user[name]
+        elif name == "xtol_abs":
+            opts[name] = np.zeros(len(x0))
+        else:
+            opts[name] = default
+    return opts
+
+
+def _algorithm(name: str) -> int:
+    if not (isinstance(name, str) and name.startswith("NLOPT_") and hasattr(nlopt, name[6:])):
+        raise ValueError(f"Incorrect algorithm supplied: {name!r}")
+    if name[6:8] in ("LD", "GD"):
+        raise NotImplementedError(f"gradient-based algorithm {name} (lmer has no gradient)")
+    return getattr(nlopt, name[6:])
+
+
+def NLoptR_Optimize(x0, eval_f, lb, ub, opts) -> dict:
+    """src/nloptr.c NLoptR_Optimize + getOptions: same nlopt_set_* calls, same order."""
+    n = len(x0)
+    o = nlopt.opt(_algorithm(opts["algorithm"]), n)
+    o.set_stopval(float(opts["stopval"]))
+    o.set_ftol_rel(float(opts["ftol_rel"]))
+    o.set_ftol_abs(float(opts["ftol_abs"]))
+    o.set_xtol_rel(float(opts["xtol_rel"]))
+    # asReal(R_opts_xtol_abs): only the FIRST element, replicated (nloptr.c getOptions)
+    o.set_xtol_abs([float(np.ravel(opts["xtol_abs"])[0])] * n)
+    o.set_maxeval(int(opts["maxeval"]))                # AS_INTEGER
+    o.set_maxtime(float(opts["maxtime"]))
+    o.set_population(int(opts["population"]))
+    o.set_vector_storage(int(opts["vector_storage"]))
+    if int(opts["ranseed"]) > 0:
+        nlopt.srand(int(opts["ranseed"]))
+    o.set_lower_bounds(np.asarray(lb, dtype=np.float64))
+    o.set_upper_bounds(np.asarray(ub, dtype=np.float64))
+    count = [0]
+    best = [math.inf, np.array(x0, dtype=np.float64)]
+
+    def func_objective(x, grad):
+        count[0] += 1
+        f = float(eval_f(x.copy()))
+        if f < best[0]:
+            best[0], best[1] = f, x.copy()
+        return f
+
+    o.set_min_objective(func_objective)
+    try:
+        x = o.optimize(np.array(x0, dtype=np.float64))
+        status = o.last_optimize_result()
+    except (nlopt.RoundoffLimited, ValueError, MemoryError, RuntimeError) as e:
+        # Python's nlopt raises for status < 0 and drops x. R returns NLopt's x.
+        # shortcut: x = first evaluated point with the lowest f (NLopt's best point
+        # for BOBYQA); verify against R when a model ends with status < 0.
+        status = o.last_optimize_result()
+        if status >= 0:
+            raise
+        x = best[1]
+    return {"status": status, "message": _STATUS_MESSAGE.get(status, "Return status not recognized."),
+            "iterations": count[0], "objective": o.last_optimum_value(), "solution": np.array(x),
+            "version": f"{nlopt.version_major()}.{nlopt.version_minor()}.{nlopt.version_bugfix()}"}
+
+
+def nloptr(x0, eval_f, lb=None, ub=None, opts: Mapping = {}) -> dict:
+    """nloptr::nloptr for an objective without gradient or constraints."""
+    x0 = np.array(x0, dtype=np.float64)
+    if x0.size == 0:
+        raise ValueError("x0 must have length > 0")
+    _set_phase("nloptr_x0")
+    lb = np.full(x0.size, -np.inf) if lb is None else np.asarray(lb, dtype=np.float64)
+    ub = np.full(x0.size, np.inf) if ub is None else np.asarray(ub, dtype=np.float64)
+    eval_f(x0)                    # R/nloptr.R:380  is.list(eval_f(x0, ...))
+    opts = nloptr_add_default_options(opts, x0)
+    if opts["check_derivatives"]:
+        warnings.warn(f"Skipping derivative checker because algorithm '{opts['algorithm']}' "
+                      "does not use gradients.")
+    # is.nloptr(ret) (R/is.nloptr.R)
+    if np.isnan(x0).any():
+        raise ValueError("x0 contains NA")
+    if x0.size != lb.size:
+        raise ValueError("length(lb) != length(x0)")
+    if x0.size != ub.size:
+        raise ValueError("length(ub) != length(x0)")
+    if np.any(x0 < lb):
+        raise ValueError("at least one element in x0 < lb")
+    if np.any(x0 > ub):
+        raise ValueError("at least one element in x0 > ub")
+    _algorithm(opts["algorithm"])
+    if math.isnan(eval_f(x0)):    # R/is.nloptr.R:93  f0 <- x$eval_f(x$x0)
+        raise ValueError("objective in x0 returns NA")
+    _set_phase("optimizer")
+    num_evals, ret = 0, None
+    while num_evals <= 10:
+        num_evals += 1
+        ret = NLoptR_Optimize(x0, eval_f, lb, ub, opts)
+        if opts["maxtime"] > 0 or ret["status"] != 6:
+            break
+    ret["options"] = opts
+    return ret
+
+
+def nloptwrap(par, fn, lower, upper, control: Mapping = {}) -> dict:
+    """utilities.R:836-857."""
+    control = dict(control)
+    for k, v in {"algorithm": "NLOPT_LN_BOBYQA", "xtol_abs": 1e-8, "ftol_abs": 1e-8,
+                 "maxeval": 1e5}.items():
+        if control.get(k) is None:
+            control[k] = v
+    res = nloptr(x0=par, eval_f=fn, lb=lower, ub=upper, opts=control)
+    s = res["status"]
+    return {"par": res["solution"], "fval": res["objective"], "feval": res["iterations"],
+            "conv": s if (s < 0 or s == 5) else 0, "message": res["message"]}
+
+
+# ---- optwrap (lmer.R:2512-2627) / deriv12 (deriv.R) ---------------------------
+
+def deriv12(fun, x, delta=1e-4, fx=None) -> Derivs:
+    """deriv.R deriv12 without lower/upper (lme4 never passes them here)."""
+    x = np.asarray(x, dtype=np.float64)
+    _set_phase("derivs")
+    nx = len(x)
+    if fx is None:
+        fx = fun(x)
+    H = np.full((nx, nx), np.nan, order="F")
+    g = np.zeros(nx)
+    xadd, xsub = x + delta, x - delta
+
+    def spos(*mods):              # base x with element pos taken from mod vector
+        b = x.copy()
+        for mod, pos in mods:
+            b[pos] = mod[pos]
+        return b
+
+    for j in range(nx):
+        fadd = fun(spos((xadd, j)))
+        fsub = fun(spos((xsub, j)))
+        udj = ldj = delta
+        H[j, j] = fadd / udj**2 - 2 * fx / (udj * ldj) + fsub / ldj**2
+        g[j] = (fadd - fsub) / (udj + ldj)
+        for i in range(j):
+            ud_i = ld_i = delta
+            H[i, j] = H[j, i] = (fun(spos((xadd, i), (xadd, j))) / (ud_i + udj)**2
+                                 - fun(spos((xadd, i), (xsub, j))) / (ud_i + ldj)**2
+                                 - fun(spos((xsub, i), (xadd, j))) / (ld_i + udj)**2
+                                 + fun(spos((xsub, i), (xsub, j))) / (ld_i + ldj)**2)
+    return Derivs(gradient=g, Hessian=H)
+
+
+def getConv(opt: dict):
+    return opt["conv"] if opt.get("conv") is not None else opt.get("convergence")
+
+
+def getMsg(opt: dict) -> str:
+    if opt.get("msg") is not None:
+        return opt["msg"]
+    return opt["message"] if opt.get("message") is not None else ""
+
+
+def optwrap(optimizer, fn, par, lower=-np.inf, upper=np.inf, control: Mapping = {},
+            adj=False, calc_derivs=True, force_calc_derivs=False, use_last_params=False,
+            verbose=0) -> dict:
+    if calc_derivs is None:
+        calc_derivs = True
+    if optimizer != "nloptwrap":
+        raise NotImplementedError(f"optimizer {optimizer!r} not implemented (nloptwrap only)")
+    par = np.array(par, dtype=np.float64)
+    lower = np.resize(np.asarray(lower, dtype=np.float64), par.size)   # rep_len
+    upper = np.resize(np.asarray(upper, dtype=np.float64), par.size)
+    control = dict(control)
+    control["print_level"] = min(float(verbose), 3)
+    if verbose:
+        raise NotImplementedError("verbose > 0 (NLopt progress printing) not implemented")
+    # withCallingHandlers: record warnings raised by the optimizer, let them through
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        opt = nloptwrap(par, fn, lower, upper, control)
+    curWarnings = [str(w.message) for w in caught]
+    for w in caught:
+        warnings.warn_explicit(w.message, w.category, w.filename, w.lineno)
+    if (optconv := getConv(opt)) != 0:
+        wmsg = f"convergence code {optconv} from {optimizer}"
+        if getMsg(opt) is not None:
+            wmsg = f"{wmsg}: {getMsg(opt)}"
+        warnings.warn(wmsg)
+        # R: `curWarnings <<- append(...)` assigns outside optwrap's frame, so this
+        # message never reaches optinfo$warnings (notes, Finding); mirrored.
+    singular = min(np.min(opt["par"] - lower), np.min(upper - opt["par"])) < getSingTol()
+    derivs = None
+    if force_calc_derivs or (calc_derivs and not singular):
+        if use_last_params:
+            orig_pars = opt["par"].copy()
+            orig_theta = fn.rho.pp.theta.copy()
+            orig_pars[:orig_theta.size] = orig_theta
+        derivs = deriv12(fn, opt["par"], fx=opt.get("value"))   # nloptwrap has no $value
+        if use_last_params:
+            fn(orig_pars)
+    _set_phase("reset")
+    if not use_last_params:
+        fn(opt["par"])
+    opt.update(optimizer=optimizer, control=control, warnings=curWarnings, derivs=derivs)
+    return opt
+
+
+# ---- optimizeLmer (modular.R:713-786), check.boundary (925-955) -------------
+
+def check_boundary(rho: Rho, opt: dict, devfun, boundary_tol: float) -> dict:
+    _set_phase("check_boundary")
+    par0 = opt["par"].copy()
+    lower, upper = rho.lower, rho.upper
+    dl, du = par0 - lower, upper - par0
+    wl = np.flatnonzero((0 < dl) & (dl < boundary_tol))
+    wu = np.flatnonzero((0 < du) & (du < boundary_tol))
+    if wl.size > 0 or wu.size > 0:
+        for i in wl:
+            p = par0.copy(); p[i] = lower[i]
+            if devfun(p) < opt["fval"]:
+                par0[i] = p[i]
+        for i in wu:
+            p = par0.copy(); p[i] = upper[i]
+            if devfun(p) < opt["fval"]:
+                par0[i] = p[i]
+        opt["par"] = par0
+        opt["fval"] = devfun(par0)
+    return opt
+
+
+def optimizeLmer(devfun, optimizer="nloptwrap", restart_edge=True, boundary_tol=1e-5,
+                 start=None, verbose=0, control: Mapping = {}, **kw) -> dict:
+    rho: Rho = devfun.rho
+    start = getStart(start, rho)
+    lower, upper = rho.lower, rho.upper
+    opt = optwrap(optimizer, devfun, start, lower=lower, upper=upper, control=control,
+                  adj=False, verbose=verbose, **kw)
+    _set_phase("restart_edge")
+    if restart_edge:
+        par0 = rho.mkPar(rho.pp.theta.copy())
+        wl, wu = np.flatnonzero(par0 == lower), np.flatnonzero(par0 == upper)
+        if wl.size > 0 or wu.size > 0:
+            d0 = devfun(par0)
+            btol = 1e-5
+            bgrad = []
+            for i, bval, bt in zip(np.r_[wl, wu], np.r_[lower[wl], upper[wu]],
+                                   np.r_[np.full(wl.size, btol), np.full(wu.size, -btol)]):
+                p = par0.copy()
+                p[i] = bval + bt
+                bgrad.append((devfun(p) - d0) / bt)
+            devfun(par0)              # reset rho$pp$theta after tests
+            if any(math.isnan(b) for b in bgrad):
+                warnings.warn("some gradient components are NA near boundaries, skipping boundary check")
+                return opt
+            if any(b < 0 for b in bgrad):
+                opt = optwrap(optimizer, devfun, opt["par"], lower=lower, upper=upper,
+                              control=control, adj=False, verbose=verbose, **kw)
+    if boundary_tol > 0:
+        return check_boundary(rho, opt, devfun, boundary_tol)
+    return opt
+
+
+# ---- checkConv (checkConv.R) ------------------------------------------------------
+
+_HELP = "\n  See ?lme4::convergence and ?lme4::troubleshooting."
+
+
+def _doCheck(x) -> bool:
+    return isinstance(x, str) and x != "ignore"
+
+
+def _checkCtrlLevels(cstr: str, val) -> None:
+    if val is not None and val not in ("message", "warning", "stop", "ignore"):
+        raise ValueError(f"invalid control level '{val}' in {cstr}: valid options are "
+                         "{'message','warning','stop','ignore'}")
+
+
+def _signal(level: str, msg: str, cstr: str) -> None:
+    if level == "message":
+        print(msg, file=sys.stderr)          # R message(): stderr (DESIGN, notes)
+    elif level == "warning":
+        warnings.warn(msg)
+    elif level == "stop":
+        raise RuntimeError(msg)
+    else:
+        raise ValueError(f"unknown check level for '{cstr}'")
+
+
+def _chol_upper(H: np.ndarray) -> np.ndarray:
+    return np.linalg.cholesky(H).T           # R chol(): upper R with H = R'R
+
+
+def checkHess(H: np.ndarray, tol: float, hesstype: str = "") -> dict:
+    res: dict = {"code": [], "messages": []}
+    try:
+        if not np.all(np.isfinite(H)):
+            raise np.linalg.LinAlgError
+        evd = np.linalg.eigvalsh(H)[::-1]
+    except np.linalg.LinAlgError:
+        return {"code": [-6], "messages": ["Problem with Hessian check (infinite or missing values?)"]}
+    negative = int(np.sum(evd < -tol))
+    if negative:
+        return {"code": [-3], "messages": [
+            f"Model failed to converge: degenerate {hesstype} Hessian with {negative} negative eigenvalues"
+            + _HELP]}
+    zero = int(np.sum(np.abs(evd) < tol))
+    try:
+        _chol_upper(H)
+        chol_ok = True
+    except np.linalg.LinAlgError:
+        chol_ok = False
+    if zero or not chol_ok:
+        return {"code": [-4], "messages": [
+            f"{hesstype} Hessian is numerically singular: parameters are not uniquely determined"]}
+    res["cond.H"] = evd.max() / evd.min()
+    if evd.max() * tol > 1:
+        res["code"].append(2)
+        res["messages"].append("Model is nearly unidentifiable: very large eigenvalue\n - Rescale variables?")
+    if evd.min() / evd.max() < tol:
+        res["code"].append(3)
+        res["messages"].append("Model is nearly unidentifiable: large eigenvalue ratio\n - Rescale variables?")
+    if not res["code"]:
+        res["code"] = [0]
+    return res
+
+
+def checkConv(derivs: Derivs | None, coefs, ctrl: LmerControl, lbound, ubound,
+              nobs=None, ndim=None) -> Lme4Conv | None:
+    res = Lme4Conv()
+    coefs = np.asarray(coefs, dtype=np.float64)
+    ccl = ctrl.check_conv_singular
+    _checkCtrlLevels("check.conv.singular", cc := ccl["action"])
+    is_singular = min(np.min(coefs - lbound), np.min(ubound - coefs)) < ccl["tol"]
+    if _doCheck(cc) and is_singular:
+        wstr = "boundary (singular) fit: see help('isSingular')"
+        res.messages.append(wstr)
+        _signal(cc, wstr, "check.conv.singular")
+    if is_singular:
+        return res
+    if (derivs is None or (nobs is not None and nobs > ctrl.check_conv_nobsmax)
+            or (ndim is not None and ndim > ctrl.check_conv_nparmax)):
+        return None
+    if np.isnan(derivs.gradient).any():
+        return Lme4Conv(messages=["Gradient contains NAs"], code=-5)
+    ccl = ctrl.check_conv_grad
+    _checkCtrlLevels("check.conv.grad", cc := ccl["action"])
+    wstr = None
+    if _doCheck(cc):
+        try:
+            scgrad = np.linalg.solve(_chol_upper(derivs.Hessian), derivs.gradient)
+            bad = np.isnan(scgrad).any()
+        except np.linalg.LinAlgError:
+            bad = True
+        if bad:
+            wstr = "unable to evaluate scaled gradient"
+            res.code = -1
+        else:
+            maxmingrad = np.max(np.minimum(np.abs(scgrad), np.abs(derivs.gradient)))
+            if maxmingrad > ccl["tol"]:
+                res.code = -1
+                # R: which.max(maxmingrad) of a scalar is always 1
+                wstr = (f"Model failed to converge with max|grad| = {maxmingrad:g} "
+                        f"(tol = {ccl['tol']:g}, component 1){_HELP}")
+        if wstr is not None:
+            res.messages = [wstr]
+            _signal(cc, wstr, "check.conv.grad")
+        if ccl.get("relTol") is not None:
+            mrg = np.max(np.abs(derivs.gradient / coefs))
+            if mrg > ccl["relTol"]:
+                res.code = -2
+                wstr = (f"Model failed to converge with max|relative grad| = {mrg:g} "
+                        f"(tol = {ccl['relTol']:g}){_HELP}")
+                res.messages = [wstr]
+                _signal(cc, wstr, "check.conv.grad")
+    ccl = ctrl.check_conv_hess
+    _checkCtrlLevels("check.conv.hess", cc := ccl["action"])
+    if _doCheck(cc):
+        # (GLMM beta-Hessian branch: length(coefs) > ntheta never holds for lmer)
+        rh = checkHess(derivs.Hessian, ccl["tol"])
+        if any(c != 0 for c in rh["code"]):
+            res.code = rh["code"]
+            res.messages = res.messages + rh["messages"]
+            _signal(cc, ";".join(rh["messages"]), "check.conv.hess")
+    return res
+
+
+# ---- mkMerMod (utilities.R:479-574), lmer (lmer.R:5-86) ------------------------
+
+def mkMerMod(rho: Rho, opt: dict, lf: LFormula, lme4conv) -> LmerMod:
+    """The parts of mkMerMod + accessor methods (fixef, sigma.merMod, logLik /
+    devCrit) that LmerMod carries, for an lmerResp ML fit."""
+    pp, resp = rho.ppPtr, rho.respPtr
+    n = rho.pp.V.shape[0]
+    sqrLenU = pp.sqrL(1.0)
+    wrss = resp.wrss()
+    pwrss = wrss + sqrLenU
+    beta = pp.beta(1.0)
+    sigmaML = pwrss / n
+    dev = opt["fval"]                  # cmp[["dev"]] (ML)
+    optinfo = OptInfo(optimizer=opt["optimizer"], control=opt["control"], derivs=opt["derivs"],
+                      conv=OptConv(opt=getConv(opt), lme4=lme4conv),
+                      feval=opt.get("feval"), message=getMsg(opt), warnings=opt["warnings"],
+                      val=opt["par"])
+    return LmerMod(fixef=dict(zip(lf.X_colnames, beta.tolist())), theta=rho.pp.theta.copy(),
+                   sigma=math.sqrt(sigmaML), logLik=-dev / 2, deviance=dev, optinfo=optinfo,
+                   REML=False)
+
+
+def lmer(formula: str, data: Mapping[str, Any], REML: bool = True,
+         control: LmerControl | None = None, start=None, verbose: int = 0) -> LmerMod:
+    """R ``lmer(formula, data, REML, control, start, verbose)``; ML only (D10)."""
+    if REML:
+        raise NotImplementedError("REML not yet ported; pass REML=False")
+    control = control or lmerControl()
+    if control.optimizer is None or control.optimizer == "none":
+        raise NotImplementedError("optimizer=None (no optimisation) not implemented")
+    lmod = lFormula(formula, data, REML=REML)
+    devfun = mkLmerDevfun(lmod)
+    rho: Rho = devfun.rho
+    nobs = lmod.X.shape[0]               # nrow(lmod$fr)
+    npar = len(rho.lower)
+    calc_derivs = (control.calc_derivs if control.calc_derivs is not None else
+                   (nobs < control.check_conv_nobsmax and npar < control.check_conv_nparmax))
+    opt = optimizeLmer(devfun, optimizer=control.optimizer, restart_edge=control.restart_edge,
+                       boundary_tol=control.boundary_tol, control=control.optCtrl,
+                       verbose=verbose, start=start, calc_derivs=calc_derivs,
+                       force_calc_derivs=bool(control.calc_derivs),
+                       use_last_params=control.use_last_params)
+    cc = checkConv(opt["derivs"], opt["par"], ctrl=control, lbound=rho.lower,
+                   ubound=rho.upper, nobs=nobs, ndim=npar)
+    return mkMerMod(rho, opt, lmod, lme4conv=cc)

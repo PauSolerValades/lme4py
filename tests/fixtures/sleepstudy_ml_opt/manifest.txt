@@ -1,4 +1,4 @@
-# sleepstudy ML, lme4 2.0-6, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_opt_sleepstudy.R
+# Reaction ~ Days + (Days | Subject), ML, lme4 2.0-6, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_opt_sleepstudy.R
 # trace_*: one entry per devfun call of a genuine lmer(), in call order; trace_theta column k = call k
 # trace_phase codes: 1=init 2=nloptr_x0 3=optimizer 4=derivs 5=reset 6=restart_edge 7=check_boundary
 trace_theta f8 3 76
