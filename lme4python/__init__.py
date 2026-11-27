@@ -14,6 +14,7 @@ from .prediction import (SimFrame, isRE, mkDataTemplate, mkNewReTrms, mkParsTemp
 from . import rrng                                                       # Track L: R's RNG
 from .compare import (AnovaTable, anova, drop1, print_anova, refit, refitML, update,
                       update_formula)
+from .confint import ConfInt, confint                                     # Track O
 
 __all__ = ["CSC", "LFormula", "LmerResp", "MerPredD", "ReTrms", "lFormula", "merPredD",
            "mkLmerConstruction", "mkReTrms", "mkRespMod", "parse_formula",
@@ -31,4 +32,6 @@ __all__ = ["CSC", "LFormula", "LmerResp", "MerPredD", "ReTrms", "lFormula", "mer
            "simulate", "simulate_formula", "rrng",
            # Track M (WP-CMP)
            "AnovaTable", "anova", "drop1", "print_anova", "refit", "refitML", "update",
-           "update_formula"]
+           "update_formula",
+           # Track O (WP-CI)
+           "ConfInt", "confint"]

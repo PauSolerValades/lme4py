@@ -1,0 +1,103 @@
+# Track O (WP-CI): R fixtures for confint (Wald, profile, boot) from genuine R calls.
+# Run: PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_confint.R
+# Out: tests/fixtures/confint/<case>/ (format D8: manifest.txt + .f8/.i4;
+#      facts.txt: key<TAB>v1<TAB>v2..., doubles %.17g, NA as the literal NA).
+# Data: tests/data/<file>.csv with the column classes recorded by Track J in
+#      tests/fixtures/random/<src>/facts.txt; Dyestuff2 (lme4's data set, singular
+#      fit) is written to tests/fixtures/confint/Dyestuff2.csv.
+suppressMessages(library(lme4))
+stopifnot(packageVersion("lme4") == "2.0.6", packageVersion("reformulas") == "0.4.4",
+          packageVersion("Matrix") == "1.7.5", packageVersion("nloptr") == "2.2.1",
+          packageVersion("minqa") == "1.2.8", packageVersion("boot") == "1.3.32",
+          getOption("width") == 80L, getOption("digits") == 7L)
+OUT <- "tests/fixtures/confint"
+dir.create(OUT, showWarnings = FALSE, recursive = TRUE)
+
+## ---- data -----------------------------------------------------------------------
+rfacts <- function(case) {
+    l <- strsplit(readLines(file.path("tests/fixtures/random", case, "facts.txt")), "\t", fixed = TRUE)
+    setNames(lapply(l, `[`, -1L), vapply(l, `[`, "", 1L))
+}
+loadData <- function(src) {
+    if (src == "Dyestuff2") {
+        f <- file.path(OUT, "Dyestuff2.csv")
+        write.csv(Dyestuff2[, c("Yield", "Batch")], f, row.names = FALSE)
+        d <- read.csv(f, colClasses = c(Yield = "numeric", Batch = "factor"))
+        stopifnot(identical(d$Yield, Dyestuff2$Yield))
+        return(d)
+    }
+    F <- rfacts(src)
+    cls <- unlist(F[startsWith(names(F), "col_class_")])
+    names(cls) <- sub("^col_class_", "", names(cls))
+    read.csv(file.path("tests/data", F$data), colClasses = cls)
+}
+
+## ---- writers (as tools/gen_fixture_compare.R) ------------------------------------
+W <- new.env()
+open_case <- function(case) {
+    W$out <- file.path(OUT, case); W$manifest <- character(); W$facts <- character()
+    dir.create(W$out, showWarnings = FALSE, recursive = TRUE)
+    unlink(list.files(W$out, full.names = TRUE))
+}
+put <- function(name, v, dims = length(v), type = "f8") {
+    f <- file.path(W$out, paste0(name, ".", type))
+    v <- if (type == "f8") as.double(v) else as.integer(v)
+    writeBin(v, f, size = if (type == "f8") 8 else 4, endian = "little")
+    back <- readBin(f, if (type == "f8") "double" else "integer", n = length(v),
+                    size = if (type == "f8") 8 else 4, endian = "little")
+    stopifnot(identical(back, v))
+    W$manifest <- c(W$manifest, paste(name, type, paste(dims, collapse = " ")))
+}
+fmt <- function(v) if (is.double(v)) ifelse(is.na(v), "NA", sprintf("%.17g", v)) else
+                       ifelse(is.na(v), "NA", as.character(v))
+fact <- function(key, v) {
+    v <- fmt(v); stopifnot(!grepl("[\t\n]", v))
+    W$facts <- c(W$facts, paste(c(key, v), collapse = "\t"))
+}
+close_case <- function(header) {
+    writeLines(c(paste0("# ", header, "; lme4 2.0-6, R 4.5.3; tools/gen_fixture_confint.R"),
+                 W$manifest), file.path(W$out, "manifest.txt"))
+    writeLines(W$facts, file.path(W$out, "facts.txt"))
+    cat("wrote", W$out, ":", length(W$manifest), "arrays,", length(W$facts), "facts\n")
+}
+## a confint() matrix: values (column-major) + dimnames
+put_ci <- function(name, ci) {
+    put(name, ci, dim(ci))
+    fact(paste0(name, "_rownames"), rownames(ci))
+    fact(paste0(name, "_colnames"), colnames(ci))
+}
+
+## ---- cases ----------------------------------------------------------------------
+CASES <- list(
+    list(case = "sleep_ml", src = "acc_intercept", REML = FALSE,
+         form = Reaction ~ Days + (Days | Subject)),
+    list(case = "sleep_reml", src = "acc_intercept", REML = TRUE,
+         form = Reaction ~ Days + (Days | Subject)),
+    list(case = "dyestuff", src = "acc_dyestuff", REML = TRUE,
+         form = Yield ~ 1 + (1 | Batch)),
+    list(case = "penicillin", src = "acc_penicillin", REML = TRUE,
+         form = diameter ~ 1 + (1 | plate) + (1 | sample)),
+    list(case = "dyestuff2", src = "Dyestuff2", REML = TRUE,
+         form = Yield ~ 1 + (1 | Batch))
+)
+
+## Wald: confint(m, method = "Wald") and parm/level variants
+WALD <- list(list(), list(level = 0.9), list(parm = "beta_"), list(parm = "theta_"),
+             list(parm = c(".sigma", "(Intercept)"), level = 0.99))
+
+run_case <- function(cs) {
+    dat <- loadData(cs$src)
+    m <- suppressMessages(lmer(cs$form, dat, REML = cs$REML))
+    open_case(cs$case)
+    fact("src", cs$src); fact("formula", deparse(cs$form)); fact("REML", cs$REML)
+    put("fixef", fixef(m)); put("theta", getME(m, "theta"))
+    fact("wald_n", length(WALD))
+    for (i in seq_along(WALD)) {
+        a <- WALD[[i]]
+        fact(paste0("wald", i, "_level"), if (is.null(a$level)) 0.95 else a$level)
+        fact(paste0("wald", i, "_parm"), if (is.null(a$parm)) character() else a$parm)
+        put_ci(paste0("wald", i), do.call(confint, c(list(m, method = "Wald"), a)))
+    }
+    close_case(paste(deparse(cs$form), "REML =", cs$REML))
+}
+for (cs in CASES) run_case(cs)

@@ -1,0 +1,24 @@
+src	acc_intercept
+formula	Reaction ~ Days + (Days | Subject)
+REML	FALSE
+wald_n	5
+wald1_level	0.94999999999999996
+wald1_parm
+wald1_rownames	.sig01	.sig02	.sig03	.sigma	(Intercept)	Days
+wald1_colnames	2.5 %	97.5 %
+wald2_level	0.90000000000000002
+wald2_parm
+wald2_rownames	.sig01	.sig02	.sig03	.sigma	(Intercept)	Days
+wald2_colnames	5 %	95 %
+wald3_level	0.94999999999999996
+wald3_parm	beta_
+wald3_rownames	(Intercept)	Days
+wald3_colnames	2.5 %	97.5 %
+wald4_level	0.94999999999999996
+wald4_parm	theta_
+wald4_rownames	.sig01	.sig02	.sig03	.sigma
+wald4_colnames	2.5 %	97.5 %
+wald5_level	0.98999999999999999
+wald5_parm	.sigma	(Intercept)
+wald5_rownames	.sigma	(Intercept)
+wald5_colnames	0.5 %	99.5 %
