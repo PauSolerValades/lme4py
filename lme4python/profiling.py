@@ -443,13 +443,12 @@ def profile(fitted, which=None, alphamax: float = 0.01, maxpts: int = 100, delta
     fp = [j for j in range(p) if j + nvp in which]
     rr = None
     if fp:
-        w0 = fitted.resp.resp.weights
-        if not np.all(w0 == 1):
-            raise NotImplementedError("profile() of fixed effects with prior weights "
-                                      "(lmResp setWeights) not implemented")
+        w0 = fitted.resp.resp.weights.copy()
         y = fitted.resp.resp.y.copy()
-        rr_buf = LmerResp(y=y, weights=np.ones(len(y)), offset=np.zeros(len(y)),
-                          mu=np.zeros(len(y)), sqrtXwt=np.ones(len(y)), sqrtrwt=np.ones(len(y)),
+        # new(lmerResp, y) then rr$setWeights(w0): weights, sqrtrwt = sqrt(w0) and ldW (the
+        # constructor's same Eigen sum); sqrtXwt stays 1, as in R (Track T)
+        rr_buf = LmerResp(y=y, weights=w0, offset=np.zeros(len(y)),
+                          mu=np.zeros(len(y)), sqrtXwt=np.ones(len(y)), sqrtrwt=np.sqrt(w0),
                           wtres=y * 1.0, REML=np.array([0], np.int32))
         rr = lmerRespPtr(rr_buf)
         rr.initializePtr()                            # rr$setWeights(...) creates it

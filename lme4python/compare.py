@@ -255,9 +255,7 @@ def refitML(m: LmerMod, optimizer: str = "bobyqa") -> LmerMod:
     if not isREML(m):
         return m
     rr = m.resp.resp
-    if not np.all(rr.weights == 1):
-        raise NotImplementedError("refitML() of a fit with prior weights")
-    resp = mkRespMod(rr.y, REML=0, offset=rr.offset)
+    resp = mkRespMod(rr.y, REML=0, offset=rr.offset, weights=rr.weights)
     xpp = m.pp.pp
     n = xpp.X.shape[0]
     pp = merPredD(xpp.X, xpp.Zt, xpp.Lambdat, xpp.Lind, xpp.theta, n=n)
@@ -287,7 +285,8 @@ def refitML(m: LmerMod, optimizer: str = "bobyqa") -> LmerMod:
         sigma=cmp["sigmaML"], logLik=math.nan, devcomp=driver.Devcomp(cmp, dims),
         optinfo=optinfo, REML=False, cnms=m.cnms, flist=m.flist, b=pP.b(1.0),
         y=resp.y.copy(), mu=resp.mu.copy(), reCovs=upReCovs(reCovs, pp.theta),
-        pp=pP, resp=rP, lf=m.lf, frame=m.frame, call={**m.call, "REML": False})
+        pp=pP, resp=rP, lf=m.lf, frame=m.frame, call={**m.call, "REML": False},
+        na_action=m.na_action, row_names=m.row_names)   # R: frame = x@frame, its na.action
     out.logLik = -driver.devCrit(out) / 2
     return out
 
@@ -319,17 +318,14 @@ def refit(m: LmerMod, newresp=None, control=None, verbose: int = 0, **kw) -> Lme
     if control is None:
         control = driver.lmerControl()
     rr = m.resp.resp
-    if not np.all(rr.weights == 1):
-        raise NotImplementedError("refit() of a fit with prior weights")
     xpp = m.pp.pp
     n = xpp.X.shape[0]
-    if not np.all(xpp.Xwts == 1):
-        raise NotImplementedError("refit() with non-unit Xwts")
     pp = merPredD(xpp.X, xpp.Zt, xpp.Lambdat, xpp.Lind, xpp.theta, n=n)   # object@pp$copy()
+    pp.Xwts[:] = xpp.Xwts                       # the copy keeps the fit's Xwts (sqrt(weights))
     y = rr.y if newresp is None else np.asarray(newresp, dtype=np.float64).ravel()
     if y.size != rr.y.size:
         raise ValueError("length(newresp) == length(rr$y) is not TRUE")
-    resp = mkRespMod(y, REML=int(rr.REML[0]), offset=rr.offset)
+    resp = mkRespMod(y, REML=int(rr.REML[0]), offset=rr.offset, weights=rr.weights)
     devfun, rho = _mkdevfun(pp, resp, m.lf.reTrms.reCovs)
     rho.lower, rho.upper = _getLower(m), _getUpper(m)
     x0 = rho.mkPar(pp.theta.copy())
