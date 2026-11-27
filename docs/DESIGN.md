@@ -330,9 +330,14 @@ Decisions (Track C notes C1–C8; accepted):
   use `_` (`boundary.tol` -> `boundary_tol`); `optCtrl` keeps R's name. Only
   `optimizer="nloptwrap"`; other optimizers, `verbose>0`, `start` raise
   `NotImplementedError`.
-- **C3** unknown `optCtrl` names are silently dropped, as nloptr does.
-- **C4** R conditions: `warning()` -> `warnings.warn`; `message()` -> a line on
-  stderr; `stop()` -> `RuntimeError` / `ValueError` / `NotImplementedError`.
+- **C3 (owner: deviate from R)** unknown `optCtrl` names are still ignored, as
+  nloptr does, but with a `UserWarning` naming them (a silent typo is a trap).
+- **C4 (owner: Pythonic, still visible like R)** `message()` -> logger
+  `"lme4python"` at INFO, with its own handler writing to the *current*
+  `sys.stderr` (visible by default like R; follows later redirections);
+  silence with `logging.getLogger("lme4python").setLevel(logging.WARNING)`.
+  `warning()` -> `warnings.warn`; `stop()` -> `RuntimeError` / `ValueError` /
+  `NotImplementedError`. Tests: `tests/test_usability.py`.
 - **C5** devfun-call trace: `driver.TRACE` (None = off), test instrumentation.
 - **C6** text facts file for fixtures (D8).
 - **C7** shortcut: NLopt status < 0 — Python's nlopt raises and loses x; we

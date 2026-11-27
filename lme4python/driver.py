@@ -20,6 +20,7 @@ Findings, the nloptr option list and DESIGN choices: docs/tracks/TRACK_C_NOTES.m
 """
 from __future__ import annotations
 
+import logging
 import math
 import sys
 import warnings
@@ -34,6 +35,30 @@ from .modular import LFormula, lFormula, mkLmerConstruction
 
 # ---- devfun-call trace (test instrumentation; mirrors the trace() points of
 # tools/gen_fixture_opt_sleepstudy.R). None = off. Entries: (phase, theta, deviance).
+# R message() -> logger "lme4python" at INFO (DESIGN D10, C4, owner). Unlike a bare
+# library logger it is visible by default, as R's messages are (e.g. "boundary
+# (singular) fit"); silence: logging.getLogger("lme4python").setLevel(logging.WARNING).
+class _StderrHandler(logging.StreamHandler):
+    """Writes to the *current* sys.stderr (looked up per record, like
+    logging.lastResort), so later redirections (redirect_stderr, notebooks,
+    pytest) are honoured."""
+    @property
+    def stream(self):
+        return sys.stderr
+
+    @stream.setter
+    def stream(self, value):
+        pass
+
+
+log = logging.getLogger("lme4python")
+if not log.handlers:
+    _h = _StderrHandler()                           # stderr, like R's message()
+    _h.setFormatter(logging.Formatter("%(message)s"))
+    log.addHandler(_h)
+    log.setLevel(logging.INFO)
+    log.propagate = False                          # no duplicates via a configured root
+
 PHASES = {"init": 1, "nloptr_x0": 2, "optimizer": 3, "derivs": 4, "reset": 5,
           "restart_edge": 6, "check_boundary": 7}
 # shortcut: module-global state, so tracing two fits concurrently (threads) mixes
@@ -202,7 +227,12 @@ _STATUS_MESSAGE = {   # src/nloptr.c convertStatusToMessage
 
 def nloptr_add_default_options(opts_user: Mapping, x0: np.ndarray) -> dict:
     """nloptr.add.default.options: every table option, user value else default.
-    Names not in the table are dropped silently, as in R."""
+    Names not in the table are dropped, as in R, but with a warning (deviation
+    from R, owner's choice C3: a silent typo is a trap)."""
+    unknown = sorted(set(opts_user) - set(_NLOPTR_DEFAULTS))
+    if unknown:
+        warnings.warn(f"optCtrl: unknown NLopt option(s) {unknown} ignored "
+                      f"(R/nloptr drops them silently)")
     if not any(k in opts_user for k in _TERMINATION):
         warnings.warn("No termination criterion specified, using default(relative x-tolerance = 1e-04)")
     opts = {}
@@ -481,7 +511,7 @@ def _checkCtrlLevels(cstr: str, val) -> None:
 
 def _signal(level: str, msg: str, cstr: str) -> None:
     if level == "message":
-        print(msg, file=sys.stderr)          # R message(): stderr (DESIGN, notes)
+        log.info(msg)                        # R message() (C4)
     elif level == "warning":
         warnings.warn(msg)
     elif level == "stop":
