@@ -1,9 +1,11 @@
 """Accessors of a fitted ``LmerMod``, ported from R (lme4 2.0-6):
-``ranef`` (condVar = FALSE), ``VarCorr`` (+ ``as.data.frame``), ``fitted``,
-``residuals``; any number of random-effects terms (Track J).
+``ranef`` (incl. ``condVar``, Track N), ``VarCorr`` (+ ``as.data.frame``), ``fitted``,
+``residuals`` (all lmer types, Track N); any number of random-effects terms (Track J).
 
 Sources (lme4 2.0-6 tarball):
   R/lmer.R      ranef.merMod (1245-1316), fitted.merMod (935-947),
+  R/utilities.R condVar (702-718), arrange.condVar (926-949), bdiag_to_*;
+  R/AllClass.R  rePos (808-839); src/predModule.cpp merPredD::condVar (C API v5),
                 residuals.merMod / residuals.lmResp (1618-1649)
   R/VarCorr.R   mkVarCorr (1-62), VarCorr.merMod (64-86),
                 as.data.frame.VarCorr.merMod (88-133)
@@ -32,6 +34,16 @@ class RanefFrame:
     ``pandas.DataFrame(f.columns, index=f.row_names)`` rebuilds R's frame."""
     columns: dict[str, np.ndarray]
     row_names: list[str]
+    # attr(, "postVar") (condVar = TRUE; DESIGN N1): nc x nc x nlevels array, or, for a
+    # factor with several terms, term name -> array (R's named list); None = no attribute.
+    postVar: np.ndarray | dict[str, np.ndarray] | None = None
+
+
+class RanefVector(dict):
+    """``ranef(drop = TRUE)`` element for a one-column frame: R's named vector
+    as ``dict[level -> value]``, plus R's ``attr(, "postVar")`` (length-nlevels
+    array, R's ``drop()`` of the 1 x 1 x n array) or None (DESIGN N1)."""
+    postVar: np.ndarray | None = None
 
 
 @dataclass
@@ -157,15 +169,90 @@ def _terms(m: LmerMod):
         ib += nc * nl
 
 
-def ranef(m: LmerMod, condVar: bool = False, drop: bool = False,
-          whichel: list[str] | None = None) -> dict[str, RanefFrame | dict[str, float]]:
-    """R ``ranef(m, condVar = FALSE, drop, whichel)``: grouping factor -> frame
+def _list_name(cn: list[str]) -> str:
+    """R ``as.character(list(cn))[1]``: the name itself, or ``c("a", "b")``.
+    shortcut: only ``"`` and ``\\`` escaped and no line breaks (R deparses);
+    check R for names with control characters or very long term lists."""
+    if len(cn) == 1:
+        return cn[0]
+    return "c(" + ", ".join('"' + c.replace("\\", "\\\\").replace('"', '\\"') + '"' for c in cn) + ")"
+
+
+def _postVar(m: LmerMod) -> dict[str, np.ndarray | dict[str, np.ndarray]]:
+    """The ``condVar`` branch of R's ranef.merMod: factor -> conditional variances.
+    rp = rePos$new(m) (AllClass.R) from m@cnms/m@flist. One term per factor:
+    ``.Call(merPredDcondVar, pp$ptr(), rp)`` times sigma^2 (the C++ port, v5).
+    Otherwise R's ``arrange.condVar(m, condVar(m))``: sigma^2 * crossprod(Lamt,
+    solve(L, Lamt, "A")) (Matrix: cholmod_spsolve, cholmod_ssmult) cut into the
+    diagonal blocks of each term (``_condVar_blocks``)."""
+    gnames = list(m.flist)
+    asgn = [gnames.index(g) + 1 for g, _ in m.cnms]          # attr(flist, "assign")
+    ncols = [len(cn) for _, cn in m.cnms]
+    nlevs = [len(f.levels) for f in m.flist.values()]
+    offsets = np.cumsum([0] + [ncols[t] * nlevs[asgn[t] - 1] for t in range(len(asgn))])
+    terms = [[t + 1 for t, a in enumerate(asgn) if a == i + 1] for i in range(len(gnames))]
+    nctot = [sum(ncols[t - 1] for t in tt) for tt in terms]
+    sigsqr = m.sigma * m.sigma                               # sigma(object)^2: R's x^2 is x*x
+    if not any(len(tt) > 1 for tt in terms):
+        vv = m.pp.condVar(terms, nlevs, nctot, offsets)
+        return {g: v * sigsqr for g, v in zip(gnames, vv)}   # lapply(vv, "*", sigsqr)
+    cv3 = [sigsqr * v for v in _condVar_blocks(m, ncols, offsets)]
+    out = {}
+    for g, tt in zip(gnames, terms):
+        if len(tt) == 1:
+            out[g] = cv3[tt[0] - 1]
+            continue
+        nm = [_list_name(m.cnms[t - 1][1]) for t in tt]
+        if len(set(nm)) < len(nm):
+            # R's named list keeps both; a dict cannot
+            raise NotImplementedError(f"ranef(condVar=True): repeated term names for factor {g!r}")
+        out[g] = {k: cv3[t - 1] for k, t in zip(nm, tt)}
+    return out
+
+
+def _condVar_blocks(m: LmerMod, ncols: list[int], offsets) -> list[np.ndarray]:
+    """Per term, the nc x nc x nlevels diagonal blocks of R's (unscaled)
+    ``crossprod(Lamt, solve(L, Lamt, system = "A"))`` (utilities.R condVar; then
+    bdiag_to_mlist / bdiag_to_array). cholmod_ssmult(t(Lamt), LL) sums entry (i, j)
+    as 0 + Lamt[k1, i] * LL[k1, j] + ... over the stored k of Lamt's column i,
+    ascending (zero LL entries R drops add only +-0). R solves all columns of
+    Lamt in blocks of 4 (the kernel depends on the block); per term we solve the
+    4-aligned column range around it, which uses the same blocks."""
+    from .diagnostics import chm_solve
+    Lt = m.pp.pp.Lambdat                                  # getME(m, "Lambdat"), CSC
+    L = m.pp.L()
+    out = []
+    for t, nc in enumerate(ncols):
+        c0, c1 = int(offsets[t]), int(offsets[t + 1])
+        a0, a1 = c0 - c0 % 4, min(Lt.shape[0], c1 + (-c1) % 4)
+        B = np.zeros((Lt.shape[0], a1 - a0))
+        for c in range(a0, a1):
+            B[Lt.i[Lt.p[c]:Lt.p[c + 1]], c - a0] = Lt.x[Lt.p[c]:Lt.p[c + 1]]
+        LL = chm_solve(L, B, "A")[:, c0 - a0:c1 - a0]
+        nl = (c1 - c0) // nc
+        arr = np.empty((nc, nc, nl), order="F")
+        for lev in range(nl):
+            for a in range(nc):
+                ci = c0 + lev * nc + a
+                rows, vals = Lt.i[Lt.p[ci]:Lt.p[ci + 1]], Lt.x[Lt.p[ci]:Lt.p[ci + 1]]
+                for b in range(nc):
+                    acc = 0.0
+                    for k, v in zip(rows.tolist(), vals.tolist()):
+                        acc = acc + v * float(LL[k, lev * nc + b])
+                    arr[a, b, lev] = acc
+        out.append(arr)
+    return out
+
+
+def ranef(m: LmerMod, condVar: bool = True, drop: bool = False,
+          whichel: list[str] | None = None) -> dict[str, RanefFrame | RanefVector]:
+    """R ``ranef(m, condVar = TRUE, drop, whichel)``: grouping factor -> frame
     (levels x terms); terms on the same factor are columns of one frame, in term
     order (R: cbind of the terms with ``attr(flist, "assign") == i``).
+    ``condVar``: conditional variances in ``frame.postVar`` (R's default TRUE).
     ``whichel``: factor names to keep (R order kept). ``drop=True``: a one-column
-    frame becomes R's named vector, here ``dict[level -> value]`` (as ``fixef``)."""
-    if condVar:
-        raise NotImplementedError("ranef(condVar=True) (conditional variances) not implemented")
+    frame becomes R's named vector, here a ``RanefVector`` (dict level -> value
+    with ``.postVar``)."""
     if whichel is not None and (isinstance(whichel, str) or not all(isinstance(w, str) for w in whichel)):
         # R: stopifnot(is(whichel, "character")); a bare string is a length-1 vector there
         if not isinstance(whichel, str):
@@ -182,9 +269,17 @@ def ranef(m: LmerMod, condVar: bool = False, drop: bool = False,
             cols[c] = mat[:, k].copy()
     if whichel is not None:
         out = {g: f for g, f in out.items() if g in whichel}
+    if condVar:
+        vv = _postVar(m)
+        for g, f in out.items():
+            f.postVar = vv[g]
     if drop:
-        out = {g: (dict(zip(f.row_names, next(iter(f.columns.values())).tolist()))
-                   if len(f.columns) == 1 else f) for g, f in out.items()}
+        for g, f in out.items():
+            if len(f.columns) == 1:
+                v = RanefVector(zip(f.row_names, next(iter(f.columns.values())).tolist()))
+                if f.postVar is not None:
+                    v.postVar = f.postVar.reshape(-1)   # drop(): 1 x 1 x n -> length n
+                out[g] = v
     return out
 
 
@@ -216,9 +311,23 @@ def fitted(m: LmerMod) -> np.ndarray:
     return napredict(m.na_action, m.mu.copy())
 
 
-def residuals(m: LmerMod, type: str = "response") -> np.ndarray:
-    """R ``residuals(m)`` for lmer: type "response" (default) / "working" = y - mu.
-    Names as ``fitted``."""
-    if type not in ("response", "working"):
-        raise NotImplementedError(f"residuals(type={type!r}) not implemented (response, working)")
-    return napredict(m.na_action, m.y - m.mu)           # naresid: na.exclude pads NA
+def _match_arg(arg: str, choices: tuple[str, ...]) -> str:
+    """R ``match.arg(arg)``: an exact or unique partial match of ``choices``."""
+    hits = [c for c in choices if c == arg] or [c for c in choices if c.startswith(arg)]
+    if not isinstance(arg, str) or len(hits) != 1:
+        raise ValueError("'arg' should be one of " + ", ".join(f'\u201c{c}\u201d' for c in choices))
+    return hits[0]
+
+
+def residuals(m: LmerMod, type: str = "response", scaled: bool = False) -> np.ndarray:
+    """R ``residuals(m, type, scaled)`` for lmer (residuals.merMod -> residuals.lmResp):
+    "working" / "response" = y - mu, "deviance" / "pearson" = resp$wtres (the
+    weighted residuals sqrt(w) (y - mu)), "partial" stops as R; ``scaled``: divided
+    by sigma. Names as ``fitted``; na.exclude pads NA (naresid)."""
+    type = _match_arg(type, ("working", "response", "deviance", "pearson", "partial"))
+    if type == "partial":
+        raise NotImplementedError("partial residuals are not implemented yet")   # R's stop()
+    r = m.y - m.mu if type in ("working", "response") else m.resp.resp.wtres.copy()
+    if scaled:
+        r = r / m.sigma
+    return napredict(m.na_action, r)                    # naresid: na.exclude pads NA

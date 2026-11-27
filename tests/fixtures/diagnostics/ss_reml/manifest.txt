@@ -1,0 +1,21 @@
+# ss_reml: lmer(Reaction ~ Days + (Days | Subject), data = d, REML = TRUE) on sleepstudy.csv, lme4 2.0-6, Matrix 1.7-5, R 4.5.3; tools/gen_fixture_diagnostics.R
+fixef f8 2
+theta f8 3
+sigma f8 1
+solveA_Lambdat f8 36 36
+postVar_1 f8 2 2 18
+resid_response f8 180
+resid_response_scaled f8 180
+resid_working f8 180
+resid_working_scaled f8 180
+resid_pearson f8 180
+resid_pearson_scaled f8 180
+resid_deviance f8 180
+resid_deviance_scaled f8 180
+hatvalues f8 180
+cooks f8 180
+rstudent f8 180
+rankX i4 1
+rePCA_1_sdev f8 2
+rePCA_1_rotation f8 2 2
+rePCA_1_importance f8 3 2

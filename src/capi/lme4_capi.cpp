@@ -190,6 +190,33 @@ GETTER_MAT(merPredDRX, RX)
 GETTER_MAT(merPredDunsc, unsc)
 #undef GETTER_MAT
 
+// v5 (Track N): external.cpp merPredDL (wrap(L()) -> R copies the factor with
+// Matrix's CHF2M); here a view of the cholmod_factor, the caller copies.
+int lme4_merPredDL(lme4_merPredD *pp, lme4_chmfactor *out) {
+    return guard([&] {
+        need_ptr(pp); need_ptr(out);
+        const cholmod_factor *L = pp->L().factor();
+        need(L != nullptr && L->itype == CHOLMOD_INT && L->xtype == CHOLMOD_REAL &&
+             L->dtype == CHOLMOD_DOUBLE, "merPredDL: no numeric factor");
+        lme4_chmfactor f = {};
+        f.n = (int) L->n; f.minor = (int) L->minor; f.ordering = L->ordering;
+        f.is_ll = L->is_ll; f.is_super = L->is_super; f.is_monotonic = L->is_monotonic;
+        f.Perm = (const int *) L->Perm; f.ColCount = (const int *) L->ColCount;
+        f.x = (const double *) L->x;
+        if (L->is_super) {
+            f.nsuper = (int) L->nsuper; f.ssize = (int) L->ssize; f.xsize = (int) L->xsize;
+            f.maxcsize = (int) L->maxcsize; f.maxesize = (int) L->maxesize;
+            f.super = (const int *) L->super; f.pi = (const int *) L->pi;
+            f.px = (const int *) L->px; f.s = (const int *) L->s;
+        } else {
+            f.nzmax = (int) L->nzmax;
+            f.p = (const int *) L->p; f.i = (const int *) L->i; f.nz = (const int *) L->nz;
+            f.next = (const int *) L->next; f.prev = (const int *) L->prev;
+        }
+        *out = f;
+    });
+}
+
 // v5 (Track N): external.cpp merPredDcondVar(ptr, rho); rho's fields as arrays
 // (Rcpp::Environment -> arguments), the returned list concatenated into `out`.
 // Added (A2): checks that every column condVar reads lies inside Lambdat.

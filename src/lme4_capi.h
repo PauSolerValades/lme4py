@@ -32,7 +32,7 @@
 extern "C" {
 #endif
 
-#define LME4_CAPI_VERSION 5   /* 5: + merPredDcondVar (Track N)
+#define LME4_CAPI_VERSION 5   /* 5: + merPredDcondVar, merPredDL (Track N)
                                  4: + merPredDRX, merPredDunsc (Track H)
                                  3: + setTheta, updateXwts, updateDecomp, lm_updateMu
                                  2: first .Call mirror; 1: withdrawn lme4_fit_lmer_ml() */
@@ -101,6 +101,23 @@ int lme4_merPredDunsc   (lme4_merPredD *pp, double *out);
  *   `out` sized sum(nctot^2 * nlevs). Unscaled (R multiplies by sigma^2).
  *   A factor with several terms throws as R's C++ does ("multiple terms per
  *   factor not yet written"; R uses other code then). */
+/* v5 (R: merPredDL(ptr) -> getME(m, "L"), the CHMfactor R copies out of the
+ * core with Matrix's CHF2M). Here a read-only VIEW of the core's cholmod_factor,
+ * valid until the next call that changes the factor (setTheta/updateDecomp/
+ * lmer_Deviance) or frees `pp`: copy what you need, as R does. Field names and
+ * sizes are cholmod_factor's (int indices, double values); simplicial fields
+ * (p, i, x, nz, next, prev) are NULL for a supernodal factor and vice versa. */
+typedef struct {
+    int n, minor, ordering, is_ll, is_super, is_monotonic;
+    const int *Perm, *ColCount;                    /* n each */
+    int nzmax;                                     /* simplicial: length of i, x */
+    const int *p, *i, *nz, *next, *prev;           /* n+1, nzmax, n, n+2, n+2 */
+    const double *x;                               /* nzmax (simplicial) or xsize */
+    int nsuper, ssize, xsize, maxcsize, maxesize;  /* supernodal */
+    const int *super, *pi, *px, *s;                /* nsuper+1 (x3), ssize */
+} lme4_chmfactor;
+int lme4_merPredDL(lme4_merPredD *pp, lme4_chmfactor *out);
+
 int lme4_merPredDcondVar(lme4_merPredD *pp, int nf, const int *nlevs, const int *nctot,
                          const int *terms_p, const int *terms,
                          const int *offsets, int n_offsets, double *out);

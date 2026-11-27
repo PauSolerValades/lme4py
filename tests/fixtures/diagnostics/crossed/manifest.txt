@@ -1,0 +1,27 @@
+# crossed: lmer(diameter ~ 1 + (1 | plate) + (1 | sample), data = d, REML = TRUE) on Penicillin.csv, lme4 2.0-6, Matrix 1.7-5, R 4.5.3; tools/gen_fixture_diagnostics.R
+fixef f8 1
+theta f8 2
+sigma f8 1
+solveA_Lambdat f8 30 30
+postVar_1 f8 1 1 24
+postVar_2 f8 1 1 6
+postVardrop_1 f8 24
+postVardrop_2 f8 6
+resid_response f8 144
+resid_response_scaled f8 144
+resid_working f8 144
+resid_working_scaled f8 144
+resid_pearson f8 144
+resid_pearson_scaled f8 144
+resid_deviance f8 144
+resid_deviance_scaled f8 144
+hatvalues f8 144
+cooks f8 144
+rstudent f8 144
+rankX i4 1
+rePCA_1_sdev f8 1
+rePCA_1_rotation f8 1 1
+rePCA_1_importance f8 3 1
+rePCA_2_sdev f8 1
+rePCA_2_rotation f8 1 1
+rePCA_2_importance f8 3 1
