@@ -20,9 +20,11 @@ Findings, the nloptr option list and DESIGN choices: docs/tracks/TRACK_C_NOTES.m
 """
 from __future__ import annotations
 
+import contextvars
 import logging
 import math
 import sys
+import types
 import warnings
 from dataclasses import dataclass, field, fields
 from typing import Any, Callable, Mapping
@@ -61,15 +63,32 @@ if not log.handlers:
 
 PHASES = {"init": 1, "nloptr_x0": 2, "optimizer": 3, "derivs": 4, "reset": 5,
           "restart_edge": 6, "check_boundary": 7}
-# shortcut: module-global state, so tracing two fits concurrently (threads) mixes
-# their entries; switch to contextvars if tracing is ever used concurrently.
-TRACE: list | None = None
-_phase = "init"
+# Per thread / asyncio task (contextvars, Track U): ``driver.TRACE = []`` and
+# ``driver.TRACE`` / ``driver._phase`` read and set the current context's values,
+# so fits in other threads neither see nor append to this one's trace.
+_TRACE: contextvars.ContextVar = contextvars.ContextVar("lme4python_TRACE", default=None)
+_PHASE: contextvars.ContextVar = contextvars.ContextVar("lme4python_phase", default="init")
+
+
+class _DriverModule(types.ModuleType):
+    @property
+    def TRACE(self) -> list | None:
+        return _TRACE.get()
+
+    @TRACE.setter
+    def TRACE(self, value: list | None) -> None:
+        _TRACE.set(value)
+
+    @property
+    def _phase(self) -> str:
+        return _PHASE.get()
+
+
+sys.modules[__name__].__class__ = _DriverModule
 
 
 def _set_phase(p: str) -> None:
-    global _phase
-    _phase = p
+    _PHASE.set(p)
 
 
 def getSingTol() -> float:
@@ -312,8 +331,9 @@ def mkLmerDevfun(lf: LFormula, start=None) -> Callable:
     def devfun(par) -> float:
         theta = rho.mkTheta(np.array(par, dtype=np.float64))     # as.double(par)
         d = lmer_Deviance(ppPtr, respPtr, theta)
-        if TRACE is not None:
-            TRACE.append((_phase, pp.theta.copy(), d))
+        trace = _TRACE.get()
+        if trace is not None:
+            trace.append((_PHASE.get(), pp.theta.copy(), d))
         return d
 
     devfun.rho = rho                          # R: environment(devfun)
