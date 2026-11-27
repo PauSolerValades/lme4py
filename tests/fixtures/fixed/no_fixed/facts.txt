@@ -1,0 +1,12 @@
+formula	Reaction ~ 0 + (1 | Subject)
+data	sleepstudy.csv
+col_class_Reaction	numeric
+col_class_Days	numeric
+col_class_Subject	factor
+col_levels_Subject	308309310330331332333334335337349350351352369370371372
+y_class	numeric
+lFormula_warnings	
+X_colnames	
+optinfo_message	NLOPT_XTOL_REACHED: Optimization stopped because xtol_rel or xtol_abs (above) was reached.
+optinfo_conv_lme4	
+optinfo_warnings_count	0

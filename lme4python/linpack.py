@@ -66,7 +66,7 @@ def dqrdc2(X: np.ndarray, tol: float = 1e-7):
         raise ValueError("NA/NaN/Inf in foreign function call (arg 1)")   # R's .Fortran check
     n, p = x.shape
     flat = x.reshape(-1, order="F")             # view: column-major buffer
-    assert np.shares_memory(flat, x)
+    assert x.size == 0 or np.shares_memory(flat, x)
     at = lambda i, j: j * n + i                 # 0-based (i, j) -> buffer offset
     jpvt = list(range(1, p + 1))
     qraux = [0.0] * p

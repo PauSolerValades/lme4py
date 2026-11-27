@@ -72,6 +72,7 @@ CASES <- list(
     ## WP-FIX 2: no intercept, term subtraction
     list(case = "zero_plus",        data = "cake", form = angle ~ 0 + recipe + temp + (1|replicate)),
     list(case = "minus_one",        data = "sleepstudy", form = Reaction ~ Days - 1 + (Days|Subject)),
+    list(case = "no_fixed",         data = "sleepstudy", form = Reaction ~ 0 + (1|Subject)),
     list(case = "subtract",         data = "cake", form = angle ~ recipe * temp - recipe + (1|replicate)),
     ## WP-FIX 3: I(), arithmetic, math functions, transformed response
     list(case = "I_square",         data = "sleepstudy", form = Reaction ~ Days + I(Days^2) + (Days|Subject)),
