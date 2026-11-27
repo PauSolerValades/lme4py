@@ -1,0 +1,13 @@
+formula	Reaction ~ Days1e4 + (1 | Subject)
+data	sleepstudy_r.csv
+REML	FALSE
+col_class_Reaction	numeric
+col_class_Days	numeric
+col_class_Subject	character
+col_class_Days2	numeric
+col_class_Days1e4	numeric
+col_class_half	character
+col_class_half2	character
+col_class_obsf	integer
+col_class_const	character
+fit_conditions	warning: Some predictor variables are on very different scales: consider rescaling. \nYou may also use (g)lmerControl(autoscale = TRUE) to improve numerical stability.

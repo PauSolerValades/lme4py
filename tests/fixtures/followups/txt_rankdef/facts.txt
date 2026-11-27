@@ -1,0 +1,13 @@
+formula	Reaction ~ Days + Days2 + (Days | Subject)
+data	sleepstudy_r.csv
+REML	TRUE
+col_class_Reaction	numeric
+col_class_Days	numeric
+col_class_Subject	character
+col_class_Days2	numeric
+col_class_Days1e4	numeric
+col_class_half	character
+col_class_half2	character
+col_class_obsf	integer
+col_class_const	character
+fit_conditions	message: fixed-effect model matrix is rank deficient so dropping 1 column / coefficient\n

@@ -293,3 +293,65 @@ def test_predict_newdata_controls(monkeypatch) -> None:
     m, R, F = pred_fit("pred_crossed")
     monkeypatch.setattr(P, "_drop_na_entries", lambda rt, na_rows: rt.Zt)
     assert not same(predict(m, newdata(F, "p", R), allow_new_levels=True), R["pred_2"])
+
+
+# ---- item 3: print/summary text with weights, offset, subset, na.action, fit warnings --------
+
+TXT = sorted(p.name for p in FX.iterdir() if p.name.startswith("txt_"))
+
+
+def r_text(case: str, kind: str) -> str:
+    """R's printed text without the "   Data: d" line (DESIGN H6)."""
+    lines = (FX / case / f"{kind}.txt").read_text().splitlines(True)
+    assert sum(l.startswith("   Data: ") for l in lines) == 1
+    return "".join(l for l in lines if not l.startswith("   Data: "))
+
+
+@lru_cache(maxsize=None)
+def txt_fit(case: str, **override):
+    import warnings
+    from lme4python import lmerControl
+    F = facts(case)
+    kw = {k[4:].replace(".", "_"): v[0] for k, v in F.items() if k.startswith("arg_")}
+    if "control" in kw:
+        assert kw["control"] == 'lmerControl(check.scaleX = "warn+rescale")'
+        kw["control"] = lmerControl(check_scaleX="warn+rescale")
+    kw.update(override)
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        (m, msg) = _logged(lambda: lmer(F["formula"][0], load(case), REML=F["REML"] == ["TRUE"], **kw))
+    cond = [f"message: {s}" for s in msg.splitlines()] + [f"warning: {x.message}" for x in w]
+    return m, cond, F
+
+
+@pytest.mark.parametrize("case", TXT)
+def test_print_text(case) -> None:
+    from lme4python import print_merMod
+    m, cond, F = txt_fit(case)
+    R = read_fixture(FX / case)
+    assert same(list(m.fixef.values()), R["fixef"]) and same(m.theta, R["theta"])
+    assert print_merMod(m) == r_text(case, "print")
+    # the fit's own conditions, in R's order (R's message() text ends with a newline)
+    assert [c.rstrip("\n") for c in cond] == [s.replace("\\n", "\n").rstrip("\n")
+                                             for s in F["fit_conditions"]]
+
+
+@pytest.mark.parametrize("case", [c for c in TXT if (FX / c / "summary.txt").exists()])
+def test_summary_text(case) -> None:
+    from lme4python import print_summary, summary
+    m, _, _ = txt_fit(case)
+    assert print_summary(summary(m)) == r_text(case, "summary")
+
+
+def test_print_text_array_arguments() -> None:
+    """DESIGN Q3: weights/subset given as arrays have no R expression to deparse:
+    their lines are left out (as H6's Data line); the rest is R's text."""
+    from lme4python import print_merMod
+    d = load("txt_all_na")
+    F = facts("txt_all_na")
+    sub = np.array([o > 15 for o in d["obs"]])
+    m = lmer(F["formula"][0], d, REML=True, weights=d["w"], offset="off", subset=sub,
+             na_action="na.exclude")
+    want = "".join(l for l in r_text("txt_all_na", "print").splitlines(True)
+                   if not l.startswith(("Weights:", " Subset:")))
+    assert print_merMod(m) == want

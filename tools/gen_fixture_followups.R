@@ -13,7 +13,10 @@ stopifnot(packageVersion("lme4") == "2.0.6", packageVersion("Matrix") == "1.7.5"
 OUT <- "tests/fixtures/followups"
 DATA <- "tests/data"
 
-CLASSES <- list(sleepstudy_na = c(Days = "numeric", Subject = "character", junk = "numeric"))
+CLASSES <- list(sleepstudy_na = c(Days = "numeric", Subject = "character", junk = "numeric"),
+                sleepstudy_k = c(Days = "numeric", Subject = "character"),
+                sleepstudy_r = c(Days = "numeric", Subject = "character", Days2 = "numeric",
+                                 Days1e4 = "numeric"))
 
 INFL <- list(
     list(case = "infl_ss_subject", data = "sleepstudy", form = Reaction ~ Days + (Days|Subject),
@@ -241,3 +244,39 @@ runPred <- function(cs) {
     finish(cs, st, f$call, txt)
 }
 for (cs in PRED) runPred(cs)
+
+## ---- summary/print text of fits with weights, offset, subset, na.action, and with
+## fit warnings (rank-deficient X dropped, X on very different scales): R's printed
+## text, captured; the fit's own messages/warnings at fit time.
+F1 <- Reaction ~ Days + (Days|Subject)
+TXT <- list(
+    list(case = "txt_weights_reml", data = "sleepstudy_k", form = F1, REML = TRUE, args = alist(weights = w)),
+    list(case = "txt_offset_ml", data = "sleepstudy_k", form = F1, REML = FALSE, args = alist(offset = off)),
+    list(case = "txt_subset", data = "sleepstudy_k", form = F1, REML = FALSE, args = alist(subset = obs > 15)),
+    list(case = "txt_all_na", data = "sleepstudy_na", form = F1, REML = TRUE,
+         args = alist(weights = w, offset = off, subset = obs > 15, na.action = na.exclude)),
+    list(case = "txt_rankdef", data = "sleepstudy_r", form = Reaction ~ Days + Days2 + (Days|Subject), REML = TRUE),
+    list(case = "txt_scalex", data = "sleepstudy_r", form = Reaction ~ Days1e4 + (1|Subject), REML = FALSE),
+    list(case = "txt_rankdef_scalex", data = "sleepstudy_r", form = Reaction ~ Days1e4 + Days2 + (1|Subject),
+         REML = FALSE),
+    list(case = "txt_rescale", data = "sleepstudy_r", form = Reaction ~ Days1e4 + (1|Subject), REML = FALSE,
+         args = alist(control = lmerControl(check.scaleX = "warn+rescale")), print_only = TRUE)
+)
+runTxt <- function(cs) {
+    d <- readData(cs$data, cs$classes)
+    cond <- character()
+    f <- withCallingHandlers(fitCase(cs, d),
+        message = function(c) { cond <<- c(cond, paste0("message: ", conditionMessage(c)))
+                                invokeRestart("muffleMessage") },
+        warning = function(c) { cond <<- c(cond, paste0("warning: ", conditionMessage(c)))
+                                invokeRestart("muffleWarning") })
+    m <- f$m
+    st <- startCase(cs, d, f$call); put <- st$w$put; txt <- st$txt
+    put("fixef", fixef(m)); put("theta", getME(m, "theta")); put("sigma", sigma(m))
+    txt <- c(txt, paste0("fit_conditions\t", tabs(gsub("\n", "\\\\n", cond))))
+    writeLines(capture.output(print(m)), file.path(st$out, "print.txt"))
+    if (!isTRUE(cs$print_only))
+        writeLines(capture.output(print(summary(m))), file.path(st$out, "summary.txt"))
+    finish(cs, st, f$call, txt)
+}
+for (cs in TXT) runTxt(cs)
