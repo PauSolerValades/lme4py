@@ -406,3 +406,13 @@ def test_categorical_with_missing_code_is_NA(fits) -> None:
     assert lformula_mismatches("na_omit", data=d) == []
     _, trace = fit("na_omit", data=d)
     assert first_trace_diff(trace, read_fixture(FX / "na_omit")) is None
+
+
+def test_rescaled_fit_refuses_vcov_and_model_matrix(fits) -> None:
+    """R unscales vcov/model.matrix of a rescaled fit (not ported): refuse."""
+    m, _ = fits("scaleX_warn_rescale")
+    for f in (inf.vcov, inf.model_matrix, inf.summary):
+        with pytest.raises(NotImplementedError, match="rescaled X"):
+            f(m)
+    m, _ = fits("weights_ml")
+    assert inf.vcov(m).shape == (2, 2)

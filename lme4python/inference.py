@@ -33,6 +33,7 @@ def _vcov_dpo(m: LmerMod, sigm: float, correlation: bool):
     ``as(V, "dpoMatrix")`` and (correlation) ``as(rr, "corMatrix")``.
     Returns (x, corr): x = the dpoMatrix ``@x`` slot (R keeps both triangles),
     corr = its ``@factors$correlation@x`` or None."""
+    _no_rescale(m, "vcov()")
     x = (sigm * sigm) * m.pp.unsc()           # R: sigm^2 is sigm * sigm
     try:
         # shortcut: R's .dsy2dpo positive-definiteness test is approximated by
@@ -49,6 +50,14 @@ def _vcov_dpo(m: LmerMod, sigm: float, correlation: bool):
     elif correlation:
         corr = x.copy()
     return x, corr
+
+
+def _no_rescale(m: LmerMod, what: str) -> None:
+    # Track K: lmerControl(check_scaleX="*rescale") fits a rescaled X; R unscales
+    # vcov (scale_vcov) and model.matrix; not ported, so refuse rather than mislead
+    if getattr(m.lf, "X_scale", None):
+        raise NotImplementedError(f"{what} of a fit with a rescaled X (check.scaleX "
+                                  "'*rescale') not implemented")
 
 
 def _check_hessian(m: LmerMod, use_hessian) -> None:
@@ -344,6 +353,7 @@ def formula(m: LmerMod, fixed_only: bool = False, random_only: bool = False) -> 
 def model_matrix(m: LmerMod) -> np.ndarray:
     """R ``model.matrix(m)`` (type "fixed") = ``m@pp$X``; column names are
     ``list(m.fixef)`` (R's colnames)."""
+    _no_rescale(m, "model_matrix()")
     return m.pp.pp.X.copy()
 
 
