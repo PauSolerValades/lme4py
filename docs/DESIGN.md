@@ -134,8 +134,12 @@ the patched sources are replaced by minimal shims in `src/compat/`:
 - `Rconfig.h`: only `FC_LEN_T`.
 - `R_ext/Print.h`, `R_ext/Error.h` (METIS glue): `Rprintf`/`Rvprintf` -> stdio,
   `Rf_error` -> print + abort.
-- `R_ext/Random.h` (METIS `gk_RandomPermute`): fixed-seed RNG, **not R's**.
-  Matters only if a model's ordering selects METIS (see above).
+- `R_ext/Random.h` (METIS `gk_RandomPermute`): fixed-seed RNG, **not R's** — and
+  **never called** (corrected by Track R): `gk_RandomPermute` has no call sites;
+  METIS's randomness is GKlib's own MT19937-64, re-seeded with 4321 on every
+  `METIS_NodeND` call, identical in R's Matrix and in our build. Models where
+  CHOLMOD picks METIS match R bitwise (`tests/test_large.py`; C test
+  `make test-metis-rng`). The earlier claim that R's METIS reads R's RNG was wrong.
 - `lme4_rmath_support.c`: `M_cholmod_factor_ldetA`, adapted from Matrix.
 
 BLAS/LAPACK: linked from the same conda OpenBLAS that R's Matrix uses.
@@ -632,3 +636,43 @@ predict calls, 8 texts, start=).
 - **Q4** influence: parallel="no" only; several `groups` columns not implemented.
 - **Q5** predict: na.pass only; NA in interaction/nested grouping factors not implemented.
 - optinfo$warnings never holds our C3 warning (R has none there).
+
+## D21 — `DESIGN` Large models, CHOLMOD paths (Track R, WP-HARD) `DECIDED`
+
+InstEval `y ~ service + (1|s) + (1|d) + (1|dept:service)` (ML; AMD, supernodal),
+a 2000x2000 random crossing `y ~ 1 + (1|a) + (1|b)` (ML; METIS, supernodal) and
+InstEval `y ~ service + (1|s) + (service|d)` (REML; METIS, supernodal): lFormula
+arrays, every devfun call, fit and R's final CHOLMOD factor (type, perm, every
+slot incl. L@x) bitwise equal to genuine R (`tests/test_large.py`, fixtures
+`large/`, data `tests/data/*.csv.gz`).
+- **R1** OpenBLAS's thread count changes R's own bits on supernodal models (L@x;
+  theta at 1 vs 128 threads); R and we agree at 1, 4, 128. Fixtures and tests pin
+  1 thread (generator requires OPENBLAS_NUM_THREADS=1; test sets it at run time).
+  The package does not set threads (R does not).
+- **R2** large arrays as md5 of R's bytes; data as gzip CSV (mtime 0, reproducible).
+- **R3** pytest marker `slow` (registered, not skipped: default suite ~38 s).
+- METIS does not use R's RNG (GKlib MT seeded 4321 per call; `gk_RandomPermute`,
+  the only shim user, has no call site): `make test-metis-rng`; ESCALATION_R.
+- C API `LME4_ERR_RUNTIME` run vs genuine R errors ("Downdated VtV is not positive
+  definite" from lmer with a duplicated X column kept; "logic error in
+  updateLamtUt" from merPredDCreate): `tests/test_large_errors.py`.
+- Performance (1 thread): InstEval R 3.7 s, ours 5.9 s (78% in the C devfun, which
+  factorizes L twice per call as upstream); 128 threads ~2x slower for both.
+
+## D22 — `DESIGN` nlminbwrap / PORT nlminb (Track S, WP-OPT) `DECIDED`
+
+`lmerControl(optimizer="nlminbwrap")` and `lme4python.nlminb.nlminb` (R 4.5.3
+stats::nlminb for bounded problems without derivatives: nlminb.R, port.c, PORT
+DRMNFB + 22 routines) in Python (`lme4python/nlminb.py`). Bitwise vs genuine R
+(`tests/test_nlminb*.py`, fixtures `nlminb/`): 27 nlminb calls (every call's x, f
+and R's whole iv/v state), 12 traced lmer fits; plus 3,000 random problems vs R's
+compiled stats.so (debug check).
+- **S1** Python, not C (IEEE floats in source order = gfortran -O2 nocona, no FMA;
+  no C API/Makefile change). ddot/dnrm2 via OpenBLAS (`linpack`).
+- **S2** R's binary wins over the Fortran's meaning: DL7TVM with aliased X/Y
+  stores X(I)=0 before reading Y(I) (zeros in R).
+- **S3** DD7DGB's uninitialised NRED (R: a heap pointer = positive subnormal,
+  different per process) emulated as 5e-310; fixtures write NA there.
+- **S4** no finite bound (DRMNF) or gradient/hessian: NotImplementedError.
+- **S5** `nlminb` returns a dict with R's names; control names R's, pmatch'ed.
+- **S6** `nlminbwrap` exported (lme4 exports it).

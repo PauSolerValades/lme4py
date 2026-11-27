@@ -1,4 +1,7 @@
 Tests: `make test && /tmp/lme4venv/bin/python -m pytest -q` (Track R: `tests/test_large.py` [slow, ~30 s], `tests/test_large_errors.py`, `make test-metis-rng`)
+
+> Integrated into DESIGN, pitfalls and ROADMAP after merge;
+> DESIGN entries are authoritative.
 Repro: `OPENBLAS_NUM_THREADS=1 PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_large.R`
 
 # Track R notes — WP-HARD: large models, CHOLMOD paths, runtime-error path

@@ -1,4 +1,7 @@
 Tests: `make -j8 && make shared && make test && /tmp/lme4venv/bin/python -m pytest -q` (Track S files: `tests/test_nlminb.py`, `tests/test_nlminb_lmer.py`, 60 tests; whole suite 1294 passed)
+
+> Integrated into DESIGN, pitfalls and ROADMAP after merge;
+> DESIGN entries are authoritative.
 Repro: `PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_nlminb.R` (re-run: identical bytes, md5sum over `tests/fixtures/nlminb/`)
 
 # Track S notes — WP-OPT: nlminbwrap (R's nlminb, PORT library)

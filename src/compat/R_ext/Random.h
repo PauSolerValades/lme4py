@@ -5,11 +5,10 @@
  * unif_rand via RandomInRange) only inside gk_RandomPermute, which randomises
  * METIS graph coarsening.
  *
- * shortcut: fixed-seed xorshift, NOT R's RNG. METIS is reachable: lme4 keeps
- * CHOLMOD's default ordering strategy, which tries METIS when AMD fill is poor
- * (sleepstudy uses AMD). If a model selects METIS, its ordering can differ from
- * R's (whose result also depends on R's RNG state). Upgrade when a fixture
- * model reports ordering METIS (factor type[1] == 3 in R).
+ * Never called: gk_RandomPermute (its only user) has no call sites in the vendored
+ * METIS/GKlib; METIS uses GKlib's own MT19937-64 seeded 4321 per call, as in R's
+ * Matrix (verified by Track R: source, binary relocations, `make test-metis-rng`,
+ * bitwise METIS fits vs R). Kept only so the vendored sources compile. DESIGN D4.
  */
 #ifndef LME4_R_EXT_RANDOM_SHIM_H
 #define LME4_R_EXT_RANDOM_SHIM_H

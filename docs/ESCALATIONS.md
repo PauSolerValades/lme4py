@@ -41,3 +41,13 @@ and the orchestrator's recommendation. Nothing here blocks other work unless not
 - Worker and orchestrator: (A), optionally a `rownames(m)` helper. Only choose (B)
   if you want R's named vectors everywhere (then all accessors in one wave).
 
+## E4 — make the unused R-RNG shim abort if ever called? `OPEN` (optional)
+
+- From: Track R, `docs/tracks/ESCALATION_R.md`. Its main question is **resolved**:
+  the premise (R's METIS reads R's RNG) was false; METIS uses GKlib's own seeded
+  MT, our METIS orderings equal R's bitwise; D4 and the shim comment corrected (A).
+- Remaining option C: make `src/compat/R_ext/Random.h`'s `unif_rand` abort, so a
+  future SuiteSparse that starts calling it crashes loudly instead of silently
+  differing from R. Changes build behaviour; bits today unchanged.
+- Orchestrator: optional; `make test-metis-rng` already catches an ordering change.
+

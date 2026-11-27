@@ -560,3 +560,44 @@ model.frame's `factor(, exclude = NULL)` keeps it: X gains a column and R stops
 ## 81. `t(vapply(..., numeric(1)))` is a row, not a column
 
 dfbetas.influence.merMod fails for p = 1 in R itself.
+
+## 82. A multithreaded BLAS changes the bits with its thread count
+
+Supernodal CHOLMOD calls dsyrk/dgemm/dtrsm/dpotrf; OpenBLAS's results differ
+between 1, 4 and 128 threads, in R too (InstEval: theta differs, 1 vs 128).
+**Check:** pin `OPENBLAS_NUM_THREADS` when generating a fixture and when testing.
+
+## 83. `round()` makes -0, CSV drops it, `identical()` hides it
+
+`round(-0.3)` is `-0`; `write.csv` writes `0`; `identical(-0, 0)` is TRUE.
+**Check:** `identical(x, back, num.eq = FALSE)` for a bitwise round trip.
+
+## 84. A comment saying "uses R's RNG" may describe dead code
+
+METIS's only R-RNG call site (`gk_RandomPermute`) is never called.
+**Check:** find call sites in the built object (`objdump -dr` relocations), then
+test behaviour (advance the RNG between two calls).
+
+## 85. lme4 errors can come from building `pp`, not from devfun
+
+A rank-deficient X kept with `check.rankX = "ignore"` fails in
+`merPredD$initializePtr` (updateDecomp), before any devfun call.
+**Check:** the R call stack at the error (`withCallingHandlers` + `sys.calls()`).
+
+## 86. Compiled Fortran may not mean what the source says when arguments alias
+
+gfortran assumes dummy arguments do not alias. PORT calls `DL7TVM(N, X, L, X)`;
+R's binary stores `X(I) = 0` before loading `Y(I)`, so R computes zeros, not L'x.
+**Check:** for every call passing the same array twice, read the disassembly
+(`objdump -d stats.so`) or call R's compiled routine through ctypes.
+
+## 87. The oracle can read uninitialised memory and still decide the result
+
+PORT's DD7DGB stores an unset local into `V(NREDUC)`; in R it is a heap pointer
+(a positive subnormal, different in every process) and it decides the
+convergence code. Reproduce the class R shows, record it, never fixture its bits.
+**Check:** a value that changes between two R runs of the same call.
+
+## 88. `x + 0` in a recorder turns -0 into +0
+
+Record copies by subsetting (`x[seq_along(x)]`), not arithmetic (see 40).

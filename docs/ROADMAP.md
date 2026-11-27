@@ -19,8 +19,8 @@ holds one context. Status: ✅ done · 🔄 in progress (track) · ⛔ blocked (
 | WP-CMP | 3 | model comparison (anova, update, refit, refitML, drop1) | ✅ items 1–3 (M) |
 | WP-CI | 4 | confidence intervals (Wald, profile, bootstrap) | ⬜ |
 | WP-DIAG | 5 | diagnostics (hatvalues, cooks, influence, rstudent, condVar, rePCA) | ✅ items 1–2, rePCA (N), influence/dfbeta(s) (Q) · plots 👤 (dependency) |
-| WP-OPT | 5 | other optimizers (bobyqa/minqa, Nelder_Mead, nlminbwrap, allFit) | ✅ bobyqa, Nelder_Mead (C++ port), None, start=, verbose=, allFit (P) · nlminbwrap ⬜ (PORT library port, ~1.5k Fortran lines) · optimx out of scope |
-| WP-HARD | 6 | engine hardening (CHOLMOD error handler, runtime-error path, METIS RNG, scale) | ⬜ |
+| WP-OPT | 5 | other optimizers (bobyqa/minqa, Nelder_Mead, nlminbwrap, allFit) | ✅ bobyqa, Nelder_Mead, None, start=, verbose=, allFit (P), nlminbwrap (S) · optimx out of scope |
+| WP-HARD | 6 | engine hardening (CHOLMOD error handler, runtime-error path, METIS RNG, scale) | ✅ large models incl. METIS + supernodal bitwise, runtime-error path, timing (R) · CHOLMOD error-handler parity open |
 | WP-PKG | 6 | packaging / distribution | 👤 owner deferred |
 | WP-GLMM | 7 | glmer (families, PIRLS, nAGQ), glmer.nb | 👤 phase 2 |
 | WP-NLMM | 8 | nlmer, lmList, misc | 👤 phase 2 |
