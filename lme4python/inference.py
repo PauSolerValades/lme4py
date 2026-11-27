@@ -16,6 +16,7 @@ from typing import Any, Mapping
 import numpy as np
 
 from .driver import LmerMod
+from . import rformat
 from .modular import parse_formula
 
 
@@ -380,3 +381,316 @@ def family(m: LmerMod) -> Family:
 def na_action(m: LmerMod):
     """R ``na.action(m)``: None (no missing values handling yet, WP-DATA)."""
     return None
+
+
+# ---- 7. methTitle, formatVC, cov2sdcor / sdcor2cov --------------------------------
+
+def methTitle(dims: Mapping[str, int]) -> str:
+    """lme4 ``methTitle(m@devcomp$dims)``. R's ``paste("maximum likelihood", NULL)``
+    keeps the separator: the ML title ends in a space (as R prints it)."""
+    if dims["GLMM"]:
+        raise NotImplementedError("methTitle for GLMMs (phase 2)")
+    kind = ("Linear", "Nonlinear")[dims["NLMM"]]
+    return f"{kind} mixed model fit by " + ("REML" if dims["REML"] else "maximum likelihood ")
+
+
+@dataclass
+class CharMatrix:
+    """An R character matrix: ``values`` (rows of strings) + dimnames (DESIGN H4)."""
+    values: list[list[str]]
+    rownames: list[str] | None
+    colnames: list[str] | None
+
+    def __str__(self) -> str:                     # print(x, quote = FALSE)
+        return rformat.print_matrix(self.values, self.rownames, self.colnames)
+
+
+def formatVC(varcor, digits: int = 5, comp=("Std.Dev.",), corr_digits: int | None = None,
+             maxdim: int = 10) -> CharMatrix:
+    """reformulas 0.4.4 ``formatVC(VarCorr(m), digits, comp)`` (default
+    ``digits = max(3, getOption("digits") - 2)`` = 5, formatter = format)."""
+    if isinstance(comp, str):
+        comp = (comp,)
+    opts = ("Variance", "Std.Dev.")
+    use = []
+    for c in comp:
+        hits = [o for o in opts if o.startswith(c)]           # pmatch
+        if len(hits) != 1:
+            raise ValueError(f"Illegal 'comp': {c}")
+        use.append(hits[0])
+    corr_digits = max(2, digits - 2) if corr_digits is None else corr_digits
+    termnames = list(varcor.groups)
+    sds = [list(v.stddev.items()) for v in varcor.groups.values()]
+    corr = []
+    for v in varcor.groups.values():          # format_corr.default (vcmat_us)
+        nc = min(maxdim, len(v.names))
+        if len(v.names) == 0:
+            corr.append([[""]])
+            continue
+        x = rformat.rround(v.correlation[:nc, :nc], corr_digits)
+        f = rformat.format_num(x, nsmall=corr_digits)
+        cc = [[f[i, j] if i > j else "" for j in range(nc)] for i in range(nc)]
+        if len(v.names) > maxdim:
+            cc.append(["..."] * nc)
+        corr.append(cc)
+    if varcor.useSc:
+        sds.append([("", varcor.sc)])
+        termnames.append("Residual")
+        corr.append([[""]])
+    allsd = np.array([s for t in sds for _, s in t])
+    cols = {}                                  # format_sdvar
+    if "Variance" in use:
+        cols["Variance"] = list(rformat.format_num(allsd * allsd, digits))
+    if "Std.Dev." in use:
+        cols["Std.Dev."] = list(rformat.format_num(allsd, digits))
+    names = [n for t in sds for n, _ in t]
+    rows = [[names[i]] + [c[i] for c in cols.values()] for i in range(len(names))]
+    chunks, k = [], 0                          # split per term, trunc_rows
+    for t in sds:
+        ch = rows[k:k + len(t)]
+        k += len(t)
+        if len(ch) > maxdim:
+            ch = ch[:maxdim] + [["..."] * len(ch[0])]
+        chunks.append(ch)
+    ncorr = max(len(c[0]) for c in corr)       # assemble_sdcor
+    out = []
+    for tn, ch, cc in zip(termnames, chunks, corr):
+        nr = max(len(ch), len(cc))
+        ch = ch + [[""] * len(ch[0])] * (nr - len(ch))
+        cc = [r + [""] * (ncorr - len(r)) for r in cc] + [[""] * ncorr] * (nr - len(cc))
+        for i in range(nr):
+            out.append([tn if i == 0 else ""] + ch[i] + cc[i])
+    colnames = ["Groups", "Name"] + list(cols)
+    if all(v == "" for r in out for v in r[len(colnames):]):
+        out = [r[:len(colnames)] for r in out]
+    else:
+        colnames += ["Corr"] + [""] * (ncorr - 1)
+    return CharMatrix(out, [""] * len(out), colnames)
+
+
+def cov2sdcor(V: np.ndarray) -> np.ndarray:
+    """lme4 ``cov2sdcor(V)``: standard deviations on the diagonal, correlations off it."""
+    V = np.asarray(V, dtype=np.float64)
+    if V.ndim != 2 or V.shape[0] != V.shape[1]:
+        raise ValueError("'V' is not a square numeric matrix")
+    sd = np.sqrt(np.diag(V))
+    Is = 1 / sd
+    r = Is[:, None] * V * Is[None, :]          # Is * V * rep(Is, each = p)
+    np.fill_diagonal(r, sd)
+    if np.isnan(r).any():
+        warnings.warn("NA values in sdcor matrix converted to 0")
+        r[np.isnan(r)] = 0
+    return r
+
+
+def sdcor2cov(m: np.ndarray) -> np.ndarray:
+    """lme4 ``sdcor2cov(m)``: the inverse of ``cov2sdcor``."""
+    m = np.array(m, dtype=np.float64)
+    sd = np.diag(m).copy()
+    np.fill_diagonal(m, 1.0)
+    return m * np.outer(sd, sd)
+
+
+# ---- 2. summary object ------------------------------------------------------------
+
+COR_MAX = 20     # getOption("lme4.summary.cor.max")
+
+
+@dataclass
+class SummaryMerMod:
+    """R ``summary(m)`` (class ``summary.merMod``), R's element names. The
+    coefficient matrix is ``coefficients`` (p x 3: Estimate, Std. Error,
+    t value; rows ``coefficients_rownames``); ``vcov_correlation`` is R's
+    ``vcov@factors$correlation`` (None when ``correlation=False``);
+    ``corrSet``: None = R's NA (not given). ``str(s)`` is R's printed text."""
+    methTitle: str
+    objClass: str
+    devcomp: Any
+    isLmer: bool
+    useScale: bool
+    logLik: LogLik
+    family: str | None
+    link: str | None
+    ngrps: dict
+    coefficients: np.ndarray
+    coefficients_rownames: list[str]
+    coefficients_colnames: list[str]
+    sigma: float
+    vcov: np.ndarray
+    vcov_correlation: np.ndarray | None
+    varcor: Any
+    AICtab: dict
+    call: dict
+    residuals: np.ndarray
+    fitMsgs: list[str]
+    optinfo: Any
+    corrSet: bool | None
+
+    def __str__(self) -> str:
+        return print_summary(self)
+
+
+def summary(m: LmerMod, correlation: bool | None = None,
+            use_hessian: bool | None = None) -> SummaryMerMod:
+    """R ``summary(m)`` (summary.merMod) for an lmer fit."""
+    from .accessors import VarCorr
+    _one_term(m, "summary()")
+    _check_hessian(m, use_hessian)
+    p = len(m.fixef)
+    corrSet = correlation
+    if correlation is None:
+        correlation = p <= COR_MAX
+    sig = m.sigma
+    x, corr = _vcov_dpo(m, sig, correlation)
+    est = np.array(list(m.fixef.values()))
+    se = np.sqrt(np.diag(x))
+    coefs = np.column_stack([est, se, est / se]) if p > 0 else np.zeros((0, 2))
+    la = llikAIC(m)
+    return SummaryMerMod(
+        methTitle=methTitle(m.devcomp.dims), objClass="lmerMod", devcomp=m.devcomp,
+        isLmer=True, useScale=bool(m.devcomp.dims["useSc"]), logLik=la["logLik"],
+        family=None, link=None, ngrps=ngrps(m), coefficients=coefs,
+        coefficients_rownames=list(m.fixef),
+        coefficients_colnames=["Estimate", "Std. Error"] + (["t value"] if p > 0 else []),
+        sigma=sig, vcov=np.triu(x) + np.triu(x, 1).T, vcov_correlation=corr,
+        varcor=VarCorr(m), AICtab=la["AICtab"], call=dict(m.call),
+        residuals=m.resp.resp.wtres / sig,     # residuals(m, "pearson", scaled = TRUE)
+        fitMsgs=[], optinfo=m.optinfo, corrSet=corrSet)
+
+
+# ---- 2/3. printed text (print.summary.merMod, print.merMod) -----------------------
+
+def _prt_methTit(mtit: str, cls: str) -> str:
+    if len(mtit) + 5 + len(cls) > 80:
+        raise NotImplementedError("strwrap()ped title (never for lmerMod)")
+    return f"{mtit} ['{cls}']\n"
+
+
+def _prt_call(call: dict) -> str:
+    """.prt.call: "Formula:" only. R's "   Data: <name>" line is omitted: Python
+    cannot know the name of the data object (DESIGN H6); no "Control:" line."""
+    return rformat.cat_fill("Formula:", _deparse(call["formula"]))
+
+
+def _prt_aictab(tab: dict, digits: int) -> str:
+    vals = {k: rformat.fround(v, digits) for k, v in tab.items()}
+    if list(vals) == ["REML"]:
+        return rformat.cat_fill("REML criterion at convergence:", rformat.cat_num(vals["REML"]))
+    f = dict(zip(vals, rformat.format_num(list(vals.values()))))
+    f["df.resid"] = rformat.format_num([vals["df.resid"]])[0]
+    return rformat.print_named(list(f.values()), list(f))
+
+
+def _prt_resids(resids: np.ndarray, digits: int) -> str:
+    rq = rformat.zapsmall(rformat.quantile7(resids), digits + 1)
+    return ("Scaled residuals: \n"
+            + rformat.print_named_real(rq, ["Min", "1Q", "Median", "3Q", "Max"], digits) + "\n")
+
+
+def _prt_VC(varcor, digits: int, comp) -> str:
+    return "Random effects:\n" + str(formatVC(varcor, digits=digits, comp=comp))
+
+
+def _prt_grps(ng: dict, n: int) -> str:
+    return rformat.cat_fill(f"Number of obs: {n}, groups: ",
+                            "; ".join(f"{k}, {v}" for k, v in ng.items()))
+
+
+def _prt_warn(optinfo, summary: bool) -> str:
+    cc = optinfo.conv.opt
+    msgs = list(optinfo.conv.lme4.messages) if optinfo.conv.lme4 is not None else []
+    warns = list(optinfo.warnings)
+    if not (cc > 0 or msgs or warns):
+        return ""
+    msg = "(OK)" if cc == 0 else (f"({optinfo.message})" if optinfo.message is not None else "")
+    convmsg = f"optimizer ({optinfo.optimizer}) convergence code: {cc} {msg}"
+    if summary:
+        return f"{convmsg} ; {len(warns)} optimizer warnings; {len(msgs)} lme4 warnings \n"
+    return "\n".join([convmsg] + msgs + warns) + "\n" + "\n"
+
+
+def printCoefmat(x: np.ndarray, rownames: list[str], colnames: list[str], digits: int) -> str:
+    """stats ``printCoefmat`` for lmer's Estimate / Std. Error / t value matrix
+    (no P values, so no signif. stars; zap.ind empty)."""
+    nr, nc = x.shape
+    dig_tst = max(1, min(5, digits - 1))
+    Cf = [["" for _ in range(nc)] for _ in range(nr)]
+    cs = x[:, :nc - 1]
+    acs = np.abs(cs)
+    if np.isfinite(acs).any():
+        a = acs[np.isfinite(acs) & (acs != 0)]
+        digmin = 1 + (np.floor(np.log10([a.min(), a.max()])) if a.size else np.zeros(2))
+        f = rformat.format_num(rformat.rround(cs, max([1.0] + list(digits - digmin))), digits)
+        for i in range(nr):
+            for j in range(nc - 1):
+                Cf[i][j] = f[i, j]
+    ft = rformat.format_num(rformat.rround(x[:, nc - 1], dig_tst), digits)
+    for i in range(nr):
+        Cf[i][nc - 1] = ft[i]
+    ok = ~np.isnan(x)
+    ok[:, nc - 1] = False
+    idx = [(i, j) for j in range(nc) for i in range(nr) if ok[i, j]]   # column-major, as Cf[okP]
+    bad = [(i, j) for i, j in idx if (x[i, j] == 0) != (float(Cf[i][j]) == 0)]
+    if bad:
+        f = rformat.format_num([x[i, j] for i, j in bad], max(1, digits - 1))
+        for (i, j), s in zip(bad, f):
+            Cf[i][j] = s
+    for i in range(nr):
+        for j in range(nc):
+            if math.isnan(x[i, j]):
+                Cf[i][j] = "NaN" if np.isnan(x[i, j]) else "NA"
+    return rformat.print_matrix(Cf, rownames, colnames, right=True)
+
+
+def print_summary(s: SummaryMerMod, digits: int = 4, correlation: bool | None = None,
+                  ranef_comp=("Variance", "Std.Dev."), show_resids: bool = True) -> str:
+    """R ``print(summary(m))`` (print.summary.merMod) as a string, R's defaults
+    (``digits = max(3, getOption("digits") - 3)``; differences: DESIGN H6)."""
+    out = _prt_methTit(s.methTitle, s.objClass) + _prt_call(s.call) + "\n"
+    out += _prt_aictab(s.AICtab, 1) + "\n"
+    if show_resids:
+        out += _prt_resids(s.residuals, digits)
+    out += _prt_VC(s.varcor, digits, ranef_comp)
+    out += _prt_grps(s.ngrps, s.devcomp.dims["n"])
+    p = s.coefficients.shape[0]
+    if p > 0:
+        out += "\nFixed effects:\n"
+        out += printCoefmat(s.coefficients, s.coefficients_rownames, s.coefficients_colnames, digits)
+        hasCor = s.vcov_correlation is not None
+        if correlation is None:
+            correlation = hasCor and (s.corrSet is True or p <= COR_MAX)
+            if not correlation and p > COR_MAX and s.corrSet is None:
+                from .driver import log
+                log.info(f"\nCorrelation matrix not shown by default, as p = {p} > {COR_MAX}.\n"
+                         "Use print(x, correlation=TRUE)  or\n    vcov(x)        if you need it\n")
+        if correlation:
+            corF = s.vcov_correlation
+            if corF is None:
+                raise NotImplementedError("print(correlation=TRUE) of a summary(correlation=FALSE)")
+            if p > 1:
+                rn = s.coefficients_rownames
+                f = rformat.format_num(rformat.rround(corF, 3), nsmall=3)
+                M = [[f[i, j] if i > j else "" for j in range(p - 1)] for i in range(1, p)]
+                out += "\nCorrelation of Fixed Effects:\n"
+                out += rformat.print_matrix(M, rformat.abbreviate(rn, 11)[1:],
+                                            rformat.abbreviate(rn, 6)[:-1])
+    if s.fitMsgs and any(s.fitMsgs):
+        out += "fit warnings:\n" + "\n".join(s.fitMsgs) + "\n"
+    return out + _prt_warn(s.optinfo, summary=False)
+
+
+def print_merMod(m: LmerMod, digits: int = 4, ranef_comp=("Std.Dev.",)) -> str:
+    """R ``print(m)`` / ``show(m)`` (print.merMod) as a string (DESIGN H5, H6)."""
+    from .accessors import VarCorr
+    _one_term(m, "print()")
+    out = _prt_methTit(methTitle(m.devcomp.dims), "lmerMod") + _prt_call(m.call)
+    out += _prt_aictab(llikAIC(m)["AICtab"], 4)
+    out += _prt_VC(VarCorr(m), digits, ranef_comp)
+    out += _prt_grps(ngrps(m), m.devcomp.dims["n"])
+    if m.fixef:
+        out += "Fixed Effects:\n"
+        f = rformat.format_num(list(m.fixef.values()), digits)
+        out += rformat.print_named(list(f), list(m.fixef), gap=2)
+    else:
+        out += "No fixed effect coefficients\n"
+    return out + _prt_warn(m.optinfo, summary=True)

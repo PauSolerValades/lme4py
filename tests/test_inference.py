@@ -193,3 +193,79 @@ def test_formula_control() -> None:
     m = lmer("Reaction~Days+(Days|Subject)", load_sleepstudy(), REML=False)
     _, R, T = case("sleepstudy_ml")
     assert m.call["formula"] != T["formula"][0] and inf.formula(m) == T["formula"][0]
+
+
+# ---- 7. methTitle, formatVC, cov2sdcor / sdcor2cov -------------------------------
+
+@pytest.mark.parametrize("name", CASES)
+def test_methTitle_formatVC_sdcor(name) -> None:
+    from lme4python import VarCorr
+    m, R, T = case(name)
+    assert inf.methTitle(m.devcomp.dims) == T["methTitle"][0]
+    vc = VarCorr(m)
+    for comp in (["Std.Dev."], ["Variance"], ["Variance", "Std.Dev."]):
+        key = "formatVC_" + "+".join(comp)
+        f = inf.formatVC(vc, comp=comp)
+        assert [len(f.values), len(f.colnames)] == [int(v) for v in T[key + "_dim"]]
+        assert f.colnames == T[key + "_colnames"]
+        assert [r[j] for j in range(len(f.colnames)) for r in f.values] == T[key]   # column-major
+    f = inf.formatVC(vc, digits=3)
+    assert [r[j] for j in range(len(f.colnames)) for r in f.values] == T["formatVC_digits3"]
+    for g, v in vc.groups.items():
+        sc = inf.cov2sdcor(v.cov)
+        assert bits(sc) == bits(R[f"cov2sdcor_{g}"])
+        assert bits(inf.sdcor2cov(sc)) == bits(R[f"sdcor2cov_{g}"])
+
+
+# ---- 2. summary object, 2/3. printed text ------------------------------------------
+
+@pytest.mark.parametrize("name", CASES)
+def test_summary_object(name) -> None:
+    m, R, T = case(name)
+    s = inf.summary(m)
+    assert bits(s.coefficients) == bits(R["coefficients"])
+    assert s.coefficients_rownames == T["coefficients_rownames"]
+    assert s.coefficients_colnames == T["coefficients_colnames"]
+    assert bits(s.sigma) == bits(R["summary_sigma"]) and bits(float(s.logLik)) == bits(R["summary_logLik"])
+    assert list(s.AICtab) == T["AICtab_names"] and bits(list(s.AICtab.values())) == bits(R["AICtab"])
+    assert bits(s.residuals) == bits(R["summary_residuals"])
+    assert bits(inf.rformat.quantile7(s.residuals)) == bits(R["summary_residuals_quantile"])
+    assert bits(s.vcov) == bits(R["vcov"]) and bits(s.vcov_correlation) == bits(R["vcov_cor_x"])
+    assert s.methTitle == T["summary_methTitle"][0] and s.objClass == T["summary_objClass"][0]
+    assert [str(s.useScale).upper(), str(s.isLmer).upper()] == T["summary_useScale"] + T["summary_isLmer"]
+    assert s.fitMsgs == T["summary_fitMsgs"] and s.corrSet is None and T["summary_corrSet"] == ["NA"]
+    assert (s.family is None) == (T["summary_family"] == ["TRUE"])
+    # every R element has a field of the same name (+ our split dimnames/correlation)
+    fields = set(inf.SummaryMerMod.__dataclass_fields__)
+    assert set(T["summary_names"]) <= fields
+
+
+def r_text(name: str, kind: str) -> str:
+    """R's capture.output text minus the "   Data: <name>" line (DESIGN H6)."""
+    lines = (FX / name / f"{kind}.txt").read_text().splitlines(True)
+    assert sum(l.startswith("   Data: ") for l in lines) == 1
+    return "".join(l for l in lines if not l.startswith("   Data: "))
+
+
+@pytest.mark.parametrize("name", CASES)
+def test_summary_text_equals_R(name) -> None:
+    m, _, _ = case(name)
+    assert str(inf.summary(m)) == r_text(name, "summary")
+
+
+@pytest.mark.parametrize("name", CASES)
+def test_print_text_equals_R(name) -> None:
+    m, _, _ = case(name)
+    assert inf.print_merMod(m) == r_text(name, "print")
+
+
+def test_text_controls() -> None:
+    """Controls: the text checks see digits and the correlation block."""
+    m, _, _ = case("cake_reml")
+    assert inf.print_summary(inf.summary(m), digits=5) != r_text("cake_reml", "summary")
+    assert str(inf.summary(m, correlation=False)) != r_text("cake_reml", "summary")
+    assert inf.print_merMod(m, digits=3) != r_text("cake_reml", "print")
+    pen = lmer("diameter ~ 1 + (1|plate) + (1|sample)", load_shape("penicillin"), REML=False)
+    for f in (inf.summary, inf.print_merMod):
+        with pytest.raises(NotImplementedError, match="WP-RE"):
+            f(pen)
