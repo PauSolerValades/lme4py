@@ -2,8 +2,9 @@
 
 Builds what R's ``lFormula()`` returns and the arrays R's ``mkLmerDevfun()``
 hands to the C++ core (``merPredD$new`` / ``lmerResp$new``). Formula subset
-(DESIGN D2; docs/tracks/TRACK_F_NOTES.md): ``y ~ [1 +] a + f + ... + (lhs | g) + ...``
-with numeric or factor (character) fixed terms; random terms ``(lhs | g)`` and
+(DESIGN D2; docs/tracks/TRACK_F_NOTES.md): ``<lhs> ~ <fixed terms> + (lhs | g) + ...``;
+the response and fixed part follow R's terms/model.matrix (rformula.py, Track I);
+random terms ``(lhs | g)`` and
 ``(lhs || g)`` where lhs is ``1``, ``0`` and numeric names joined by ``+``, and
 g is a name, ``g1:g2...`` or ``g1/g2...``. Everything else raises
 ``NotImplementedError`` naming the feature.
@@ -21,13 +22,14 @@ Notes, findings and DESIGN choices: docs/tracks/TRACK_B_NOTES.md, TRACK_F_NOTES.
 """
 from __future__ import annotations
 
-import math
 import re
 import warnings
 from dataclasses import dataclass
 from typing import Any, Mapping
 
 import numpy as np
+
+from .rformula import fixed_part
 
 
 @dataclass
@@ -72,6 +74,7 @@ class LFormula:
     y: np.ndarray
     reTrms: ReTrms
     REML: bool
+    offset: np.ndarray | None = None    # model.offset(fr) from offset() terms (Track I)
 
 
 @dataclass
@@ -138,8 +141,8 @@ class Bar:
 
 @dataclass
 class Formula:
-    response: str
-    fixed: list[str]        # fixed-effects terms (intercept always present)
+    response: str           # text of the left-hand side
+    fixed: list[str]        # text of the top-level non-bar `+` chunks (rformula parses the formula)
     bars: list[Bar]
 
 
@@ -212,14 +215,12 @@ def _bars(inner: str, formula: str) -> list[Bar]:
 
 
 def parse_formula(formula: str) -> Formula:
-    """``"y ~ x + (z | g)"`` -> :class:`Formula`."""
+    """``"y ~ x + (z | g)"`` -> :class:`Formula`. The response and the fixed-effects
+    chunks are kept as text; ``rformula.fixed_part`` parses them (Track I)."""
     lhs, tilde, rhs = formula.partition("~")
     if not tilde or not lhs.strip():
         raise NotImplementedError(f"one-sided formulas (no response) not implemented; got {formula!r}")
     response = lhs.strip()
-    if not re.fullmatch(_NAME, response):
-        raise NotImplementedError(f"response `{response}`: {_feature(response)} not implemented; "
-                                  f"got {formula!r}")
     fixed: list[str] = []
     bars: list[Bar] = []
     for t in _split_top(rhs):
@@ -227,14 +228,11 @@ def parse_formula(formula: str) -> Formula:
             raise ValueError(f"invalid formula {formula!r}")
         if t.startswith("(") and t.endswith(")") and _balanced(t[1:-1]) and "|" in t:
             bars += _bars(t[1:-1], formula)
-        elif t == "1":
-            pass
-        elif re.fullmatch(_NAME, t):
-            if t not in fixed:            # terms(): repeated terms once
-                fixed.append(t)
-        else:
+        elif re.search(r"\b(us|diag|cs|ar1|hom)\s*\(.*\|", t):
             raise NotImplementedError(f"{_feature(t)} (term `{t}`) not implemented; "
                                       f"{_SUPPORTED}; got {formula!r}")
+        else:
+            fixed.append(t)               # fixed-effects text, parsed by rformula
     if not bars:
         # R: reformulas::mkReTrms stop() (an error in R too, not a missing feature)
         raise ValueError("No random effects terms specified in formula")
@@ -392,85 +390,31 @@ def mkReTrms(bars: list[Bar], cols: Mapping[str, np.ndarray], n: int) -> ReTrms:
 # ---- rank of X: R's LINPACK dqrdc2 (chkRank.drop.cols: qr(X, tol=1e-7, LAPACK=FALSE))
 
 def dqrdc2_rank(X: np.ndarray, tol: float = 1e-7) -> int:
-    """Rank as R's dqrdc2.f (Householder QR with limited column pivoting).
-    shortcut: numpy norm/dot instead of reference BLAS dnrm2/ddot (different
-    rounding); a column whose norm ratio is within rounding of tol may decide
-    differently from R. Port the BLAS kernels if such a case appears."""
-    x = np.array(X, dtype=np.float64, order="F")
-    n, p = x.shape
-    qraux = np.array([np.linalg.norm(x[:, j]) for j in range(p)]) if n > 0 else np.zeros(p)
-    work1 = qraux.copy()
-    work2 = np.where(qraux == 0.0, 1.0, qraux)
-    k = p + 1                                  # 1-based, as in Fortran
-    for l in range(1, min(n, p) + 1):
-        c = l - 1
-        while not (l >= k or qraux[c] >= work2[c] * tol):
-            for a in (qraux, work1, work2):    # move column l to the end
-                a[c:] = np.r_[a[c + 1:], a[c]]
-            x[:, c:] = np.column_stack([x[:, c + 1:], x[:, c]])
-            k -= 1
-        if l != n:
-            nrmxl = np.linalg.norm(x[c:, c])
-            if nrmxl != 0.0:
-                if x[c, c] != 0.0:
-                    nrmxl = math.copysign(nrmxl, x[c, c])
-                x[c:, c] *= 1.0 / nrmxl
-                x[c, c] = 1.0 + x[c, c]
-                for j in range(c + 1, p):
-                    t = -np.dot(x[c:, c], x[c:, j]) / x[c, c]
-                    x[c:, j] += t * x[c:, c]
-                    if qraux[j] != 0.0:
-                        tt = max(1.0 - (abs(x[c, j]) / qraux[j]) ** 2, 0.0)
-                        if abs(tt) >= 1e-6:
-                            qraux[j] = qraux[j] * math.sqrt(tt)
-                        else:
-                            qraux[j] = np.linalg.norm(x[c + 1:, j])
-                            work1[j] = qraux[j]
-                qraux[c] = x[c, c]
-                x[c, c] = -nrmxl
-    return min(k - 1, n)
+    """Rank as R's dqrdc2.f: the exact port with R's BLAS (linpack.py, Track I)
+    replaces Track F's numpy shortcut (F6)."""
+    from . import linpack
+    return linpack.dqrdc2(X, tol)[1]
 
 
 # ---- lFormula -----------------------------------------------------------------
 
-def _model_matrix(fixed: list[str], cols: Mapping[str, np.ndarray], n: int):
-    """model.matrix(fixedform, fr) with an intercept, default contrasts
-    (contr.treatment): factor f -> columns f<level> for levels 2..k."""
-    mats, names = [np.ones(n)], ["(Intercept)"]
-    for v in fixed:
-        a = cols[v]
-        if _is_factor(a):
-            f = makeFac(a)
-            if len(f.levels) < 2:
-                raise ValueError("contrasts can be applied only to factors with 2 or more levels")
-            for k in range(1, len(f.levels)):
-                mats.append((f.codes == k).astype(np.float64)); names.append(f"{v}{f.levels[k]}")
-        else:
-            mats.append(a.astype(np.float64)); names.append(v)
-    return np.asfortranarray(np.column_stack(mats)), names
-
-
-def lFormula(formula: str, data: Mapping[str, Any], REML: bool = True) -> LFormula:
-    """R ``lFormula(formula, data, REML)`` with default control and no
-    subset/weights/offset/na.action/contrasts."""
+def lFormula(formula: str, data: Mapping[str, Any], REML: bool = True,
+             contrasts: Mapping[str, Any] | None = None) -> LFormula:
+    """R ``lFormula(formula, data, REML, contrasts)`` with default control and no
+    subset/weights/offset argument/na.action. ``contrasts``: R's named list, a dict
+    variable -> contr.* name or numeric matrix (Track I)."""
     f = parse_formula(formula)
-    names = list(dict.fromkeys([f.response] + f.fixed
-                               + [v for b in f.bars for v in b.vars + b.group]))
+    # fixed part: model.response, model.offset, model.matrix (rformula, Track I)
+    fx = fixed_part(formula, data, contrasts)
+    n = fx.n
+    names = list(dict.fromkeys(v for b in f.bars for v in b.vars + b.group))
     cols = {k: _column(data, k) for k in names}
-    lengths = {k: len(v) for k, v in cols.items()}
-    if len(set(lengths.values())) != 1:
-        raise ValueError(f"variable lengths differ: {lengths}")
+    if bad := [k for k, v in cols.items() if len(v) != n]:
+        raise ValueError(f"variable lengths differ (found for '{bad[0]}')")
     if any(_isna(v).any() for v in cols.values()):
         # R's default na.action = na.omit would drop those rows
         raise NotImplementedError("missing values (R's na.action) not implemented")
-    n = lengths[f.response]
-    if n == 0:
-        raise ValueError("0 (non-NA) cases")
-    y = cols[f.response]
-    if y.dtype.kind not in "biuf":
-        raise ValueError("response must be numeric")     # mkRespMod
-    if y.dtype.kind == "b":
-        y = y.astype(np.int64)                           # mkRespMod: as.integer(y)
+    y = fx.y
 
     reTrms = mkReTrms(f.bars, cols, n)
     # checkNlevels (defaults: check.nlev.gtr.1 = check.nobs.vs.nlev = "stop")
@@ -488,7 +432,7 @@ def lFormula(formula: str, data: Mapping[str, Any], REML: bool = True) -> LFormu
                              f"for term ({name}); the random-effects parameters and the residual "
                              "variance (or scale parameter) are probably unidentifiable")
 
-    X, X_colnames = _model_matrix(f.fixed, cols, n)
+    X, X_colnames = fx.X, fx.X_colnames
     # chkRank.drop.cols: qr(X, tol = 1e-7, LAPACK = FALSE) rank < p => R drops columns
     if dqrdc2_rank(X, 1e-7) < X.shape[1]:
         raise NotImplementedError("rank-deficient fixed-effects model matrix (R drops columns) not implemented")
@@ -499,7 +443,7 @@ def lFormula(formula: str, data: Mapping[str, Any], REML: bool = True) -> LFormu
     if np.any(np.r_[logcomp, np.abs(np.log(sd))] > np.log(1e3)):
         warnings.warn("Some predictor variables are on very different scales: consider rescaling. "
                       "\nYou may also use (g)lmerControl(autoscale = TRUE) to improve numerical stability.")
-    return LFormula(X, X_colnames, y, reTrms, REML)
+    return LFormula(X, X_colnames, y, reTrms, REML, fx.offset)
 
 
 # ---- construction state (mkLmerDevfun up to the devfun) ----------------------
@@ -549,9 +493,9 @@ def merPredD(X: np.ndarray, Zt: CSC, Lambdat: CSC, Lind: np.ndarray, theta: np.n
         delu=np.zeros(q), theta=np.array(theta, np.float64), u0=np.zeros(q))
 
 
-def mkRespMod(y: np.ndarray, REML: int) -> LmerResp:
-    """R ``mkRespMod(fr, REML)`` for lmer, no weights/offset (utilities.R), then
-    ``lmerResp$new`` / ``lmResp`` initialize (AllClass.R)."""
+def mkRespMod(y: np.ndarray, REML: int, offset: np.ndarray | None = None) -> LmerResp:
+    """R ``mkRespMod(fr, REML)`` for lmer, no weights (utilities.R), then
+    ``lmerResp$new`` / ``lmResp`` initialize (AllClass.R). ``offset``: model.offset(fr)."""
     y = np.array(y, np.float64)
     if not np.all(np.isfinite(y)):
         raise ValueError("NA/NaN/Inf in 'y'")
@@ -559,7 +503,10 @@ def mkRespMod(y: np.ndarray, REML: int) -> LmerResp:
     weights = np.ones(n)
     mu = np.zeros(n)
     sqrtrwt = np.sqrt(weights)
-    return LmerResp(y=y, weights=weights, offset=np.zeros(n), mu=mu,
+    offset = np.zeros(n) if offset is None else np.array(offset, np.float64)   # rep.int(0, N)
+    if offset.shape != (n,):
+        raise ValueError("offset must have length n")
+    return LmerResp(y=y, weights=weights, offset=offset, mu=mu,
                     sqrtXwt=np.sqrt(weights), sqrtrwt=sqrtrwt, wtres=sqrtrwt * (y - mu),
                     REML=np.array([REML], np.int32))
 
@@ -573,4 +520,4 @@ def mkLmerConstruction(lf: LFormula) -> tuple[MerPredD, LmerResp]:
     # Track D. mkLmerDevfun's start-value branch for all-(Intercept) terms needs
     # the C core (setTheta): driver.mkLmerDevfun (Track F).
     p = lf.X.shape[1]
-    return pp, mkRespMod(lf.y, REML=p if lf.REML else 0)
+    return pp, mkRespMod(lf.y, REML=p if lf.REML else 0, offset=lf.offset)

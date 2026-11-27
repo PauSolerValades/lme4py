@@ -1,0 +1,19 @@
+# math_log: Reaction ~ log(Days + 1) + (1 | Subject) on tests/data/sleepstudy.csv, ML, lme4 2.0-6, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_fixed.R
+# X, y (model.response), offset (model.offset, if any), theta0: lFormula(); trace_*: every devfun call of a genuine lmer()
+# trace_phase codes: 1=init 2=nloptr_x0 3=optimizer 4=derivs 5=reset 6=restart_edge 7=check_boundary
+X f8 180 2
+y f8 180
+theta0 f8 1
+trace_theta f8 1 23
+trace_deviance f8 23
+trace_phase i4 23
+optinfo_feval i4 1
+optinfo_conv_opt i4 1
+optinfo_val f8 1
+optinfo_derivs_gradient f8 1
+optinfo_derivs_Hessian f8 1 1
+fixef f8 2
+theta f8 1
+sigma f8 1
+logLik f8 1
+deviance f8 1

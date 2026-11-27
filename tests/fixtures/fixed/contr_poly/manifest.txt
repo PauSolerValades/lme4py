@@ -1,0 +1,12 @@
+# contr.poly(n) for n = 2..12, R 4.5.3 (OpenBLAS); tools/gen_fixture_fixed.R
+contr_poly_2 f8 2 1
+contr_poly_3 f8 3 2
+contr_poly_4 f8 4 3
+contr_poly_5 f8 5 4
+contr_poly_6 f8 6 5
+contr_poly_7 f8 7 6
+contr_poly_8 f8 8 7
+contr_poly_9 f8 9 8
+contr_poly_10 f8 10 9
+contr_poly_11 f8 11 10
+contr_poly_12 f8 12 11

@@ -802,12 +802,14 @@ def mkMerMod(rho: Rho, opt: dict, lf: LFormula, lme4conv) -> LmerMod:
 
 
 def lmer(formula: str, data: Mapping[str, Any], REML: bool = True,
-         control: LmerControl | None = None, start=None, verbose: int = 0) -> LmerMod:
-    """R ``lmer(formula, data, REML, control, start, verbose)`` (D10)."""
+         control: LmerControl | None = None, start=None, verbose: int = 0,
+         contrasts: Mapping[str, Any] | None = None) -> LmerMod:
+    """R ``lmer(formula, data, REML, control, start, verbose, contrasts)`` (D10;
+    ``contrasts``: variable -> contr.* name or matrix, R's named list, Track I)."""
     control = control or lmerControl()
     if control.optimizer is None or control.optimizer == "none":
         raise NotImplementedError("optimizer=None (no optimisation) not implemented")
-    lmod = lFormula(formula, data, REML=REML)
+    lmod = lFormula(formula, data, REML=REML, contrasts=contrasts)
     devfun = mkLmerDevfun(lmod)
     rho: Rho = devfun.rho
     nobs = lmod.X.shape[0]               # nrow(lmod$fr)

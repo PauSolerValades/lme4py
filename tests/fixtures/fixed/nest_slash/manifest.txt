@@ -1,0 +1,19 @@
+# nest_slash: angle ~ recipe/temp + (1 | replicate) on tests/data/fixed_cake.csv, ML, lme4 2.0-6, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_fixed.R
+# X, y (model.response), offset (model.offset, if any), theta0: lFormula(); trace_*: every devfun call of a genuine lmer()
+# trace_phase codes: 1=init 2=nloptr_x0 3=optimizer 4=derivs 5=reset 6=restart_edge 7=check_boundary
+X f8 270 6
+y f8 270
+theta0 f8 1
+trace_theta f8 1 21
+trace_deviance f8 21
+trace_phase i4 21
+optinfo_feval i4 1
+optinfo_conv_opt i4 1
+optinfo_val f8 1
+optinfo_derivs_gradient f8 1
+optinfo_derivs_Hessian f8 1 1
+fixef f8 6
+theta f8 1
+sigma f8 1
+logLik f8 1
+deviance f8 1

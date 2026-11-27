@@ -224,11 +224,8 @@ def test_control_double_bar() -> None:
     ("Reaction ~ Days + (Days|Subject*Days)", "grouping-factor expression"),
     ("Reaction ~ Days + (Subject|Days)", "non-numeric covariate 'Subject' in a random-effects term"),
     ("Reaction ~ Days + (Days:Days|Subject)", "interaction / nesting operators in random-effects term"),
-    ("Reaction ~ Days - 1 + (1|Subject)", "removing the intercept"),
-    ("Reaction ~ 0 + Days + (1|Subject)", "removing the intercept"),
-    ("Reaction ~ Days:Subject + (1|Subject)", "interaction / nesting operators"),
-    ("log(Reaction) ~ Days + (1|Subject)", "function calls"),
-    ("Reaction ~ Days + offset(Days) + (1|Subject)", "function calls"),
+    # Track I: -1, 0 +, Days:Subject, log(Reaction), offset() are supported now
+    # (tests/test_fixed_formula.py) and left this list.
 ])
 def test_unsupported_shapes_raise(formula, feature) -> None:
     with pytest.raises(NotImplementedError, match=feature):

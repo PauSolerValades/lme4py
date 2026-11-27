@@ -105,10 +105,10 @@ def test_control_perturbed_input_fails(col, k, value, expect) -> None:
 
 # Track F: (Days||Subject), (1|Subject), a second term, a factor fixed effect and
 # g1:g2 grouping became supported (tests/test_shapes.py) and left this list.
+# Track I: Days*Subject, 0 + Days and log(Days) left it (fixed-part formulas,
+# tests/test_fixed_formula.py); log(Days) has -Inf, R stops in qr() (below).
 @pytest.mark.parametrize("formula", [
-    "Reaction ~ log(Days) + (Days|Subject)",
-    "Reaction ~ Days*Subject + (Days|Subject)", "~ Days + (Days|Subject)",
-    "Reaction ~ 0 + Days + (Days|Subject)", "Reaction ~ Days + diag(Days|Subject)",
+    "~ Days + (Days|Subject)", "Reaction ~ Days + diag(Days|Subject)",
 ])
 def test_wrong_shapes_raise(formula) -> None:
     with pytest.raises(NotImplementedError, match="not implemented"):
@@ -117,6 +117,8 @@ def test_wrong_shapes_raise(formula) -> None:
 
 def test_unsupported_inputs_raise() -> None:
     data = load_sleepstudy()
+    with pytest.raises(ValueError, match=r"^NA/NaN/Inf in foreign function call \(arg 1\)$"):
+        lFormula("Reaction ~ log(Days) + (Days|Subject)", data)   # R's message (checked by hand)
     with pytest.raises(ValueError, match="No random effects terms"):   # R stop()s too
         lFormula("Reaction ~ Days", data)
     with pytest.raises(NotImplementedError, match="factor contrasts"):
