@@ -190,6 +190,66 @@ GETTER_MAT(merPredDRX, RX)
 GETTER_MAT(merPredDunsc, unsc)
 #undef GETTER_MAT
 
+// v5 (Track N): external.cpp merPredDL (wrap(L()) -> R copies the factor with
+// Matrix's CHF2M); here a view of the cholmod_factor, the caller copies.
+int lme4_merPredDL(lme4_merPredD *pp, lme4_chmfactor *out) {
+    return guard([&] {
+        need_ptr(pp); need_ptr(out);
+        const cholmod_factor *L = pp->L().factor();
+        need(L != nullptr && L->itype == CHOLMOD_INT && L->xtype == CHOLMOD_REAL &&
+             L->dtype == CHOLMOD_DOUBLE, "merPredDL: no numeric factor");
+        lme4_chmfactor f = {};
+        f.n = (int) L->n; f.minor = (int) L->minor; f.ordering = L->ordering;
+        f.is_ll = L->is_ll; f.is_super = L->is_super; f.is_monotonic = L->is_monotonic;
+        f.Perm = (const int *) L->Perm; f.ColCount = (const int *) L->ColCount;
+        f.x = (const double *) L->x;
+        if (L->is_super) {
+            f.nsuper = (int) L->nsuper; f.ssize = (int) L->ssize; f.xsize = (int) L->xsize;
+            f.maxcsize = (int) L->maxcsize; f.maxesize = (int) L->maxesize;
+            f.super = (const int *) L->super; f.pi = (const int *) L->pi;
+            f.px = (const int *) L->px; f.s = (const int *) L->s;
+        } else {
+            f.nzmax = (int) L->nzmax;
+            f.p = (const int *) L->p; f.i = (const int *) L->i; f.nz = (const int *) L->nz;
+            f.next = (const int *) L->next; f.prev = (const int *) L->prev;
+        }
+        *out = f;
+    });
+}
+
+// v5 (Track N): external.cpp merPredDcondVar(ptr, rho); rho's fields as arrays
+// (Rcpp::Environment -> arguments), the returned list concatenated into `out`.
+// Added (A2): checks that every column condVar reads lies inside Lambdat.
+int lme4_merPredDcondVar(lme4_merPredD *pp, int nf, const int *nlevs, const int *nctot,
+                         const int *terms_p, const int *terms,
+                         const int *offsets, int n_offsets, double *out) {
+    return guard([&] {
+        need_ptr(pp); need_ptr(out);
+        need(nf >= 0 && (nf == 0 || (nlevs && nctot && terms_p && terms_p[0] == 0)),
+             "condVar: bad factor arrays");
+        need(n_offsets >= 0 && (offsets || n_offsets == 0), "condVar: bad offsets");
+        const long q = pp->Lambdat().cols();
+        std::vector<Eigen::VectorXi> trmlst(nf);
+        for (int i = 0; i < nf; ++i) {
+            const int nt = terms_p[i + 1] - terms_p[i];
+            need(nt >= 0 && (terms || nt == 0), "condVar: bad terms");
+            need(nlevs[i] >= 0 && nctot[i] >= 0, "condVar: bad nlevs/nctot");
+            trmlst[i] = Eigen::Map<const Eigen::VectorXi>(terms + terms_p[i], nt);
+            if (nt == 1) {
+                const int t = terms[terms_p[i]];
+                need(t >= 1 && t <= n_offsets && offsets[t - 1] >= 0 &&
+                     offsets[t - 1] + (long) nlevs[i] * nctot[i] <= q,
+                     "condVar: term outside Lambdat");
+            }
+        }
+        std::vector<Eigen::VectorXd> ans(pp->condVar(
+            trmlst, Eigen::Map<const Eigen::VectorXi>(nlevs, nf),
+            Eigen::Map<const Eigen::VectorXi>(nctot, nf),
+            Eigen::Map<const Eigen::VectorXi>(offsets, n_offsets)));
+        for (const Eigen::VectorXd& a : ans) out = std::copy(a.data(), a.data() + a.size(), out);
+    });
+}
+
 // v3: R's initializePtr methods (external.cpp merPredDsetTheta, ...UpdateXwts,
 // ...UpdateDecomp, lm_updateMu). The core checks sizes (as in R); the boundary
 // only checks pointers and, for xPenalty, its shape (A2).

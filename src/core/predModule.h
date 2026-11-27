@@ -11,13 +11,15 @@
 //   - <RcppEigen.h> removed (lme4CholmodDecomposition.h brings Eigen).
 //   - constructor: the 17 SEXP args become Eigen::Map views over the caller's
 //     buffers (what Rcpp::as<Map> produced in R), same order.
-//   - condVar(const Rcpp::Environment&) removed (R-only; not in this slice).
+//   - condVar(const Rcpp::Environment&) -> condVar(terms, nlevs, nctot, offsets)
+//     returning std::vector<VectorXd> (Track N; see predModule.cpp).
 //   - MCMC_beta_u removed (uses R's RNG norm_rand; not in this slice).
 
 #ifndef LME4_PREDMODULE_H
 #define LME4_PREDMODULE_H
 
 #include "lme4CholmodDecomposition.h"
+#include <vector>
 
 namespace lme4 {
 
@@ -53,6 +55,9 @@ namespace lme4 {
                  const MVec&, const MVec&, const MVec&, const MVec&, const MVec&);
 
         VectorXi             Pvec() const;
+
+        std::vector<VectorXd> condVar(const std::vector<VectorXi>&, const VectorXi&,
+                                      const VectorXi&, const VectorXi&) const;
 
         MatrixXd               RX() const;
         MatrixXd              RXi() const;

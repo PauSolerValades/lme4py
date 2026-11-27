@@ -97,12 +97,12 @@ def test_control_swapped_names_fail(fits, key) -> None:
 
 
 def test_residuals_other_types_not_ported(fits) -> None:
+    # Track N ported "pearson"/"deviance" and condVar (tests/test_diagnostics.py);
+    # only R's own "partial" stop remains.
     m = fits["sleepstudy"][0]
     assert bits(residuals(m, "working")) == bits(residuals(m))   # same branch in R
     with pytest.raises(NotImplementedError):
-        residuals(m, "pearson")
-    with pytest.raises(NotImplementedError):
-        ranef(m, condVar=True)
+        residuals(m, "partial")
 
 
 def test_tcrossprod_as_R_openblas() -> None:

@@ -13,13 +13,14 @@ from __future__ import annotations
 import ctypes as C
 import os
 import weakref
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 
 from .modular import CSC, LmerResp, MerPredD
 
-CAPI_VERSION = 4
+CAPI_VERSION = 5
 
 _P = C.POINTER(C.c_double)
 _PI = C.POINTER(C.c_int)
@@ -35,6 +36,41 @@ class _ivec(C.Structure):
 
 class _dmat(C.Structure):
     _fields_ = [("x", _P), ("nrow", C.c_int), ("ncol", C.c_int)]
+
+
+class _chmfactor(C.Structure):                    # v5: lme4_chmfactor (a view)
+    _fields_ = ([(k, C.c_int) for k in ("n", "minor", "ordering", "is_ll", "is_super",
+                                         "is_monotonic")]
+                + [("Perm", _PI), ("ColCount", _PI), ("nzmax", C.c_int)]
+                + [(k, _PI) for k in ("p", "i", "nz", "next", "prev")] + [("x", _P)]
+                + [(k, C.c_int) for k in ("nsuper", "ssize", "xsize", "maxcsize", "maxesize")]
+                + [(k, _PI) for k in ("super", "pi", "px", "s")])
+
+
+@dataclass
+class CHMfactor:
+    """R ``getME(m, "L")`` / ``pp$L()``: Matrix's ``dCHMsimpl`` / ``dCHMsuper`` as
+    CHF2M fills it (slot names kept; DESIGN N3). ``type`` = (ordering, is_ll,
+    is_super, is_monotonic, maxcsize, maxesize) as R's ``type`` slot; ``perm`` is
+    None for the natural ordering (R: empty); 0-based indices as in R's slots."""
+    Dim: tuple[int, int]
+    perm: np.ndarray | None
+    colcount: np.ndarray
+    type: tuple[int, ...]
+    x: np.ndarray
+    p: np.ndarray | None = None      # simplicial
+    i: np.ndarray | None = None
+    nz: np.ndarray | None = None
+    nxt: np.ndarray | None = None
+    prv: np.ndarray | None = None
+    super: np.ndarray | None = None  # supernodal
+    pi: np.ndarray | None = None
+    px: np.ndarray | None = None
+    s: np.ndarray | None = None
+
+
+def _ints(ptr, n: int) -> np.ndarray:
+    return np.ctypeslib.as_array(ptr, shape=(n,)).astype(np.int32) if n else np.empty(0, np.int32)
 
 
 class _csc(C.Structure):
@@ -72,6 +108,8 @@ def _load() -> C.CDLL:
         "lme4_merPredDldL2": [C.c_void_p, _P],
         "lme4_merPredDldRX2": [C.c_void_p, _P],
         "lme4_merPredDsqrL": [C.c_void_p, C.c_double, _P],
+        "lme4_merPredDL": [C.c_void_p, C.POINTER(_chmfactor)],
+        "lme4_merPredDcondVar": [C.c_void_p, C.c_int, _PI, _PI, _PI, _PI, _PI, C.c_int, _P],
     }
     for name in ("beta", "u", "b", "linPred"):
         sig[f"lme4_merPredD{name}"] = [C.c_void_p, C.c_double, _P]
@@ -187,6 +225,43 @@ class merPredDPtr:
 
     def RX(self) -> np.ndarray: return self._mat("RX")
     def unsc(self) -> np.ndarray: return self._mat("unsc")
+
+    def L(self) -> CHMfactor:
+        """v5 (Track N): R ``pp$L()`` = ``.Call(merPredDL, ptr)``, copied as R's CHF2M does."""
+        f = _chmfactor()
+        _check(_lib.lme4_merPredDL(self.h, C.byref(f)))
+        n, sup = f.n, bool(f.is_super)
+        if f.minor < n:                            # CHF2M's check (LL': not positive)
+            raise RuntimeError(f"leading principal minor of order {f.minor + 1} is not positive")
+        typ = (f.ordering, 1 if sup else f.is_ll, int(sup), 1 if sup else f.is_monotonic,
+               f.maxcsize if sup else 0, f.maxesize if sup else 0)
+        x = np.ctypeslib.as_array(f.x, shape=(f.xsize if sup else f.nzmax,)).copy()
+        out = CHMfactor((n, n), None if f.ordering == 0 else _ints(f.Perm, n),   # 0 = CHOLMOD_NATURAL
+                        _ints(f.ColCount, n), typ, x)
+        if sup:
+            out.super, out.pi, out.px = (_ints(getattr(f, k), f.nsuper + 1) for k in ("super", "pi", "px"))
+            out.s = _ints(f.s, f.ssize)
+        else:
+            out.p, out.i, out.nz = _ints(f.p, n + 1), _ints(f.i, f.nzmax), _ints(f.nz, n)
+            out.nxt, out.prv = _ints(f.next, n + 2), _ints(f.prev, n + 2)
+        return out
+
+    def condVar(self, terms: list, nlevs, nctot, offsets) -> list[np.ndarray]:
+        """v5 (Track N): R ``.Call(merPredDcondVar, ptr, rePos$new(m))``, rePos's
+        fields as arguments (``terms``: per factor, its 1-based term numbers).
+        Returns per factor an nctot x nctot x nlevs array (unscaled)."""
+        ia = lambda v: np.ascontiguousarray(v, dtype="<i4")
+        tp = ia(np.cumsum([0] + [len(t) for t in terms]))
+        tt, nl, nc, off = ia([k for t in terms for k in t]), ia(nlevs), ia(nctot), ia(offsets)
+        out = np.empty(int(np.sum(nc.astype(np.int64) ** 2 * nl)))
+        p = lambda a: a.ctypes.data_as(_PI)
+        _check(_lib.lme4_merPredDcondVar(self.h, len(terms), p(nl), p(nc), p(tp), p(tt),
+                                         p(off), off.size, out.ctypes.data_as(_P)))
+        res, k = [], 0
+        for c, n in zip(nc.tolist(), nl.tolist()):
+            res.append(out[k:k + c * c * n].reshape((c, c, n), order="F"))
+            k += c * c * n
+        return res
 
 
 class lmerRespPtr:

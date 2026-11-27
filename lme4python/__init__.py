@@ -3,7 +3,8 @@ from .modular import (CSC, LFormula, LmerResp, MerPredD, ReTrms, lFormula, merPr
                       mkLmerConstruction, mkReTrms, mkRespMod, parse_formula)
 from .driver import (Devcomp, LmerControl, LmerMod, OptInfo, REMLcrit, devCrit, lmer,
                      lmerControl, mkLmerDevfun)
-from .accessors import RanefFrame, VarCorr, VarCorrMerMod, VcMat, fitted, ranef, residuals
+from .accessors import (RanefFrame, RanefVector, VarCorr, VarCorrMerMod, VcMat, fitted, ranef,
+                        residuals)
 from .inference import (AIC, BIC, CharMatrix, Family, LogLik, SummaryMerMod, coef, cov2sdcor,
                         df_residual, extractAIC, family, formatVC, formula, getME, isGLMM, isLMM,
                         isNLMM, isREML, isSingular, llikAIC, logLik, methTitle, model_frame,
@@ -14,12 +15,14 @@ from .prediction import (SimFrame, isRE, mkDataTemplate, mkNewReTrms, mkParsTemp
 from . import rrng                                                       # Track L: R's RNG
 from .compare import (AnovaTable, anova, drop1, print_anova, refit, refitML, update,
                       update_formula)
+from .diagnostics import Prcomp, cooks_distance, hatvalues, rePCA, rstudent   # Track N
 
 __all__ = ["CSC", "LFormula", "LmerResp", "MerPredD", "ReTrms", "lFormula", "merPredD",
            "mkLmerConstruction", "mkReTrms", "mkRespMod", "parse_formula",
            "LmerControl", "LmerMod", "OptInfo", "lmer", "lmerControl", "mkLmerDevfun",
            "Devcomp", "REMLcrit", "devCrit",
-           "RanefFrame", "VarCorr", "VarCorrMerMod", "VcMat", "fitted", "ranef", "residuals",
+           "RanefFrame", "RanefVector", "VarCorr", "VarCorrMerMod", "VcMat", "fitted", "ranef",
+           "residuals",
            # Track H (WP-INF)
            "AIC", "BIC", "CharMatrix", "Family", "LogLik", "SummaryMerMod", "coef", "cov2sdcor",
            "df_residual", "extractAIC", "family", "formatVC", "formula", "getME", "isGLMM",
@@ -31,4 +34,6 @@ __all__ = ["CSC", "LFormula", "LmerResp", "MerPredD", "ReTrms", "lFormula", "mer
            "simulate", "simulate_formula", "rrng",
            # Track M (WP-CMP)
            "AnovaTable", "anova", "drop1", "print_anova", "refit", "refitML", "update",
-           "update_formula"]
+           "update_formula",
+           # Track N (WP-DIAG)
+           "Prcomp", "cooks_distance", "hatvalues", "rePCA", "rstudent"]

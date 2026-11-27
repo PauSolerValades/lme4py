@@ -86,7 +86,7 @@ def coef(m: LmerMod) -> dict:
     ``RanefFrame`` (columns in R's order: RE-only names first, then fixef's)."""
     from .accessors import RanefFrame, ranef
     fef = dict(m.fixef)
-    ref = ranef(m)
+    ref = ranef(m, condVar=False)          # R coefMer: ranef(object, condVar = FALSE)
     refnames = [c for f in ref.values() for c in f.columns]
     miss = [c for c in dict.fromkeys(refnames) if c not in fef]
     fef = {**{c: 0.0 for c in miss}, **fef}
