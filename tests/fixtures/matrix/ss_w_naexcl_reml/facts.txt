@@ -1,0 +1,70 @@
+formula	Reaction ~ Days + (Days | Subject)
+data	sleepstudy_na.csv
+REML	TRUE
+call	lmer(Reaction ~ Days + (Days | Subject), data = dat, REML = TRUE, weights = w, na.action = na.exclude)
+col_class_Reaction	numeric
+col_class_Days	numeric
+col_class_Subject	character
+col_class_obs	integer
+col_class_w	numeric
+col_class_off	numeric
+col_class_junk	numeric
+arg_weights	w
+arg_na.action	na.exclude
+fit_fixef_names	(Intercept)	Days
+fit_REML	TRUE
+cond_summary
+status_summary	ok
+cond_print
+status_print	ok
+cond_vcov
+status_vcov	ok
+vcov_rownames	(Intercept)	Days
+vcov_colnames	(Intercept)	Days
+cond_wald
+status_wald	ok
+wald_rownames	.sig01	.sig02	.sig03	.sigma	(Intercept)	Days
+wald_colnames	2.5 %	97.5 %
+cond_profile	message: Computing profile confidence intervals ...	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: unexpected decrease in profile: using minstep	warning: non-monotonic profile for (Intercept)	warning: non-monotonic profile for Days	warning: bad spline fit for (Intercept): falling back to linear interpolation	warning: bad spline fit for Days: falling back to linear interpolation
+status_profile	ok
+profile_rownames	.sig01	.sig02	.sig03	.sigma	(Intercept)	Days
+profile_colnames	2.5 %	97.5 %
+cond_boot	message: Computing bootstrap confidence intervals ...	warning: extreme order statistics used as endpoints	warning: extreme order statistics used as endpoints	warning: extreme order statistics used as endpoints	warning: extreme order statistics used as endpoints	warning: extreme order statistics used as endpoints	warning: extreme order statistics used as endpoints
+status_boot	ok
+boot_rownames	.sig01	.sig02	.sig03	.sigma	(Intercept)	Days
+boot_colnames	2.5 %	97.5 %
+red	. ~ . - Days
+cond_update
+status_update	ok
+update_fixef_names	(Intercept)
+update_REML	TRUE
+cond_anova	message: refitting model(s) with ML (instead of REML)
+status_anova	ok
+anova_colnames	npar	AIC	BIC	logLik	-2*log(L)	Chisq	Df	Pr(>Chisq)
+anova_rownames	m0	m
+cond_refitML
+status_refitML	ok
+refitML_fixef_names	(Intercept)	Days
+refitML_REML	FALSE
+cond_refit
+status_refit	error
+error_refit	replacement has 180 rows, data has 165
+cond_predict
+status_predict	ok
+cond_predict_nd
+status_predict_nd	ok
+cond_predict_nd_fixed
+status_predict_nd_fixed	ok
+cond_simulate
+status_simulate	ok
+simulate_rownames	1	2	3	4	5	6	7	8	9	10	11	12	13	14	15	16	17	18	19	20	21	22	23	24	25	26	27	28	29	30	31	32	33	34	35	36	37	38	39	40	41	42	43	44	45	46	47	48	49	50	51	52	53	54	55	56	57	58	59	60	61	62	63	64	65	66	67	68	69	70	71	72	73	74	75	76	77	78	79	80	81	82	83	84	85	86	87	88	89	90	91	92	93	94	95	96	97	98	99	100	101	102	103	104	105	106	107	108	109	110	111	112	113	114	115	116	117	118	119	120	121	122	123	124	125	126	127	128	129	130	131	132	133	134	135	136	137	138	139	140	141	142	143	144	145	146	147	148	149	150	151	152	153	154	155	156	157	158	159	160	161	162	163	164	165	166	167	168	169	170	171	172	173	174	175	176	177	178	179	180
+simulate_colnames	sim_1	sim_2
+cond_ranef
+status_ranef	ok
+ranef_names	Subject
+ranef1_rownames	308	310	330	331	332	333	334	335	337	349	350	351	352	369	370	371	372
+ranef1_colnames	(Intercept)	Days
+grp	Subject
+cond_influence
+status_influence	error
+error_influence	0 (non-NA) cases

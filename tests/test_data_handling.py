@@ -301,8 +301,11 @@ def test_unsupported_data_arguments_raise() -> None:
     d = load("na_omit")
     with pytest.raises(NotImplementedError, match="ESCALATION_K"):
         lFormula("Reaction ~ Days + (Days|Subject)", d, subset=np.arange(10))
-    with pytest.raises(NotImplementedError, match="missing values"):   # R: NA rows from subset
-        lFormula("Reaction ~ Days + (Days|Subject)", d, subset="Days > 2")
+    # NA in a subset= expression: ported by Track T (was NotImplementedError here); R 4.5.3
+    # lFormula(..., subset = Days > 2)$fr: 115 rows, na.action names below (an all-NA row "NA")
+    fr = lFormula("Reaction ~ Days + (Days|Subject)", d, subset="Days > 2")
+    assert len(fr.row_names) == 115
+    assert fr.na_action.names == "5 14 15 16 17 18 19 20 50 NA 150".split()
     with pytest.raises(NotImplementedError, match="na.pass"):
         lFormula("Reaction ~ Days + (Days|Subject)", d, na_action="na.pass")
     with pytest.raises(ValueError, match=r"variable lengths differ \(found for '\(weights\)'\)"):

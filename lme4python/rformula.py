@@ -747,9 +747,18 @@ def _recycle_ok(a, b, op):
         raise NotImplementedError(f"recycling vectors of lengths {na} and {nb} in `{op}` not implemented")
 
 
+@dataclass
+class _NALogical:
+    """A logical vector with R NAs (``values`` where ``na`` is False): what a comparison
+    of missing values gives at the top of a ``subset=`` expression (Track T)."""
+    values: np.ndarray
+    na: np.ndarray
+
+
 class _Eval:
-    def __init__(self, data: Mapping[str, Any]):
+    def __init__(self, data: Mapping[str, Any], na_logical: bool = False):
         self.data = data
+        self.na_logical = na_logical          # comparisons of NAs -> _NALogical (subset=)
 
     def __call__(self, e):
         if isinstance(e, Num):
@@ -802,9 +811,14 @@ class _Eval:
             return a + b if fn == "+" else a - b if fn == "-" else a * b
         if fn in ("==", "!=", "<", ">", "<=", ">=") and len(args) == 2 and not named:
             a, b = self(pos[0]), self(pos[1])
+            if any(isinstance(x, _NALogical) for x in (a, b)):
+                raise NotImplementedError(f"`{fn}` of logical values with NAs not implemented")
+            na = None
             if any(not isinstance(x, RMatrix) and _has_na(x) for x in (a, b)):
-                # R gives NA there (e.g. a subset= row R fills with NA): not ported
-                raise NotImplementedError(f"`{fn}` of missing values (R gives NA) not implemented")
+                if not self.na_logical:
+                    # R gives NA there; ported for a subset= expression only (_subset_rows)
+                    raise NotImplementedError(f"`{fn}` of missing values (R gives NA) not implemented")
+                na = np.logical_or(*np.broadcast_arrays(_na_rows(a), _na_rows(b)))
             a = np.array(a.levels, dtype=object)[a.codes] if isinstance(a, RFactor) else a
             b = np.array(b.levels, dtype=object)[b.codes] if isinstance(b, RFactor) else b
             if isinstance(a, RMatrix) or isinstance(b, RMatrix):
@@ -814,8 +828,9 @@ class _Eval:
             if a.dtype.kind in "UO" and fn not in ("==", "!="):
                 raise NotImplementedError(f"`{fn}` on character values (locale collation) not implemented")
             _recycle_ok(a, b, fn)
-            return {"==": np.equal, "!=": np.not_equal, "<": np.less, ">": np.greater,
-                    "<=": np.less_equal, ">=": np.greater_equal}[fn](a, b)
+            r = {"==": np.equal, "!=": np.not_equal, "<": np.less, ">": np.greater,
+                 "<=": np.less_equal, ">=": np.greater_equal}[fn](a, b)
+            return r if na is None else _NALogical(np.asarray(r, bool), na)
         if fn == "&" and len(args) == 2 and not named:      # (`|` is always an lme4 bar)
             a, b = self(pos[0]), self(pos[1])
             if not all(isinstance(x, np.ndarray) and x.dtype.kind == "b" for x in (a, b)):
@@ -1177,8 +1192,12 @@ def _extra(value, data: Mapping[str, Any], what: str) -> np.ndarray:
 
 def _subset_rows(subset, data: Mapping[str, Any], N: int) -> np.ndarray:
     """R model.frame ``subset``: a logical vector (an R expression evaluated in data,
-    or a bool array) selects rows. Index vectors: escalated (ESCALATION_K, item 1)."""
-    v = _Eval(data)(parse(subset)) if isinstance(subset, str) else np.asarray(subset)
+    or a bool array) selects rows; an NA selects an all-NA row (row -1 here; R's
+    ``[.data.frame``). Index vectors: escalated (ESCALATION_K, item 1)."""
+    v = _Eval(data, na_logical=True)(parse(subset)) if isinstance(subset, str) else np.asarray(subset)
+    na = None
+    if isinstance(v, _NALogical):
+        v, na = v.values, v.na
     if not (isinstance(v, np.ndarray) and v.dtype.kind == "b"):
         raise NotImplementedError("subset= other than a logical vector (row indices) not "
                                   "implemented: 1- vs 0-based indices await the owner "
@@ -1187,7 +1206,9 @@ def _subset_rows(subset, data: Mapping[str, Any], N: int) -> np.ndarray:
         # shortcut: R recycles a shorter logical subset; length N only
         raise NotImplementedError(f"a logical subset of length {v.size} != {N} rows (R recycles) "
                                   "not implemented")
-    return np.flatnonzero(v)
+    if na is None:
+        return np.flatnonzero(v)
+    return np.where(na, -1, np.arange(N))[v | na]
 
 
 def model_frame(formula: str, data: Mapping[str, Any], fixed_only: bool = False) -> dict:
@@ -1274,9 +1295,12 @@ def fixed_part(formula: str, data: Mapping[str, Any],
             raise ValueError(f"variable lengths differ (found for '{nm}')")   # model.frame
     # C_modelframe: data[subset, , drop = FALSE], then na.action (na.omit.data.frame)
     rows = np.arange(N) if subset is None else _subset_rows(subset, data, N)
-    vals = {nm: _take(v, rows) for nm, v in vals.items()}
-    row_names = [str(i + 1) for i in rows]
-    omit = np.zeros(len(rows), bool)
+    na_sub = rows < 0               # an NA in subset: an all-NA row (named NA, NA.1, ...),
+    vals = {nm: _take(v, np.where(na_sub, 0, rows)) for nm, v in vals.items()}  # always omitted
+    k = np.cumsum(na_sub) - 1
+    row_names = [(f"NA.{k[j]}" if k[j] else "NA") if r < 0 else str(r + 1)
+                 for j, r in enumerate(rows)]
+    omit = na_sub.copy()
     for v in vals.values():
         omit |= _na_rows(v)
     na = None

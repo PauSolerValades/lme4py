@@ -32,8 +32,6 @@ from .rlapack import chol, eigen_sym
 # ---- covariance.R: profile-scale parameters (sd/cor) <-> par -------------------
 
 def _check_kind(rc, profscale: str) -> None:
-    if rc.kind not in ("us", "diag"):
-        raise NotImplementedError(f"profile() for {rc.kind}() covariance terms not implemented")
     if profscale != "sdcor":
         raise NotImplementedError("prof_scale='varcov' not implemented")
 
@@ -50,6 +48,8 @@ def getVC(rc) -> tuple[np.ndarray, np.ndarray]:
         return par.copy(), np.zeros(0)
     if nc <= 1:
         return par.copy(), np.zeros(0)
+    if rc.kind in ("cs", "ar1"):                             # par = (sd..., rho) (Track T)
+        return par[:-1].copy(), par[-1:].copy()
     L = np.zeros((nc, nc))
     L[np.triu_indices(nc)[::-1]] = par                     # L[i1] <- par (column-major lower)
     S = _tcrossprod(L)
@@ -64,6 +64,8 @@ def setVC(rc, vcomp: np.ndarray, ccomp: np.ndarray):
     nc = rc.nc
     if rc.kind == "diag" or nc <= 1:
         return rc.setPar(vcomp)
+    if rc.kind in ("cs", "ar1"):                             # par <- c(vcomp, ccomp)
+        return rc.setPar(np.r_[vcomp, ccomp])
     S = np.eye(nc)
     for (i, j), v in zip(_us_i0(nc), ccomp):
         S[j, i] = v                                          # S[i0] <- ccomp (upper triangle)
@@ -106,6 +108,8 @@ def setProfPar(rc, profscale: str, sc: float | None, value: np.ndarray, pos: int
     if rc.kind == "diag":
         vcomp = value if np_ == len(value) else value[pos:pos + np_]
         return rc.setPar(vcomp / sc if sc is not None else vcomp)
+    if rc.kind in ("cs", "ar1"):
+        nc = int(nc > 0) if rc.hom else nc                  # nc.
     vcomp = value[pos:pos + nc]
     ccomp = value[pos + nc:pos + np_]
     if sc is not None:
@@ -115,7 +119,7 @@ def setProfPar(rc, profscale: str, sc: float | None, value: np.ndarray, pos: int
 
 def getProfLower(rc, profscale: str) -> np.ndarray:
     _check_kind(rc, profscale)
-    if rc.kind == "diag":
+    if rc.kind != "us":
         return rc.getLower()
     nc = rc.nc
     return np.r_[np.zeros(nc), np.full(nc * (nc - 1) // 2, -1.0)]
@@ -123,7 +127,7 @@ def getProfLower(rc, profscale: str) -> np.ndarray:
 
 def getProfUpper(rc, profscale: str) -> np.ndarray:
     _check_kind(rc, profscale)
-    if rc.kind == "diag":
+    if rc.kind != "us":
         return rc.getUpper()
     nc = rc.nc
     return np.r_[np.full(nc, np.inf), np.full(nc * (nc - 1) // 2, 1.0)]

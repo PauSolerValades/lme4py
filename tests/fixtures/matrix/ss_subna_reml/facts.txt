@@ -1,0 +1,70 @@
+formula	Reaction ~ Days + (Days | Subject)
+data	sleepstudy_na.csv
+REML	TRUE
+call	lmer(Reaction ~ Days + (Days | Subject), data = dat, REML = TRUE, subset = junk > 0)
+col_class_Reaction	numeric
+col_class_Days	numeric
+col_class_Subject	character
+col_class_obs	integer
+col_class_w	numeric
+col_class_off	numeric
+col_class_junk	numeric
+arg_subset	junk > 0
+fit_fixef_names	(Intercept)	Days
+fit_REML	TRUE
+cond_summary
+status_summary	ok
+cond_print
+status_print	ok
+cond_vcov
+status_vcov	ok
+vcov_rownames	(Intercept)	Days
+vcov_colnames	(Intercept)	Days
+cond_wald
+status_wald	ok
+wald_rownames	.sig01	.sig02	.sig03	.sigma	(Intercept)	Days
+wald_colnames	2.5 %	97.5 %
+cond_profile	message: Computing profile confidence intervals ...	warning: non-monotonic profile for .sig03	warning: bad spline fit for .sig03: falling back to linear interpolation
+status_profile	ok
+profile_rownames	.sig01	.sig02	.sig03	.sigma	(Intercept)	Days
+profile_colnames	2.5 %	97.5 %
+cond_boot	message: Computing bootstrap confidence intervals ...	message: \n6 message(s): boundary (singular) fit: see help('isSingular')\n1 warning(s): Model failed to converge with max|grad| = 0.0100293 (tol = 0.002, component 1)\n  See ?lme4::convergence and ?lme4::troubleshooting.\n	warning: extreme order statistics used as endpoints	warning: extreme order statistics used as endpoints	warning: extreme order statistics used as endpoints	warning: extreme order statistics used as endpoints	warning: extreme order statistics used as endpoints	warning: extreme order statistics used as endpoints
+status_boot	ok
+boot_rownames	.sig01	.sig02	.sig03	.sigma	(Intercept)	Days
+boot_colnames	2.5 %	97.5 %
+red	. ~ . - Days
+cond_update
+status_update	ok
+update_fixef_names	(Intercept)
+update_REML	TRUE
+cond_anova	message: refitting model(s) with ML (instead of REML)
+status_anova	ok
+anova_colnames	npar	AIC	BIC	logLik	-2*log(L)	Chisq	Df	Pr(>Chisq)
+anova_rownames	m0	m
+cond_refitML
+status_refitML	ok
+refitML_fixef_names	(Intercept)	Days
+refitML_REML	FALSE
+cond_refit
+status_refit	ok
+refit_fixef_names	(Intercept)	Days
+refit_REML	TRUE
+cond_predict
+status_predict	ok
+cond_predict_nd
+status_predict_nd	ok
+cond_predict_nd_fixed
+status_predict_nd_fixed	ok
+cond_simulate
+status_simulate	ok
+simulate_rownames	2	4	6	8	10	22	24	26	28	30	32	34	36	38	40	42	44	46	48	52	54	56	58	60	62	64	66	68	70	72	74	76	78	80	82	84	86	88	90	92	94	96	98	102	104	106	108	110	112	114	116	118	120	122	124	126	128	130	132	134	136	138	140	142	144	146	148	152	154	156	158	160	162	164	166	168	170	172	174	176	178	180
+simulate_colnames	sim_1	sim_2
+cond_ranef
+status_ranef	ok
+ranef_names	Subject
+ranef1_rownames	308	310	330	331	332	333	334	335	337	349	350	351	352	369	370	371	372
+ranef1_colnames	(Intercept)	Days
+grp	Subject
+cond_influence
+status_influence	error
+error_influence	0 (non-NA) cases

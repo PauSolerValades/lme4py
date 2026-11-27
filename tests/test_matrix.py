@@ -2,7 +2,8 @@
 (tests/fixtures/matrix/<config>/, tools/gen_fixture_matrix.R). A cell passes if every
 value is bitwise equal to R's and every text byte-exact (minus R's ``Data:`` /
 ``Control:`` lines, DESIGN H6), or, where R stops, if we raise R's message.
-Profile cells are ``slow`` (~5 s each): ``pytest -m slow tests/test_matrix.py``.
+Profile cells are ``slow`` (~5 s each) and skipped unless selected:
+``pytest -m slow tests/test_matrix.py``.
 Needs ``make shared``."""
 from __future__ import annotations
 
@@ -26,7 +27,7 @@ CFGS = sorted(p.name for p in FX.iterdir() if (p / "facts.txt").exists())
 # R's lmer() arguments as written in the generator -> our keyword arguments
 ARGS = {"weights": {"w": {"weights": "w"}},
         "offset": {"off": {"offset": "off"}},
-        "subset": {"obs > 15": {"subset": "obs > 15"}},
+        "subset": {v: {"subset": v} for v in ("obs > 15", "junk > 0")},
         "na.action": {"na.exclude": {"na_action": "na.exclude"}},
         "control": {f'lmerControl(optimizer = "{o}")': {"control": L.lmerControl(optimizer=o)}
                     for o in ("bobyqa", "Nelder_Mead", "nlminbwrap")}}
@@ -281,5 +282,36 @@ def run_cell(cfg: str, cell: str):
 
 
 @pytest.mark.parametrize("cfg,cell", _cells())
-def test_cell(cfg, cell) -> None:
+def test_cell(cfg, cell, request) -> None:
+    # slow cells (~70 s together) run only when selected: pytest -m slow tests/test_matrix.py
+    if cell in SLOW and "slow" not in (request.config.getoption("markexpr") or ""):
+        pytest.skip("slow cell: run with -m slow")
     assert run_cell(cfg, cell) is None
+
+
+# ---- controls: the harness sees a one-ulp change of R's values, a changed byte of R's
+# text and a changed R error message --------------------------------------------------------
+
+@pytest.mark.parametrize("cfg,cell,key", [("ss_w_reml", "refitML", "refitML_theta"),
+                                          ("ss_naexcl_reml", "simulate", "simulate"),
+                                          ("ss_reml", "vcov", "vcov")])
+def test_control_one_ulp(cfg, cell, key, monkeypatch) -> None:
+    assert run_cell(cfg, cell) is None
+    bad = {k: v.copy() if isinstance(v, np.ndarray) else v for k, v in R(cfg).items()}
+    a = bad[key].reshape(-1, order="F")
+    a[1] = np.nextafter(a[1], np.inf)
+    bad[key] = a.reshape(bad[key].shape, order="F")
+    monkeypatch.setattr(__import__(__name__), "R", lambda c: bad)
+    assert run_cell(cfg, cell) is not None
+
+
+def test_control_text_and_error(monkeypatch) -> None:
+    real_text, real_facts = r_text, facts
+    monkeypatch.setattr(__import__(__name__), "r_text",
+                        lambda c, n, d: real_text(c, n, d).replace("Subset: ", "Subset:  "))
+    assert run_cell("ss_sub_ml", "anova") is not None          # R: "Subset: obs > 15"
+    monkeypatch.setattr(__import__(__name__), "r_text", real_text)
+    F = dict(real_facts("ss_naexcl_reml"))
+    F["error_refit"] = ["replacement has 180 rows, data has 165"]
+    monkeypatch.setattr(__import__(__name__), "facts", lambda c: F)
+    assert run_cell("ss_naexcl_reml", "refit") is not None
