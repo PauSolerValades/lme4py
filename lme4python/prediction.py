@@ -241,7 +241,7 @@ def mkNewReTrms(m, data: Mapping[str, Any], bars: list, allow_new_levels: bool =
                 raise NotImplementedError(f"factor '{v}' in a random-effects term with other "
                                           "levels in newdata than in the fit not implemented")
     rt = mkReTrms(bars, cols, n)
-    re = ranef(m)
+    re = ranef(m, condVar=False)           # R predict.R:310 (condVar = FALSE)
     if not all(g in re for g, _ in rt.cnms):
         raise ValueError("grouping factors specified in re.form that were not present in original model")
     # R's level order per term; Zt rows permuted to it (b in the same order)
