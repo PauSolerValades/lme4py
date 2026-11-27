@@ -1,0 +1,16 @@
+formula	total.fruits ~ I(status == "Normal") + I(amd != "clipped") + nutrient + (1 | gen)
+data	fixed_arabidopsis.csv
+col_class_total.fruits	integer
+col_class_amd	factor
+col_class_status	factor
+col_class_nutrient	integer
+col_class_gen	integer
+col_class_clipped	logical
+col_levels_amd	clippedunclipped
+col_levels_status	NormalPetri.PlateTransplant
+y_class	integer
+lFormula_warnings	
+X_colnames	(Intercept)I(status == "Normal")TRUEI(amd != "clipped")TRUEnutrient
+optinfo_message	NLOPT_FTOL_REACHED: Optimization stopped because ftol_rel or ftol_abs (above) was reached.
+optinfo_conv_lme4	
+optinfo_warnings_count	0

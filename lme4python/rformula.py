@@ -1,0 +1,1158 @@
+"""Fixed-effects part of lmer formulas, ported from R's stats (R 4.5.3). Track I.
+
+What lme4 2.0-6 ``mkFormula`` does for X and y (R/modular.R:349-510):
+``fr <- model.frame(subbars(formula), data)``, ``fixedform`` = ``nobars`` of the
+formula, ``X <- model.matrix(fixedform, fr, contrasts)``, ``y <- model.response(fr)``
+and ``offset <- model.offset(fr)`` (mkRespMod). Ported here:
+
+  R grammar subset    tokenizer + precedence parser (R's gram.y precedence table)
+  deparse             src/main/deparse.c (PP_BINARY with spaces, PP_BINARY2 without),
+                      formatReal (15 significant digits) for numbers
+  terms.formula       src/library/stats/src/model.c termsform (ExtractVars,
+                      EncodeVars, TermCode, offsets, ordering by degree)
+  model.frame         evaluation of the variables (R arithmetic: R_POW, R_log, libm)
+  model.matrix        model.matrix.default (R/models.R) + model.c modelmatrix
+  contrasts           R/contrast.R, R/contr.poly.R (contr.treatment/sum/helmert/SAS/poly)
+  poly, scale         R/contr.poly.R poly(); base/R/scale.R scale.default
+  nobars, subbars     reformulas 0.4.4 R/nobars.R, R/utils.R
+
+Formula strings follow DESIGN D2; data is D9 B1 (name -> 1-D array). Factor
+levels: character columns use code-point order (D9 B2); a column with
+``categories``/``codes`` (pandas Categorical, duck-typed, no pandas import) or a
+pandas Series with ``.cat`` keeps its categories and ``ordered`` flag (D9 B2 "later",
+Track I notes I2). Anything else raises ``NotImplementedError`` naming the feature.
+"""
+from __future__ import annotations
+
+import math
+import re
+import warnings
+from dataclasses import dataclass, field
+from typing import Any, Mapping
+
+import numpy as np
+
+# ---- AST ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Sym:
+    name: str
+
+
+@dataclass(frozen=True)
+class Num:
+    value: float
+    integer: bool = field(default=False, compare=False)   # MatchVar: asReal(a) == asReal(b)
+
+
+@dataclass(frozen=True)
+class Lgl:
+    value: bool
+
+
+@dataclass(frozen=True)
+class Str:
+    value: str
+
+
+@dataclass(frozen=True)
+class Call:
+    fn: str
+    args: tuple          # ((name | None, node), ...)
+
+    def arg(self, k: int):
+        return self.args[k][1]
+
+
+def _call(fn, *nodes):
+    return Call(fn, tuple((None, a) for a in nodes))
+
+
+# ---- tokenizer / parser (R gram.y precedence) ----------------------------------------
+
+_TOK = re.compile(r"""\s*(?:
+    (?P<num>(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?L?)
+  | (?P<name>(?:[A-Za-z]|\.(?![0-9]))[A-Za-z0-9._]*)
+  | (?P<bq>`[^`]*`)
+  | (?P<str>"[^"\\]*"|'[^'\\]*')
+  | (?P<op>%[^%\s]*%|\|\||&&|==|!=|<=|>=|\*\*|[-+*/^:~()<>!&|,=\[\]$@{};?])
+)""", re.X)
+
+# binary operators: precedence (higher binds tighter), right-associative?
+_BIN = {"~": (1, False), "|": (2, False), "||": (2, False), "&": (3, False), "&&": (3, False),
+        "==": (5, False), "!=": (5, False), "<": (5, False), ">": (5, False), "<=": (5, False),
+        ">=": (5, False), "+": (6, False), "-": (6, False), "*": (7, False), "/": (7, False),
+        ":": (9, False), "^": (11, True)}
+_PREFIX = {"-": 10, "+": 10, "!": 4, "~": 1}
+
+
+def _lbp(tok) -> int:
+    kind, v = tok
+    if kind == "op":
+        if v in _BIN:
+            return _BIN[v][0]
+        if v.startswith("%"):
+            return 8
+    return 0
+
+
+class _Parser:
+    def __init__(self, text: str):
+        self.text = text
+        self.toks, pos = [], 0
+        text = text.rstrip()
+        while pos < len(text):
+            m = _TOK.match(text, pos)
+            if not m or m.end() == pos:
+                raise ValueError(f"cannot parse formula {self.text!r} at {text[pos:]!r}")
+            kind = m.lastgroup
+            v = m.group(kind)
+            if kind == "bq":
+                raise NotImplementedError(f"backquoted names (`...`) not implemented; got {self.text!r}")
+            if kind == "op" and v in ("[", "]", "$", "@", "{", "}", ";", "?"):
+                raise NotImplementedError(f"operator `{v}` in formulas not implemented; got {self.text!r}")
+            if kind == "op" and v == "**":
+                v = "^"                                  # R's parser: ** is ^
+            self.toks.append((kind, v))
+            pos = m.end()
+        self.k = 0
+
+    def peek(self):
+        return self.toks[self.k] if self.k < len(self.toks) else ("end", None)
+
+    def next(self):
+        t = self.peek()
+        self.k += 1
+        return t
+
+    def expect(self, v):
+        t = self.next()
+        if t != ("op", v):
+            raise ValueError(f"invalid formula {self.text!r}: expected {v!r}")
+
+    def parse(self):
+        e = self.expr(0)
+        if self.peek()[0] != "end":
+            raise ValueError(f"invalid formula {self.text!r}: unexpected {self.peek()[1]!r}")
+        return e
+
+    def expr(self, rbp: int):
+        left = self.nud(self.next())
+        while _lbp(self.peek()) > rbp:
+            _, op = self.next()
+            prec, right = _BIN.get(op, (8, False))
+            left = _call(op, left, self.expr(prec - 1 if right else prec))
+        return left
+
+    def nud(self, t):
+        kind, v = t
+        if kind == "num":
+            integer = v.endswith("L")
+            return Num(float(v.rstrip("L")), integer)
+        if kind == "str":
+            return Str(v[1:-1])
+        if kind == "name":
+            if v in ("TRUE", "FALSE"):
+                return Lgl(v == "TRUE")
+            if self.peek() == ("op", "("):
+                self.next()
+                return Call(v, self.args())
+            return Sym(v)
+        if kind == "op" and v == "(":
+            e = self.expr(0)
+            self.expect(")")
+            return _call("(", e)
+        if kind == "op" and v in _PREFIX:
+            return _call(v, self.expr(_PREFIX[v]))
+        raise ValueError(f"invalid formula {self.text!r}: unexpected {v!r}")
+
+    def args(self):
+        out = []
+        if self.peek() == ("op", ")"):
+            self.next()
+            return ()
+        while True:
+            name = None
+            if self.peek()[0] == "name" and self.k + 1 < len(self.toks) \
+                    and self.toks[self.k + 1] == ("op", "="):
+                name = self.next()[1]
+                self.next()
+            out.append((name, self.expr(0)))
+            t = self.next()
+            if t == ("op", ")"):
+                return tuple(out)
+            if t != ("op", ","):
+                raise ValueError(f"invalid formula {self.text!r}: expected ',' or ')'")
+
+
+def parse(text: str):
+    """R's ``parse(text=)`` for the formula subset; returns the AST."""
+    return _Parser(text).parse()
+
+
+# ---- deparse (src/main/deparse.c) ----------------------------------------------------
+
+_SPACED = {"+", "-", "*", "==", "!=", "<", ">", "<=", ">=", "&", "|", "&&", "||", "~"}
+_TIGHT = {"/", "^", ":", "%%", "%/%"}
+
+
+def format_real(x: float) -> str:
+    """R's formatReal(x, digits = 15) for one finite double (deparse, as.character)."""
+    if x != x:
+        return "NaN"
+    if math.isinf(x):
+        return "Inf" if x > 0 else "-Inf"
+    if x == 0:
+        return "0"
+    neg = x < 0
+    mant, exp_ = f"{abs(x):.14e}".split("e")
+    kp = int(exp_)
+    digits = mant.replace(".", "").rstrip("0") or "0"
+    nsig = len(digits)
+    if kp >= 0:
+        rgt = max(0, nsig - kp - 1)
+        wF = kp + 1 + (rgt + 1 if rgt else 0)
+    else:
+        rgt = nsig - kp - 1
+        wF = 1 + 1 + rgt
+    wE = (nsig + 1 if nsig > 1 else 1) + (5 if abs(kp) >= 100 else 4)
+    if wF <= wE:
+        s = f"{abs(x):.{rgt}f}"
+    else:
+        m = digits[0] + ("." + digits[1:] if nsig > 1 else "")
+        s = f"{m}e{'-' if kp < 0 else '+'}{abs(kp):02d}"
+    return ("-" if neg else "") + s
+
+
+def deparse(e, keep_integer: bool = True) -> str:
+    """deparse(e); ``keep_integer=False`` is deparse1line's SIMPLEDEPARSE, which
+    terms() uses for variable names and term labels (``2L`` -> ``2``)."""
+    if isinstance(e, Sym):
+        return e.name
+    if isinstance(e, Num):
+        if e.integer and keep_integer:
+            return f"{int(e.value)}L"
+        return format_real(e.value)
+    if isinstance(e, Lgl):
+        return "TRUE" if e.value else "FALSE"
+    if isinstance(e, Str):
+        return '"' + e.value + '"'
+    fn, args = e.fn, e.args
+    plain = all(n is None for n, _ in args)
+    d = lambda a: deparse(a, keep_integer)
+    if fn == "(" and len(args) == 1:
+        return "(" + d(args[0][1]) + ")"
+    if plain and len(args) == 2 and (fn in _SPACED or fn in _TIGHT or fn.startswith("%")):
+        sep = "" if fn in _TIGHT else " "
+        return d(args[0][1]) + sep + fn + sep + d(args[1][1])
+    if plain and len(args) == 1 and fn in ("-", "+", "!", "~"):
+        return fn + d(args[0][1])
+    return fn + "(" + ", ".join((f"{n} = " if n else "") + d(a) for n, a in args) + ")"
+
+
+# ---- reformulas nobars / subbars -----------------------------------------------------
+
+def _all_names(e) -> set:
+    if isinstance(e, Sym):
+        return {e.name}
+    if isinstance(e, Call):
+        out = {e.fn}
+        for _, a in e.args:
+            out |= _all_names(a)
+        return out
+    return set()
+
+
+def _is_bar(e) -> bool:
+    return isinstance(e, Call) and e.fn in ("|", "||")
+
+
+def nobars_(term):
+    """reformulas nobars_ (R/nobars.R); None = R's NULL."""
+    if not ({"|", "||"} & _all_names(term)):
+        return term
+    if _is_bar(term):
+        return None
+    if term.fn not in ("~", "(") and any(_is_bar(a) for _, a in term.args):
+        return None                                            # isAnyArgBar
+    if len(term.args) == 1:
+        nb = nobars_(term.arg(0))
+        return None if nb is None else Call(term.fn, ((term.args[0][0], nb),))
+    nb2, nb3 = nobars_(term.arg(0)), nobars_(term.arg(1))
+    if nb2 is None:
+        return nb3
+    if nb3 is None:
+        return nb2
+    return Call(term.fn, ((term.args[0][0], nb2), (term.args[1][0], nb3)) + term.args[2:])
+
+
+LME4_SPECIALS = ("us", "diag", "cs", "ar1")          # lme4 2.0-6 R/utilities.R:1
+
+
+def no_specials_(term):
+    """reformulas noSpecials_(term, delete = FALSE, specials = lme4_specials):
+    ``diag(x | g)`` -> ``(x | g)`` (mkFormula's fr.form.)."""
+    if not (set(LME4_SPECIALS) & _call_heads(term)) or not isinstance(term, Call):
+        return term
+    if term.fn in LME4_SPECIALS:
+        return _call("(", term.arg(0))
+    nb2 = no_specials_(term.arg(0))
+    nb3 = no_specials_(term.arg(1)) if len(term.args) == 2 else None
+    if nb3 is None:
+        return Call(term.fn, ((term.args[0][0], nb2),)) if term.fn == "~" and len(term.args) == 1 else nb2
+    return Call(term.fn, ((term.args[0][0], nb2), (term.args[1][0], nb3)) + term.args[2:])
+
+
+def _call_heads(e) -> set:
+    if not isinstance(e, Call):
+        return set()
+    out = {e.fn}
+    for _, a in e.args:
+        out |= _call_heads(a)
+    return out
+
+
+def subbars(term):
+    """reformulas subbars = sub_specials(term, c("|", "||"), keep_args = 2)."""
+    if not isinstance(term, Call):
+        return term
+    if _is_bar(term):
+        term = Call("+", term.args[:2])
+    return Call(term.fn, tuple((n, subbars(a)) for n, a in term.args))
+
+
+# ---- terms.formula (model.c termsform) -------------------------------------------------
+
+@dataclass
+class Terms:
+    variables: list            # AST of each variable (R attr "variables"), response first
+    varnames: list[str]        # deparsed
+    terms: list[int]           # bitsets over variables (bit i = variable i, 0-based)
+    factors: np.ndarray        # nvar x nterm, 0/1/2 (R attr "factors")
+    term_labels: list[str]
+    order: list[int]
+    intercept: int
+    response: int
+    offset: list[int]          # 0-based indices of offset() variables
+
+
+class _TermsForm:
+    def __init__(self, framenames):
+        self.varlist: list = []
+        self.framenames = framenames
+        self.intercept = 1
+        self.parity = 1
+        self.response = 0
+        self.have_dot = False
+
+    def install(self, var) -> int:
+        if not isinstance(var, (Sym, Call)) and not _is_zero_one(var):
+            raise ValueError("invalid term in model formula")
+        for i, v in enumerate(self.varlist):
+            if v == var:
+                return i
+        self.varlist.append(var)
+        return len(self.varlist) - 1
+
+    def extract(self, f):
+        if f is None or _is_zero_one(f):
+            return
+        if isinstance(f, Sym):
+            if f.name == ".":
+                self.have_dot = True
+            if self.have_dot and self.framenames is not None:
+                for nm in self.framenames:
+                    v = Sym(nm)
+                    if not (self.varlist and self.varlist[0] == v):
+                        self.install(v)
+            else:
+                self.install(f)
+            return
+        if not isinstance(f, Call):
+            raise ValueError("invalid model formula in ExtractVars")
+        a = [x for _, x in f.args]
+        if f.fn == "~":
+            if self.response:
+                raise ValueError("invalid model formula")
+            if len(a) == 1:
+                self.response = 0
+                self.extract(a[0])
+            else:
+                self.response = 1
+                self.install(a[0])
+                self.extract(a[1])
+        elif f.fn in ("+", "-") or f.fn in (":", "*", "%in%", "/"):
+            for x in a[:2]:
+                self.extract(x)
+        elif f.fn == "^":
+            if not isinstance(a[1], Num):
+                raise ValueError("invalid power in formula")
+            self.extract(a[0])
+        elif f.fn == "(":
+            self.extract(a[0])
+        else:
+            self.install(f)
+
+    @staticmethod
+    def _trim(lst):
+        out = []
+        for t in lst:
+            if t != 0 and t not in out:
+                out.append(t)
+        return out
+
+    def encode(self, f):
+        if f is None:
+            return []
+        if _is_one(f):
+            self.intercept = 1 if self.parity else 0
+            return []
+        if _is_zero(f):
+            self.intercept = 0 if self.parity else 1
+            return []
+        if isinstance(f, Sym):
+            if f.name == "." and self.framenames is not None:
+                return [1 << self.install(Sym(nm)) for nm in self.framenames]
+            return [1 << self.install(f)]
+        if not isinstance(f, Call):
+            raise ValueError("invalid model formula in EncodeVars")
+        a = [x for _, x in f.args]
+        fn = f.fn
+        if fn == "~":
+            return self.encode(a[0] if len(a) == 1 else a[1])
+        if fn == "+":
+            if len(a) == 1:
+                return self.encode(a[0])
+            left = self.encode(a[0])
+            return self._trim(left + self.encode(a[1]))
+        if fn == ":":
+            left, right = self.encode(a[0]), self.encode(a[1])
+            return self._trim([l | r for l in left for r in right])
+        if fn == "*":
+            left, right = self.encode(a[0]), self.encode(a[1])
+            return self._trim(left + right + [l | r for l in left for r in right])
+        if fn == "%in%":
+            left, right = self.encode(a[0]), self.encode(a[1])
+            allr = 0
+            for r in right:
+                allr |= r
+            return self._trim([l | allr for l in left])
+        if fn == "/":
+            left, right = self.encode(a[0]), self.encode(a[1])
+            alll = 0
+            for l in left:
+                alll |= l
+            return self._trim(left + [alll | r for r in right])
+        if fn == "^":
+            p = a[1]
+            ip = int(p.value) if isinstance(p, Num) and p.value == p.value else None
+            if ip is None or ip <= 1:
+                raise ValueError("invalid power in formula")
+            left = self.encode(a[0])
+            right = left
+            for _ in range(1, ip):
+                right = self._trim([l | r for l in left for r in right])
+            return right
+        if fn == "-":
+            if len(a) == 1:
+                left_f, right_f = None, a[0]
+            else:
+                left_f, right_f = a[0], a[1]
+            left = self.encode(left_f)
+            self.parity = 1 - self.parity
+            right = self.encode(right_f)
+            self.parity = 1 - self.parity
+            for t in right:
+                if t == 0:
+                    self.intercept = 0
+                left = [x for x in left if x != t]
+            return left
+        if fn == "(":
+            return self.encode(a[0])
+        return [1 << self.install(f)]
+
+
+def _is_zero_one(e) -> bool:
+    return isinstance(e, Num) and e.value in (0.0, 1.0)
+
+
+def _is_zero(e) -> bool:
+    return isinstance(e, Num) and e.value == 0.0
+
+
+def _is_one(e) -> bool:
+    return isinstance(e, Num) and e.value == 1.0
+
+
+def terms_formula(formula, framenames: list[str] | None = None) -> Terms:
+    """``terms(formula, data = <frame with names framenames>)`` (keep.order = FALSE)."""
+    if not (isinstance(formula, Call) and formula.fn == "~"):
+        raise ValueError("argument is not a valid model")
+    tf = _TermsForm(None)
+    if framenames is not None:
+        fn = list(framenames)
+        if len(formula.args) == 2:                    # CheckRHS: drop LHS symbols
+            for s in _symbols(formula.arg(0)):
+                if s in fn:
+                    fn.remove(s)
+        tf.framenames = fn
+    tf.extract(formula)
+    terms = tf.encode(formula)
+    nvar = len(tf.varlist)
+    varnames = [deparse(v, keep_integer=False) for v in tf.varlist]   # deparse1line
+    offset = [i for i in range(tf.response, nvar) if varnames[i].startswith("offset(")]
+    if offset:
+        terms = [t for t in terms if not any(t >> i & 1 for i in offset)]
+    counts = [bin(t).count("1") for t in terms]
+    order_ = sorted(range(len(terms)), key=lambda k: counts[k])   # stable
+    terms = [terms[k] for k in order_]
+    counts = [counts[k] for k in order_]
+    factors = np.zeros((nvar, len(terms)), dtype=int)
+    for j, t in enumerate(terms):
+        for i in range(nvar):
+            if t >> i & 1:
+                factors[i, j] = _term_code(terms, j, i)
+    labels = [":".join(varnames[i] for i in range(nvar) if t >> i & 1) for t in terms]
+    if tf.have_dot and not framenames:
+        raise ValueError("'.' in formula and no 'data' argument")
+    return Terms(tf.varlist, varnames, terms, factors, labels, counts, tf.intercept,
+                 tf.response, offset)
+
+
+def _term_code(terms: list[int], j: int, i: int) -> int:
+    """TermCode: 1 = code variable i of term j by contrasts, 2 = by indicators."""
+    t = terms[j] & ~(1 << i)
+    if t == 0:
+        return 1
+    for k in range(j):
+        if t & ~terms[k] == 0:
+            return 1
+    return 2
+
+
+def _symbols(e) -> list[str]:
+    if isinstance(e, Sym):
+        return [e.name]
+    if isinstance(e, Call):
+        return [s for _, a in e.args for s in _symbols(a)]
+    return []
+
+
+# ---- R values ---------------------------------------------------------------------------
+
+@dataclass
+class RFactor:
+    """R factor: ``levels`` (labels), 0-based ``codes``, ``ordered``."""
+    levels: list[str]
+    codes: np.ndarray
+    ordered: bool = False
+    contrasts: Any = None          # attr(, "contrasts"): None, a contr.* name or a matrix
+
+
+@dataclass
+class RMatrix:
+    """Numeric matrix column of a model frame (poly(), scale()): values n x k."""
+    x: np.ndarray
+    colnames: list[str] | None = None
+
+
+def as_character(v) -> str:
+    """as.character() of one atomic value."""
+    if isinstance(v, (bool, np.bool_)):
+        return "TRUE" if v else "FALSE"
+    if isinstance(v, (int, np.integer)):
+        return str(int(v))
+    if isinstance(v, (float, np.floating)):
+        return format_real(float(v))
+    return str(v)
+
+
+def r_factor(x, ordered: bool = False) -> RFactor:
+    """factor(x) / ordered(x): levels = sort(unique(x)), as.character. Character
+    levels sort in code-point order (DESIGN D9 B2); numbers and logicals by value."""
+    if isinstance(x, RFactor):                      # factor(f): drops unused levels
+        used = np.unique(x.codes)
+        remap = np.full(len(x.levels), -1)
+        remap[used] = np.arange(len(used))
+        return RFactor([x.levels[k] for k in used], remap[x.codes], ordered or x.ordered)
+    if isinstance(x, RMatrix):
+        raise NotImplementedError("factor() of a matrix not implemented")
+    u, codes = np.unique(x, return_inverse=True)
+    return RFactor([as_character(v) for v in u.tolist()], codes.ravel(), ordered)
+
+
+def _drop_unused(f: RFactor) -> RFactor:
+    """model.frame(drop.unused.levels = TRUE): ``f[, drop = TRUE]``."""
+    used = np.unique(f.codes)
+    if len(used) == len(f.levels):
+        return f
+    return RFactor([f.levels[k] for k in used], np.searchsorted(used, f.codes),
+                   f.ordered, f.contrasts)
+
+
+def data_column(data: Mapping[str, Any], name: str):
+    """A data column as an R value (D9 B1). Duck-typed categorical (I2): an
+    object with ``categories`` + ``codes`` (pandas Categorical) or ``.cat``
+    (pandas Series of category dtype) -> R factor with those levels, in order."""
+    if name not in data:
+        raise KeyError(f"object '{name}' not found")
+    v = data[name]
+    cat = getattr(v, "cat", None)
+    if cat is not None and hasattr(cat, "categories") and hasattr(cat, "codes"):
+        cats, codes, ordered = cat.categories, np.asarray(cat.codes), bool(cat.ordered)
+    elif hasattr(v, "categories") and hasattr(v, "codes"):
+        cats, codes, ordered = v.categories, np.asarray(v.codes), bool(getattr(v, "ordered", False))
+    else:
+        a = np.asarray(v)
+        if a.ndim != 1:
+            raise ValueError(f"column '{name}' must be 1-D, got shape {a.shape}")
+        if a.dtype.kind in "biuf":
+            return a
+        if a.dtype.kind in "UO":
+            if a.dtype.kind == "O" and not all(isinstance(s, str) for s in a):
+                if any(s is None or (isinstance(s, float) and s != s) for s in a):
+                    raise NotImplementedError("missing values (R's na.action) not implemented")
+                raise ValueError(f"column '{name}': mixed-type object column")
+            return a.astype(str).astype(object)
+        raise NotImplementedError(f"column '{name}' of dtype {a.dtype} not implemented")
+    codes = codes.astype(np.int64).ravel()
+    if codes.ndim != 1 or (codes < 0).any():
+        raise NotImplementedError("missing values (R's na.action) not implemented")
+    levels = [as_character(c) for c in list(cats)]
+    if len(set(levels)) != len(levels):
+        raise ValueError(f"column '{name}': duplicated factor levels")
+    return RFactor(levels, codes, ordered)
+
+
+def _nrow(v) -> int:
+    if isinstance(v, RFactor):
+        return len(v.codes)
+    if isinstance(v, RMatrix):
+        return v.x.shape[0]
+    return len(v)
+
+
+def _has_na(v) -> bool:
+    if isinstance(v, RFactor):
+        return False
+    x = v.x if isinstance(v, RMatrix) else v
+    return x.dtype.kind == "f" and bool(np.isnan(x).any())
+
+
+# ---- evaluation (R arithmetic on numeric vectors) ----------------------------------------
+
+def _r_pow(x: float, y: float) -> float:
+    """R_POW (src/main/arithmetic.{h,c}): x*x for y == 2, else R_pow."""
+    if y == 2.0:
+        return x * x
+    if x == 1.0 or y == 0.0:
+        return 1.0
+    if x == 0.0:
+        return 0.0 if y > 0 else (math.inf if y < 0 else y)
+    if math.isfinite(x) and math.isfinite(y):
+        try:
+            return math.pow(x, y)                     # C pow() for finite arguments
+        except ValueError:
+            return math.nan                           # negative base, non-integer y
+        except OverflowError:
+            return math.copysign(math.inf, x) if x < 0 and y == int(y) and int(y) % 2 else math.inf
+    raise NotImplementedError("^ with infinite or NaN operands not implemented")
+
+
+def _r_log(x: float) -> float:
+    return math.log(x) if x > 0 else (-math.inf if x == 0 else math.nan)
+
+
+def _logbase(x: float, base: float) -> float:
+    """logbase (arithmetic.h): log10/log2 for those bases, else R_log(x)/R_log(base)."""
+    if base == 10:
+        return math.log10(x) if x > 0 else (-math.inf if x == 0 else math.nan)
+    if base == 2:
+        return math.log2(x) if x > 0 else (-math.inf if x == 0 else math.nan)
+    return _r_log(x) / _r_log(base)
+
+
+def _exp(x: float) -> float:
+    try:
+        return math.exp(x)
+    except OverflowError:
+        return math.inf
+
+
+def _expm1(x: float) -> float:
+    try:
+        return math.expm1(x)
+    except OverflowError:
+        return math.inf
+
+
+def _sqrt(x: float) -> float:
+    return math.sqrt(x) if x >= 0 else math.nan
+
+
+def _log1p(x: float) -> float:
+    return math.log1p(x) if x > -1 else (-math.inf if x == -1 else math.nan)
+
+
+_MATH1 = {"log": _r_log, "exp": _exp, "sqrt": _sqrt, "log1p": _log1p, "expm1": _expm1,
+          "log10": lambda x: _logbase(x, 10.0), "log2": lambda x: _logbase(x, 2.0)}
+
+
+def _numeric(v, what: str) -> np.ndarray:
+    if isinstance(v, RFactor) or (isinstance(v, np.ndarray) and v.dtype.kind in "UO"):
+        raise ValueError(f"non-numeric argument to {what}")
+    if isinstance(v, RMatrix):
+        raise NotImplementedError(f"matrix operands of {what} not implemented")
+    return v
+
+
+def _elementwise(f, *xs) -> np.ndarray:
+    xs = np.broadcast_arrays(*[np.asarray(x, dtype=np.float64) for x in xs])
+    return np.array([f(*map(float, t)) for t in zip(*(x.ravel() for x in xs))],
+                    dtype=np.float64).reshape(xs[0].shape)
+
+
+def _recycle_ok(a, b, op):
+    na, nb = np.size(a), np.size(b)
+    if na != nb and na != 1 and nb != 1:
+        raise NotImplementedError(f"recycling vectors of lengths {na} and {nb} in `{op}` not implemented")
+
+
+class _Eval:
+    def __init__(self, data: Mapping[str, Any]):
+        self.data = data
+
+    def __call__(self, e):
+        if isinstance(e, Num):
+            return np.array([int(e.value)], np.int64) if e.integer else np.array([e.value])
+        if isinstance(e, Lgl):
+            return np.array([e.value])
+        if isinstance(e, Str):
+            return np.array([e.value], dtype=object)
+        if isinstance(e, Sym):
+            if e.name in self.data:
+                return data_column(self.data, e.name)
+            consts = {"T": np.array([True]), "F": np.array([False]), "pi": np.array([math.pi])}
+            if e.name in consts:
+                return consts[e.name]
+            raise KeyError(f"object '{e.name}' not found")
+        return self.call(e)
+
+    def call(self, e: Call):
+        fn, args = e.fn, e.args
+        pos = [a for n, a in args if n is None]
+        named = {n: a for n, a in args if n is not None}
+        if fn == "(" or (fn in ("I", "offset") and len(args) == 1 and not named):
+            return self(pos[0])
+        if fn in ("+", "-") and len(args) == 1:
+            x = _numeric(self(pos[0]), f"unary {fn}")
+            if x.dtype.kind == "b":
+                x = x.astype(np.int64)
+            return x if fn == "+" else -x
+        if fn == "!" and len(args) == 1:
+            x = self(pos[0])
+            if not (isinstance(x, np.ndarray) and x.dtype.kind == "b"):
+                raise NotImplementedError("`!` of a non-logical value not implemented")
+            return ~x
+        if fn in ("+", "-", "*", "/", "^") and len(args) == 2 and not named:
+            a = _numeric(self(pos[0]), fn)
+            b = _numeric(self(pos[1]), fn)
+            _recycle_ok(a, b, fn)
+            ints = a.dtype.kind in "bi" and b.dtype.kind in "bi"
+            if fn == "^":
+                return _elementwise(_r_pow, a, b)
+            if fn == "/":
+                return np.asarray(a, np.float64) / np.asarray(b, np.float64)
+            if ints:                                    # R integer arithmetic
+                a, b = a.astype(np.int64), b.astype(np.int64)
+                r = a + b if fn == "+" else a - b if fn == "-" else a * b
+                if np.abs(r).max(initial=0) > 2**31 - 1:
+                    raise NotImplementedError("integer overflow (R gives NA) not implemented")
+                return r
+            a, b = np.asarray(a, np.float64), np.asarray(b, np.float64)
+            return a + b if fn == "+" else a - b if fn == "-" else a * b
+        if fn in ("==", "!=", "<", ">", "<=", ">=") and len(args) == 2 and not named:
+            a, b = self(pos[0]), self(pos[1])
+            a = np.array(a.levels, dtype=object)[a.codes] if isinstance(a, RFactor) else a
+            b = np.array(b.levels, dtype=object)[b.codes] if isinstance(b, RFactor) else b
+            if isinstance(a, RMatrix) or isinstance(b, RMatrix):
+                raise NotImplementedError("comparisons of matrices not implemented")
+            if (a.dtype.kind in "UO") != (b.dtype.kind in "UO"):
+                raise NotImplementedError("comparing character and numeric values not implemented")
+            if a.dtype.kind in "UO" and fn not in ("==", "!="):
+                raise NotImplementedError(f"`{fn}` on character values (locale collation) not implemented")
+            _recycle_ok(a, b, fn)
+            return {"==": np.equal, "!=": np.not_equal, "<": np.less, ">": np.greater,
+                    "<=": np.less_equal, ">=": np.greater_equal}[fn](a, b)
+        if fn == "&" and len(args) == 2 and not named:      # (`|` is always an lme4 bar)
+            a, b = self(pos[0]), self(pos[1])
+            if not all(isinstance(x, np.ndarray) and x.dtype.kind == "b" for x in (a, b)):
+                raise NotImplementedError(f"`{fn}` of non-logical values not implemented")
+            _recycle_ok(a, b, fn)
+            return a & b
+        if fn in _MATH1 and len(pos) == 1 and not named:
+            return _elementwise(_MATH1[fn], _numeric(self(pos[0]), fn))
+        if fn == "log" and len(args) == 2 and (not named or set(named) == {"base"}):
+            base = named.get("base", pos[1] if len(pos) == 2 else None)
+            x = _numeric(self(pos[0]), "log")
+            return _elementwise(_logbase, x, _numeric(self(base), "log"))
+        if fn == "abs" and len(pos) == 1 and not named:
+            x = _numeric(self(pos[0]), "abs")
+            return np.abs(x.astype(np.int64) if x.dtype.kind == "b" else x)
+        if fn in ("factor", "as.factor", "ordered") and len(pos) == 1 and not named:
+            x = self(pos[0])
+            if fn == "as.factor" and isinstance(x, RFactor):
+                return x
+            return r_factor(x, ordered=(fn == "ordered"))
+        if fn == "poly":
+            return self.poly(e, pos, named)
+        if fn == "scale" and len(pos) == 1 and not named:
+            return _scale(_numeric(self(pos[0]), "scale"))
+        raise NotImplementedError(f"`{deparse(e)}`: function or operator `{fn}` in formulas "
+                                  "not implemented")
+
+    def poly(self, e, pos, named):
+        if set(named) - {"degree", "raw"} or len(pos) > 2 or (len(pos) == 2 and "degree" in named):
+            raise NotImplementedError(f"`{deparse(e)}`: poly() of several variables or with "
+                                      "coefs/simple not implemented")
+        x = _numeric(self(pos[0]), "poly")
+        deg = self(pos[1] if len(pos) == 2 else named["degree"]) if (len(pos) == 2 or "degree" in named) \
+            else np.array([1.0])
+        raw = self(named["raw"]) if "raw" in named else np.array([False])
+        if deg.size != 1 or raw.size != 1 or raw.dtype.kind != "b":
+            raise ValueError(f"`{deparse(e)}`: invalid degree or raw")
+        return _poly(x, int(deg[0]), bool(raw[0]))
+
+
+def _scale(x: np.ndarray) -> RMatrix:
+    """scale.default(x) (center = scale = TRUE) of a NA-free vector."""
+    from .driver import _LD, _r_mean        # R's colMeans/sum accumulate in long double
+    x = np.asarray(x, np.float64)
+    s = _LD(0)
+    for v in x:
+        s += v
+    center = float(s / len(x))              # colMeans: LDOUBLE sum / n, one pass
+    x = x - center
+    s = _LD(0)
+    for v in x:
+        s += v * v                          # v^2 (R_POW: v * v), rsum in LDOUBLE
+    sc = math.sqrt(float(s) / max(1, len(x) - 1))
+    return RMatrix((x / sc)[:, None], None)
+
+
+def _col_sums(Z: np.ndarray) -> np.ndarray:
+    from .driver import _LD                 # colSums: LDOUBLE accumulation per column
+    out = []
+    for j in range(Z.shape[1]):
+        s = _LD(0)
+        for v in Z[:, j]:
+            s += v
+        out.append(float(s))
+    return np.array(out)
+
+
+def _poly(x: np.ndarray, degree: int, raw: bool) -> RMatrix:
+    """stats::poly(x, degree, raw) for a vector x (fitting branch)."""
+    from . import linpack
+    from .driver import _r_mean
+    if degree < 1:
+        raise ValueError("'degree' must be at least 1")
+    names = [str(k) for k in range(1, degree + 1)]
+    if raw:
+        return RMatrix(_elementwise(_r_pow, x[:, None], np.arange(1, degree + 1)[None, :]), names)
+    if degree >= len(np.unique(x)):
+        raise ValueError("'degree' must be less than number of unique points")
+    x = np.asarray(x, np.float64)
+    xbar = _r_mean(x)
+    x = x - xbar
+    X = _elementwise(_r_pow, x[:, None], np.arange(0, degree + 1)[None, :])
+    qr, rank, qraux, _ = linpack.dqrdc2(X, 1e-7)
+    if rank < degree:
+        raise ValueError("'degree' must be less than number of unique points")
+    z = qr * np.eye(*qr.shape)
+    Z = linpack.qr_qy(qr, rank, qraux, z)
+    norm2 = _col_sums(Z * Z)
+    Z = Z / np.sqrt(norm2)[None, :]
+    return RMatrix(np.asfortranarray(Z[:, 1:]), names)
+
+
+# ---- contrasts (R/contrast.R, R/contr.poly.R) ----------------------------------------------
+
+def _contr_poly(n: int) -> tuple[np.ndarray, list[str]]:
+    from . import linpack
+    from .driver import _r_mean
+    if n < 2:
+        raise ValueError(f"contrasts not defined for {n - 1} degrees of freedom")
+    if n > 95:
+        raise ValueError(f"orthogonal polynomials cannot be represented accurately enough for {n - 1} degrees of freedom")
+    scores = np.arange(1, n + 1)                       # integer 1:n
+    y = scores - _r_mean(scores)                       # integer - double -> double
+    X = _elementwise(_r_pow, y[:, None], (np.arange(n) * 1.0)[None, :])
+    qr, rank, qraux, _ = linpack.dqrdc2(X, 1e-7)
+    z = qr * np.eye(n)
+    raw = linpack.qr_qy(qr, rank, qraux, z)
+    from .driver import _LD
+    nrm = []
+    for j in range(n):
+        s = _LD(0)
+        for v in raw[:, j]:
+            s += v * v                                 # sum(x^2), LDOUBLE
+        nrm.append(math.sqrt(float(s)))
+    Z = raw / np.array(nrm)[None, :]
+    dn = [f"^{k}" for k in range(n)]
+    dn[1:min(4, n)] = [".L", ".Q", ".C"][:min(3, n - 1)]
+    return Z[:, 1:], dn[1:]
+
+
+def contrast_matrix(f: RFactor, contrasts: bool) -> tuple[np.ndarray, list[str] | None]:
+    """``contrasts(f, contrasts)`` as model.c evaluates it: (matrix, colnames or None)."""
+    n = len(f.levels)
+    if not contrasts:
+        return np.eye(n), list(f.levels)                # .Diag(levels)
+    ctr = f.contrasts
+    if ctr is None:
+        ctr = "contr.poly" if f.ordered else "contr.treatment"
+    if not isinstance(ctr, str):
+        m = np.asarray(ctr, dtype=np.float64)
+        return m, None
+    if ctr == "contr.treatment":
+        return np.eye(n)[:, 1:], list(f.levels[1:])
+    if ctr == "contr.SAS":
+        return np.eye(n)[:, :-1], list(f.levels[:-1])
+    if ctr == "contr.sum":
+        m = np.eye(n)[:, :-1]
+        m[-1, :] = -1.0
+        return m, None
+    if ctr == "contr.helmert":
+        m = np.full((n, n - 1), -1.0)
+        for i in range(n):
+            for j in range(n - 1):
+                if j + 1 <= i - 1:                       # col <= row - 2 (1-based)
+                    m[i, j] = 0.0
+                elif j + 1 == i:                         # col == row - 1
+                    m[i, j] = float(i)
+        return m, None
+    if ctr == "contr.poly":
+        return _contr_poly(n)
+    raise NotImplementedError(f"contrast function '{ctr}' not implemented "
+                              "(contr.treatment, contr.sum, contr.helmert, contr.SAS, contr.poly)")
+
+
+def _set_contrasts(f: RFactor, value) -> RFactor:
+    """``contrasts(f) <- value`` for a contr.* name or a numeric matrix."""
+    if len(f.levels) < 2:
+        raise ValueError("contrasts can be applied only to factors with 2 or more levels")
+    if isinstance(value, str):
+        cm = value
+    else:
+        m = np.asarray(value, dtype=np.float64)
+        if m.ndim != 2 or m.shape[0] != len(f.levels):
+            raise ValueError("wrong number of contrast matrix rows")
+        if m.shape[1] < len(f.levels) - 1:
+            raise NotImplementedError("a contrast matrix with fewer than nlevels - 1 columns "
+                                      "(R completes it by qr) not implemented")
+        cm = m[:, :len(f.levels) - 1]
+    return RFactor(f.levels, f.codes, f.ordered, cm)
+
+
+# ---- model.matrix (model.matrix.default + model.c modelmatrix) -------------------------------
+
+def model_matrix(t: Terms, values: list, contrasts_arg: Mapping[str, Any] | None = None):
+    """X and column names. ``values[i]`` is the model-frame value of t.variables[i]."""
+    nvar = len(t.varnames)
+    data = list(values)
+    is_f = [False] * nvar
+    for i, v in enumerate(data):
+        if i == t.response - 1 and t.response:
+            continue
+        if isinstance(v, np.ndarray) and v.dtype.kind in "UO":
+            v = r_factor(v)                                  # character -> factor
+        if isinstance(v, np.ndarray) and v.dtype.kind == "b":
+            v = RFactor(["FALSE", "TRUE"], v.astype(np.int64))  # factor(x, levels = c(FALSE, TRUE))
+        if isinstance(v, RFactor):
+            is_f[i] = True
+            if v.contrasts is None:
+                v = _set_contrasts(v, "contr.poly" if v.ordered else "contr.treatment")
+        data[i] = v
+    for nm, ca in (contrasts_arg or {}).items():
+        if nm not in t.varnames:
+            warnings.warn(f"variable '{nm}' is absent, its contrast will be ignored")
+            continue
+        i = t.varnames.index(nm)
+        if not isinstance(data[i], RFactor):
+            raise ValueError("contrasts apply only to factors")
+        data[i] = _set_contrasts(data[i], ca)
+
+    nterms = len(t.terms)
+    factors = t.factors.copy()
+    nlevs = [len(v.levels) if isinstance(v, RFactor) else 0 for v in data]
+    ncols = [v.x.shape[1] if isinstance(v, RMatrix) else 1 for v in data]
+    if not t.intercept:
+        done = False
+        for j in range(nterms):
+            for i in range(t.response, nvar):
+                if nlevs[i] > 1 and factors[i, j] > 0:
+                    factors[i, j] = 2
+                    done = True
+                    break
+            if done:
+                break
+    contr = {}
+    for i in range(nvar):
+        if nlevs[i]:
+            codes = set(factors[i, :].tolist())
+            if 1 in codes:
+                contr[i, 1] = contrast_matrix(data[i], True)
+            if 2 in codes:
+                contr[i, 2] = contrast_matrix(data[i], False)
+    if t.response:
+        for j in range(nterms):
+            if factors[t.response - 1, j] and (factors[:, j] > 0).sum() == 1:
+                raise NotImplementedError("the response on the right-hand side (R drops it "
+                                          "with a warning) not implemented")
+    n = _nrow(data[0])
+    cols, names = [], []
+    if t.intercept:
+        cols.append(np.ones(n))
+        names.append("(Intercept)")
+    for j in range(nterms):
+        tcols: list[np.ndarray] | None = None
+        tnames: list[str] | None = None
+        for i in range(nvar):
+            fik = factors[i, j]
+            if not fik:
+                continue
+            v = data[i]
+            if isinstance(v, RFactor):
+                cm, cn = contr[i, fik]
+                vc = [cm[v.codes, k] for k in range(cm.shape[1])]
+                vn = [t.varnames[i] + (cn[k] if cn is not None else str(k + 1))
+                      for k in range(cm.shape[1])]
+            else:
+                x = v.x if isinstance(v, RMatrix) else v
+                if isinstance(x, np.ndarray) and x.dtype.kind not in "biuf":
+                    raise ValueError(f"variables of type '{x.dtype}' are not allowed in model matrices")
+                x = np.asarray(x, np.float64)
+                x2 = x if x.ndim == 2 else x[:, None]
+                vc = [x2[:, k] for k in range(x2.shape[1])]
+                cn = v.colnames if isinstance(v, RMatrix) else None
+                if len(vc) > 1:
+                    vn = [t.varnames[i] + (cn[k] if cn is not None else str(k + 1))
+                          for k in range(len(vc))]
+                else:
+                    vn = [t.varnames[i]]
+            if tcols is None:
+                tcols, tnames = vc, vn
+            else:                       # addfactor/addvar: column k*ncx + j = c_k * x_j
+                tcols = [ck * xj for ck in vc for xj in tcols]
+                tnames = [f"{a}:{b}" for b in vn for a in tnames]
+        if not tcols:
+            warnings.warn(f"problem with term {j + 1} in model.matrix: no columns are assigned")
+            continue
+        cols += tcols
+        names += tnames
+    if not cols:
+        # R gives an n x 0 X and fits it, but lme4's C++ then leaves ldRX2
+        # uninitialized (devcomp, REMLcrit read garbage): escalated
+        raise NotImplementedError("a fixed-effects model matrix with no columns (y ~ 0 + ...) not "
+                                  "implemented: lme4 leaves ldRX2 uninitialized when p = 0 "
+                                  "(docs/tracks/ESCALATION_I.md)")
+    return np.asfortranarray(np.column_stack(cols)), names
+
+
+def _bar_in_call(e, in_call: bool = False) -> bool:
+    """True if a `|`/`||` sits inside a function call (not formula operators)."""
+    if not isinstance(e, Call):
+        return False
+    if _is_bar(e):
+        return in_call
+    inner = in_call or e.fn not in ("+", "-", "*", "/", ":", "^", "%in%", "(")
+    return any(_bar_in_call(a, inner) for _, a in e.args)
+
+
+def _plus_operands(e) -> list:
+    """Operands of the top-level ``+`` chain."""
+    if isinstance(e, Call) and e.fn == "+" and len(e.args) == 2:
+        return _plus_operands(e.arg(0)) + _plus_operands(e.arg(1))
+    return [e]
+
+
+# ---- the fixed part of lFormula ------------------------------------------------------------
+
+@dataclass
+class FixedPart:
+    y: np.ndarray                      # model.response(fr), R type kept (int / double)
+    X: np.ndarray                      # Fortran order
+    X_colnames: list[str]
+    offset: np.ndarray | None          # model.offset(fr); None = no offset (R NULL)
+    n: int
+
+
+def fixed_part(formula: str, data: Mapping[str, Any],
+               contrasts: Mapping[str, Any] | None = None) -> FixedPart:
+    """model.response / model.offset / model.matrix(nobars(formula), fr, contrasts)
+    as lme4 2.0-6 mkFormula computes them (fr from subbars(formula))."""
+    form = parse(formula)
+    if not (isinstance(form, Call) and form.fn == "~" and len(form.args) == 2):
+        raise NotImplementedError(f"one-sided formulas (no response) not implemented; got {formula!r}")
+    form = no_specials_(form)
+    if "||" in _all_names(form) and "." in _all_names(form):
+        raise NotImplementedError("'.' together with '||' terms not implemented")
+    for t in _plus_operands(form.arg(1)):
+        if not {"|", "||"} & _all_names(t) or (isinstance(t, Call) and t.fn == "(" and _is_bar(t.arg(0))):
+            continue
+        if _bar_in_call(t):
+            # lme4 (findbars) takes any `|` for a random-effects term and stops later
+            raise ValueError(f"`|` outside a random-effects term `(lhs | g)`: `{deparse(t)}` "
+                             "(lme4 reads it as a grouping-factor bar and stops)")
+        # e.g. `x + (1|g) - 1`: modular.parse_formula only finds bars joined by `+`
+        raise NotImplementedError(f"a random-effects term not joined by `+` (`{deparse(t)}`) "
+                                  "not implemented")
+    # model frame: variables of subbars(formula), '.' = data columns
+    fr_terms = terms_formula(subbars(form), list(data.keys()))
+    fr_names = fr_terms.varnames
+    ev = _Eval(data)
+
+    def value(var):
+        v = ev(var)
+        return _drop_unused(v) if isinstance(v, RFactor) else v
+
+    # fixed formula: RHS <- nobars(RHS); '.' expands to the frame's columns
+    rhs = nobars_(form.arg(1))
+    fixedform = Call("~", ((None, form.arg(0)), (None, Num(1.0) if rhs is None else rhs)))
+    if "." in _all_names(fixedform) and any(not isinstance(v, Sym) for v in fr_terms.variables):
+        raise NotImplementedError("'.' in a formula that also has non-name variables not implemented")
+    t = terms_formula(fixedform, fr_names)
+    for nm in t.varnames:
+        if nm not in fr_names:
+            raise ValueError("model frame and formula mismatch in model.matrix()")
+    # every frame variable is evaluated by model.frame (errors / NA / lengths)
+    vals = {nm: value(v) for v, nm in zip(fr_terms.variables, fr_names)}
+    n = _nrow(vals[fr_names[0]])
+    for nm, v in vals.items():
+        if _nrow(v) != n:
+            raise ValueError(f"variable lengths differ (found for '{nm}')")   # model.frame
+        if _has_na(v):
+            raise NotImplementedError("missing values (R's na.action) not implemented")
+    if n == 0:
+        raise ValueError("0 (non-NA) cases")
+    # model.response
+    y = vals[fr_names[0]]
+    if isinstance(y, RMatrix):
+        if y.x.shape[1] != 1:
+            raise NotImplementedError("matrix responses not implemented")
+        y = y.x[:, 0]
+    if isinstance(y, RFactor) or y.dtype.kind not in "biuf":
+        raise ValueError("response must be numeric")         # mkRespMod
+    if y.dtype.kind == "b":
+        y = y.astype(np.int64)                               # mkRespMod: as.integer(y)
+    # model.offset(fr): 0 + each offset() variable, in variable order
+    offset = None
+    for i in fr_terms.offset:
+        o = vals[fr_names[i]]
+        if isinstance(o, RFactor) or isinstance(o, RMatrix) or o.dtype.kind not in "biuf":
+            raise ValueError("'offset' must be numeric")
+        offset = (0.0 if offset is None else offset) + np.asarray(o, np.float64)
+    X, names = model_matrix(t, [vals[nm] for nm in t.varnames], contrasts)
+    return FixedPart(y, X, names, offset, n)

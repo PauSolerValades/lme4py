@@ -1,0 +1,17 @@
+formula	total.fruits ~ amd * status + (1 | gen)
+data	fixed_arabidopsis.csv
+col_class_total.fruits	integer
+col_class_amd	factor
+col_class_status	factor
+col_class_nutrient	integer
+col_class_gen	integer
+col_class_clipped	logical
+col_levels_amd	clippedunclipped
+col_levels_status	NormalPetri.PlateTransplant
+contrasts_status	contr.SAS
+y_class	integer
+lFormula_warnings	
+X_colnames	(Intercept)amdunclippedstatusNormalstatusPetri.Plateamdunclipped:statusNormalamdunclipped:statusPetri.Plate
+optinfo_message	NLOPT_XTOL_REACHED: Optimization stopped because xtol_rel or xtol_abs (above) was reached.
+optinfo_conv_lme4	
+optinfo_warnings_count	0

@@ -1,0 +1,15 @@
+formula	angle ~ 0 + temperature + recipe + (1 | replicate)
+data	fixed_cake.csv
+col_class_replicate	integer
+col_class_recipe	factor
+col_class_temperature	ordered
+col_class_angle	integer
+col_class_temp	numeric
+col_levels_recipe	ABC
+col_levels_temperature	175185195205215225
+y_class	integer
+lFormula_warnings	
+X_colnames	temperature175temperature185temperature195temperature205temperature215temperature225recipeBrecipeC
+optinfo_message	NLOPT_XTOL_REACHED: Optimization stopped because xtol_rel or xtol_abs (above) was reached.
+optinfo_conv_lme4	
+optinfo_warnings_count	0
