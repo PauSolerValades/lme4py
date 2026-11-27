@@ -18,3 +18,9 @@ dimnames, `class`, `useSc`, and the names of `fitted` / `residuals`.
 
 `singular/`: the same for `y ~ Days + (Days|Subject)` on the singular data of
 `../sleepstudy_ml_opt/singular` (`y` checked identical to its `y.f8`).
+
+`tcrossprod/`: `theta` (3 x 2000, `set.seed(1); rnorm`) and `tcrossprod`
+(4 x 2000) = `c(tcrossprod(Li))` with `Li[lower.tri(Li, diag = TRUE)] <- theta[, k]`,
+the product `mkVarCorr` computes. Evidence for the operation order R's OpenBLAS
+`dsyrk` uses (an FMA; Track E notes E5); the two fits above cannot tell it apart
+from a plain sum.
