@@ -1,0 +1,14 @@
+# Reaction ~ Days + (Days | Subject) + (1 | Days) REML = FALSE; lme4 2.0-6, R 4.5.3; tools/gen_fixture_compare.R
+fixef f8 2
+theta f8 4
+sigma f8 1
+coef_1 f8 18 2
+coef_2 f8 10 2
+getME_theta f8 4
+getME_par f8 4
+getME_lower f8 4
+getME_p_i f8 2
+getME_l_i f8 2
+getME_q_i f8 2
+getME_m_i f8 2
+getME_Tp f8 3

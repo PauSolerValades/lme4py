@@ -1,0 +1,17 @@
+src	acc_pastes
+formula	strength ~ 1 + (1 | batch/cask)
+REML	FALSE
+coef_names	cask:batch	batch
+coef_1_rownames	a:A	a:B	a:C	a:D	a:E	a:F	a:G	a:H	a:I	a:J	b:A	b:B	b:C	b:D	b:E	b:F	b:G	b:H	b:I	b:J	c:A	c:B	c:C	c:D	c:E	c:F	c:G	c:H	c:I	c:J
+coef_1_colnames	(Intercept)
+coef_2_rownames	A	B	C	D	E	F	G	H	I	J
+coef_2_colnames	(Intercept)
+getME_theta_names	cask:batch.(Intercept)	batch.(Intercept)
+getME_par_names	cask:batch.(Intercept)	batch.(Intercept)
+getME_lower_names	cask:batch.(Intercept)	batch.(Intercept)
+getME_p_i_names	1 | cask:batch	1 | batch
+getME_l_i_names	cask:batch	batch
+getME_q_i_names	1 | cask:batch	1 | batch
+getME_m_i_names	1 | cask:batch	1 | batch
+getME_Tp_names	beg__	cask:batch	batch
+VarCorr_class	vcmat_us	vcmat_us

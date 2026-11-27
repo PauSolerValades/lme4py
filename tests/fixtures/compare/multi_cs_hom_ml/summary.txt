@@ -1,0 +1,25 @@
+Linear mixed model fit by maximum likelihood  ['lmerMod']
+Formula: angle ~ temp + cs(0 + recipe | replicate, hom = TRUE)
+   Data: dat
+
+      AIC       BIC    logLik -2*log(L)  df.resid 
+   1668.8    1686.7    -829.4    1658.8       265 
+
+Scaled residuals: 
+     Min       1Q   Median       3Q      Max 
+-2.77207 -0.56112 -0.03137  0.57250  2.64880 
+
+Random effects:
+ Groups    Name    Variance Std.Dev. Corr     
+ replicate recipeA 39.30    6.269    0.90 (cs)
+ Residual          20.62    4.540             
+Number of obs: 270, groups:  replicate, 15
+
+Fixed effects:
+            Estimate Std. Error t value
+(Intercept)  0.51587    3.60428   0.143
+temp         0.15803    0.01618   9.767
+
+Correlation of Fixed Effects:
+     (Intr)
+temp -0.898

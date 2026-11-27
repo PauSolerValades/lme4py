@@ -1,0 +1,117 @@
+# Track M (WP-CMP + WP-INF multi-term): R fixtures from genuine R calls.
+# Run: PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_compare.R
+# Out: tests/fixtures/compare/<case>/ (format D8: manifest.txt + .f8/.i4;
+#      facts.txt: key<TAB>v1<TAB>v2..., doubles %.17g, NA as the literal NA;
+#      *.txt printed text = capture.output(), R's default options width 80 / digits 7).
+# Data: tests/data/<file>.csv read with the column classes recorded by Track J in
+#      tests/fixtures/random/<case>/facts.txt (the same input the Python tests load).
+suppressMessages(library(lme4))
+stopifnot(packageVersion("lme4") == "2.0.6", packageVersion("reformulas") == "0.4.4",
+          packageVersion("Matrix") == "1.7.5", packageVersion("nloptr") == "2.2.1",
+          packageVersion("minqa") == "1.2.8",
+          getOption("width") == 80L, getOption("digits") == 7L)
+OUT <- "tests/fixtures/compare"
+
+## ---- data: CSV + Track J's recorded column classes --------------------------------
+rfacts <- function(case) {
+    l <- strsplit(readLines(file.path("tests/fixtures/random", case, "facts.txt")), "\t", fixed = TRUE)
+    setNames(lapply(l, `[`, -1L), vapply(l, `[`, "", 1L))
+}
+loadData <- function(src) {
+    F <- rfacts(src)
+    cls <- unlist(F[startsWith(names(F), "col_class_")])
+    names(cls) <- sub("^col_class_", "", names(cls))
+    read.csv(file.path("tests/data", F$data), colClasses = cls)
+}
+
+## ---- writers -------------------------------------------------------------------
+W <- new.env()
+open_case <- function(case) {
+    W$out <- file.path(OUT, case); W$manifest <- character(); W$facts <- character()
+    dir.create(W$out, showWarnings = FALSE, recursive = TRUE)
+    unlink(list.files(W$out, full.names = TRUE))
+}
+put <- function(name, v, dims = length(v), type = "f8") {
+    f <- file.path(W$out, paste0(name, ".", type))
+    v <- if (type == "f8") as.double(v) else as.integer(v)
+    writeBin(v, f, size = if (type == "f8") 8 else 4, endian = "little")
+    back <- readBin(f, if (type == "f8") "double" else "integer", n = length(v),
+                    size = if (type == "f8") 8 else 4, endian = "little")
+    stopifnot(identical(back, v))
+    W$manifest <- c(W$manifest, paste(name, type, paste(dims, collapse = " ")))
+}
+fmt <- function(v) if (is.double(v)) ifelse(is.na(v), "NA", sprintf("%.17g", v)) else
+                       ifelse(is.na(v), "NA", as.character(v))
+fact <- function(key, v) {
+    v <- fmt(v); stopifnot(!grepl("[\t\n]", v))
+    W$facts <- c(W$facts, paste(c(key, v), collapse = "\t"))
+}
+text <- function(name, expr) writeLines(capture.output(expr), file.path(W$out, paste0(name, ".txt")))
+close_case <- function(header) {
+    writeLines(c(paste0("# ", header, "; lme4 2.0-6, R 4.5.3; tools/gen_fixture_compare.R"),
+                 W$manifest), file.path(W$out, "manifest.txt"))
+    writeLines(W$facts, file.path(W$out, "facts.txt"))
+    cat("wrote", W$out, ":", length(W$manifest), "arrays,", length(W$facts), "facts\n")
+}
+put_fit <- function(m, prefix = "") {
+    put(paste0(prefix, "fixef"), fixef(m)); put(paste0(prefix, "theta"), getME(m, "theta"))
+    put(paste0(prefix, "sigma"), sigma(m))
+}
+
+## ==== 0. multi-term summary / print / coef / theta names (WP-INF leftover) ========
+MULTI <- list(
+    list(case = "multi_penicillin_reml", src = "acc_penicillin", REML = TRUE,
+         form = diameter ~ 1 + (1 | plate) + (1 | sample)),
+    list(case = "multi_pastes_ml", src = "acc_pastes", REML = FALSE,
+         form = strength ~ 1 + (1 | batch/cask)),
+    list(case = "multi_doublebar_reml", src = "acc_doublebar", REML = TRUE,
+         form = Reaction ~ Days + (Days || Subject)),
+    list(case = "multi_crossed_slope_ml", src = "crossed_slope", REML = FALSE,
+         form = Reaction ~ Days + (Days | Subject) + (1 | Days)),
+    list(case = "multi_repeated_names_reml", src = "repeated_names", REML = TRUE,
+         form = Reaction ~ Days + (Days || Subject) + (1 | Subject:Half)),
+    list(case = "multi_mixed_structs_ml", src = "mixed_structs", REML = FALSE,
+         form = Reaction ~ Days + (1 | Subject:Half) + cs(Days | Subject) + diag(1 | Phase)),
+    list(case = "multi_factor_slope_reml", src = "factor_slope", REML = TRUE,
+         form = angle ~ temp + (recipe | replicate)),
+    list(case = "multi_three_cols_ml", src = "three_cols", REML = FALSE,
+         form = Reaction ~ Days + (Days + x2 | Subject)),
+    ## one term, structured covariances (VarCorr classes vcmat_cs/homcs/ar1/hetar1/diag)
+    list(case = "multi_cs_factor_ml", src = "cs_factor", REML = FALSE,
+         form = angle ~ temp + cs(0 + recipe | replicate)),
+    list(case = "multi_cs_hom_ml", src = "cs_hom", REML = FALSE,
+         form = angle ~ temp + cs(0 + recipe | replicate, hom = TRUE)),
+    list(case = "multi_ar1_hom_ml", src = "ar1_hom", REML = FALSE,
+         form = Reaction ~ Days + ar1(0 + Phase | Subject)),
+    list(case = "multi_ar1_het_ml", src = "ar1_het", REML = FALSE,
+         form = Reaction ~ Days + ar1(0 + Phase | Subject, hom = FALSE)),
+    list(case = "multi_diag_hom_ml", src = "diag_hom", REML = FALSE,
+         form = Reaction ~ Days + diag(Days | Subject, hom = TRUE)),
+    list(case = "multi_diag_slope_ml", src = "diag_slope", REML = FALSE,
+         form = Reaction ~ Days + diag(Days | Subject))
+)
+run_multi <- function(cs) {
+    dat <- loadData(cs$src)
+    m <- suppressMessages(suppressWarnings(lmer(cs$form, dat, REML = cs$REML)))
+    open_case(cs$case)
+    fact("src", cs$src); fact("formula", deparse(cs$form)); fact("REML", cs$REML)
+    put_fit(m)
+    text("summary", print(summary(m)))
+    text("print", print(m))
+    cf <- coef(m)
+    fact("coef_names", names(cf))
+    for (i in seq_along(cf)) {
+        put(paste0("coef_", i), as.matrix(cf[[i]]), dim(cf[[i]]))
+        fact(paste0("coef_", i, "_rownames"), rownames(cf[[i]]))
+        fact(paste0("coef_", i, "_colnames"), colnames(cf[[i]]))
+    }
+    for (nm in c("theta", "par", "lower")) {
+        v <- getME(m, nm); put(paste0("getME_", nm), v); fact(paste0("getME_", nm, "_names"), names(v))
+    }
+    for (nm in c("p_i", "l_i", "q_i", "m_i", "Tp")) {
+        v <- getME(m, nm); put(paste0("getME_", nm), v); fact(paste0("getME_", nm, "_names"), names(v))
+    }
+    fact("VarCorr_class", vapply(VarCorr(m), function(S) class(S)[1], ""))
+    close_case(paste(deparse(cs$form), "REML =", cs$REML))
+}
+for (cs in MULTI) run_multi(cs)

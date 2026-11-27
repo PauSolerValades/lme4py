@@ -1,0 +1,15 @@
+src	diag_hom
+formula	Reaction ~ Days + diag(Days | Subject, hom = TRUE)
+REML	FALSE
+coef_names	Subject
+coef_1_rownames	308	309	310	330	331	332	333	334	335	337	349	350	351	352	369	370	371	372
+coef_1_colnames	(Intercept)	Days
+getME_theta_names	Subject.*
+getME_par_names	Subject.*
+getME_lower_names	Subject.*
+getME_p_i_names	Days | Subject
+getME_l_i_names	Subject
+getME_q_i_names	Days | Subject
+getME_m_i_names	Days | Subject
+getME_Tp_names	beg__	Subject
+VarCorr_class	vcmat_diag

@@ -395,10 +395,19 @@ def abbreviate(names: list[str], minlength: int = 4) -> list[str]:
     return [x[uniq.index(s)] for s in old]
 
 
-def cat_fill(*items: str) -> str:
-    """``cat(..., fill = TRUE)`` for items that fit in one line (shortcut: no
-    wrapping at the console width; upgrade if a line can exceed 80 chars)."""
-    return " ".join(items) + "\n"
+def cat_fill(*items: str, width: int = 80) -> str:
+    """``cat(..., fill = TRUE)`` of character items (R 4.5.3 builtin.c do_cat):
+    the separator is written first, then a newline if the next item would pass
+    ``width`` (so a wrapped line keeps its trailing space)."""
+    out, w = "", 0
+    for k, p in enumerate(items):
+        if k > 0:
+            out += " "
+            if w + len(p) + 1 > width:
+                out, w = out + "\n", 0
+        out += p
+        w += len(p) + 1
+    return out + "\n"
 
 
 def cat_num(x: float, digits: int = 7) -> str:

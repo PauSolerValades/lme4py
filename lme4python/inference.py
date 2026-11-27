@@ -72,18 +72,10 @@ def vcov(m: LmerMod, correlation: bool = True, sigm: float | None = None,
 
 # ---- 4. coef, nobs, ngrps, df.residual, logLik, AIC, BIC, extractAIC, llikAIC ----
 
-def _one_term(m: LmerMod, what: str) -> None:
-    if len(m.cnms) != 1:
-        raise NotImplementedError(
-            f"{what} for models with {len(m.cnms)} random-effects terms needs multi-term "
-            "ranef/VarCorr (WP-RE); one term only")
-
-
 def coef(m: LmerMod) -> dict:
     """R ``coef(m)`` (coefMer): per grouping factor, fixef + ranef per level, as
     ``RanefFrame`` (columns in R's order: RE-only names first, then fixef's)."""
     from .accessors import RanefFrame, ranef
-    _one_term(m, "coef()")
     fef = dict(m.fixef)
     ref = ranef(m)
     refnames = [c for f in ref.values() for c in f.columns]
@@ -111,8 +103,8 @@ def ngrps(m: LmerMod) -> dict[str, int]:
 
 def npar(m: LmerMod) -> int:
     """lme4 ``npar.merMod``: length(beta) + length(par) + useSc."""
-    # getParLength: length(par) over the terms' Covariance.us objects = length(theta)
-    return len(m.fixef) + len(m.theta) + m.devcomp.dims["useSc"]
+    # getParLength: length(par) over the terms' Covariance objects (< theta for cs/ar1)
+    return len(m.fixef) + sum(len(rc.par) for rc in m.reCovs) + m.devcomp.dims["useSc"]
 
 
 def df_residual(m: LmerMod) -> int:
@@ -228,21 +220,76 @@ def _csc_t(A):
     return CSC(A.x[order].copy(), cols[order].astype(np.int32), p, (nc, nr))
 
 
-def _theta_names(m: LmerMod) -> list[str]:
-    """getThetaNames / getParNames.us (old = TRUE): "g.c" on the diagonal,
-    "g.ci.cj" below it, column-major."""
-    _one_term(m, "names of theta")
-    out = []
-    for g, cn in m.cnms:
-        nc = len(cn)
-        names = [f"{g}.{cn[i]}.{cn[j]}" for j in range(nc) for i in range(j, nc)]
-        for k, d in enumerate(_diag_pos(nc)):
-            names[d] = f"{g}.{cn[k]}"
-        out += names
-    return out
+def _us_names(g: str, cn: list[str]) -> list[str]:
+    """getParNames.us (old = TRUE): "g.c" on the diagonal, "g.ci.cj" below it,
+    column-major."""
+    nc = len(cn)
+    names = [f"{g}.{cn[i]}.{cn[j]}" for j in range(nc) for i in range(j, nc)]
+    for k, d in enumerate(_diag_pos(nc)):
+        names[d] = f"{g}.{cn[k]}"
+    return names
+
+
+def _par_names_1(rc, g: str, cn: list[str]) -> list[str]:
+    """covariance.R getParNames (old = TRUE) for one term's Covariance."""
+    nc = len(cn)
+    if rc.kind == "us":
+        return _us_names(g, cn)
+    if rc.hom and nc > 0:
+        cn = ["*"]
+    return [f"{g}.{c}" for c in cn] + ([f"{g}.rho"] if rc.kind != "diag" and nc > 1 else [])
+
+
+def _theta_names_1(rc, g: str, cn: list[str]) -> list[str]:
+    """covariance.R getThetaNames (old = TRUE) for one term's Covariance."""
+    nc = len(cn)
+    if rc.kind == "diag":
+        return _par_names_1(rc, g, cn)
+    if rc.kind == "cs" and rc.hom:      # rbind(diag names, "*" names)[seq_len(2 nc - 1)]
+        return [x for c in cn for x in (f"{g}.{c}", f"{g}.*.{c}")][:2 * nc - 1]
+    if rc.kind == "ar1" and rc.hom:
+        if nc > 1:
+            i = list(range(nc)) + list(range(1, nc))
+            j = [0] * nc + [1] * (nc - 1)
+        else:
+            i = j = [nc - 1]
+        ans = [f"{g}.{cn[a]}.{cn[b]}" for a, b in zip(i, j)]
+        for k, pos in zip(range(min(2, nc)), (0, nc)):
+            ans[pos] = f"{g}.{cn[k]}"
+        return ans
+    return _us_names(g, cn)
+
+
+def _theta_names(m: LmerMod, par: bool = False) -> list[str]:
+    """getThetaNames(m) (``par``: getParNames(m)) over the terms, old = TRUE."""
+    f = _par_names_1 if par else _theta_names_1
+    return [x for rc, (g, cn) in zip(m.reCovs, m.cnms) for x in f(rc, g, list(cn))]
 
 
 _GETME_NOT = ("L", "Ztlist", "mmList", "ST", "Tlist", "devfun", "devarg", "glmer.nb.theta", "ALL")
+
+
+def _named(names: list[str], values: list):
+    """An R named vector: dict (DESIGN H3); a list of (name, value) pairs if R's
+    names repeat (e.g. Tp of ``(x || g)``), which a dict cannot hold (DESIGN M1)."""
+    if len(set(names)) < len(names):
+        return list(zip(names, values))
+    return dict(zip(names, values))
+
+
+def _mmList_ncol(m: LmerMod) -> tuple[list[str], list[int]]:
+    """Names and ncol of lme4 ``mmList(m)`` (utilities.R:808): one per bar of the
+    formula, in formula order, then ``order(nl, decreasing = TRUE)`` (stable) if
+    any ``diff(nl) > 0``; mkReTrms orders cnms by ``rev(order(nl))`` instead
+    (ties reversed), so the two orders can differ (pitfall 30)."""
+    from .modular import parse_formula
+    bars = parse_formula(m.call["formula"]).bars
+    ncol = dict(zip(m.lf.reTrms.term_names, (len(c) for _, c in m.cnms)))
+    nl = [len(m.flist[b.gname].levels) for b in bars]
+    ord_ = list(range(len(bars)))
+    if any(b > a for a, b in zip(nl, nl[1:])):
+        ord_ = sorted(ord_, key=lambda k: -nl[k])
+    return [bars[k].name for k in ord_], [ncol[bars[k].name] for k in ord_]
 
 
 def getME(m: LmerMod, name: str):
@@ -275,15 +322,19 @@ def getME(m: LmerMod, name: str):
         return simple[name]()
     if name in ("theta", "lower", "par"):
         v = {"theta": m.theta, "lower": m.lf.reTrms.lower, "par": m.optinfo.val}[name]
-        return dict(zip(_theta_names(m), np.asarray(v).tolist()))
+        return dict(zip(_theta_names(m, par=name != "theta"), np.asarray(v).tolist()))
     if name in ("p_i", "l_i", "q_i", "m_i", "Tp"):
-        _one_term(m, f"getME(m, {name!r})")
-        tn = m.lf.reTrms.term_names
+        tn, nc = _mmList_ncol(m)
+        li = list(ngrps(m).values())
+        # R: q_i = p_i * l_i recycles l_i (one per factor) over the terms, with a warning
+        if name == "q_i" and len(nc) % len(li):
+            warnings.warn("longer object length is not a multiple of shorter object length")
         return {"p_i": lambda: dict(zip(tn, nc)), "l_i": lambda: ngrps(m),
-                "q_i": lambda: {t: a * b for t, a, b in zip(tn, nc, nl)},
+                "q_i": lambda: {t: a * li[k % len(li)] for k, (t, a) in enumerate(zip(tn, nc))},
                 "m_i": lambda: {t: a * (a + 1) // 2 for t, a in zip(tn, nc)},
-                "Tp": lambda: dict(zip(["beg__"] + [g for g, _ in m.cnms],
-                                       np.r_[0, np.cumsum([a * (a + 1) // 2 for a in nc])].tolist()))
+                "Tp": lambda: _named(["beg__"] + [g for g, _ in m.cnms],   # Tpfun(cnms)
+                                      np.r_[0, np.cumsum([len(c) * (len(c) + 1) // 2
+                                                          for _, c in m.cnms])].tolist())
                 }[name]()
     raise ValueError(f"getME: unknown name {name!r}")
 
@@ -318,6 +369,111 @@ def _deparse(formula: str) -> str:
     return out
 
 
+def expand_double_verts(formula: str) -> str:
+    """reformulas 0.4.4 ``expandDoubleVerts`` applied to the RHS, as lFormula does
+    (lmer stores the result in ``m@call$formula``): ``(x || g)`` ->
+    ``((1 | g) + (0 + x | g))``. A formula without ``||`` is returned unchanged."""
+    from .rformula import Call, _call, deparse, parse, terms_formula
+    if "||" not in formula:
+        return formula
+
+    def one(term):                                  # expandDoubleVert
+        tt = terms_formula(_call("~", term.arg(0)))
+        new = ["0+" + lab for lab in tt.term_labels]
+        if tt.intercept:
+            new = ["1"] + new
+        g = deparse(term.arg(1))
+        return parse("~(" + ")+(".join(f"{t}|{g}" for t in new) + ")").arg(0)
+
+    def rec(term):
+        if not isinstance(term, Call):
+            return term
+        args = list(term.args)
+        if term.fn == "(":
+            args[0] = (args[0][0], rec(args[0][1]))
+            term = Call(term.fn, tuple(args))
+        if term.fn == "||":
+            return one(term)
+        args[0] = (args[0][0], rec(args[0][1]))
+        if len(args) == 2:                          # safe_length(term) == 3
+            args[1] = (args[1][0], rec(args[1][1]))
+        return Call(term.fn, tuple(args))
+
+    f = parse(formula)
+    if len(f.args) == 2:                            # RHSForm(formula) <- ...
+        f = Call("~", (f.args[0], (None, rec(f.arg(1)))))
+    else:
+        f = Call("~", ((None, rec(f.arg(0))),))
+    return deparse(f)
+
+
+def deparse_lines(formula: str, cutoff: int = 60) -> list[str]:
+    """R ``deparse(f)`` (width.cutoff = 60) as its vector of lines: R 4.5.3
+    src/main/deparse.c deparse2buff / args2buff / linebreak over the
+    ``rformula`` AST. A line may break after a spaced binary operator (PP_BINARY:
+    ``~ + - * | || %op%`` ...) or after an argument's ``, `` once it is longer than
+    ``cutoff``; each break indents the rest of that operand by 4 spaces."""
+    from .rformula import Call, _SPACED, _TIGHT, deparse, parse
+    lines: list[str] = []
+    st = {"buf": "", "len": 0, "indent": 0, "start": True}
+
+    def put(s: str) -> None:                       # print2buff
+        if st["start"]:
+            st["start"] = False
+            for i in range(1, st["indent"] + 1):   # printtab2buff
+                put("    " if i <= 4 else "  ")
+        st["buf"] += s
+        st["len"] += len(s)
+
+    def writeline() -> None:
+        lines.append(st["buf"])
+        st.update(buf="", len=0, start=True)
+
+    def linebreak(lb: list) -> None:
+        if st["len"] > cutoff:
+            if not lb[0]:
+                lb[0] = True
+                st["indent"] += 1
+            writeline()
+
+    def dep(e) -> None:
+        if not isinstance(e, Call):
+            put(deparse(e))
+            return
+        fn, args = e.fn, e.args
+        plain = all(n is None for n, _ in args)
+        if fn == "(" and len(args) == 1:
+            put("("); dep(args[0][1]); put(")")
+        elif plain and len(args) == 2 and fn in _TIGHT:            # PP_BINARY2
+            dep(args[0][1]); put(fn); dep(args[1][1])
+        elif plain and len(args) == 2 and (fn in _SPACED or fn.startswith("%")):
+            lb = [False]
+            dep(args[0][1]); put(" "); put(fn); put(" ")
+            linebreak(lb)
+            dep(args[1][1])
+            if lb[0]:
+                st["indent"] -= 1
+        elif plain and len(args) == 1 and fn in ("-", "+", "!", "~"):   # PP_UNARY
+            put(fn); dep(args[0][1])
+        else:                                                      # PP_FUNCALL
+            put(fn); put("(")
+            lb = [False]
+            for k, (n, a) in enumerate(args):
+                if n is not None:
+                    put(n); put(" = ")
+                dep(a)
+                if k < len(args) - 1:
+                    put(", ")
+                    linebreak(lb)
+            if lb[0]:
+                st["indent"] -= 1
+            put(")")
+
+    dep(parse(formula))
+    writeline()
+    return lines
+
+
 def _rhs_terms(formula: str) -> tuple[str, list[str]]:
     from .modular import _split_top
     lhs, _, rhs = formula.partition("~")
@@ -333,7 +489,7 @@ def formula(m: LmerMod, fixed_only: bool = False, random_only: bool = False) -> 
     (``nobars``) or ``random_only`` (``reOnly(response = TRUE)``)."""
     if fixed_only and random_only:
         raise ValueError("can't specify 'only fixed' and 'only random' terms")
-    f = m.call["formula"]
+    f = expand_double_verts(m.call["formula"])      # lFormula's (R's m@call$formula)
     if not (fixed_only or random_only):
         return _deparse(f)
     lhs, terms = _rhs_terms(f)
@@ -422,12 +578,22 @@ def formatVC(varcor, digits: int = 5, comp=("Std.Dev.",), corr_digits: int | Non
         use.append(hits[0])
     corr_digits = max(2, digits - 2) if corr_digits is None else corr_digits
     termnames = list(varcor.groups)
-    sds = [list(v.stddev.items()) for v in varcor.groups.values()]
+    # get_sd: vcmat_ar1 / vcmat_homcs report their first standard deviation only
+    sds = [list(v.stddev.items())[:1] if v.type in ("ar1", "homcs") else list(v.stddev.items())
+           for v in varcor.groups.values()]
     corr = []
-    for v in varcor.groups.values():          # format_corr.default (vcmat_us)
+    for v in varcor.groups.values():          # format_corr methods by vcmat class
         nc = min(maxdim, len(v.names))
-        if len(v.names) == 0:
+        if v.type == "diag" or len(v.names) == 0:
             corr.append([[""]])
+            continue
+        if v.type != "us":                    # format_corr_vcmat_onecorr
+            x = v.correlation
+            c = x[0, 0] if x.size == 1 else x[1, 0]
+            cc = ("(not stored)" if x.size == 1 and math.isnan(c) else
+                  rformat.format_num([rformat.rround(c, corr_digits)], nsmall=corr_digits)[0])
+            tag = "cs" if v.type in ("cs", "homcs") else "ar1"
+            corr.append([[f"{cc} ({tag})"]])
             continue
         x = rformat.rround(v.correlation[:nc, :nc], corr_digits)
         f = rformat.format_num(x, nsmall=corr_digits)
@@ -536,7 +702,6 @@ def summary(m: LmerMod, correlation: bool | None = None,
             use_hessian: bool | None = None) -> SummaryMerMod:
     """R ``summary(m)`` (summary.merMod) for an lmer fit."""
     from .accessors import VarCorr
-    _one_term(m, "summary()")
     _check_hessian(m, use_hessian)
     p = len(m.fixef)
     corrSet = correlation
@@ -571,7 +736,7 @@ def _prt_methTit(mtit: str, cls: str) -> str:
 def _prt_call(call: dict) -> str:
     """.prt.call: "Formula:" only. R's "   Data: <name>" line is omitted: Python
     cannot know the name of the data object (DESIGN H6); no "Control:" line."""
-    return rformat.cat_fill("Formula:", _deparse(call["formula"]))
+    return rformat.cat_fill("Formula:", *deparse_lines(expand_double_verts(call["formula"])))
 
 
 def _prt_aictab(tab: dict, digits: int) -> str:
@@ -684,7 +849,6 @@ def print_summary(s: SummaryMerMod, digits: int = 4, correlation: bool | None = 
 def print_merMod(m: LmerMod, digits: int = 4, ranef_comp=("Std.Dev.",)) -> str:
     """R ``print(m)`` / ``show(m)`` (print.merMod) as a string (DESIGN H5, H6)."""
     from .accessors import VarCorr
-    _one_term(m, "print()")
     out = _prt_methTit(methTitle(m.devcomp.dims), "lmerMod") + _prt_call(m.call)
     out += _prt_aictab(llikAIC(m)["AICtab"], 4)
     out += _prt_VC(VarCorr(m), digits, ranef_comp)

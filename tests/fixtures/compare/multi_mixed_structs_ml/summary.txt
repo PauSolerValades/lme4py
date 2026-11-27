@@ -1,0 +1,32 @@
+Linear mixed model fit by maximum likelihood  ['lmerMod']
+Formula: Reaction ~ Days + (1 | Subject:Half) + cs(Days | Subject) + diag(1 |  
+    Phase)
+   Data: dat
+
+      AIC       BIC    logLik -2*log(L)  df.resid 
+   1766.1    1791.6    -875.0    1750.1       172 
+
+Scaled residuals: 
+    Min      1Q  Median      3Q     Max 
+-4.0437 -0.4392  0.0061  0.4961  5.1505 
+
+Random effects:
+ Groups       Name        Variance  Std.Dev.  Corr     
+ Subject:Half (Intercept) 1.753e+02 1.324e+01          
+ Subject      (Intercept) 3.271e+02 1.809e+01 0.60 (cs)
+              Days        2.243e+01 4.736e+00          
+ Phase        (Intercept) 8.493e-08 2.914e-04          
+ Residual                 6.352e+02 2.520e+01          
+Number of obs: 180, groups:  Subject:Half, 36; Subject, 18; Phase, 4
+
+Fixed effects:
+            Estimate Std. Error t value
+(Intercept)  252.406      6.482  38.939
+Days          10.245      1.417   7.228
+
+Correlation of Fixed Effects:
+     (Intr)
+Days -0.065
+optimizer (nloptwrap) convergence code: 0 (OK)
+boundary (singular) fit: see help('isSingular')
+

@@ -1,0 +1,14 @@
+# strength ~ 1 + (1 | batch/cask) REML = FALSE; lme4 2.0-6, R 4.5.3; tools/gen_fixture_compare.R
+fixef f8 1
+theta f8 2
+sigma f8 1
+coef_1 f8 30 1
+coef_2 f8 10 1
+getME_theta f8 2
+getME_par f8 2
+getME_lower f8 2
+getME_p_i f8 2
+getME_l_i f8 2
+getME_q_i f8 2
+getME_m_i f8 2
+getME_Tp f8 3

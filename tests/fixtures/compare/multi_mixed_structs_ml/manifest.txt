@@ -1,0 +1,16 @@
+# Reaction ~ Days + (1 | Subject:Half) + cs(Days | Subject) + diag(1 |  REML = FALSE; lme4 2.0-6, R 4.5.3; tools/gen_fixture_compare.R
+#     Phase) REML = FALSE; lme4 2.0-6, R 4.5.3; tools/gen_fixture_compare.R
+fixef f8 2
+theta f8 5
+sigma f8 1
+coef_1 f8 36 2
+coef_2 f8 18 2
+coef_3 f8 4 2
+getME_theta f8 5
+getME_par f8 5
+getME_lower f8 5
+getME_p_i f8 3
+getME_l_i f8 3
+getME_q_i f8 3
+getME_m_i f8 3
+getME_Tp f8 4
