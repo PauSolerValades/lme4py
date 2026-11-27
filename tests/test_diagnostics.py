@@ -165,3 +165,31 @@ def test_residual_types_control(fits) -> None:
     m, R, _ = fits("weights_na")
     assert not same(R["resid_pearson"], R["resid_response"])
     assert not same(residuals(m, "response"), R["resid_pearson"])
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_hatvalues(fits, case) -> None:
+    from lme4python.diagnostics import hatvalues
+    m, R, _ = fits(case)
+    assert same(hatvalues(m), R["hatvalues"])
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_cooks_rstudent(fits, case) -> None:
+    from lme4python.diagnostics import cooks_distance, rankMatrix, rstudent
+    m, R, _ = fits(case)
+    assert rankMatrix(m.pp.pp.X) == R["rankX"][0]
+    assert same(cooks_distance(m), R["cooks"])
+    assert same(rstudent(m), R["rstudent"])
+
+
+def test_hatvalues_control(fits) -> None:
+    """Control: crossprod(RZX, CL) summed by numpy's BLAS instead of cholmod_sdmult's
+    order changes hatvalues on 3 of the R cases."""
+    import lme4python.diagnostics as D
+    orig = D._crossprod_dense_by
+    try:
+        D._crossprod_dense_by = lambda S, Dm: Dm.T @ S
+        assert not same(D.hatvalues(fits("cs")[0]), fits("cs")[1]["hatvalues"])
+    finally:
+        D._crossprod_dense_by = orig

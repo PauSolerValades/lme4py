@@ -1,0 +1,22 @@
+# cake: lmer(angle ~ recipe + temp + (1 | replicate), data = d, REML = TRUE) on cake.csv, lme4 2.0-6, Matrix 1.7-5, R 4.5.3; tools/gen_fixture_diagnostics.R
+fixef f8 4
+theta f8 1
+sigma f8 1
+solveA_Lambdat f8 15 15
+postVar_1 f8 1 1 15
+postVardrop_1 f8 15
+resid_response f8 270
+resid_response_scaled f8 270
+resid_working f8 270
+resid_working_scaled f8 270
+resid_pearson f8 270
+resid_pearson_scaled f8 270
+resid_deviance f8 270
+resid_deviance_scaled f8 270
+hatvalues f8 270
+cooks f8 270
+rstudent f8 270
+rankX i4 1
+rePCA_1_sdev f8 1
+rePCA_1_rotation f8 1 1
+rePCA_1_importance f8 3 1

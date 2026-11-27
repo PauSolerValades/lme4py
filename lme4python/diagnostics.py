@@ -148,3 +148,131 @@ def chm_solve(L: CHMfactor, B: np.ndarray, system: str = "A") -> np.ndarray:
         out[perm] = X
         return out
     return X
+
+
+# ---- Matrix products in CHOLMOD's order ------------------------------------------------
+
+def _ssmult(A, B) -> np.ndarray:
+    """Dense result of Matrix ``A %*% B`` for two dgCMatrix (CSC) = cholmod_ssmult:
+    column j accumulates W[i] += A[i, k] * B[k, j] over the stored k of B's column j,
+    ascending, from W = 0. shortcut: dense q x n result; fine for lmer's sizes here,
+    keep it sparse for very large models."""
+    W = np.zeros((A.shape[0], B.shape[1]))
+    for j in range(B.shape[1]):
+        for pb in range(B.p[j], B.p[j + 1]):
+            k = B.i[pb]
+            a0, a1 = A.p[k], A.p[k + 1]
+            W[A.i[a0:a1], j] += A.x[a0:a1] * B.x[pb]
+    return W
+
+
+def _crossprod_dense_by(S: np.ndarray, D: np.ndarray) -> np.ndarray:
+    """Matrix ``crossprod(D, S)`` for a base matrix D (q x p) and a sparse S (q x n),
+    = t(cholmod_sdmult(S, transpose = 1, D)): entry (k, j) = 0 + S[i1, j] * D[i1, k]
+    + ... over the stored i of S's column j, ascending (stored zeros add +-0)."""
+    acc = np.zeros((D.shape[1], S.shape[1]))
+    for i in range(S.shape[0]):
+        acc += S[i][None, :] * D[i][:, None]
+    return acc
+
+
+# ---- LAPACK (R's: Matrix links the same OpenBLAS as the core; DESIGN D14 I3) -----------
+
+def _lapack():
+    from . import _capi
+    lib = _capi._lib
+    lib.dlange_.restype = C.c_double
+    for f in ("dgetrf_", "dgetrs_", "dgecon_"):
+        getattr(lib, f).restype = None
+    return lib
+
+
+def _solve_dge(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """Matrix ``solve(<matrix>, <dgeMatrix>)``: a as a general dgeMatrix,
+    ``.solve.checkCond`` (rcond(a, "O") via dgetrf + dlange + dgecon, stop if below
+    .Machine$double.eps), then denseLU_solve = LAPACK dgetrs("N")."""
+    lib, n = _lapack(), a.shape[0]
+    i = lambda v: C.byref(C.c_int(v))
+    pd = lambda x: x.ctypes.data_as(_PD)
+    lu = np.array(a, dtype=np.float64, order="F", copy=True)
+    piv, info = np.zeros(n, dtype=np.int32), C.c_int(0)
+    lib.dgetrf_(i(n), i(n), pd(lu), i(n), piv.ctypes.data_as(_PI), C.byref(info))
+    work, iwork = np.zeros(4 * n), np.zeros(n, dtype=np.int32)
+    a_f = np.asfortranarray(a, dtype=np.float64)
+    anorm = lib.dlange_(b"O", i(n), i(n), pd(a_f), i(n), pd(work), C.c_size_t(1))
+    rc, info2 = C.c_double(0.0), C.c_int(0)
+    lib.dgecon_(b"O", i(n), pd(lu), i(n), C.byref(C.c_double(anorm)), C.byref(rc), pd(work),
+                iwork.ctypes.data_as(_PI), C.byref(info2), C.c_size_t(1))
+    if n > 0 and rc.value < np.finfo(float).eps:
+        raise ValueError(f"'a' is computationally singular, rcond(a)={rc.value:g}")
+    x = np.array(b, dtype=np.float64, order="F", copy=True)
+    lib.dgetrs_(b"N", i(n), i(x.shape[1]), pd(lu), i(n), piv.ctypes.data_as(_PI), pd(x), i(n),
+                C.byref(info), C.c_size_t(1))
+    return x
+
+
+def _colsums(M: np.ndarray) -> np.ndarray:
+    """Matrix colSums (dense_colsum / Csparse_colsum): 0 + x1 + x2 + ... down each
+    column, in double (stored zeros of a sparse matrix add +0)."""
+    acc = np.zeros(M.shape[1])
+    for r in M:
+        acc += r
+    return acc
+
+
+# ---- hatvalues, cooks.distance, rstudent ----------------------------------------------
+
+def hatvalues(m, fullHatMatrix: bool = False) -> np.ndarray:
+    """R ``hatvalues(m)`` (lme4 2.0-6 hatvalues.merMod): the diagonal of the hat
+    matrix, ``colSums(CR^2) + colSums(CL^2)`` with
+    CL = solve(L, solve(L, Lambdat %*% Zt %*% sqrtW, "P"), "L") and
+    CR = solve(t(RX), t(X) %*% sqrtW - crossprod(RZX, CL)), each step in R's
+    operation order; NA padded for na.exclude (napredict). Names: as ``fitted``."""
+    from .rformula import napredict
+    if fullHatMatrix:
+        raise NotImplementedError("hatvalues(fullHatMatrix=TRUE) not implemented")
+    pp = m.pp.pp
+    sqrtW = np.sqrt(m.resp.resp.weights)      # na.omit(sqrt(weights(m, "prior")))
+    L = m.pp.L()
+    CL = chm_solve(L, chm_solve(L, _ssmult(pp.Lambdat, pp.Zt) * sqrtW[None, :], "P"), "L")
+    CR = _solve_dge(m.pp.RX().T, pp.X.T * sqrtW[None, :] - _crossprod_dense_by(CL, pp.RZX))
+    return napredict(m.na_action, _colsums(CR * CR) + _colsums(CL * CL))   # x^2 is x*x in R
+
+
+def rankMatrix(x: np.ndarray) -> int:
+    """Matrix ``rankMatrix(x)`` (default "tolNorm2"): number of singular values
+    >= max(dim(x)) * eps * the largest. shortcut: numpy's SVD (R: LAPACK dgesdd of
+    R's OpenBLAS); only a singular value at the threshold could count differently."""
+    sval = np.linalg.svd(np.asarray(x, dtype=np.float64), compute_uv=False)
+    tol = max(x.shape) * np.finfo(float).eps
+    return int(np.sum(sval >= tol * sval[0])) if sval.size and sval[0] > 0 else 0
+
+
+def cooks_distance(m) -> np.ndarray:
+    """R ``cooks.distance(m)`` (lme4 2.0-6 cooks.distance.merMod):
+    (res / (1 - hat))^2 * hat / (sigma^2 * rankMatrix(X)), res = pearson residuals;
+    Inf -> NaN. na.exclude: NA where R pads."""
+    from .accessors import residuals
+    p = rankMatrix(m.pp.pp.X)
+    hat = hatvalues(m)
+    dispersion = m.sigma * m.sigma
+    res = residuals(m, type="pearson")
+    a = res / (1 - hat)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        res = a * a * hat / (dispersion * p)
+    res[np.isinf(res)] = np.nan
+    return res
+
+
+def rstudent(m) -> np.ndarray:
+    """R ``rstudent(m)`` (lme4 2.0-6 rstudent.merMod): with r = deviance and
+    pr = pearson residuals (equal for lmer), sign(r) * sqrt(r^2 + hat pr^2 / (1 - hat))
+    / sigma; Inf -> NaN before the division, as R."""
+    from .accessors import residuals
+    r = residuals(m, type="deviance")
+    hat = hatvalues(m)
+    pr = residuals(m, type="pearson")
+    with np.errstate(divide="ignore", invalid="ignore"):
+        r = np.sign(r) * np.sqrt(r * r + (hat * (pr * pr)) / (1 - hat))
+    r[np.isinf(r)] = np.nan
+    return r / m.sigma

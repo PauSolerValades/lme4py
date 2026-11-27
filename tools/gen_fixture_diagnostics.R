@@ -33,6 +33,9 @@ CASES <- list(
     ## the same with the 2-column term second: it starts at b[19], not on a block of 4
     list(case = "multi_term_shift", data = "sleepstudy_x", form = Reaction ~ Days + (1|Subject) + (0 + Days + x2|Subject),
          REML = FALSE),
+    ## p = 4 fixed effects (replicate as integer: R's numeric level order, as Track F)
+    list(case = "cake", data = "cake", form = angle ~ recipe + temp + (1|replicate), REML = TRUE,
+         classes = c(replicate = "integer", recipe = "character", temp = "numeric", angle = "numeric")),
     ## prior weights and na.exclude (hatvalues' sqrtW, napredict / naresid)
     list(case = "weights_na", data = "sleepstudy_na", form = Reaction ~ Days + (Days|Subject), REML = FALSE,
          args = alist(weights = w, na.action = na.exclude))
@@ -63,8 +66,9 @@ rclass <- function(v) if (is.factor(v)) "factor" else class(v)[1]
 run <- function(cs) {
     out <- file.path(OUT, cs$case)
     csv <- file.path(DATA, paste0(cs$data, ".csv"))
-    pkg <- if (exists(cs$data, envir = asNamespace("lme4"))) get(cs$data, envir = asNamespace("lme4"))
-    d <- if (is.null(pkg)) read.csv(csv, colClasses = CLASSES[[cs$data]])
+    pkg <- if (is.null(cs$classes) && exists(cs$data, envir = asNamespace("lme4")))
+               get(cs$data, envir = asNamespace("lme4"))
+    d <- if (is.null(pkg)) read.csv(csv, colClasses = cs$classes %||% CLASSES[[cs$data]])
          else read.csv(csv, colClasses = vapply(pkg[names(read.csv(csv, nrows = 1))], function(v)
                        if (is.factor(v)) "character" else class(v)[1], ""))
     allc <- vapply(d, rclass, "")
