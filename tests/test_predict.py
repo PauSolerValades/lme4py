@@ -19,7 +19,7 @@ from lme4python import prediction as P
 
 HERE = Path(__file__).parent
 FX = HERE / "fixtures" / "predict"
-CASES = ["sleepstudy", "cake", "cake_ftemp", "penicillin", "pastes", "three_terms"]
+CASES = ["sleepstudy", "cake", "cake_ftemp", "penicillin", "pastes", "three_terms", "structured"]
 _TYPES = {"numeric": np.float64, "integer": np.int64, "factor": str, "character": str}
 
 

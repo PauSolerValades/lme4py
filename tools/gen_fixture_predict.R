@@ -178,6 +178,16 @@ CASES <- list(
          sim = list(a = list(nsim = 4, seed = 17), u = list(nsim = 1, seed = 18, use.u = TRUE),
                     sub = list(nsim = 3, seed = 19, re.form = ~(1|Subject:Half)),
                     nd = list(nsim = 5, seed = 20, newdata = TRUE, allow.new.levels = TRUE)),
+         err = list(nd = list(newdata = TRUE))),
+    list(case = "structured", data = "sleepstudy_x",
+         form = Reaction ~ Days + (1|Subject:Half) + cs(Days|Subject) + diag(1|Phase),
+         nd = data.frame(Days = c(0, 3, 7, 8), Subject = c("308", "309", "308", "999"),
+                         Half = c("a", "a", "b", "b"), Phase = c("p0", "p1", "p2", "p9")),
+         pred = list(full = list(re.form = ~(1|Subject:Half) + cs(Days|Subject) + diag(1|Phase)),
+                     sub = list(re.form = ~cs(Days|Subject)),
+                     nd = list(newdata = TRUE, allow.new.levels = TRUE)),
+         sim = list(a = list(nsim = 2, seed = 23), sub = list(nsim = 1, seed = 24, re.form = ~cs(Days|Subject)),
+                    nd = list(nsim = 2, seed = 25, newdata = TRUE, allow.new.levels = TRUE)),
          err = list(nd = list(newdata = TRUE))))
 
 deparseArg <- function(v) if (inherits(v, "formula")) paste(deparse(v), collapse = " ") else
