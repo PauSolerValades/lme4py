@@ -2,7 +2,13 @@
 # tests/fixtures/large/<case>/ (format DESIGN D8; text facts in facts.txt) and the
 # input data tests/data/<dataset>.csv.gz (gzip: R writes mtime 0, so re-running
 # gives identical bytes).
-# Run: PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_large.R
+# Run: OPENBLAS_NUM_THREADS=1 PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_large.R
+#
+# OpenBLAS threads: these factors are supernodal, so CHOLMOD calls BLAS/LAPACK
+# (dsyrk, dgemm, dtrsm, dpotrf), and OpenBLAS's results depend on its thread count:
+# R's own fits differ between 1, 4 and 128 threads (this machine's default) in L@x
+# and, at 1 vs 128, in theta. The fixtures pin 1 thread (the same bits on any
+# machine with this OpenBLAS kernel); tests/test_large.py pins it too.
 #
 # Per case (ML unless the case says REML = TRUE):
 #  1. data: the formula's columns, write.csv to gzip, read back with explicit
@@ -17,6 +23,7 @@
 suppressMessages(library(lme4))
 stopifnot(packageVersion("lme4") == "2.0.6", packageVersion("nloptr") == "2.2.1",
           packageVersion("reformulas") == "0.4.4", packageVersion("Matrix") == "1.7.5")
+stopifnot(Sys.getenv("OPENBLAS_NUM_THREADS") == "1")
 OUT <- "tests/fixtures/large"
 DATA <- "tests/data"
 

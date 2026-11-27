@@ -4,6 +4,10 @@ tests/data/<dataset>.csv.gz). Each case is one fit (module-scoped), checked for
 the lFormula arrays (md5 of R's bytes), every devfun call, the fit, and the
 CHOLMOD factor R ended with (ordering, supernodal structure, values).
 Needs `make shared` and PyPI nlopt==2.11.0.
+
+OpenBLAS threads: the factors are supernodal (BLAS), and OpenBLAS's bits depend on
+its thread count, in R as here (R and we agree at 1, 4 and 128 threads; across
+counts both change). The fixtures were made with 1 thread, so these tests pin 1.
 """
 from __future__ import annotations
 
@@ -16,6 +20,7 @@ import numpy as np
 import pytest
 
 import lme4python.driver as driver
+from lme4python import _capi
 from fixtures_io import read_fixture
 from lme4python import REMLcrit, devCrit, lFormula, lmer
 from test_lmer_sleepstudy import bits, describe, first_trace_diff
@@ -24,6 +29,16 @@ HERE = Path(__file__).parent
 FX = HERE / "fixtures" / "large"
 CASES = ["insteval", "crossed_metis", "insteval_slope"]
 pytestmark = pytest.mark.slow
+
+
+@pytest.fixture(autouse=True, scope="module")
+def one_blas_thread():
+    """OPENBLAS_NUM_THREADS=1 as the generator ran (the core library's OpenBLAS)."""
+    blas = _capi._lib                            # dlsym searches its deps (libopenblas)
+    before = blas.openblas_get_num_threads()
+    blas.openblas_set_num_threads(1)
+    yield
+    blas.openblas_set_num_threads(before)
 
 
 class Categorical:
