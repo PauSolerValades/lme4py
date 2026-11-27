@@ -19,6 +19,7 @@ Design and findings: docs/tracks/TRACK_N_NOTES.md (DESIGN N1-N6).
 from __future__ import annotations
 
 import ctypes as C
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -276,3 +277,89 @@ def rstudent(m) -> np.ndarray:
         r = np.sign(r) * np.sqrt(r * r + (hat * (pr * pr)) / (1 - hat))
     r[np.isinf(r)] = np.nan
     return r / m.sigma
+
+
+# ---- rePCA -----------------------------------------------------------------------------
+
+def _la_svd(x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """R ``svd(x, nv = 0)`` -> (d, u): La.svd with jobz "S" = LAPACK dgesdd of R's
+    OpenBLAS (src/modules/lapack/Lapack.c La_svd: workspace query, then the call)."""
+    lib = _lapack()
+    lib.dgesdd_.restype = None
+    a = np.array(x, dtype=np.float64, order="F", copy=True)
+    n, p = a.shape
+    k = min(n, p)
+    d, u, vt = np.zeros(k), np.zeros((n, k), order="F"), np.zeros((k, p), order="F")
+    iwork, info = np.zeros(8 * k, dtype=np.int32), C.c_int(0)
+    i = lambda v: C.byref(C.c_int(v))
+    pd = lambda z: z.ctypes.data_as(_PD)
+
+    def call(work, lwork):
+        lib.dgesdd_(b"S", i(n), i(p), pd(a), i(n), pd(d), pd(u), i(n), pd(vt), i(k),
+                    pd(work), i(lwork), iwork.ctypes.data_as(_PI), C.byref(info), C.c_size_t(1))
+        if info.value != 0:
+            raise RuntimeError(f"error code {info.value} from Lapack routine 'dgesdd'")
+    tmp = np.zeros(1)
+    call(tmp, -1)
+    call(np.zeros(int(tmp[0])), int(tmp[0]))
+    return d, u
+
+
+@dataclass
+class Prcomp:
+    """R ``prcomp`` object as rePCA builds it: ``sdev`` (singular values of the
+    relative Cholesky factor), ``rotation`` (its left singular vectors, no dimnames),
+    ``center`` / ``scale`` FALSE (DESIGN N5)."""
+    sdev: np.ndarray
+    rotation: np.ndarray
+    center: bool = False
+    scale: bool = False
+
+    def summary(self) -> "PrcompImportance":
+        """R ``summary(<prcomp>)$importance`` (stats summary.prcomp): sdev, the
+        proportion of variance and its cumulative sum, both round(, 5); R's sum and
+        cumsum accumulate in long double."""
+        from .rformat import fround
+        v = self.sdev * self.sdev
+        tot = np.longdouble(0)
+        for x in v:
+            tot += x
+        with np.errstate(invalid="ignore", divide="ignore"):   # all-zero sdev: NaN, as R
+            vars_ = v / float(tot)
+        cum, acc = np.empty_like(vars_), np.longdouble(0)
+        for j, x in enumerate(vars_):
+            acc += x
+            cum[j] = float(acc)
+        imp = np.vstack([self.sdev, [fround(x, 5) for x in vars_], [fround(x, 5) for x in cum]])
+        return PrcompImportance(imp, ["Standard deviation", "Proportion of Variance",
+                                      "Cumulative Proportion"],
+                                [""] * (len(v) - self.rotation.shape[1]))
+
+
+@dataclass
+class PrcompImportance:
+    """``summary(<prcomp>)$importance``: R matrix values + dimnames (colnames
+    are empty strings: rePCA's rotation has none)."""
+    values: np.ndarray
+    rownames: list[str]
+    colnames: list[str] = field(default_factory=list)
+
+
+def rePCA(m) -> dict[str, Prcomp]:
+    """R ``rePCA(m)`` (lme4 2.0-6 R/rePCA.R): per unique grouping-factor name of
+    ``getME(m, "Tlist")`` (getLambda of each term's Covariance), the SVD of the
+    block diagonal of that factor's terms (``prcomplist``: a dict, R's order).
+    ``summary(rePCA(m))`` is ``{k: v.summary() for k, v in rePCA(m).items()}``."""
+    out = {}
+    nms = [g for g, _ in m.cnms]
+    chfs = [rc.getLambda() for rc in m.reCovs]
+    for g in dict.fromkeys(nms):
+        blocks = [c for n, c in zip(nms, chfs) if n == g]
+        k = sum(b.shape[0] for b in blocks)
+        bd, o = np.zeros((k, k)), 0
+        for b in blocks:                                   # Matrix::bdiag
+            bd[o:o + b.shape[0], o:o + b.shape[1]] = b
+            o += b.shape[0]
+        d, u = _la_svd(bd)
+        out[g] = Prcomp(d, u)
+    return out

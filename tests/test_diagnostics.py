@@ -193,3 +193,44 @@ def test_hatvalues_control(fits) -> None:
         assert not same(D.hatvalues(fits("cs")[0]), fits("cs")[1]["hatvalues"])
     finally:
         D._crossprod_dense_by = orig
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_rePCA(fits, case) -> None:
+    from lme4python.diagnostics import rePCA
+    m, R, F = fits(case)
+    pc = rePCA(m)
+    assert list(pc) == F["rePCA_names"]
+    for i, p in enumerate(pc.values(), 1):
+        assert same(p.sdev, R[f"rePCA_{i}_sdev"]) and same(p.rotation, R[f"rePCA_{i}_rotation"]), i
+        assert p.center is False and p.scale is False
+        imp = p.summary()
+        assert same(imp.values, R[f"rePCA_{i}_importance"]), i
+        assert imp.rownames == F[f"rePCA_{i}_importance_rownames"]
+        assert imp.colnames == [c for c in F[f"rePCA_{i}_importance_colnames"] if c]
+
+
+def test_rePCA_control(fits) -> None:
+    """Controls: one PCA per term instead of per factor (R bdiag's a factor's terms)
+    fails on the || case; unrounded proportions fail summary's importance."""
+    from lme4python.diagnostics import Prcomp, _la_svd, rePCA
+    m, R, _ = fits("doublebar")
+    per_term = [Prcomp(*_la_svd(rc.getLambda())) for rc in m.reCovs]
+    assert not same(per_term[0].sdev, R["rePCA_1_sdev"])
+    p = rePCA(fits("ss_ml")[0])["Subject"]
+    v = p.sdev * p.sdev
+    assert not same(np.vstack([p.sdev, v / v.sum(), np.cumsum(v / v.sum())]),
+                    fits("ss_ml")[1]["rePCA_1_importance"])
+
+
+def test_chm_solve_refuses_supernodal(fits) -> None:
+    """The port covers simplicial LL' factors only; a supernodal one must raise,
+    not give numbers (R would go through BLAS there)."""
+    import dataclasses
+    from lme4python.diagnostics import chm_solve
+    L = fits("ss_ml")[0].pp.L()
+    sup = dataclasses.replace(L, type=(L.type[0], 1, 1, 1, 0, 0))
+    with pytest.raises(NotImplementedError, match="supernodal"):
+        chm_solve(sup, np.eye(L.Dim[0]), "A")
+    with pytest.raises(NotImplementedError):
+        chm_solve(L, np.eye(L.Dim[0]), "LD")
