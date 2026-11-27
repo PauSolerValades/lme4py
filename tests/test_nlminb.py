@@ -90,6 +90,17 @@ CASES = {
     "partial_names": {**B2, "control": {"foo": 1, "rel": 1e-3, "eval": 3}},
     "trace": {**R3, "control": {"trace": 1}},
     "trace3": {**BOX4, "control": {"trace": 3, "iter.max": 40}},
+    "fixed_var": {**R3, "lower": [-2, 1, 0], "upper": [INF, 1, INF]},
+    "flip_upper": dict(par=[-2.31, 2.31, -2.76, -1.56], lower=[-INF, -INF, -1, -INF],
+                       upper=[1, INF, INF, 0.9], fn=boxed, control={"eval.max": 42}),
+    "narrow_box": dict(par=[-0.5, 0.31, -1.23], lower=[0, 0, -1], upper=[0.9, 0 + 1e-7, INF],
+                       fn=rosen, control={"rel.tol": 1e-14}),
+    "no_room": dict(par=[-1.61, -1.69, -0.24, -1.26], lower=[-INF, 0.5, -2, 0],
+                    upper=[0.9, 0.5 + 1e-7, 2, 1], fn=boxed, control={"x.tol": 1e-4}),
+    "maxeval_improving": dict(par=[-2.19, -0.66, 2.92], lower=[-2, -2, 0.5], upper=[INF, INF, 2],
+                              fn=rosen, control={"eval.max": 16}),
+    "singular_goodx": dict(par=[-0.17, -0.72, -1.74], lower=[0.5, -INF, -1], upper=[INF, 0.9, 0.9],
+                           fn=rosen, control={"rel.tol": 1e-14}),
 }
 
 

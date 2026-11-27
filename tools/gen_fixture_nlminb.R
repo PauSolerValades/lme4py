@@ -95,7 +95,22 @@ NLM <- list(
     ## ditsum's iteration lines
     trace = rc(list(trace = 1)),
     trace3 = list(par = rep(0.5, 4), lower = rep(0, 4), upper = rep(1, 4), fn = boxed,
-                  control = list(trace = 3, iter.max = 40))
+                  control = list(trace = 3, iter.max = 40)),
+    ## branch coverage (inputs found with the port, fixtures from R): a fixed variable
+    ## (lower == upper), DS3GRD's step flips near an upper bound, no room for a
+    ## difference step (TOOBIG -> code 65), eval limit after an improving step,
+    ## singular convergence with goodx FALSE
+    fixed_var = rc(lower = c(-2, 1, 0), upper = c(Inf, 1, Inf)),
+    flip_upper = list(par = c(-2.31, 2.31, -2.76, -1.56), lower = c(-Inf, -Inf, -1, -Inf),
+                      upper = c(1, Inf, Inf, 0.9), fn = boxed, control = list(eval.max = 42)),
+    narrow_box = list(par = c(-0.5, 0.31, -1.23), lower = c(0, 0, -1), upper = c(0.9, 0 + 1e-7, Inf),
+                      fn = rosen, control = list(rel.tol = 1e-14)),
+    no_room = list(par = c(-1.61, -1.69, -0.24, -1.26), lower = c(-Inf, 0.5, -2, 0),
+                   upper = c(0.9, 0.5 + 1e-7, 2, 1), fn = boxed, control = list(x.tol = 1e-4)),
+    maxeval_improving = list(par = c(-2.19, -0.66, 2.92), lower = c(-2, -2, 0.5), upper = c(Inf, Inf, 2),
+                             fn = rosen, control = list(eval.max = 16)),
+    singular_goodx = list(par = c(-0.17, -0.72, -1.74), lower = c(0.5, -Inf, -1), upper = c(Inf, 0.9, 0.9),
+                          fn = rosen, control = list(rel.tol = 1e-14))
 )
 run_nlminb <- function(b, f) {
     w <- character()
@@ -110,10 +125,10 @@ for (nm in names(NLM)) {
     tr <- new.env(); tr$x <- list(); tr$f <- numeric(); tr$iv <- list(); tr$v <- list()
     f <- function(x) {
         e <- parent.env(parent.frame())         # nlminb's frame: live iv and v
-        tr$iv[[length(tr$iv) + 1L]] <- e$iv + 0L
-        tr$v[[length(tr$v) + 1L]] <- e$v + 0
+        tr$iv[[length(tr$iv) + 1L]] <- e$iv[seq_along(e$iv)]   # a copy; `+ 0` would turn -0 into +0
+        tr$v[[length(tr$v) + 1L]] <- e$v[seq_along(e$v)]
         val <- b$fn(x)
-        tr$x[[length(tr$x) + 1L]] <- x + 0; tr$f <- c(tr$f, val); val
+        tr$x[[length(tr$x) + 1L]] <- x[seq_along(x)]; tr$f <- c(tr$f, val); val
     }
     traced <- run_nlminb(b, f)
     plain <- run_nlminb(b, b$fn)
@@ -190,7 +205,7 @@ trace_on <- function() {
         }
         devfun <- function(par) {
             pf <- parent.frame()          # nlminb's rho when called by nlminb
-            v6 <- if (exists(".par", envir = pf, inherits = FALSE)) parent.env(pf)$v[6] + 0 else NA_real_
+            v6 <- if (exists(".par", envir = pf, inherits = FALSE)) parent.env(pf)$v[6] else NA_real_
             d <- .orig_devfun(par); .rec(d, v6); d
         }
         environment(devfun) <- rho

@@ -1,0 +1,8 @@
+call	-2.3100000000000001	2.3100000000000001	-2.7599999999999998	-1.5600000000000001	|	-Inf	-Inf	-1	-Inf	|	1	Inf	Inf	0.90000000000000002
+control	eval.max=42
+nreduc_uninitialised_calls
+convergence	0
+iterations	11
+evaluations	14	57
+message	relative convergence (4)
+warnings

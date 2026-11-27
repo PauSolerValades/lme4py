@@ -1,0 +1,8 @@
+call	-0.17000000000000001	-0.71999999999999997	-1.74	|	0.5	-Inf	-1	|	Inf	0.90000000000000002	0.90000000000000002
+control	rel.tol=1e-14
+nreduc_uninitialised_calls
+convergence	1
+iterations	15
+evaluations	21	53
+message	singular convergence (7)
+warnings
