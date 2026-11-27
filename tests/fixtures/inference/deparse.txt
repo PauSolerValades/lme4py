@@ -1,0 +1,7 @@
+Reaction~Days+(Days|Subject)	Reaction ~ Days + (Days | Subject)
+y ~ 1+(1|a/b)	y ~ 1 + (1 | a/b)
+y ~ x*z + (0 + x || g) - 1	y ~ x * z + (0 + x || g) - 1
+log(y) ~ poly(x,2) + I(x^2) + a:b + (1|g)	log(y) ~ poly(x, 2) + I(x^2) + a:b + (1 | g)
+y~-1+x	y ~ -1 + x
+y ~ x %in% g + (1|g1:g2)	y ~ x %in% g + (1 | g1:g2)
+  y ~   x  +  ( x  |  g )  	y ~ x + (x | g)

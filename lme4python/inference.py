@@ -8,7 +8,9 @@ Findings and DESIGN choices (H*): docs/tracks/TRACK_H_NOTES.md.
 from __future__ import annotations
 
 import math
+import re
 import warnings
+from dataclasses import dataclass
 from typing import Any, Mapping
 
 import numpy as np
@@ -210,3 +212,171 @@ def isGLMM(m: LmerMod) -> bool:
 
 def isNLMM(m: LmerMod) -> bool:
     return bool(m.devcomp.dims["NLMM"])
+
+
+# ---- 6. getME, formula, model.matrix, model.frame, weights, family, na.action ----
+
+def _csc_t(A):
+    """Transpose of a CSC (R ``t()`` of a dgCMatrix: rows sorted per column)."""
+    from .modular import CSC
+    nr, nc = A.shape
+    cols = np.repeat(np.arange(nc, dtype=np.int32), np.diff(A.p))
+    order = np.lexsort((cols, A.i))           # new column = old row, then old column
+    p = np.zeros(nr + 1, np.int32)
+    np.cumsum(np.bincount(A.i, minlength=nr), out=p[1:])
+    return CSC(A.x[order].copy(), cols[order].astype(np.int32), p, (nc, nr))
+
+
+def _theta_names(m: LmerMod) -> list[str]:
+    """getThetaNames / getParNames.us (old = TRUE): "g.c" on the diagonal,
+    "g.ci.cj" below it, column-major."""
+    _one_term(m, "names of theta")
+    out = []
+    for g, cn in m.cnms:
+        nc = len(cn)
+        names = [f"{g}.{cn[i]}.{cn[j]}" for j in range(nc) for i in range(j, nc)]
+        for k, d in enumerate(_diag_pos(nc)):
+            names[d] = f"{g}.{cn[k]}"
+        out += names
+    return out
+
+
+_GETME_NOT = ("L", "Ztlist", "mmList", "ST", "Tlist", "devfun", "devarg", "glmer.nb.theta", "ALL")
+
+
+def getME(m: LmerMod, name: str):
+    """R ``getME(m, name)`` for the common names. Matrices: ``ndarray`` (dense,
+    D1) or ``CSC`` (R dgCMatrix, D9 B3); R named vectors: ``dict`` (DESIGN H3).
+    ``Zt``, ``Lambdat``, ``RZX``, ... are R's live ``m@pp`` fields, copied."""
+    from .modular import _csc_copy, _csc_matmul
+    pp, dims = m.pp.pp, m.devcomp.dims
+    nc = [len(cn) for _, cn in m.cnms]
+    nl = [len(m.flist[g].levels) for g, _ in m.cnms]
+    if name in _GETME_NOT:
+        raise NotImplementedError(f"getME(m, {name!r}) not implemented")
+    simple = {
+        "X": lambda: pp.X.copy(), "Zt": lambda: _csc_copy(pp.Zt), "Z": lambda: _csc_t(pp.Zt),
+        "y": lambda: m.resp.resp.y.copy(), "mu": lambda: m.resp.resp.mu.copy(),
+        "u": lambda: m.pp.u(1.0), "b": lambda: m.pp.b(1.0),
+        "Lambdat": lambda: _csc_copy(pp.Lambdat), "Lambda": lambda: _csc_t(pp.Lambdat),
+        "A": lambda: _csc_matmul(pp.Lambdat, pp.Zt), "Lind": lambda: pp.Lind.copy(),
+        "RX": lambda: m.pp.RX(), "RZX": lambda: pp.RZX.copy(), "sigma": lambda: m.sigma,
+        "Gp": lambda: np.r_[0, np.cumsum(np.multiply(nl, nc))].astype(np.int32),
+        "flist": lambda: dict(m.flist), "fixef": lambda: dict(m.fixef),
+        "beta": lambda: m.pp.beta(1.0), "REML": lambda: dims["REML"],
+        "is_REML": lambda: isREML(m), "n_rtrms": lambda: len(m.cnms),
+        "n_rfacs": lambda: len(m.flist), "N": lambda: dims["N"], "n": lambda: dims["n"],
+        "p": lambda: dims["p"], "q": lambda: dims["q"], "npar": lambda: dims["npar"],
+        "k": lambda: len(m.cnms), "m": lambda: dims["nth"], "cnms": lambda: list(m.cnms),
+        "devcomp": lambda: m.devcomp, "offset": lambda: m.resp.resp.offset.copy(),
+    }
+    if name in simple:
+        return simple[name]()
+    if name in ("theta", "lower", "par"):
+        v = {"theta": m.theta, "lower": m.lf.reTrms.lower, "par": m.optinfo.val}[name]
+        return dict(zip(_theta_names(m), np.asarray(v).tolist()))
+    if name in ("p_i", "l_i", "q_i", "m_i", "Tp"):
+        _one_term(m, f"getME(m, {name!r})")
+        tn = m.lf.reTrms.term_names
+        return {"p_i": lambda: dict(zip(tn, nc)), "l_i": lambda: ngrps(m),
+                "q_i": lambda: {t: a * b for t, a, b in zip(tn, nc, nl)},
+                "m_i": lambda: {t: a * (a + 1) // 2 for t, a in zip(tn, nc)},
+                "Tp": lambda: dict(zip(["beg__"] + [g for g, _ in m.cnms],
+                                       np.r_[0, np.cumsum([a * (a + 1) // 2 for a in nc])].tolist()))
+                }[name]()
+    raise ValueError(f"getME: unknown name {name!r}")
+
+
+_TOKEN = re.compile(r"\s*(%[^%]*%|\|\||[A-Za-z.][A-Za-z0-9._]*|`[^`]*`|[0-9.]+(?:[eE][-+]?[0-9]+)?"
+                    r"|==|!=|<=|>=|<-|[-+*/^:|~(),=<>!&])")
+_SPACED = {"~", "+", "-", "*", "|", "||", "==", "!=", "<=", ">=", "<-", "=", "<", ">", "&"}
+
+
+def _deparse(formula: str) -> str:
+    """R ``deparse()`` spacing of a formula string: binary ``~ + - * | ||``,
+    ``%op%`` and comparisons spaced; ``/ ^ :`` and unary operators tight;
+    ``", "`` between arguments (shortcut: no line breaking past 500 chars)."""
+    toks, pos = [], 0
+    s = formula.strip()
+    while pos < len(s):
+        mt = _TOKEN.match(s, pos)
+        if not mt:
+            raise ValueError(f"cannot deparse formula {formula!r} at {s[pos:]!r}")
+        toks.append(mt.group(1))
+        pos = mt.end()
+    out, prev = "", None
+    for t in toks:
+        operand_before = prev is not None and (prev == ")" or re.match(r"[A-Za-z.0-9`]", prev))
+        if (t in _SPACED or t.startswith("%")) and operand_before:
+            out += f" {t} "
+        elif t == ",":
+            out += ", "
+        else:
+            out += t
+        prev = t
+    return out
+
+
+def _rhs_terms(formula: str) -> tuple[str, list[str]]:
+    from .modular import _split_top
+    lhs, _, rhs = formula.partition("~")
+    return lhs.strip(), _split_top(rhs)
+
+
+def _is_bar(t: str) -> bool:
+    return t.startswith("(") and "|" in t
+
+
+def formula(m: LmerMod, fixed_only: bool = False, random_only: bool = False) -> str:
+    """R ``formula(m)`` deparsed: the formula as given; ``fixed_only``
+    (``nobars``) or ``random_only`` (``reOnly(response = TRUE)``)."""
+    if fixed_only and random_only:
+        raise ValueError("can't specify 'only fixed' and 'only random' terms")
+    f = m.call["formula"]
+    if not (fixed_only or random_only):
+        return _deparse(f)
+    lhs, terms = _rhs_terms(f)
+    keep = [t for t in terms if _is_bar(t) == random_only] or ["1"]
+    return _deparse(f"{lhs} ~ {' + '.join(keep)}")
+
+
+def model_matrix(m: LmerMod) -> np.ndarray:
+    """R ``model.matrix(m)`` (type "fixed") = ``m@pp$X``; column names are
+    ``list(m.fixef)`` (R's colnames)."""
+    return m.pp.pp.X.copy()
+
+
+def model_frame(m: LmerMod, fixed_only: bool = False) -> dict[str, np.ndarray]:
+    """R ``model.frame(m)``: the formula's columns (response first) as given;
+    ``fixed_only``: response + fixed-effects variables only."""
+    if not fixed_only:
+        return dict(m.frame)
+    f = parse_formula(m.call["formula"])
+    return {k: m.frame[k] for k in dict.fromkeys([f.response] + f.fixed)}
+
+
+def weights(m: LmerMod, type: str = "prior") -> np.ndarray:
+    """R ``weights(m, type)``: "prior" = resp$weights, "working" = pp$Xwts^2."""
+    if type == "prior":
+        return m.resp.resp.weights.copy()
+    if type == "working":
+        x = m.pp.pp.Xwts
+        return x * x
+    raise ValueError(f"'arg' should be one of \"prior\", \"working\"; got {type!r}")
+
+
+@dataclass
+class Family:
+    """R ``family`` object (the parts lmer users read)."""
+    family: str
+    link: str
+
+
+def family(m: LmerMod) -> Family:
+    """R ``family(m)`` for an lmer fit: gaussian(link = "identity")."""
+    return Family("gaussian", "identity")
+
+
+def na_action(m: LmerMod):
+    """R ``na.action(m)``: None (no missing values handling yet, WP-DATA)."""
+    return None

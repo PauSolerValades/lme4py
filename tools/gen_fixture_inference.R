@@ -184,3 +184,11 @@ run <- function(case, call) {
 }
 
 for (case in names(CASES)) run(case, CASES[[case]])
+
+## formula deparse (R's spacing; formula(m) and print's "Formula:" line):
+## input string <TAB> deparse(as.formula(input))
+DEP <- c("Reaction~Days+(Days|Subject)", "y ~ 1+(1|a/b)", "y ~ x*z + (0 + x || g) - 1",
+         "log(y) ~ poly(x,2) + I(x^2) + a:b + (1|g)", "y~-1+x", "y ~ x %in% g + (1|g1:g2)",
+         "  y ~   x  +  ( x  |  g )  ")
+writeLines(paste0(DEP, "\t", vapply(DEP, function(s) deparse(as.formula(s)), "")),
+           file.path(OUT, "deparse.txt"))

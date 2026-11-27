@@ -123,3 +123,73 @@ def test_predicates(name) -> None:
            "isGLMM": inf.isGLMM(m), "isNLMM": inf.isNLMM(m),
            "isSingular_tol0.5": inf.isSingular(m, tol=0.5)}
     assert {k: str(v).upper() for k, v in got.items()} == {k: T[k][0] for k in got}
+
+
+# ---- 6. getME, formula, model.matrix, model.frame, weights, family, na.action ----
+
+def _csc_bits(a, ref) -> bool:
+    return (a.shape == ref["shape"] and bits(a.x) == bits(ref["x"])
+            and np.array_equal(a.i, ref["i"]) and np.array_equal(a.p, ref["p"]))
+
+
+@pytest.mark.parametrize("name", CASES)
+def test_getME(name) -> None:
+    m, R, T = case(name)
+    g = lambda k: inf.getME(m, k)
+    assert bits(g("X")) == bits(R["X"]) and list(m.fixef) == T["X_colnames"]
+    for k in ("Zt", "Z", "Lambdat", "Lambda", "A"):
+        assert _csc_bits(g(k), R[k]), k
+    for k in ("y", "mu", "u", "beta", "offset", "sigma", "b"):
+        assert bits(g(k)) == bits(R[f"getME_{k}"]), k
+    assert bits(g("RX")) == bits(R["getME_RX"]) and bits(g("RZX")) == bits(R["getME_RZX"])
+    assert np.array_equal(g("Lind"), R["getME_Lind"]) and np.array_equal(g("Gp"), R["getME_Gp"])
+    for k in ("theta", "lower", "par", "fixef"):
+        assert list(g(k)) == T[f"getME_{k}_names"] and bits(list(g(k).values())) == bits(R[f"getME_{k}"]), k
+    for k in ("REML", "is_REML", "n_rtrms", "n_rfacs", "N", "n", "p", "q", "npar", "k", "m"):
+        v = g(k)
+        assert (str(v).upper() if isinstance(v, bool) else str(v)) == T[f"getME_{k}"][0], k
+    for k in ("p_i", "l_i", "q_i", "m_i", "Tp"):
+        assert list(g(k)) == T[f"getME_{k}_names"] and [str(v) for v in g(k).values()] == T[f"getME_{k}"], k
+    assert [f"{gr}={','.join(c)}" for gr, c in g("cnms")] == T["getME_cnms"]
+    assert list(g("flist")) == T["getME_flist"]
+    for gr, f in g("flist").items():
+        assert list(f.levels) == T[f"getME_flist_{gr}"]
+    assert g("devcomp") is m.devcomp
+    with pytest.raises(NotImplementedError):
+        g("L")
+    with pytest.raises(ValueError):
+        g("nonsense")
+
+
+@pytest.mark.parametrize("name", CASES)
+def test_formula_frame_matrix_weights_family(name) -> None:
+    m, R, T = case(name)
+    assert inf.formula(m) == T["formula"][0]
+    assert inf.formula(m, fixed_only=True) == T["formula_fixed"][0]
+    assert inf.formula(m, random_only=True) == T["formula_random"][0]
+    assert bits(inf.model_matrix(m)) == bits(R["X"])
+    fr = inf.model_frame(m)
+    assert list(fr) == T["model_frame_names"]
+    for k, cls in zip(fr, T["model_frame_classes"]):
+        if cls in ("numeric", "integer"):
+            assert bits(fr[k].astype(float)) == bits(R[f"model_frame_{k}"]), k
+    assert list(inf.model_frame(m, fixed_only=True)) == T["model_frame_fixed_names"]
+    assert bits(inf.weights(m)) == bits(R["weights"])
+    assert bits(inf.weights(m, "working")) == bits(R["weights_working"])
+    assert [inf.family(m).family, inf.family(m).link] == T["family"]
+    assert (inf.na_action(m) is None) == (T["na_action_is_null"] == ["TRUE"])
+
+
+def test_deparse_vs_R() -> None:
+    lines = (FX / "deparse.txt").read_text().splitlines()
+    assert len(lines) == 7
+    for line in lines:
+        src, want = line.split("\t")
+        assert inf._deparse(src) == want, src
+
+
+def test_formula_control() -> None:
+    """Control: an unnormalised formula string must be deparsed, not echoed."""
+    m = lmer("Reaction~Days+(Days|Subject)", load_sleepstudy(), REML=False)
+    _, R, T = case("sleepstudy_ml")
+    assert m.call["formula"] != T["formula"][0] and inf.formula(m) == T["formula"][0]
