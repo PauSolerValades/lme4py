@@ -1,0 +1,5 @@
+note	maxeval = 40 with check.conv.grad = "message": checkConv's switch has no "message" arm, so R errors "unknown check level"
+control	lmerControl(check.conv.grad = "message", optCtrl = list(maxeval = 40))
+error	unknown check level for 'check.conv.grad'
+conditions_count	1
+condition_1	warning	convergence code 5 from nloptwrap: NLOPT_MAXEVAL_REACHED: Optimization stopped because maxeval (above) was reached.

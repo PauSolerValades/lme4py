@@ -1,0 +1,13 @@
+note	sleepstudy; relTol 1e-3 -> code -2 warning; hess tol 0.05 -> checkHess codes 2, 3 (very large eigenvalue, large eigenvalue ratio)
+control	lmerControl(check.conv.grad = .makeCC("warning", tol = 2e-3, relTol = 1e-3), check.conv.hess = .makeCC("warning", tol = 0.05))
+optinfo_message	NLOPT_SUCCESS: Generic success return value.
+optinfo_warnings_count	0
+lme4conv	list
+lme4conv_code	2 3
+lme4conv_messages_count	3
+lme4conv_message_1	Model failed to converge with max|relative grad| = 0.0818057 (tol = 0.001)\n  See ?lme4::convergence and ?lme4::troubleshooting.
+lme4conv_message_2	Model is nearly unidentifiable: very large eigenvalue\n - Rescale variables?
+lme4conv_message_3	Model is nearly unidentifiable: large eigenvalue ratio\n - Rescale variables?
+conditions_count	2
+condition_1	warning	Model failed to converge with max|relative grad| = 0.0818057 (tol = 0.001)\n  See ?lme4::convergence and ?lme4::troubleshooting.
+condition_2	warning	Model is nearly unidentifiable: very large eigenvalue\n - Rescale variables?;Model is nearly unidentifiable: large eigenvalue ratio\n - Rescale variables?

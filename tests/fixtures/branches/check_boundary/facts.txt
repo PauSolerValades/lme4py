@@ -1,0 +1,10 @@
+note	theta[3] ends at 3.2e-6 (0 < . < boundary.tol): check.boundary tries the bound, the deviance is lower there, theta[3] := 0
+control	lmerControl()
+optinfo_message	NLOPT_XTOL_REACHED: Optimization stopped because xtol_rel or xtol_abs (above) was reached.
+optinfo_warnings_count	0
+lme4conv	list
+lme4conv_code	NULL
+lme4conv_messages_count	1
+lme4conv_message_1	boundary (singular) fit: see help('isSingular')
+conditions_count	1
+condition_1	message	boundary (singular) fit: see help('isSingular')

@@ -1,0 +1,8 @@
+note	sleepstudy, boundary.tol = 0.3 > theta[3] = 0.22: check.boundary tries theta[3] = 0, deviance higher, keeps theta, re-evaluates fval
+control	lmerControl(boundary.tol = 0.3)
+optinfo_message	NLOPT_SUCCESS: Generic success return value.
+optinfo_warnings_count	0
+lme4conv	list
+lme4conv_code	NULL
+lme4conv_messages_count	0
+conditions_count	0

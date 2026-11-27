@@ -1,0 +1,8 @@
+note	sleepstudy, use.last.params = TRUE: no reset call; after deriv12 devfun runs at the theta of the last optimizer evaluation, which the fit then reports
+control	lmerControl(use.last.params = TRUE)
+optinfo_message	NLOPT_SUCCESS: Generic success return value.
+optinfo_warnings_count	0
+lme4conv	list
+lme4conv_code	NULL
+lme4conv_messages_count	0
+conditions_count	0

@@ -1,0 +1,11 @@
+note	sleepstudy, maxeval = 40: convergence code 5 warning (not kept in optinfo$warnings), max|grad| warning, lme4 code -1
+control	lmerControl(optCtrl = list(maxeval = 40))
+optinfo_message	NLOPT_MAXEVAL_REACHED: Optimization stopped because maxeval (above) was reached.
+optinfo_warnings_count	0
+lme4conv	list
+lme4conv_code	-1
+lme4conv_messages_count	1
+lme4conv_message_1	Model failed to converge with max|grad| = 0.0254564 (tol = 0.002, component 1)\n  See ?lme4::convergence and ?lme4::troubleshooting.
+conditions_count	2
+condition_1	warning	convergence code 5 from nloptwrap: NLOPT_MAXEVAL_REACHED: Optimization stopped because maxeval (above) was reached.
+condition_2	warning	Model failed to converge with max|grad| = 0.0254564 (tol = 0.002, component 1)\n  See ?lme4::convergence and ?lme4::troubleshooting.
