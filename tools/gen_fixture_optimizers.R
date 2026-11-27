@@ -1,0 +1,184 @@
+# Track P (WP-OPT): traced genuine R lmer() fits with other optimizers, start=, verbose=.
+# Run: PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_optimizers.R
+# Out: tests/fixtures/optimizers/<case>/ (format D8: manifest.txt + .f8/.i4;
+#      facts.txt: key<TAB>v1<TAB>v2..., doubles %.17g, NA as the literal NA;
+#      verbose.txt: the fit's console output, capture.output()).
+# Data: tests/data/<file>.csv read with the column classes recorded by Track J in
+#      tests/fixtures/random/<case>/facts.txt (the input the Python tests load).
+#
+# Trace (as tools/gen_fixture_opt_sleepstudy.R, base::trace() inserts code only):
+# every devfun call (pp$theta after the call, deviance, phase). Phases:
+# 1 init (mkLmerDevfun), 2 nloptr's x0 probes, 3 optimizer (set at optwrap entry
+# and at nloptr's `num.evals <- 0`; for bobyqa it includes minqa's check call and
+# rval's final call, for Nelder_Mead every fn(nM$xeval())), 4 deriv12, 5 optwrap's
+# reset fn(opt$par), 6 optimizeLmer's restart_edge block, 7 check.boundary.
+# Genuineness: the traced fit is identical() (fixef, theta, devcomp, optinfo) to an
+# untraced lmer() call with the same arguments.
+suppressMessages(library(lme4))
+stopifnot(packageVersion("lme4") == "2.0.6", packageVersion("nloptr") == "2.2.1",
+          packageVersion("minqa") == "1.2.8", getRversion() == "4.5.3")
+OUT <- "tests/fixtures/optimizers"
+
+## ---- data: CSV + Track J's recorded column classes --------------------------------
+rfacts <- function(case) {
+    l <- strsplit(readLines(file.path("tests/fixtures/random", case, "facts.txt")), "\t", fixed = TRUE)
+    setNames(lapply(l, `[`, -1L), vapply(l, `[`, "", 1L))
+}
+loadData <- function(src) {
+    F <- rfacts(src)
+    cls <- unlist(F[startsWith(names(F), "col_class_")])
+    names(cls) <- sub("^col_class_", "", names(cls))
+    read.csv(file.path("tests/data", F$data), colClasses = cls)
+}
+
+## ---- writers -------------------------------------------------------------------
+W <- new.env()
+open_case <- function(case) {
+    W$out <- file.path(OUT, case); W$manifest <- character(); W$facts <- character()
+    dir.create(W$out, showWarnings = FALSE, recursive = TRUE)
+    unlink(list.files(W$out, full.names = TRUE))
+}
+put <- function(name, v, dims = length(v), type = "f8") {
+    f <- file.path(W$out, paste0(name, ".", type))
+    v <- if (type == "f8") as.double(v) else as.integer(v)
+    writeBin(v, f, size = if (type == "f8") 8 else 4, endian = "little")
+    back <- readBin(f, if (type == "f8") "double" else "integer", n = length(v),
+                    size = if (type == "f8") 8 else 4, endian = "little")
+    stopifnot(identical(back, v))
+    W$manifest <- c(W$manifest, paste(name, type, paste(dims, collapse = " ")))
+}
+fmt <- function(v) if (is.double(v)) ifelse(is.na(v), "NA", sprintf("%.17g", v)) else
+                       ifelse(is.na(v), "NA", as.character(v))
+fact <- function(key, v) {
+    v <- fmt(v); stopifnot(!any(grepl("\t", v)))
+    W$facts <- c(W$facts, paste(c(key, gsub("\n", "\\\\n", v)), collapse = "\t"))
+}
+close_case <- function(header) {
+    writeLines(c(paste0("# ", header, "; lme4 2.0-6, R 4.5.3; tools/gen_fixture_optimizers.R"),
+                 W$manifest), file.path(W$out, "manifest.txt"))
+    writeLines(W$facts, file.path(W$out, "facts.txt"))
+    cat("wrote", W$out, ":", length(W$manifest), "arrays,", length(W$facts), "facts\n")
+}
+
+## ---- tracing (phase markers, devfun recorder) -------------------------------------
+PHASES <- c(init = 1L, nloptr_x0 = 2L, optimizer = 3L, derivs = 4L, reset = 5L,
+            restart_edge = 6L, check_boundary = 7L)
+tr <- new.env()
+setPhase <- function(p) tr$phase <- PHASES[[p]]
+stepOf <- function(f, expr) {
+    b <- as.list(body(f)); i <- which(vapply(b, function(e) identical(e, expr), NA))
+    stopifnot(length(i) == 1L); i
+}
+ns <- asNamespace("lme4")
+nlo <- get("nloptr", envir = ns)
+at_init <- stepOf(ns$mkLmerDevfun,
+                  quote(if (length(rho$resp$y) > 0) devfun(rho$mkPar(rho$pp$theta))))
+at_opt <- stepOf(nlo, quote(num.evals <- 0))
+at_reset <- stepOf(ns$optwrap, quote(if (!use.last.params) { fn(opt$par) }))
+at_edge <- which(vapply(as.list(body(ns$optimizeLmer)), function(e)
+    is.call(e) && identical(e[[1]], as.name("if")) && identical(e[[2]], as.name("restart_edge")), NA))
+stopifnot(length(at_edge) == 1L)
+TRACED <- c("mkLmerDevfun", "nloptr", "deriv12", "optwrap", "optimizeLmer", "check.boundary")
+trace_on <- function() {
+    tr$phase <- NA_integer_; tr$theta <- list(); tr$dev <- numeric(); tr$ph <- integer()
+    trace("mkLmerDevfun", where = ns, at = at_init, print = FALSE, tracer = quote({
+        rho$.orig_devfun <- devfun
+        rho$.rec <- function(d) {
+            tr$theta[[length(tr$theta) + 1L]] <- rho$pp$theta + 0
+            tr$dev <- c(tr$dev, d); tr$ph <- c(tr$ph, tr$phase)
+        }
+        devfun <- function(par) { d <- .orig_devfun(par); .rec(d); d }
+        environment(devfun) <- rho
+        setPhase("init")
+    }))
+    trace("nloptr", where = ns, at = c(1L, at_opt), print = FALSE, tracer = quote(
+        if (!exists("ret", inherits = FALSE)) setPhase("nloptr_x0") else setPhase("optimizer")))
+    trace("deriv12", where = ns, print = FALSE, tracer = quote(setPhase("derivs")))
+    ## optwrap: entry (no `opt` yet) -> optimizer; before the reset fn(opt$par) -> reset
+    trace("optwrap", where = ns, at = c(1L, at_reset), print = FALSE, tracer = quote(
+        if (!exists("opt", inherits = FALSE)) setPhase("optimizer") else setPhase("reset")))
+    trace("optimizeLmer", where = ns, at = at_edge, print = FALSE,
+          tracer = quote(setPhase("restart_edge")))
+    trace("check.boundary", where = ns, print = FALSE, tracer = quote(setPhase("check_boundary")))
+}
+trace_off <- function() for (f in TRACED) untrace(f, where = ns)
+
+## ---- one case ------------------------------------------------------------------------
+## the call: lmer(form, dat, REML, control = do.call(lmerControl, ctrl), start, verbose)
+fit <- function(cs, dat) {
+    args <- list(cs$form, dat, REML = cs$REML, control = do.call(lmerControl, cs$ctrl))
+    if (!is.null(cs$start)) args$start <- cs$start
+    if (!is.null(cs$verbose)) args$verbose <- cs$verbose
+    conds <- character()
+    out <- capture.output(m <- withCallingHandlers(do.call(lmer, args),
+        warning = function(w) { conds <<- c(conds, paste0("warning: ", conditionMessage(w))); invokeRestart("muffleWarning") },
+        message = function(mm) { conds <<- c(conds, paste0("message: ", sub("\n$", "", conditionMessage(mm)))); invokeRestart("muffleMessage") }))
+    list(m = m, conds = conds, out = out)
+}
+run_case <- function(cs) {
+    dat <- loadData(cs$src)
+    if (!is.null(cs$y)) dat$y <- cs$y(dat)
+    ref <- fit(cs, dat)
+    trace_on(); r <- fit(cs, dat); trace_off()
+    m <- r$m; m0 <- ref$m
+    stopifnot(identical(fixef(m), fixef(m0)), identical(getME(m, "theta"), getME(m0, "theta")),
+              identical(m@devcomp, m0@devcomp), identical(m@optinfo, m0@optinfo),
+              identical(r$conds, ref$conds), identical(r$out, ref$out), !anyNA(tr$ph))
+    open_case(cs$case)
+    fact("src", cs$src); fact("formula", deparse1(cs$form)); fact("REML", cs$REML)
+    fact("ctrl", paste0(names(cs$ctrl), "=", vapply(cs$ctrl, deparse1, "")))
+    if (!is.null(cs$y)) put("y", dat$y)
+    put("trace_phase", tr$ph, type = "i4")
+    put("trace_theta", do.call(cbind, tr$theta), c(length(tr$theta[[1]]), length(tr$dev)))
+    put("trace_deviance", tr$dev)
+    put("fixef", fixef(m)); put("theta", getME(m, "theta")); put("sigma", sigma(m))
+    put("logLik", logLik(m))
+    dc <- m@devcomp
+    put("cmp", dc$cmp); fact("cmp_names", names(dc$cmp))
+    fact("dims", dc$dims); fact("dims_names", names(dc$dims))
+    oi <- m@optinfo
+    fact("optimizer", oi$optimizer); fact("feval", oi$feval); fact("conv_opt", oi$conv$opt)
+    fact("message", oi$message)
+    fact("control", paste0(names(oi$control), "=", vapply(oi$control, function(v)
+        paste(fmt(v), collapse = ","), "")))
+    fact("control_types", vapply(oi$control, typeof, ""))
+    fact("optwarnings", unlist(oi$warnings))
+    fact("lme4conv_null", is.null(oi$conv$lme4))
+    fact("lme4conv_messages", unlist(oi$conv$lme4$messages))
+    fact("lme4conv_code", if (is.null(oi$conv$lme4$code)) "NULL" else oi$conv$lme4$code)
+    put("optinfo_val", oi$val)
+    if (!is.null(oi$derivs)) {
+        put("gradient", oi$derivs$gradient)
+        put("Hessian", oi$derivs$Hessian, dim(oi$derivs$Hessian))
+    }
+    fact("conditions", r$conds)
+    if (length(r$out)) writeLines(r$out, file.path(W$out, "verbose.txt"))
+    print(table(names(PHASES)[tr$ph]))
+    close_case(paste0("lmer(", deparse1(cs$form), ", REML = ", cs$REML, ", ", fmt(cs$ctrl), ")"))
+}
+
+## singular response (as gen_fixture_opt_sleepstudy.R): each subject's own OLS Days
+## slope replaced by the mean slope, so the Days variance is 0 (theta[3] on its bound)
+ySingular <- function(d) {
+    b <- sapply(split(d, d$Subject), function(s) unname(coef(lm(Reaction ~ Days, s))[2]))
+    d$Reaction - (b[as.character(d$Subject)] - mean(b)) * d$Days
+}
+SLEEP <- Reaction ~ Days + (Days | Subject)
+
+CASES <- list(
+    ## ---- item 1: optimizer = "bobyqa" (minqa) -------------------------------------
+    list(case = "bobyqa_sleepstudy_ml", src = "acc_intercept", form = SLEEP, REML = FALSE,
+         ctrl = list(optimizer = "bobyqa")),
+    list(case = "bobyqa_sleepstudy_reml", src = "acc_intercept", form = SLEEP, REML = TRUE,
+         ctrl = list(optimizer = "bobyqa")),
+    list(case = "bobyqa_penicillin_reml", src = "acc_penicillin", REML = TRUE,
+         form = diameter ~ 1 + (1 | plate) + (1 | sample), ctrl = list(optimizer = "bobyqa")),
+    list(case = "bobyqa_singular_ml", src = "acc_intercept", form = y ~ Days + (Days | Subject),
+         REML = FALSE, y = ySingular, ctrl = list(optimizer = "bobyqa")),
+    ## optCtrl reaches minqa (rhobeg/rhoend/npt), maxfun exhausted (ierr 1 -> warnings)
+    list(case = "bobyqa_optctrl", src = "acc_intercept", form = SLEEP, REML = FALSE,
+         ctrl = list(optimizer = "bobyqa", optCtrl = list(rhobeg = 0.5, rhoend = 1e-9, npt = 6))),
+    list(case = "bobyqa_maxfun", src = "acc_intercept", form = SLEEP, REML = TRUE,
+         ctrl = list(optimizer = "bobyqa", optCtrl = list(maxfun = 20)))
+)
+for (cs in CASES) run_case(cs)

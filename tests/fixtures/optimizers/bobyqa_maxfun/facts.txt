@@ -1,0 +1,18 @@
+src	acc_intercept
+formula	Reaction ~ Days + (Days | Subject)
+REML	TRUE
+ctrl	optimizer="bobyqa"	optCtrl=list(maxfun = 20)
+cmp_names	ldL2	ldRX2	wrss	ussq	pwrss	drsum	REML	dev	sigmaML	sigmaREML
+dims	180	180	2	178	36	3	1	1	0	2	0	0	3
+dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM	npar
+optimizer	bobyqa
+feval	20
+conv_opt	1
+message	bobyqa -- maximum number of function evaluations exceeded
+control	maxfun=20	iprint=0
+control_types	double	integer
+optwarnings	maxfun < 10 * length(par)^2 is not recommended.
+lme4conv_null	FALSE
+lme4conv_messages	Model failed to converge with max|grad| = 0.638934 (tol = 0.002, component 1)\n  See ?lme4::convergence and ?lme4::troubleshooting.
+lme4conv_code	-1
+conditions	warning: maxfun < 10 * length(par)^2 is not recommended.	warning: convergence code 1 from bobyqa: bobyqa -- maximum number of function evaluations exceeded	warning: Model failed to converge with max|grad| = 0.638934 (tol = 0.002, component 1)\n  See ?lme4::convergence and ?lme4::troubleshooting.
