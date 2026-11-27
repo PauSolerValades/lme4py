@@ -1,0 +1,4 @@
+# qchisq(p, df) on random input; lme4 2.0-6, R 4.5.3; tools/gen_fixture_confint.R
+p f8 3014
+df f8 3014
+q f8 3014

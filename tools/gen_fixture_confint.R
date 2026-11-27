@@ -101,3 +101,16 @@ run_case <- function(cs) {
     close_case(paste(deparse(cs$form), "REML =", cs$REML))
 }
 for (cs in CASES) run_case(cs)
+
+## ---- qchisq (profile()'s cutoff; lme4python/qgamma.py) on random input ------------
+## every branch of qchisq_appr (small chi-sq, Wilson-Hilferty incl. p -> 1, small nu)
+## and qgamma (AS 91 iteration, its cutoffs, the final Newton step)
+open_case("qchisq")
+set.seed(20260101)
+n <- 3000L
+p <- c(runif(n / 2), 10^-runif(n / 4, 0, 12), 1 - 10^-runif(n / 4, 0, 15),
+       rep(0.99, 10), 0.95, 0.5, 1e-101, 1 - 1e-15)
+df <- c(sample(1:20, n / 2, TRUE), runif(n / 4, 0.01, 50), runif(n / 4, 0.001, 0.5),
+        1:10, 1, 3, 2, 4)
+put("p", p); put("df", df); put("q", qchisq(p, df))
+close_case("qchisq(p, df) on random input")

@@ -16,7 +16,7 @@ from lme4python.confint import confint
 from test_random_terms import load
 
 FX = Path(__file__).parent / "fixtures" / "confint"
-CASES = sorted(p.name for p in FX.iterdir() if p.is_dir())
+CASES = sorted(p.name for p in FX.iterdir() if (p / "wald1.f8").exists())
 
 
 def facts(d: Path) -> dict[str, list[str]]:
@@ -81,3 +81,22 @@ def test_parm_rejects_integers():
     m, _, _ = fit("dyestuff")
     with pytest.raises(TypeError, match="1-based"):
         confint(m, parm=[1], method="Wald")
+
+
+def _qchisq_diffs(qfun) -> int:
+    R = read_fixture(FX / "qchisq")
+    q = np.array([qfun(p, d) for p, d in zip(R["p"], R["df"])])
+    return int(np.sum(q.view("<i8") != R["q"].view("<i8")))
+
+
+def test_qchisq():
+    from lme4python.qgamma import qchisq
+    assert _qchisq_diffs(qchisq) == 0
+
+
+def test_qchisq_control(monkeypatch):
+    """Control: CPython's math.lgamma for nmath's lgammafn (pitfall 62) changes bits."""
+    import math
+    import lme4python.qgamma as qg
+    monkeypatch.setattr(qg, "lgammafn", math.lgamma)
+    assert _qchisq_diffs(qg.qchisq) > 0
