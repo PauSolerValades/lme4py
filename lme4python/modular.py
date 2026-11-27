@@ -518,6 +518,11 @@ def parse_formula(formula: str) -> Formula:
     for t in _split_top(rhs):
         if not t:
             raise ValueError(f"invalid formula {formula!r}")
+        u = t                             # (diag(x | g)), as update() writes it: findbars_x
+        while u.startswith("(") and u.endswith(")") and _balanced(u[1:-1]):   # unwraps `(`
+            u = u[1:-1].strip()
+        if re.fullmatch(r"(us|diag|cs|ar1)\s*\((.*)\)", u, re.S):
+            t = u                         # Track T
         if t.startswith("(") and t.endswith(")") and _balanced(t[1:-1]) and "|" in t:
             bars += _bars(t[1:-1], formula)
         elif (sp := re.fullmatch(r"(us|diag|cs|ar1)\s*\((.*)\)", t, re.S)) and \
