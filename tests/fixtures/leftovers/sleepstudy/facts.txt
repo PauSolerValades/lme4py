@@ -1,0 +1,25 @@
+data	sleepstudy.csv
+formula	Reaction ~ Days + (Days | Subject)
+REML	TRUE
+na_action	
+col_class_Reaction	numeric
+col_class_Days	numeric
+col_class_Subject	factor
+ndclass_nd	Days=numeric;Subject=character
+ndclass_nd2	Days=numeric;Subject=character
+vcov_full_names	Subject.308.(Intercept)	Subject.308.Days	Subject.309.(Intercept)	Subject.309.Days	Subject.310.(Intercept)	Subject.310.Days	Subject.330.(Intercept)	Subject.330.Days	Subject.331.(Intercept)	Subject.331.Days	Subject.332.(Intercept)	Subject.332.Days	Subject.333.(Intercept)	Subject.333.Days	Subject.334.(Intercept)	Subject.334.Days	Subject.335.(Intercept)	Subject.335.Days	Subject.337.(Intercept)	Subject.337.Days	Subject.349.(Intercept)	Subject.349.Days	Subject.350.(Intercept)	Subject.350.Days	Subject.351.(Intercept)	Subject.351.Days	Subject.352.(Intercept)	Subject.352.Days	Subject.369.(Intercept)	Subject.369.Days	Subject.370.(Intercept)	Subject.370.Days	Subject.371.(Intercept)	Subject.371.Days	Subject.372.(Intercept)	Subject.372.Days	(Intercept)	Days
+se_default	
+se_NA_	re.form=NA
+se_zero	re.form=~0
+se_full	re.form=~(Days | Subject)
+se_sub	re.form=~(1 | Subject)
+err_sub	error in evaluating the argument 'x' in selecting a method for function 'rowSums': non-conformable arguments
+se_ronly	random.only=TRUE
+se_nd	newdata=nd; allow.new.levels=TRUE
+se_nd_nonew	newdata=nd
+err_nd_nonew	new levels detected in newdata: 999, 1000
+se_nd_NA	newdata=nd; re.form=NA
+se_nd_ronly	newdata=nd; random.only=TRUE; allow.new.levels=TRUE
+se_nd2	newdata=nd2
+se_nd2_NA	newdata=nd2; re.form=NA
+se_nd2_ronly	newdata=nd2; random.only=TRUE

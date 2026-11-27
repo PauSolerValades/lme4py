@@ -1,0 +1,18 @@
+data	Penicillin.csv
+formula	diameter ~ 1 + (1 | plate) + (1 | sample)
+REML	TRUE
+na_action	
+col_class_diameter	numeric
+col_class_plate	factor
+col_class_sample	factor
+ndclass_nd	plate=character;sample=character
+ndclass_nd2	plate=character;sample=character
+vcov_full_names	plate.a.(Intercept)	plate.b.(Intercept)	plate.c.(Intercept)	plate.d.(Intercept)	plate.e.(Intercept)	plate.f.(Intercept)	plate.g.(Intercept)	plate.h.(Intercept)	plate.i.(Intercept)	plate.j.(Intercept)	plate.k.(Intercept)	plate.l.(Intercept)	plate.m.(Intercept)	plate.n.(Intercept)	plate.o.(Intercept)	plate.p.(Intercept)	plate.q.(Intercept)	plate.r.(Intercept)	plate.s.(Intercept)	plate.t.(Intercept)	plate.u.(Intercept)	plate.v.(Intercept)	plate.w.(Intercept)	plate.x.(Intercept)	sample.A.(Intercept)	sample.B.(Intercept)	sample.C.(Intercept)	sample.D.(Intercept)	sample.E.(Intercept)	sample.F.(Intercept)	(Intercept)
+se_default	
+se_plate	re.form=~(1 | plate)
+se_sample	re.form=~(1 | sample)
+se_nd	newdata=nd; allow.new.levels=TRUE
+se_nd_sample	newdata=nd; re.form=~(1 | sample)
+se_nd_plate	newdata=nd; re.form=~(1 | plate); allow.new.levels=TRUE
+se_nd2	newdata=nd2
+se_nd2_sample	newdata=nd2; re.form=~(1 | sample)

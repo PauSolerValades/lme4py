@@ -76,8 +76,8 @@ def test_vcov_options() -> None:
     m, _, _ = case("sleepstudy_ml")
     with pytest.raises(ValueError, match="Hessian is unavailable"):
         inf.vcov(m, use_hessian=True)       # R: stop(), lmer's Hessian has theta only
-    with pytest.raises(NotImplementedError):
-        inf.vcov(m, full=True)
+    # vcov(full=TRUE) ported by Track U (was NotImplementedError); bitwise in test_leftovers.py
+    assert inf.vcov(m, full=True).shape == (38, 38)
 
 
 # ---- 4. coef, nobs, ngrps, df.residual, logLik, AIC, BIC, extractAIC, llikAIC --

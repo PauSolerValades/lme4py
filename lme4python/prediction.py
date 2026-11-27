@@ -350,8 +350,10 @@ def _all_bars(m) -> list:
     return parse_formula(m.call["formula"]).bars          # lme4_reOnly(formula(object))
 
 
-def _predict(m, newdata, bars, random_only: bool, allow_new_levels: bool) -> np.ndarray:
-    """predict.merMod's computing branch; ``bars`` None = no random effects."""
+def _predict(m, newdata, bars, random_only: bool, allow_new_levels: bool, keep: dict | None = None,
+             ) -> np.ndarray:
+    """predict.merMod's computing branch; ``bars`` None = no random effects.
+    ``keep``: receives R's locals se.fit reads (``X``, ``newRE``)."""
     nobs = len(m.y) if newdata is None else _nrow(newdata)
     pred = np.zeros(nobs)                                  # rep(0, nobs)
     if not random_only:
@@ -362,10 +364,14 @@ def _predict(m, newdata, bars, random_only: bool, allow_new_levels: bool) -> np.
             X, offset = _newdata_X(m, newdata)
         pred = _dgemv(X, np.array(list(m.fixef.values())))
         pred = pred + offset
+        if keep is not None:
+            keep["X"] = X
     if bars is not None:
         rfd = m.frame if newdata is None else newdata    # getData(object) / newdata
         newRE = mkNewReTrms(m, rfd, bars, allow_new_levels)
         pred = pred + _b_Zt(newRE.b, newRE.Zt)
+        if keep is not None:
+            keep["newRE"] = newRE
     return pred
 
 
@@ -393,13 +399,113 @@ def predict(m, newdata: Mapping[str, Any] | None = None, newparams=None, re_form
         raise NotImplementedError("terms functionality for predict not yet implemented")
     if newparams is not None:
         raise NotImplementedError("predict(newparams=) (setParams) not implemented")
-    if se_fit:
-        raise NotImplementedError("predict(se.fit=TRUE) not implemented")
+    keep: dict = {}
     if newdata is None and re_form is None and not random_only:
-        return fitted(m)                                   # na.omit(fitted(object))
-    re = isRE(re_form)
-    bars = (_all_bars(m) if re_form is None else _re_bars(re_form)) if re else None
-    return _predict(m, newdata, bars, random_only, allow_new_levels)
+        pred = fitted(m)                                   # na.omit(fitted(object)), napredict
+    else:
+        re = isRE(re_form)
+        bars = (_all_bars(m) if re_form is None else _re_bars(re_form)) if re else None
+        pred = _predict(m, newdata, bars, random_only, allow_new_levels, keep)
+        if newdata is None:                                # napredict(fit's na.action, pred)
+            from .rformula import napredict
+            pred = napredict(m.na_action, pred)
+    if not se_fit:
+        return pred
+    return PredictSE(pred, _se_fit(m, newdata, re_form, random_only, allow_new_levels, keep))
+
+
+@dataclass
+class PredictSE:
+    """R ``predict(se.fit = TRUE)``'s list: ``fit`` and ``se_fit`` (R ``se.fit``),
+    names dropped (DESIGN L2). Under na.exclude ``fit`` is padded, ``se_fit`` is
+    not (as R)."""
+    fit: np.ndarray
+    se_fit: np.ndarray
+
+
+def _se_fit(m, newdata, re_form, random_only: bool, allow_new_levels: bool, keep: dict) -> np.ndarray:
+    """predict.merMod's se.fit part (lme4 2.0-6 predict.R:588-670):
+    ``sqrt(quad.tdiag(Cmat, cbind(Z, X)))`` with ``Cmat = vcov_full(object)``,
+    subset (and zero-padded for new levels) to the random effects present in Z.
+    Values in R's operation order: quad.tdiag = ``rowSums(tcrossprod(ZX, Cmat) *
+    ZX)`` (cholmod_ssmult, or cholmod_sdmult once Cmat is a padded base matrix,
+    then Matrix's ``*`` and rowSums), each a plain double sum in ascending index
+    order. Patterns (which entries R stores) only decide where a NaN of newdata
+    reaches. shortcut: dense n x (q + p) arrays; fine for lmer's usual sizes."""
+    from .inference import _csc_dense, _vcov_full
+    Cmat, Cm, names = _vcov_full(m, m.sigma)
+    q, p = len(m.b), len(m.fixef)
+    newRE, Zm = keep.get("newRE"), None
+    if newdata is None:
+        X = m.pp.pp.X
+        if re_form is None:
+            Z = _csc_dense(m.pp.pp.Zt).T
+        elif isRE(re_form):
+            Z = None
+        else:
+            Z = np.zeros((X.shape[0], q))
+    else:
+        X = keep.get("X", m.pp.pp.X)                       # random.only keeps getME(object, "X")
+        Z = None if isRE(re_form) else np.zeros((X.shape[0], q))
+    if Z is None:                                          # t(newRE$Zt): its stored entries
+        Z = _csc_dense(newRE.Zt).T
+        Zm = _csc_dense(CSC(np.ones(len(newRE.Zt.x)), newRE.Zt.i, newRE.Zt.p, newRE.Zt.shape)).T > 0
+    elif Zm is None:
+        Zm = Z != 0                                        # drop0'd Zt; Matrix(0, ...) is empty
+    if random_only:
+        X = np.zeros((Z.shape[0], p))
+    ZX = np.hstack([Z, X])
+    ZXm = np.hstack([Zm, X != 0])                          # cbind: the dense X loses its zeros
+    dense = False
+    if ZX.shape[1] != Cmat.shape[0]:
+        Z_factors = newRE.flist if newRE is not None else {}
+        C_levels = {g: list(_label(v) for v in f.levels) for g, f in m.flist.items()}
+        cnms = {}
+        for g, cn in m.cnms:
+            cnms.setdefault(g, list(cn))                   # cnms[[grp]]: the first term
+        fix_nms = list(m.fixef)
+        if allow_new_levels:                               # pad_Cmat / zero_padding
+            n_padded = 0
+            for grp in [g for g in C_levels if g in Z_factors]:
+                n_lvl = len(C_levels[grp])
+                added = [lv for lv in dict.fromkeys(_label(v) for v in Z_factors[grp].levels)
+                         if lv not in C_levels[grp]]
+                if not added:
+                    continue
+                C_levels[grp] = C_levels[grp] + added
+                added_nms = [f"{grp}.{lv}.{c}" for lv in added for c in cnms[grp]]
+                n_padded += n_lvl * len(cnms[grp])
+                n_new = len(added_nms)
+                names = names[:n_padded] + added_nms + names[n_padded:]
+                Cmat = np.insert(np.insert(Cmat, [n_padded] * n_new, 0.0, axis=0),
+                                 [n_padded] * n_new, 0.0, axis=1)
+                dense = True                               # as.matrix(): a base matrix
+                n_padded += n_new
+        is_group = np.array([nm not in fix_nms for nm in names])
+        keep_idx = ~is_group
+        mask = np.array([b for g in C_levels if g in Z_factors
+                         for lv in C_levels[g]
+                         for b in [lv in set(_label(v) for v in Z_factors[g].levels)] * len(cnms[g])],
+                        dtype=bool)
+        keep_idx[:len(mask)] = is_group[:len(mask)] & mask
+        Cmat = Cmat[np.ix_(keep_idx, keep_idx)]
+        Cm = np.ones_like(Cmat, dtype=bool) if dense else Cm[np.ix_(keep_idx, keep_idx)]
+    if ZX.shape[1] != Cmat.shape[0]:
+        raise ValueError("error in evaluating the argument 'x' in selecting a method for "
+                         "function 'rowSums': non-conformable arguments")
+    # tcrossprod(ZX, Cmat): column j sums ZX[, k] * Cmat[k, j] over k ascending where
+    # both are stored (ssmult; sdmult uses every k of a dense Cmat)
+    tc = np.zeros((ZX.shape[0], Cmat.shape[1]))
+    with np.errstate(invalid="ignore"):
+        for k in range(ZX.shape[1]):
+            both = ZXm[:, k][:, None] & Cm[k][None, :]
+            tc += np.where(both, ZX[:, k][:, None] * Cmat[k][None, :], 0.0)
+        prod_m = np.ones_like(ZXm) if dense else ((ZXm.astype(np.int64) @ Cm.astype(np.int64)) > 0) & ZXm
+        prod = np.where(prod_m, tc * ZX, 0.0)
+        acc = np.zeros(ZX.shape[0])
+        for j in range(ZX.shape[1]):                      # Matrix rowSums: by column, double
+            acc += prod[:, j]
+        return np.sqrt(acc)
 
 
 # ---- simulate.merMod (.simulateFun, LMM) ----------------------------------------------------

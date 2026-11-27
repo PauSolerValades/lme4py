@@ -1,0 +1,13 @@
+# Track U: cake (tools/gen_fixture_leftovers.R)
+fixef f8 4
+theta f8 1
+sigma f8 1
+vcov_full f8 19 19
+fit_default f8 270
+sefit_default f8 270
+fit_NA_ f8 270
+sefit_NA_ f8 270
+fit_nd f8 3
+sefit_nd f8 3
+fit_nd_NA f8 3
+sefit_nd_NA f8 3

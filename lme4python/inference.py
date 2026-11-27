@@ -73,10 +73,81 @@ def vcov(m: LmerMod, correlation: bool = True, sigm: float | None = None,
     rows/columns in ``list(m.fixef)`` order (DESIGN H1). The correlation R
     attaches (``@factors$correlation``) is ``summary(m).vcov_correlation``."""
     if full:
-        raise NotImplementedError("vcov(full=TRUE) (joint with the random effects) not implemented")
+        return vcov_full(m, m.sigma if sigm is None else sigm)[0]
     _check_hessian(m, use_hessian)
     x, _ = _vcov_dpo(m, m.sigma if sigm is None else sigm, False)
     return np.triu(x) + np.triu(x, 1).T        # as.matrix(<dsy, uplo "U">)
+
+
+def _csc_dense(A) -> np.ndarray:
+    D = np.zeros(A.shape)
+    D[A.i, np.repeat(np.arange(A.shape[1]), np.diff(A.p))] = A.x
+    return D
+
+
+def _matprod(x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """base R ``x %*% y`` of finite double matrices (R 4.5.3 array.c matprod): BLAS
+    dgemv for a one-column y or a one-row x, else dgemm (R's OpenBLAS, pitfall 26)."""
+    import ctypes as C
+    from .linpack import _b
+    from .diagnostics import _blas_matprod, _PD
+    (nrx, ncx), (nry, ncy) = x.shape, y.shape
+    if not (np.isfinite(x).all() and np.isfinite(y).all()):
+        # shortcut: R's simple_matprod for NaN/Inf; unreachable for vcov_full (RX, RZX)
+        raise NotImplementedError("%*% with NaN/Inf (R's simple_matprod) not implemented")
+    if 0 in (nrx, ncx, ncy):
+        return np.zeros((nrx, ncy))
+    if ncy == 1 or nrx == 1:
+        return _blas_matprod(x, nrx, ncx, y, nry, ncy).reshape(nrx, ncy)
+    x, y = np.asfortranarray(x, dtype=np.float64), np.asfortranarray(y, dtype=np.float64)
+    z = np.zeros((nrx, ncy), order="F")
+    i = lambda v: C.byref(C.c_int(v))                         # noqa: E731
+    d = lambda v: C.byref(C.c_double(v))                      # noqa: E731
+    lib = _b()
+    lib.dgemm_.restype = None
+    lib.dgemm_(C.c_char_p(b"N"), C.c_char_p(b"N"), i(nrx), i(ncy), i(ncx), d(1.0),
+               x.ctypes.data_as(_PD), i(nrx), y.ctypes.data_as(_PD), i(nry), d(0.0),
+               z.ctypes.data_as(_PD), i(nrx), C.c_size_t(1), C.c_size_t(1))
+    return np.ascontiguousarray(z)
+
+
+def _crossprod_sparse(M: np.ndarray, Mm: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Matrix ``crossprod(<dgCMatrix>)`` = cholmod_aat(t(M)): entry (i, j) sums
+    M[t, i] * M[t, j] over t ascending where both are stored (``Mm``). Unstored
+    products are exact zeros of finite values, so adding them keeps R's bits
+    (shortcut: dense q x q result; R's is a dsCMatrix). Returns values and pattern."""
+    acc = np.zeros((M.shape[1], M.shape[1]))
+    for t in range(M.shape[0]):
+        acc += M[t][:, None] * M[t][None, :]
+    return acc, (Mm.T.astype(np.int64) @ Mm.astype(np.int64)) > 0
+
+
+def _vcov_full(m: LmerMod, s: float) -> tuple[np.ndarray, np.ndarray, list[str]]:
+    """lme4 2.0-6 ``vcov_full(object, s)`` (lmer.R:2285) in R's operation order:
+    ``RXtinv <- solve(t(RX))`` (LAPACK dgesv), ``solve(L, Lambdat, system = "L")``
+    (cholmod_spsolve), ``-RXtinv %*% t(RZX)`` (dgemm), ``%*% LinvLambdat``
+    (cholmod_sdmult), rbind/cbind (dense parts lose their zeros), ``s *``, and
+    ``crossprod`` (cholmod_aat). Returns (Cmat, its sparsity pattern, names)."""
+    from .accessors import ranef
+    from .diagnostics import _crossprod_dense_by, _solve_default, chm_solve
+    pp = m.pp.pp
+    RXtinv = _solve_default(m.pp.RX().T)
+    LinvLambdat = chm_solve(m.pp.L(), _csc_dense(pp.Lambdat), "L")
+    B = _crossprod_dense_by(LinvLambdat, _matprod(-RXtinv, pp.RZX.T).T)
+    q, p = LinvLambdat.shape[0], RXtinv.shape[0]
+    D = np.block([[LinvLambdat, np.zeros((q, p))], [B, RXtinv]])
+    Cmat, Cm = _crossprod_sparse(s * D, D != 0)
+    names = [f"{g}.{lv}.{c}" for g, f in ranef(m, condVar=False).items()
+             for lv in f.row_names for c in f.columns] + list(m.fixef)
+    return Cmat, Cm, names
+
+
+def vcov_full(m: LmerMod, s: float | None = None) -> tuple[np.ndarray, list[str]]:
+    """R ``as.matrix(vcov(m, full = TRUE))`` with its dimnames: the joint
+    covariance of (b, beta), rows in getME(m, "b") then fixef order, and R's
+    names (``"<factor>.<level>.<column>"``, then the fixed-effect names)."""
+    Cmat, _, names = _vcov_full(m, m.sigma if s is None else s)
+    return Cmat, names
 
 
 # ---- 4. coef, nobs, ngrps, df.residual, logLik, AIC, BIC, extractAIC, llikAIC ----

@@ -1,0 +1,11 @@
+data	Dyestuff.csv
+formula	Yield ~ 1 + (1 | Batch)
+REML	TRUE
+na_action	
+col_class_Yield	numeric
+col_class_Batch	factor
+ndclass_nd	Batch=character
+vcov_full_names	Batch.A.(Intercept)	Batch.B.(Intercept)	Batch.C.(Intercept)	Batch.D.(Intercept)	Batch.E.(Intercept)	Batch.F.(Intercept)	(Intercept)
+se_default	
+se_NA_	re.form=NA
+se_nd	newdata=nd; allow.new.levels=TRUE

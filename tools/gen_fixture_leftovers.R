@@ -1,0 +1,171 @@
+# Track U (leftovers sweep): R fixtures for predict(se.fit = TRUE), vcov(full = TRUE)
+# and the WP-INF leftovers (terms, getME names, model.matrix attributes).
+# Run: PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_leftovers.R
+# Writes tests/fixtures/leftovers/<case>/ (DESIGN D8: binary arrays + manifest.txt,
+# text facts in facts.txt as key<TAB>value, newlines escaped as \n).
+#
+#  <case>/  a genuine lmer() fit on tests/data/<dataset>.csv read back with R's column
+#           classes; vcov(m, full = TRUE) (values + dimnames); genuine
+#           predict(m, ..., se.fit = TRUE) calls: fit and se.fit (NA kept as R's NA),
+#           or R's error message (err_<call>). newdata frames are written to
+#           <name>.csv and read back identical.
+suppressMessages(library(lme4))
+stopifnot(packageVersion("lme4") == "2.0.6", packageVersion("Matrix") == "1.7.5",
+          getRversion() == "4.5.3")
+invisible(Sys.setlocale("LC_COLLATE", "C"))      # factor levels as the port (D9 B2)
+stopifnot(Sys.getenv("OPENBLAS_NUM_THREADS") == "1")   # D21 R1: pin R's own bits
+OUT <- "tests/fixtures/leftovers"
+DATA <- "tests/data"
+
+## ---- writers (as tools/gen_fixture_predict.R) -------------------------------------------
+mkPut <- function(out) {
+    manifest <- character()
+    put <- function(name, v, dtype, dims = length(v)) {
+        f <- file.path(out, paste0(name, ".", dtype))
+        if (dtype == "f8") { v <- as.double(v); writeBin(v, f, size = 8, endian = "little") }
+        else               { v <- as.integer(v); writeBin(v, f, size = 4, endian = "little") }
+        back <- readBin(f, if (dtype == "f8") "double" else "integer",
+                        n = length(v), size = if (dtype == "f8") 8 else 4, endian = "little")
+        stopifnot(identical(back, v, num.eq = FALSE), file.size(f) == length(v) * (if (dtype == "f8") 8 else 4))
+        manifest <<- c(manifest, paste(name, dtype, paste(dims, collapse = " ")))
+    }
+    list(put = put, manifest = function() manifest)
+}
+fmt <- function(v) if (is.numeric(v)) paste(sprintf("%.17g", v), collapse = "\t") else paste(v, collapse = "\t")
+writeFacts <- function(out, facts)
+    writeLines(paste(names(facts), vapply(facts, function(v) gsub("\n", "\\\\n", fmt(v)), ""), sep = "\t"),
+               file.path(out, "facts.txt"))
+newdir <- function(case) {
+    out <- file.path(OUT, case)
+    unlink(out, recursive = TRUE); dir.create(out, recursive = TRUE)
+    out
+}
+errMsg <- function(expr) tryCatch({ expr; NA_character_ }, error = conditionMessage)
+
+COLS <- list(
+    sleepstudy    = c(Reaction = "numeric", Days = "numeric", Subject = "factor"),
+    sleepstudy_na = c(Reaction = "numeric", Days = "numeric", Subject = "factor", obs = "integer",
+                      w = "numeric", off = "numeric", junk = "numeric"),
+    cake          = c(angle = "integer", recipe = "factor", temp = "numeric", replicate = "integer"),
+    Penicillin    = c(diameter = "numeric", plate = "factor", sample = "factor"),
+    Pastes        = c(strength = "numeric", batch = "factor", cask = "factor"),
+    Dyestuff      = c(Yield = "numeric", Batch = "factor"),
+    sleepstudy_x  = c(Reaction = "numeric", Days = "numeric", Subject = "factor", Half = "character",
+                      x2 = "numeric", Phase = "character", fDays = "character"))
+readTyped <- function(file, classes) {
+    d <- read.csv(file, colClasses = ifelse(classes == "factor", "character", classes))
+    stopifnot(identical(names(d), names(classes)))
+    for (nm in names(classes)[classes == "factor"]) d[[nm]] <- factor(d[[nm]])
+    d
+}
+
+ND_SS <- data.frame(Days = c(0, 2.5, 9, NA, 11, 1), Subject = c("308", "999", "372", "309", "330", "1000"))
+ND_SS2 <- data.frame(Days = c(1, 5, NA, 7), Subject = c("308", "310", "308", "310"))
+CASES <- list(
+    list(case = "sleepstudy", data = "sleepstudy", form = Reaction ~ Days + (Days|Subject),
+         nd = list(nd = ND_SS, nd2 = ND_SS2),
+         se = list(default = list(), NA_ = list(re.form = NA), zero = list(re.form = ~0),
+                   full = list(re.form = ~(Days|Subject)), sub = list(re.form = ~(1|Subject)),
+                   ronly = list(random.only = TRUE),
+                   nd = list(newdata = "nd", allow.new.levels = TRUE),
+                   nd_nonew = list(newdata = "nd"),
+                   nd_NA = list(newdata = "nd", re.form = NA),
+                   nd_ronly = list(newdata = "nd", random.only = TRUE, allow.new.levels = TRUE),
+                   nd2 = list(newdata = "nd2"), nd2_NA = list(newdata = "nd2", re.form = NA),
+                   nd2_ronly = list(newdata = "nd2", random.only = TRUE))),
+    list(case = "sleepstudy_ml", data = "sleepstudy", form = Reaction ~ Days + (Days|Subject),
+         REML = FALSE, nd = list(nd = ND_SS),
+         se = list(default = list(), nd = list(newdata = "nd", allow.new.levels = TRUE))),
+    list(case = "cake", data = "cake", form = angle ~ recipe + temp + (1|replicate),
+         nd = list(nd = data.frame(recipe = c("B", "C", "B"), temp = c(175, 200, 222.5),
+                                   replicate = c(1L, 15L, 16L))),
+         se = list(default = list(), NA_ = list(re.form = NA),
+                   nd = list(newdata = "nd", allow.new.levels = TRUE),
+                   nd_NA = list(newdata = "nd", re.form = NA))),
+    list(case = "penicillin", data = "Penicillin", form = diameter ~ 1 + (1|plate) + (1|sample),
+         nd = list(nd = data.frame(plate = c("a", "b", "z", "a"), sample = c("A", "F", "C", "B")),
+                   nd2 = data.frame(plate = c("c", "b", "c"), sample = c("B", "B", "E"))),
+         se = list(default = list(), plate = list(re.form = ~(1|plate)),
+                   sample = list(re.form = ~(1|sample)),
+                   nd = list(newdata = "nd", allow.new.levels = TRUE),
+                   nd_sample = list(newdata = "nd", re.form = ~(1|sample)),
+                   nd_plate = list(newdata = "nd", re.form = ~(1|plate), allow.new.levels = TRUE),
+                   nd2 = list(newdata = "nd2"), nd2_sample = list(newdata = "nd2", re.form = ~(1|sample)))),
+    list(case = "pastes", data = "Pastes", form = strength ~ 1 + (1|batch/cask),
+         nd = list(nd = data.frame(batch = c("A", "A", "J", "Z", "B"), cask = c("a", "d", "c", "a", "b")),
+                   nd2 = data.frame(batch = c("B", "C", "B"), cask = c("a", "b", "c"))),
+         se = list(default = list(), nd = list(newdata = "nd", allow.new.levels = TRUE),
+                   nd_batch = list(newdata = "nd", re.form = ~(1|batch), allow.new.levels = TRUE),
+                   nd2 = list(newdata = "nd2"))),
+    list(case = "dyestuff", data = "Dyestuff", form = Yield ~ 1 + (1|Batch),
+         nd = list(nd = data.frame(Batch = c("A", "G", "C"))),
+         se = list(default = list(), NA_ = list(re.form = NA),
+                   nd = list(newdata = "nd", allow.new.levels = TRUE))),
+    list(case = "three_terms", data = "sleepstudy_x",
+         form = Reaction ~ Days + (Days|Subject) + (1|Subject:Half),
+         nd = list(nd = data.frame(Days = c(0, 3, 7, 8), Subject = c("308", "309", "308", "999"),
+                                   Half = c("a", "a", "c", "b"))),
+         se = list(default = list(), sub = list(re.form = ~(Days|Subject)),
+                   nd = list(newdata = "nd", allow.new.levels = TRUE))),
+    list(case = "structured", data = "sleepstudy_x",
+         form = Reaction ~ Days + (1|Subject:Half) + cs(Days|Subject) + diag(1|Phase),
+         nd = list(nd = data.frame(Days = c(0, 3, 7, 8), Subject = c("308", "309", "308", "999"),
+                                   Half = c("a", "a", "b", "b"), Phase = c("p0", "p1", "p2", "p9"))),
+         se = list(default = list(), nd = list(newdata = "nd", allow.new.levels = TRUE))),
+    list(case = "dblvert", data = "sleepstudy", form = Reaction ~ Days + (Days||Subject),
+         nd = list(nd2 = ND_SS2, nd = ND_SS),
+         se = list(default = list(), nd2 = list(newdata = "nd2"),
+                   nd = list(newdata = "nd", allow.new.levels = TRUE))),
+    list(case = "na_exclude", data = "sleepstudy_na", form = Reaction ~ Days + (Days|Subject),
+         na.action = "na.exclude", nd = list(nd2 = ND_SS2),
+         se = list(default = list(), NA_ = list(re.form = NA), nd2 = list(newdata = "nd2"))))
+
+deparseArg <- function(v) if (inherits(v, "formula")) paste(deparse(v), collapse = " ") else
+    if (is.logical(v) && is.na(v)) "NA" else format(v)
+
+runCase <- function(cs) {
+    out <- newdir(cs$case); P <- mkPut(out)
+    classes <- COLS[[cs$data]]
+    d <- readTyped(file.path(DATA, paste0(cs$data, ".csv")), classes)
+    REML <- if (is.null(cs$REML)) TRUE else cs$REML
+    m <- if (is.null(cs$na.action)) lmer(cs$form, d, REML = REML)
+         else lmer(cs$form, d, REML = REML, na.action = cs$na.action)
+    facts <- list(data = paste0(cs$data, ".csv"), formula = deparse1(cs$form), REML = REML,
+                  na_action = if (is.null(cs$na.action)) "" else cs$na.action)
+    facts <- c(facts, setNames(as.list(classes), paste0("col_class_", names(classes))))
+    for (nm in names(cs$nd)) {
+        nd <- cs$nd[[nm]]
+        ndc <- vapply(nd, function(v) class(v)[1], "")
+        write.csv(nd, file.path(out, paste0(nm, ".csv")), row.names = FALSE)
+        stopifnot(identical(read.csv(file.path(out, paste0(nm, ".csv")), colClasses = ndc), nd))
+        facts <- c(facts, setNames(list(paste(names(ndc), ndc, sep = "=", collapse = ";")),
+                                   paste0("ndclass_", nm)))
+    }
+    P$put("fixef", fixef(m), "f8"); P$put("theta", getME(m, "theta"), "f8")
+    P$put("sigma", sigma(m), "f8")
+    vf <- vcov(m, full = TRUE)
+    stopifnot(is(vf, "dsCMatrix"), identical(vf, vcov_full_ref(m)))
+    P$put("vcov_full", as.matrix(vf), "f8", dim(vf))
+    facts$vcov_full_names <- rownames(vf)
+    for (nm in names(cs$se)) {
+        a <- cs$se[[nm]]
+        spec <- paste(names(a), vapply(a, deparseArg, ""), sep = "=", collapse = "; ")
+        if (is.character(a$newdata)) a$newdata <- cs$nd[[a$newdata]]
+        r <- tryCatch(do.call(predict, c(list(m), a, list(se.fit = TRUE))), error = function(e) e)
+        facts[[paste0("se_", nm)]] <- spec
+        if (inherits(r, "error")) {
+            facts[[paste0("err_", nm)]] <- conditionMessage(r)
+            next
+        }
+        stopifnot(identical(names(r), c("fit", "se.fit")))
+        P$put(paste0("fit_", nm), unname(r$fit), "f8")
+        P$put(paste0("sefit_", nm), unname(r$se.fit), "f8")
+    }
+    writeFacts(out, facts)
+    writeLines(c(paste0("# Track U: ", cs$case, " (tools/gen_fixture_leftovers.R)"), P$manifest()),
+               file.path(out, "manifest.txt"))
+}
+## the fitted model's vcov(full = TRUE) is lme4's vcov_full (checked once per case)
+vcov_full_ref <- function(m) lme4:::vcov_full(m, sigma(m))
+
+for (cs in CASES) runCase(cs)

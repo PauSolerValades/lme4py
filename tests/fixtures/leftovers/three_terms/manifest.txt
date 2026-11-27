@@ -1,0 +1,11 @@
+# Track U: three_terms (tools/gen_fixture_leftovers.R)
+fixef f8 2
+theta f8 4
+sigma f8 1
+vcov_full f8 74 74
+fit_default f8 180
+sefit_default f8 180
+fit_sub f8 180
+sefit_sub f8 180
+fit_nd f8 4
+sefit_nd f8 4

@@ -1,0 +1,9 @@
+# Track U: sleepstudy_ml (tools/gen_fixture_leftovers.R)
+fixef f8 2
+theta f8 3
+sigma f8 1
+vcov_full f8 38 38
+fit_default f8 180
+sefit_default f8 180
+fit_nd f8 6
+sefit_nd f8 6

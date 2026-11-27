@@ -1,0 +1,14 @@
+data	Pastes.csv
+formula	strength ~ 1 + (1 | batch/cask)
+REML	TRUE
+na_action	
+col_class_strength	numeric
+col_class_batch	factor
+col_class_cask	factor
+ndclass_nd	batch=character;cask=character
+ndclass_nd2	batch=character;cask=character
+vcov_full_names	cask:batch.a:A.(Intercept)	cask:batch.a:B.(Intercept)	cask:batch.a:C.(Intercept)	cask:batch.a:D.(Intercept)	cask:batch.a:E.(Intercept)	cask:batch.a:F.(Intercept)	cask:batch.a:G.(Intercept)	cask:batch.a:H.(Intercept)	cask:batch.a:I.(Intercept)	cask:batch.a:J.(Intercept)	cask:batch.b:A.(Intercept)	cask:batch.b:B.(Intercept)	cask:batch.b:C.(Intercept)	cask:batch.b:D.(Intercept)	cask:batch.b:E.(Intercept)	cask:batch.b:F.(Intercept)	cask:batch.b:G.(Intercept)	cask:batch.b:H.(Intercept)	cask:batch.b:I.(Intercept)	cask:batch.b:J.(Intercept)	cask:batch.c:A.(Intercept)	cask:batch.c:B.(Intercept)	cask:batch.c:C.(Intercept)	cask:batch.c:D.(Intercept)	cask:batch.c:E.(Intercept)	cask:batch.c:F.(Intercept)	cask:batch.c:G.(Intercept)	cask:batch.c:H.(Intercept)	cask:batch.c:I.(Intercept)	cask:batch.c:J.(Intercept)	batch.A.(Intercept)	batch.B.(Intercept)	batch.C.(Intercept)	batch.D.(Intercept)	batch.E.(Intercept)	batch.F.(Intercept)	batch.G.(Intercept)	batch.H.(Intercept)	batch.I.(Intercept)	batch.J.(Intercept)	(Intercept)
+se_default	
+se_nd	newdata=nd; allow.new.levels=TRUE
+se_nd_batch	newdata=nd; re.form=~(1 | batch); allow.new.levels=TRUE
+se_nd2	newdata=nd2

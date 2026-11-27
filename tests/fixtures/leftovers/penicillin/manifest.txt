@@ -1,0 +1,21 @@
+# Track U: penicillin (tools/gen_fixture_leftovers.R)
+fixef f8 1
+theta f8 2
+sigma f8 1
+vcov_full f8 31 31
+fit_default f8 144
+sefit_default f8 144
+fit_plate f8 144
+sefit_plate f8 144
+fit_sample f8 144
+sefit_sample f8 144
+fit_nd f8 4
+sefit_nd f8 4
+fit_nd_sample f8 4
+sefit_nd_sample f8 4
+fit_nd_plate f8 4
+sefit_nd_plate f8 4
+fit_nd2 f8 3
+sefit_nd2 f8 3
+fit_nd2_sample f8 3
+sefit_nd2_sample f8 3

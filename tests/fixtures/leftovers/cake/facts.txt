@@ -1,0 +1,14 @@
+data	cake.csv
+formula	angle ~ recipe + temp + (1 | replicate)
+REML	TRUE
+na_action	
+col_class_angle	integer
+col_class_recipe	factor
+col_class_temp	numeric
+col_class_replicate	integer
+ndclass_nd	recipe=character;temp=numeric;replicate=integer
+vcov_full_names	replicate.1.(Intercept)	replicate.2.(Intercept)	replicate.3.(Intercept)	replicate.4.(Intercept)	replicate.5.(Intercept)	replicate.6.(Intercept)	replicate.7.(Intercept)	replicate.8.(Intercept)	replicate.9.(Intercept)	replicate.10.(Intercept)	replicate.11.(Intercept)	replicate.12.(Intercept)	replicate.13.(Intercept)	replicate.14.(Intercept)	replicate.15.(Intercept)	(Intercept)	recipeB	recipeC	temp
+se_default	
+se_NA_	re.form=NA
+se_nd	newdata=nd; allow.new.levels=TRUE
+se_nd_NA	newdata=nd; re.form=NA

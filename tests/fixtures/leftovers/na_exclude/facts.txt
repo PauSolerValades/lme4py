@@ -1,0 +1,16 @@
+data	sleepstudy_na.csv
+formula	Reaction ~ Days + (Days | Subject)
+REML	TRUE
+na_action	na.exclude
+col_class_Reaction	numeric
+col_class_Days	numeric
+col_class_Subject	factor
+col_class_obs	integer
+col_class_w	numeric
+col_class_off	numeric
+col_class_junk	numeric
+ndclass_nd2	Days=numeric;Subject=character
+vcov_full_names	Subject.308.(Intercept)	Subject.308.Days	Subject.310.(Intercept)	Subject.310.Days	Subject.330.(Intercept)	Subject.330.Days	Subject.331.(Intercept)	Subject.331.Days	Subject.332.(Intercept)	Subject.332.Days	Subject.333.(Intercept)	Subject.333.Days	Subject.334.(Intercept)	Subject.334.Days	Subject.335.(Intercept)	Subject.335.Days	Subject.337.(Intercept)	Subject.337.Days	Subject.349.(Intercept)	Subject.349.Days	Subject.350.(Intercept)	Subject.350.Days	Subject.351.(Intercept)	Subject.351.Days	Subject.352.(Intercept)	Subject.352.Days	Subject.369.(Intercept)	Subject.369.Days	Subject.370.(Intercept)	Subject.370.Days	Subject.371.(Intercept)	Subject.371.Days	Subject.372.(Intercept)	Subject.372.Days	(Intercept)	Days
+se_default	
+se_NA_	re.form=NA
+se_nd2	newdata=nd2

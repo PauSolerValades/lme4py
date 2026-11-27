@@ -1,0 +1,13 @@
+# Track U: pastes (tools/gen_fixture_leftovers.R)
+fixef f8 1
+theta f8 2
+sigma f8 1
+vcov_full f8 41 41
+fit_default f8 60
+sefit_default f8 60
+fit_nd f8 5
+sefit_nd f8 5
+fit_nd_batch f8 5
+sefit_nd_batch f8 5
+fit_nd2 f8 3
+sefit_nd2 f8 3

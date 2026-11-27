@@ -1,0 +1,15 @@
+data	sleepstudy_x.csv
+formula	Reaction ~ Days + (1 | Subject:Half) + cs(Days | Subject) + diag(1 | Phase)
+REML	TRUE
+na_action	
+col_class_Reaction	numeric
+col_class_Days	numeric
+col_class_Subject	factor
+col_class_Half	character
+col_class_x2	numeric
+col_class_Phase	character
+col_class_fDays	character
+ndclass_nd	Days=numeric;Subject=character;Half=character;Phase=character
+vcov_full_names	Subject:Half.308:a.(Intercept)	Subject:Half.308:b.(Intercept)	Subject:Half.309:a.(Intercept)	Subject:Half.309:b.(Intercept)	Subject:Half.310:a.(Intercept)	Subject:Half.310:b.(Intercept)	Subject:Half.330:a.(Intercept)	Subject:Half.330:b.(Intercept)	Subject:Half.331:a.(Intercept)	Subject:Half.331:b.(Intercept)	Subject:Half.332:a.(Intercept)	Subject:Half.332:b.(Intercept)	Subject:Half.333:a.(Intercept)	Subject:Half.333:b.(Intercept)	Subject:Half.334:a.(Intercept)	Subject:Half.334:b.(Intercept)	Subject:Half.335:a.(Intercept)	Subject:Half.335:b.(Intercept)	Subject:Half.337:a.(Intercept)	Subject:Half.337:b.(Intercept)	Subject:Half.349:a.(Intercept)	Subject:Half.349:b.(Intercept)	Subject:Half.350:a.(Intercept)	Subject:Half.350:b.(Intercept)	Subject:Half.351:a.(Intercept)	Subject:Half.351:b.(Intercept)	Subject:Half.352:a.(Intercept)	Subject:Half.352:b.(Intercept)	Subject:Half.369:a.(Intercept)	Subject:Half.369:b.(Intercept)	Subject:Half.370:a.(Intercept)	Subject:Half.370:b.(Intercept)	Subject:Half.371:a.(Intercept)	Subject:Half.371:b.(Intercept)	Subject:Half.372:a.(Intercept)	Subject:Half.372:b.(Intercept)	Subject.308.(Intercept)	Subject.308.Days	Subject.309.(Intercept)	Subject.309.Days	Subject.310.(Intercept)	Subject.310.Days	Subject.330.(Intercept)	Subject.330.Days	Subject.331.(Intercept)	Subject.331.Days	Subject.332.(Intercept)	Subject.332.Days	Subject.333.(Intercept)	Subject.333.Days	Subject.334.(Intercept)	Subject.334.Days	Subject.335.(Intercept)	Subject.335.Days	Subject.337.(Intercept)	Subject.337.Days	Subject.349.(Intercept)	Subject.349.Days	Subject.350.(Intercept)	Subject.350.Days	Subject.351.(Intercept)	Subject.351.Days	Subject.352.(Intercept)	Subject.352.Days	Subject.369.(Intercept)	Subject.369.Days	Subject.370.(Intercept)	Subject.370.Days	Subject.371.(Intercept)	Subject.371.Days	Subject.372.(Intercept)	Subject.372.Days	Phase.p0.(Intercept)	Phase.p1.(Intercept)	Phase.p2.(Intercept)	Phase.p3.(Intercept)	(Intercept)	Days
+se_default	
+se_nd	newdata=nd; allow.new.levels=TRUE
