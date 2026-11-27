@@ -1,0 +1,67 @@
+# Reaction ~ Days + (Days | Subject) REML = TRUE; lme4 2.0-6, R 4.5.3; tools/gen_fixture_confint.R
+fixef f8 2
+theta f8 3
+wald1 f8 6 2
+wald2 f8 6 2
+wald3 f8 2 2
+wald4 f8 4 2
+wald5 f8 2 2
+prof f8 117 7
+fk1 f8 21
+fc1 f8 21 4
+bk1 f8 21
+bc1 f8 21 4
+fk2 f8 20
+fc2 f8 20 4
+bk2 f8 20
+bc2 f8 20 4
+fk3 f8 19
+fc3 f8 19 4
+bk3 f8 19
+bc3 f8 19 4
+fk4 f8 19
+fc4 f8 19 4
+bk4 f8 19
+bc4 f8 19 4
+fk5 f8 19
+fc5 f8 19 4
+bk5 f8 19
+bc5 f8 19 4
+fk6 f8 19
+fc6 f8 19 4
+bk6 f8 19
+bc6 f8 19 4
+ci_prof f8 6 2
+ci_prof90 f8 6 2
+ci_prof_m f8 6 2
+ci_prof_parm f8 2 2
+log_prof f8 75 7
+log_fc1 f8 21 4
+log_bk1 f8 21
+log_bc1 f8 21 4
+log_fc2 f8 20 4
+log_bk2 f8 20
+log_bc2 f8 20 4
+log_fc3 f8 11 4
+log_bk3 f8 11
+log_bc3 f8 11 4
+log_fc4 f8 19 4
+log_bk4 f8 19
+log_bc4 f8 19 4
+log_fc5 f8 19 4
+log_bk5 f8 19
+log_bc5 f8 19 4
+log_fc6 f8 19 4
+log_bk6 f8 19
+log_bc6 f8 19 4
+log_ci f8 6 2
+boot_t0 f8 3
+boot_t f8 40 3
+boot_seed i4 626
+bootci_perc_95 f8 3 2
+bootci_perc_90 f8 3 2
+bootci_norm_95 f8 3 2
+bootci_norm_90 f8 3 2
+bootci_basic_95 f8 3 2
+bootci_basic_90 f8 3 2
+ci_boot f8 6 2

@@ -1,0 +1,78 @@
+src	Dyestuff2
+formula	Yield ~ 1 + (1 | Batch)
+REML	TRUE
+wald_n	5
+wald1_level	0.94999999999999996
+wald1_parm
+wald1_rownames	.sig01	.sigma	(Intercept)
+wald1_colnames	2.5 %	97.5 %
+wald2_level	0.90000000000000002
+wald2_parm
+wald2_rownames	.sig01	.sigma	(Intercept)
+wald2_colnames	5 %	95 %
+wald3_level	0.94999999999999996
+wald3_parm	beta_
+wald3_rownames	(Intercept)
+wald3_colnames	2.5 %	97.5 %
+wald4_level	0.94999999999999996
+wald4_parm	theta_
+wald4_rownames	.sig01	.sigma
+wald4_colnames	2.5 %	97.5 %
+wald5_level	0.98999999999999999
+wald5_parm	.sigma	(Intercept)
+wald5_rownames	.sigma	(Intercept)
+wald5_colnames	0.5 %	99.5 %
+profile_conditions
+prof_colnames	.zeta	.sig01	.sigma	(Intercept)
+prof_par	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)
+prof_lower	0	0
+prof_upper	Inf	Inf
+spline_names	.sig01	.sigma	(Intercept)
+ci_prof_rownames	.sig01	.sigma	(Intercept)
+ci_prof_colnames	2.5 %	97.5 %
+ci_prof90_rownames	.sig01	.sigma	(Intercept)
+ci_prof90_colnames	5 %	95 %
+ci_prof_m_rownames	.sig01	.sigma	(Intercept)
+ci_prof_m_colnames	2.5 %	97.5 %
+ci_prof_parm_rownames	.sigma	(Intercept)
+ci_prof_parm_colnames	5 %	95 %
+var_colnames	.zeta	.sigsq01	.sigmasq	(Intercept)
+var_par	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)
+var_spline_names	.sigsq01	.sigmasq	(Intercept)
+var_ci_rownames	.sigsq01	.sigmasq	(Intercept)
+var_ci_colnames	2.5 %	97.5 %
+log_colnames	.zeta	.lsig01	.lsigma	(Intercept)
+log_par	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsigma	.lsigma	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)
+log_spline_names	.lsig01	.lsigma	(Intercept)
+log_ci_rownames	.lsig01	.lsigma	(Intercept)
+log_ci_colnames	2.5 %	97.5 %
+boot_nsim	40
+boot_conditions
+boot_names	(Intercept)	sigma
+boot_msgs_message	boundary (singular) fit: see help('isSingular')
+boot_counts_message	27
+boot_msgs_warning
+boot_counts_warning
+boot_msgs_error
+boot_counts_error
+bootci_perc_95_rownames	(Intercept)	sigma
+bootci_perc_95_colnames	2.5 %	97.5 %
+bootci_perc_95_warnings
+bootci_perc_90_rownames	(Intercept)	sigma
+bootci_perc_90_colnames	5 %	95 %
+bootci_perc_90_warnings
+bootci_norm_95_rownames	(Intercept)	sigma
+bootci_norm_95_colnames	2.5 %	97.5 %
+bootci_norm_95_warnings
+bootci_norm_90_rownames	(Intercept)	sigma
+bootci_norm_90_colnames	5 %	95 %
+bootci_norm_90_warnings
+bootci_basic_95_rownames	(Intercept)	sigma
+bootci_basic_95_colnames	2.5 %	97.5 %
+bootci_basic_95_warnings
+bootci_basic_90_rownames	(Intercept)	sigma
+bootci_basic_90_colnames	5 %	95 %
+bootci_basic_90_warnings
+ci_boot_rownames	.sig01	.sigma	(Intercept)
+ci_boot_colnames	2.5 %	97.5 %
+ci_boot_conditions	M: Computing bootstrap confidence intervals ...\n	M: \n21 message(s): boundary (singular) fit: see help('isSingular')\n\n

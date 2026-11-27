@@ -1,0 +1,57 @@
+# Yield ~ 1 + (1 | Batch) REML = TRUE; lme4 2.0-6, R 4.5.3; tools/gen_fixture_confint.R
+fixef f8 1
+theta f8 1
+wald1 f8 3 2
+wald2 f8 3 2
+wald3 f8 1 2
+wald4 f8 2 2
+wald5 f8 2 2
+prof f8 51 4
+fk1 f8 13
+fc1 f8 13 4
+bk1 f8 13
+bc1 f8 13 4
+fk2 f8 19
+fc2 f8 19 4
+bk2 f8 19
+bc2 f8 19 4
+fk3 f8 19
+fc3 f8 19 4
+bk3 f8 19
+bc3 f8 19 4
+ci_prof f8 3 2
+ci_prof90 f8 3 2
+ci_prof_m f8 3 2
+ci_prof_parm f8 2 2
+var_prof f8 51 4
+var_fc1 f8 13 4
+var_bk1 f8 13
+var_bc1 f8 13 4
+var_fc2 f8 19 4
+var_bk2 f8 19
+var_bc2 f8 19 4
+var_fc3 f8 19 4
+var_bk3 f8 19
+var_bc3 f8 19 4
+var_ci f8 3 2
+log_prof f8 24 4
+log_fc1 f8 12 4
+log_bk1 f8 12
+log_bc1 f8 12 4
+log_fc2 f8 19 4
+log_bk2 f8 19
+log_bc2 f8 19 4
+log_fc3 f8 19 4
+log_bk3 f8 19
+log_bc3 f8 19 4
+log_ci f8 3 2
+boot_t0 f8 2
+boot_t f8 40 2
+boot_seed i4 626
+bootci_perc_95 f8 2 2
+bootci_perc_90 f8 2 2
+bootci_norm_95 f8 2 2
+bootci_norm_90 f8 2 2
+bootci_basic_95 f8 2 2
+bootci_basic_90 f8 2 2
+ci_boot f8 3 2

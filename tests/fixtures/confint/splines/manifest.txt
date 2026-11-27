@@ -1,0 +1,441 @@
+# interpSpline/backSpline/predict on random monotone data; lme4 2.0-6, R 4.5.3; tools/gen_fixture_confint.R
+x1 f8 4
+y1 f8 4
+fk1 f8 4
+fc1 f8 4 4
+bk1 f8 4
+bc1 f8 4 4
+xp1 f8 24
+fp1 f8 24
+fd1 f8 24
+yp1 f8 26
+bp1 f8 26
+x2 f8 5
+y2 f8 5
+fk2 f8 5
+fc2 f8 5 4
+bk2 f8 5
+bc2 f8 5 4
+xp2 f8 24
+fp2 f8 24
+fd2 f8 24
+yp2 f8 26
+bp2 f8 26
+x3 f8 6
+y3 f8 6
+fk3 f8 6
+fc3 f8 6 4
+bk3 f8 6
+bc3 f8 6 4
+xp3 f8 24
+fp3 f8 24
+fd3 f8 24
+yp3 f8 26
+bp3 f8 26
+x4 f8 7
+y4 f8 7
+fk4 f8 7
+fc4 f8 7 4
+bk4 f8 7
+bc4 f8 7 4
+xp4 f8 24
+fp4 f8 24
+fd4 f8 24
+yp4 f8 26
+bp4 f8 26
+x5 f8 21
+y5 f8 21
+fk5 f8 21
+fc5 f8 21 4
+bk5 f8 21
+bc5 f8 21 4
+xp5 f8 24
+fp5 f8 24
+fd5 f8 24
+yp5 f8 26
+bp5 f8 26
+x6 f8 12
+y6 f8 12
+fk6 f8 12
+fc6 f8 12 4
+bk6 f8 12
+bc6 f8 12 4
+xp6 f8 24
+fp6 f8 24
+fd6 f8 24
+yp6 f8 26
+bp6 f8 26
+x7 f8 16
+y7 f8 16
+fk7 f8 16
+fc7 f8 16 4
+bk7 f8 16
+bc7 f8 16 4
+xp7 f8 24
+fp7 f8 24
+fd7 f8 24
+yp7 f8 26
+bp7 f8 26
+x8 f8 33
+y8 f8 33
+fk8 f8 33
+fc8 f8 33 4
+bk8 f8 33
+bc8 f8 33 4
+xp8 f8 24
+fp8 f8 24
+fd8 f8 24
+yp8 f8 26
+bp8 f8 26
+x9 f8 40
+y9 f8 40
+fk9 f8 40
+fc9 f8 40 4
+bk9 f8 40
+bc9 f8 40 4
+xp9 f8 24
+fp9 f8 24
+fd9 f8 24
+yp9 f8 26
+bp9 f8 26
+x10 f8 22
+y10 f8 22
+fk10 f8 22
+fc10 f8 22 4
+bk10 f8 22
+bc10 f8 22 4
+xp10 f8 24
+fp10 f8 24
+fd10 f8 24
+yp10 f8 26
+bp10 f8 26
+x11 f8 11
+y11 f8 11
+fk11 f8 11
+fc11 f8 11 4
+bk11 f8 11
+bc11 f8 11 4
+xp11 f8 24
+fp11 f8 24
+fd11 f8 24
+yp11 f8 26
+bp11 f8 26
+x12 f8 32
+y12 f8 32
+fk12 f8 32
+fc12 f8 32 4
+bk12 f8 32
+bc12 f8 32 4
+xp12 f8 24
+fp12 f8 24
+fd12 f8 24
+yp12 f8 26
+bp12 f8 26
+x13 f8 27
+y13 f8 27
+fk13 f8 27
+fc13 f8 27 4
+bk13 f8 27
+bc13 f8 27 4
+xp13 f8 24
+fp13 f8 24
+fd13 f8 24
+yp13 f8 26
+bp13 f8 26
+x14 f8 30
+y14 f8 30
+fk14 f8 30
+fc14 f8 30 4
+bk14 f8 30
+bc14 f8 30 4
+xp14 f8 24
+fp14 f8 24
+fd14 f8 24
+yp14 f8 26
+bp14 f8 26
+x15 f8 27
+y15 f8 27
+fk15 f8 27
+fc15 f8 27 4
+bk15 f8 27
+bc15 f8 27 4
+xp15 f8 24
+fp15 f8 24
+fd15 f8 24
+yp15 f8 26
+bp15 f8 26
+x16 f8 18
+y16 f8 18
+fk16 f8 18
+fc16 f8 18 4
+bk16 f8 18
+bc16 f8 18 4
+xp16 f8 24
+fp16 f8 24
+fd16 f8 24
+yp16 f8 26
+bp16 f8 26
+x17 f8 33
+y17 f8 33
+fk17 f8 33
+fc17 f8 33 4
+bk17 f8 33
+bc17 f8 33 4
+xp17 f8 24
+fp17 f8 24
+fd17 f8 24
+yp17 f8 26
+bp17 f8 26
+x18 f8 39
+y18 f8 39
+fk18 f8 39
+fc18 f8 39 4
+bk18 f8 39
+bc18 f8 39 4
+xp18 f8 24
+fp18 f8 24
+fd18 f8 24
+yp18 f8 26
+bp18 f8 26
+x19 f8 23
+y19 f8 23
+fk19 f8 23
+fc19 f8 23 4
+bk19 f8 23
+bc19 f8 23 4
+xp19 f8 24
+fp19 f8 24
+fd19 f8 24
+yp19 f8 26
+bp19 f8 26
+x20 f8 13
+y20 f8 13
+fk20 f8 13
+fc20 f8 13 4
+bk20 f8 13
+bc20 f8 13 4
+xp20 f8 24
+fp20 f8 24
+fd20 f8 24
+yp20 f8 26
+bp20 f8 26
+x21 f8 22
+y21 f8 22
+fk21 f8 22
+fc21 f8 22 4
+bk21 f8 22
+bc21 f8 22 4
+xp21 f8 24
+fp21 f8 24
+fd21 f8 24
+yp21 f8 26
+bp21 f8 26
+x22 f8 40
+y22 f8 40
+fk22 f8 40
+fc22 f8 40 4
+bk22 f8 40
+bc22 f8 40 4
+xp22 f8 24
+fp22 f8 24
+fd22 f8 24
+yp22 f8 26
+bp22 f8 26
+x23 f8 9
+y23 f8 9
+fk23 f8 9
+fc23 f8 9 4
+bk23 f8 9
+bc23 f8 9 4
+xp23 f8 24
+fp23 f8 24
+fd23 f8 24
+yp23 f8 26
+bp23 f8 26
+x24 f8 25
+y24 f8 25
+fk24 f8 25
+fc24 f8 25 4
+bk24 f8 25
+bc24 f8 25 4
+xp24 f8 24
+fp24 f8 24
+fd24 f8 24
+yp24 f8 26
+bp24 f8 26
+x25 f8 32
+y25 f8 32
+fk25 f8 32
+fc25 f8 32 4
+bk25 f8 32
+bc25 f8 32 4
+xp25 f8 24
+fp25 f8 24
+fd25 f8 24
+yp25 f8 26
+bp25 f8 26
+x26 f8 15
+y26 f8 15
+fk26 f8 15
+fc26 f8 15 4
+bk26 f8 15
+bc26 f8 15 4
+xp26 f8 24
+fp26 f8 24
+fd26 f8 24
+yp26 f8 26
+bp26 f8 26
+x27 f8 6
+y27 f8 6
+fk27 f8 6
+fc27 f8 6 4
+bk27 f8 6
+bc27 f8 6 4
+xp27 f8 24
+fp27 f8 24
+fd27 f8 24
+yp27 f8 26
+bp27 f8 26
+x28 f8 25
+y28 f8 25
+fk28 f8 25
+fc28 f8 25 4
+bk28 f8 25
+bc28 f8 25 4
+xp28 f8 24
+fp28 f8 24
+fd28 f8 24
+yp28 f8 26
+bp28 f8 26
+x29 f8 40
+y29 f8 40
+fk29 f8 40
+fc29 f8 40 4
+bk29 f8 40
+bc29 f8 40 4
+xp29 f8 24
+fp29 f8 24
+fd29 f8 24
+yp29 f8 26
+bp29 f8 26
+x30 f8 6
+y30 f8 6
+fk30 f8 6
+fc30 f8 6 4
+bk30 f8 6
+bc30 f8 6 4
+xp30 f8 24
+fp30 f8 24
+fd30 f8 24
+yp30 f8 26
+bp30 f8 26
+x31 f8 32
+y31 f8 32
+fk31 f8 32
+fc31 f8 32 4
+bk31 f8 32
+bc31 f8 32 4
+xp31 f8 24
+fp31 f8 24
+fd31 f8 24
+yp31 f8 26
+bp31 f8 26
+x32 f8 24
+y32 f8 24
+fk32 f8 24
+fc32 f8 24 4
+bk32 f8 24
+bc32 f8 24 4
+xp32 f8 24
+fp32 f8 24
+fd32 f8 24
+yp32 f8 26
+bp32 f8 26
+x33 f8 13
+y33 f8 13
+fk33 f8 13
+fc33 f8 13 4
+bk33 f8 13
+bc33 f8 13 4
+xp33 f8 24
+fp33 f8 24
+fd33 f8 24
+yp33 f8 26
+bp33 f8 26
+x34 f8 7
+y34 f8 7
+fk34 f8 7
+fc34 f8 7 4
+bk34 f8 7
+bc34 f8 7 4
+xp34 f8 24
+fp34 f8 24
+fd34 f8 24
+yp34 f8 26
+bp34 f8 26
+x35 f8 27
+y35 f8 27
+fk35 f8 27
+fc35 f8 27 4
+bk35 f8 27
+bc35 f8 27 4
+xp35 f8 24
+fp35 f8 24
+fd35 f8 24
+yp35 f8 26
+bp35 f8 26
+x36 f8 25
+y36 f8 25
+fk36 f8 25
+fc36 f8 25 4
+bk36 f8 25
+bc36 f8 25 4
+xp36 f8 24
+fp36 f8 24
+fd36 f8 24
+yp36 f8 26
+bp36 f8 26
+x37 f8 16
+y37 f8 16
+fk37 f8 16
+fc37 f8 16 4
+bk37 f8 16
+bc37 f8 16 4
+xp37 f8 24
+fp37 f8 24
+fd37 f8 24
+yp37 f8 26
+bp37 f8 26
+x38 f8 21
+y38 f8 21
+fk38 f8 21
+fc38 f8 21 4
+bk38 f8 21
+bc38 f8 21 4
+xp38 f8 24
+fp38 f8 24
+fd38 f8 24
+yp38 f8 26
+bp38 f8 26
+x39 f8 37
+y39 f8 37
+fk39 f8 37
+fc39 f8 37 4
+bk39 f8 37
+bc39 f8 37 4
+xp39 f8 24
+fp39 f8 24
+fd39 f8 24
+yp39 f8 26
+bp39 f8 26
+x40 f8 39
+y40 f8 39
+fk40 f8 39
+fc40 f8 39 4
+bk40 f8 39
+bc40 f8 39 4
+xp40 f8 24
+fp40 f8 24
+fd40 f8 24
+yp40 f8 26
+bp40 f8 26

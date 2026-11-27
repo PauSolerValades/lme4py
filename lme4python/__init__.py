@@ -20,6 +20,9 @@ from .optimizer import Nelder_Mead                                       # Track
 from .allfit import AllFit, SummaryAllFit, allFit, print_allFit, summary_allFit  # Track P
 from .diagnostics import InfluenceMerMod, dfbeta, dfbetas, influence      # Track Q
 from .nlminb import nlminbwrap                                           # Track S (WP-OPT)
+from .confint import ConfInt, confint, confint_profile                    # Track O
+from .bootmer import BootMer, bootMer, confint_bootMer
+from .profiling import Profile, logProf, profile, varianceProf
 
 __all__ = ["CSC", "LFormula", "LmerResp", "MerPredD", "ReTrms", "lFormula", "merPredD",
            "mkLmerConstruction", "mkReTrms", "mkRespMod", "parse_formula",
@@ -46,4 +49,7 @@ __all__ = ["CSC", "LFormula", "LmerResp", "MerPredD", "ReTrms", "lFormula", "mer
            # Track Q
            "InfluenceMerMod", "dfbeta", "dfbetas", "influence",
            # Track S (WP-OPT)
-           "nlminbwrap"]
+           "nlminbwrap",
+           # Track O (WP-CI)
+           "ConfInt", "confint", "confint_profile", "Profile", "logProf", "profile",
+           "varianceProf", "BootMer", "bootMer", "confint_bootMer"]
