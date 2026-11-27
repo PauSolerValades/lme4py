@@ -269,3 +269,45 @@ def test_text_controls() -> None:
     for f in (inf.summary, inf.print_merMod):
         with pytest.raises(NotImplementedError, match="WP-RE"):
             f(pen)
+
+
+# ---- R formatting primitives on random input (rformat.py) ------------------------
+
+RF = FX / "rformat"
+
+
+def test_round_vs_R() -> None:
+    R = read_fixture(RF)
+    got = [inf.rformat.fround(x, d) for x, d in zip(R["round_x"], R["round_digits"])]
+    assert bits(got) == bits(R["round_value"])
+    # control: Python's round() (correctly rounded decimal) differs from R's on some
+    assert bits([round(x, int(d)) for x, d in zip(R["round_x"], R["round_digits"])]) != bits(R["round_value"])
+
+
+def test_format_vs_R() -> None:
+    R = read_fixture(RF)
+    lines = (RF / "format.txt").read_text().splitlines()
+    ends = np.cumsum(R["format_len"])
+    bad = []
+    for i, (e, k, d, ns) in enumerate(zip(ends, R["format_len"], R["format_digits"], R["format_nsmall"])):
+        got = "\t".join(inf.rformat.format_num(R["format_x"][e - k:e], int(d), int(ns)))
+        if got != lines[i]:
+            bad.append((i, got, lines[i]))
+    assert len(lines) == 1500 and bad == []
+
+
+def test_zapsmall_quantile_vs_R() -> None:
+    R = read_fixture(RF)
+    z = R["zapsmall_x"]
+    got = np.column_stack([inf.rformat.zapsmall(z[:, i], int(d)) for i, d in enumerate(R["zapsmall_digits"])])
+    assert bits(got) == bits(R["zapsmall_value"])
+    e = np.cumsum(R["quantile_len"])
+    got = np.column_stack([inf.rformat.quantile7(R["quantile_x"][a - n:a])
+                           for a, n in zip(e, R["quantile_len"])])
+    assert bits(got) == bits(R["quantile_value"])
+
+
+def test_abbreviate_vs_R() -> None:
+    T = {l.split("\t")[0]: l.split("\t")[1:] for l in (RF / "facts.txt").read_text().splitlines()}
+    for ml in (1, 3, 4, 6, 8, 11):
+        assert inf.rformat.abbreviate(T["abbreviate_input"], ml) == T[f"abbreviate_{ml}"], ml

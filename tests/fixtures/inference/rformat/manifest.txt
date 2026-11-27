@@ -1,0 +1,14 @@
+# R formatting primitives on random input; tools/gen_fixture_inference.R
+round_x f8 3010
+round_digits i4 3010
+round_value f8 3010
+format_x f8 4539
+format_len i4 1500
+format_digits i4 1500
+format_nsmall i4 1500
+zapsmall_x f8 5 300
+zapsmall_digits i4 300
+zapsmall_value f8 5 300
+quantile_x f8 4065
+quantile_len i4 200
+quantile_value f8 5 200

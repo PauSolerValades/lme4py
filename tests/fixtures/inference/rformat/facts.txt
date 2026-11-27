@@ -1,0 +1,7 @@
+abbreviate_1	(	rB	rC	D	tm	t:	p2	l+1	I	abc	lt	S	V	x1	x2	x10	x_	A	a	R
+abbreviate_3	(I)	rcB	rcC	Dys	tmp	t:B	p(2	l+1	I(^	abc	ldt	Sbj	VLV	x1	x2	x10	x_1	ACE	aAE	Rct
+abbreviate_4	(In)	rcpB	rcpC	Days	temp	tm:B	p(,2	l(+1	I(^2	abc	ldtr	Sbjc	VLVN	x1	x2	x10	x_1.	ACEG	aAEI	Rctn
+abbreviate_6	(Intr)	recipB	recipC	Days	temp	tmp:rB	p(,2)1	l(D+1)	I(x^2)	a b c	ledtrl	Subjct	VryLVN	x1	x2	x10	x_1.2	AbCdEG	aAEIOU	Reactn
+abbreviate_8	(Intrcp)	recipeB	recipeC	Days	temp	tmp:rcpB	ply(,2)1	lg(Dy+1)	I(x^2)	a b c	leadtral	Subject	VryLngVN	x1	x2	x10	x_1.2	AbCdEfGh	aeiAEIOU	Reaction
+abbreviate_11	(Intercept)	recipeB	recipeC	Days	temp	temp:recipB	poly(x, 2)1	log(Days+1)	I(x^2)	a b c	lead trail	Subject	VryLngVrblN	x1	x2	x10	x_1.2	AbCdEfGh	aeiouAEIOU	Reaction
+abbreviate_input	(Intercept)	recipeB	recipeC	Days	temp	temp:recipeB	poly(x, 2)1	log(Days + 1)	I(x^2)	a b c	 lead trail 	Subject	VeryLongVariableName	x1	x2	x10	x_1.2	AbCdEfGh	aeiouAEIOU	Reaction

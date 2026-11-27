@@ -192,3 +192,50 @@ DEP <- c("Reaction~Days+(Days|Subject)", "y ~ 1+(1|a/b)", "y ~ x*z + (0 + x || g
          "  y ~   x  +  ( x  |  g )  ")
 writeLines(paste0(DEP, "\t", vapply(DEP, function(s) deparse(as.formula(s)), "")),
            file.path(OUT, "deparse.txt"))
+
+## R's formatting primitives on random input (lme4python/rformat.py):
+## round(x, d), format(x, digits, nsmall), zapsmall, quantile(type 7), abbreviate.
+W$out <- file.path(OUT, "rformat"); W$manifest <- character(); W$facts <- character()
+dir.create(W$out, showWarnings = FALSE)
+unlink(list.files(W$out, pattern = "[.](f8|i4|txt)$", full.names = TRUE))
+set.seed(20240601)
+rx <- function(n) {         # mixed magnitudes, signs, exact zeros, ties
+    x <- rnorm(n) * 10^runif(n, -9, 9)
+    x[sample(n, n %/% 20)] <- 0
+    t <- sample(n, n %/% 10)
+    x[t] <- round(x[t], sample(0:4, length(t), TRUE)) + c(0.5, 0.05, 0.005)[sample(3, length(t), TRUE)]
+    x
+}
+x <- c(0.15, 2.675, 1.005, 0.125, -0.125, 2.5, 3.5, -2.5, 1e-300, 123456.789, rx(3000))
+d <- c(1L, 2L, 2L, 2L, 2L, 0L, 0L, 0L, 3L, 1L, sample(0:7, 3000, TRUE))
+put("round_x", x); put("round_digits", d, type = "i4")
+put("round_value", mapply(round, x, d))
+nf <- 1500L
+len <- sample(1:5, nf, TRUE); fx <- rx(sum(len))
+fd <- sample(1:8, nf, TRUE); fn <- sample(c(0L, 0L, 0L, 1L, 2L, 3L), nf, TRUE)
+put("format_x", fx); put("format_len", len, type = "i4")
+put("format_digits", fd, type = "i4"); put("format_nsmall", fn, type = "i4")
+ends <- cumsum(len)
+txt <- vapply(seq_len(nf), function(i) {
+    v <- fx[(ends[i] - len[i] + 1):ends[i]]
+    paste(format(v, digits = fd[i], nsmall = fn[i]), collapse = "\t")
+}, "")
+writeLines(txt, file.path(W$out, "format.txt"))
+zx <- matrix(rx(5 * 300), 5); zd <- sample(3:7, 300, TRUE)
+put("zapsmall_x", zx, dim(zx)); put("zapsmall_digits", zd, type = "i4")
+put("zapsmall_value", vapply(1:300, function(i) zapsmall(zx[, i], zd[i]), numeric(5)), dim(zx))
+qn <- sample(1:40, 200, TRUE); qx <- rnorm(sum(qn))
+put("quantile_x", qx); put("quantile_len", qn, type = "i4")
+qe <- cumsum(qn)
+put("quantile_value", vapply(1:200, function(i)
+    unname(quantile(qx[(qe[i] - qn[i] + 1):qe[i]])), numeric(5)), c(5, 200))
+ab <- c("(Intercept)", "recipeB", "recipeC", "Days", "temp", "temp:recipeB", "poly(x, 2)1",
+        "log(Days + 1)", "I(x^2)", "a b c", " lead trail ", "Subject", "VeryLongVariableName",
+        "x1", "x2", "x10", "x_1.2", "AbCdEfGh", "aeiouAEIOU", "Reaction")
+for (ml in c(1L, 3L, 4L, 6L, 8L, 11L))
+    fact(paste0("abbreviate_", ml), abbreviate(ab, minlength = ml))
+fact("abbreviate_input", ab)
+writeLines(c("# R formatting primitives on random input; tools/gen_fixture_inference.R", W$manifest),
+           file.path(W$out, "manifest.txt"))
+writeLines(W$facts, file.path(W$out, "facts.txt"))
+cat("wrote rformat\n")
