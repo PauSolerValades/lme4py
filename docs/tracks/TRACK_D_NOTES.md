@@ -1,5 +1,8 @@
 # Track D notes — REML
 
+> Integrated into DESIGN D9 B5/D6/D10 (REML status), pitfalls 4, 23-25 after merge. Kept as the track's original record;
+> the DESIGN entries are authoritative.
+
 Brief: `docs/tracks/TRACK_D.md`. Upstream read: lme4 **2.0-6** tarball
 (`/tmp/trackD_src/lme4`). No C change was needed: the core already had
 `lmer_setREML`, `ldRX2` and `Laplace`'s REML branch.

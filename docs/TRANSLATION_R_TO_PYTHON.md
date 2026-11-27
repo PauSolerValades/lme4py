@@ -37,8 +37,8 @@ comparison is meaningless even when both are internally correct.
 ## 4. REML vs ML are different objectives
 
 `lmer(..., REML=FALSE)` (ML) and the default (REML) give **different** `logLik`
-and slightly different variance estimates. They are not interchangeable. The
-current slice uses **ML**. Never compare an ML fit to a REML fixture.
+and slightly different variance estimates. They are not interchangeable. Both
+are ported (REML is R's default). Never compare an ML fit to a REML fixture.
 
 **Check:** the fixture file records the REML flag; the Python fit must match it.
 
@@ -194,4 +194,39 @@ PyPI `nlopt` raises on a negative NLopt status and loses `x`; R gets `x` back
 hiding the module (hence `driver.py`).
 
 **Check:** module names differ from exported function names.
+
+## 23. A flag can be a count
+
+lme4 passes `REML = p` (`ncol(X)`), not `TRUE`/1, to the response; the C++ uses
+it as `n - REML`. Passing 1 gives a wrong criterion from the first call.
+
+**Check:** read how the callee *uses* a "logical" argument.
+
+## 24. Algebraically equal is not bitwise equal
+
+`sqrt((pwrss/n) * (n/nmp))` (R) and `sqrt(pwrss/nmp)` differ in the last bit on
+the singular case. Port the expression as written.
+
+**Check:** a fixture case where rounding differs (the singular case did).
+
+## 25. An accessor may answer a different question by fit type
+
+`deviance()` on a REML fit returns the REML criterion (with a deprecation
+warning); `logLik()` returns the REML log-likelihood.
+
+**Check:** run each accessor on both fit types in R.
+
+## 26. R's matrix products go through BLAS, which may fuse multiply-add
+
+`tcrossprod(L)` for a 2x2 `L` gives `fma(t3, t3, t2*t2)` under OpenBLAS, not
+`t2*t2 + t3*t3`; numpy's `@` uses its own BLAS and kernel. A single model fit
+may not tell them apart.
+
+**Check:** thousands of random small cases against R, bit for bit (D11).
+
+## 27. `x[lower.tri(x, diag = TRUE)] <- v` fills column-major
+
+`np.tril_indices` is row-major: same order for 2x2, different from 3x3 on.
+
+**Check:** fill `1:6` into a 3x3 in both languages.
 

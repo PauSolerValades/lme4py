@@ -198,8 +198,9 @@ change log vs upstream) and `lmer_dev` + the C API (`src/capi/`);
 `make core` -> `build/liblme4core.a`. `make test-sleepstudy-deviance`: deviance,
 `ldL2`, the mutated `LamtUt` buffer and fixef match R **bit-identically (0 ulps)**
 at theta0 and at the optimum. Joined with the Python glue (D9) on a fresh clone:
-CSV -> Python arrays -> C core -> same 0 ulps. Not yet checked against R:
-`ldRX2` (REML only) and `b`; the `LME4_ERR_RUNTIME` path has never run.
+CSV -> Python arrays -> C core -> same 0 ulps. `ldRX2` checked against R by
+Track D (0 ulps at REML and ML optima, via `devcomp$cmp`); `b` by Track E
+(`ranef`). The `LME4_ERR_RUNTIME` path has never run.
 
 Decisions (Track A notes A2–A4; accepted):
 - **C-boundary validation (added; R has none).** R builds every array in its own
@@ -274,8 +275,8 @@ buffers match exactly or, where the C++ writes them, by pattern (table in
   Categorical).
 - **B3 sparse type:** `CSC(x, i, p, shape)` = R's dgCMatrix slots.
 - **B4 names:** R's function and field names kept, for traceability.
-- **B5 REML:** stored by `lFormula`; `mkLmerConstruction` raises
-  `NotImplementedError` (slice is ML).
+- **B5 REML:** `mkLmerConstruction` passes `REML = p` (R's `REMLpass`: a count,
+  the C++ uses `n - REML`), Track D.
 - **B6 no random effects:** `ValueError`, as R's `stop()`; other unsupported
   shapes raise `NotImplementedError` naming the missing feature.
 - **Buffers are copied, unlike R.** R hands `lFormula()`'s `Lambdat`/`theta` to
@@ -300,8 +301,7 @@ buffers match exactly or, where the C++ writes them, by pattern (table in
   difference from R (R uses `.Call`); no R behaviour to mimic. The pip build
   backend is decided when packaging.
 - **REML (owner):** `lmer(formula, data, REML=True)` keeps R's signature and
-  default; REML raises `NotImplementedError("REML not yet ported; pass
-  REML=False")` until ported.
+  default. Ported by Track D (see status below).
 - **Result (owner, D3):** dataclass `LmerMod` with R's names as attributes:
   `fixef` (name -> value), `theta`, `sigma`, `logLik`, `deviance`, plus optimiser
   info (`feval`, convergence status). R accessor functions (`ranef`, `VarCorr`,
@@ -348,4 +348,45 @@ Decisions (Track C notes C1–C8; accepted):
 Not run against R yet: `check_boundary` (phase 7), an actual restart
 (`bgrad < 0`), `use_last_params`, Hessian/relTol warnings, check level "stop",
 nloptr's MAXTIME retry loop, status < 0.
+
+### D10 status: REML (Track D, merged)
+
+`lmer(formula, data)` (R's default REML) equals R's genuine REML `lmer()`: the
+same 66 devfun calls (sleepstudy; 59 in the singular case, with restart) bitwise,
+fit bitwise (fixef, theta, sigma via `n - p`, REML criterion, logLik, `ldRX2`,
+whole `devcomp`). Control: passing `REML = 0` or `1` to the core breaks call #0.
+Decisions (Track D notes TD1–TD4; accepted):
+- **TD1** `m.deviance` is a property doing what R's `deviance.merMod` does: on a
+  REML fit it warns and returns the REML criterion. `logLik`/`deviance` with
+  `REML=` are not methods (`m.logLik` stays a float, C1): use `devCrit(m, REML)`
+  and `-devCrit(m, REML)/2`.
+- **TD2** `m.devcomp = Devcomp(cmp: dict, dims: dict)`, R's names and order;
+  R `NA` -> `math.nan`.
+- **TD3** `REMLcrit` and `devCrit` exported (R exports only `REMLcrit`; `devCrit`
+  is the only way to get `deviance(m, REML=FALSE)` without methods).
+- **TD4** shortcut: prior weights are all 1, so `ldW = 0` (revisit with weights).
+
+## D11 — `DESIGN` Accessors (Track E) `DECIDED`
+
+`lme4python/accessors.py`: `ranef` (`condVar=False`), `VarCorr`, `fitted`,
+`residuals` (`"response"`, `"working"`), bitwise equal to R for the sleepstudy ML
+fit and the singular case (`tests/test_accessors.py`), and checked once by hand
+on the REML sleepstudy fit (400 values, 0 differences; todo: make it a fixture).
+- **E1** `ranef(m) -> dict[str, RanefFrame]` (key: grouping factor);
+  `RanefFrame(columns: dict[term -> ndarray], row_names: list[str])` = an R
+  data.frame's columns + row.names; `pandas.DataFrame(f.columns, index=f.row_names)`
+  rebuilds R's frame.
+- **E2** `fitted`/`residuals` return a plain `ndarray`; R's names are `"1".."n"`
+  until `na.action` is ported (then they must be carried).
+- **E3** `ReTrms.flist`: grouping-factor levels (R `reTrms$flist`), set in `mkReTrms`.
+- **E4** `LmerMod` snapshots the state accessors read (`cnms`, `flist`, `b`, `y`,
+  `mu`) at fit time; R reads `pp`/`resp` live (same bits for normal use).
+- **E6** `VarCorr(m) -> VarCorrMerMod(groups: dict[str, VcMat], sc, useSc)`,
+  `VcMat(cov, stddev: dict, correlation, names)`. Only `Covariance.us`.
+- **BLAS fused multiply-add (E5, important):** R's `tcrossprod` (in `VarCorr`)
+  goes to OpenBLAS `dsyrk`, which computes `fma(t3, t3, t2*t2)`, not
+  `t2*t2 + t3*t3` (16% of random 2x2 cases differ by 1 ulp). Ported as R computes
+  it (`_tcrossprod`; exact FMA emulation on Python < 3.13), evidence: 2000 random
+  cases from R (`tcrossprod/` fixture). Chain order unverified for nc >= 3.
+  See AGENTS.md "What bit-for-bit means".
 

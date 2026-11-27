@@ -33,9 +33,10 @@ Anything else ("looks the same", "compiles") is not evidence.
 
 - **Current slice:** `lmer` only, Gaussian response, formula
   `Reaction ~ Days + (Days|Subject)` on `sleepstudy`, fit by **ML (`REML=FALSE`)**.
-- **Status: the slice passes end to end.** `lme4python.lmer(..., REML=False)`
-  reproduces R's `lmer()` bit for bit: the same 76 devfun calls (theta and
-  deviance bitwise), fixef/theta/sigma/logLik at 0 ulps (`tests/test_lmer_sleepstudy.py`).
+- **Status: the slice passes end to end**, ML and REML (R's default):
+  `lme4python.lmer(...)` reproduces R's `lmer()` bit for bit (every devfun call,
+  fit, `devcomp`), and `ranef`/`VarCorr`/`fitted`/`residuals` match bitwise
+  (D10, D11).
 - Widen one step at a time, in the order the owner picks (REML, accessors,
   more model shapes, packaging, ...). Do not add `glmer`/`nlmer` without that.
 
@@ -52,6 +53,14 @@ Anything else ("looks the same", "compiles") is not evidence.
   (single source in code: `TOL` in `tests/test_fixture_contract.py`)
 - Running against the real R oracle requires R; that is a **development-time**
   step only and must not be a dependency of the shipped package.
+
+## What bit-for-bit means
+
+R's own last bits can depend on its BLAS and CPU: OpenBLAS picks its kernel at
+run time, and e.g. `tcrossprod` uses a fused multiply-add on FMA CPUs (D11).
+Our fixtures come from this machine's R (conda, OpenBLAS, x86_64 with FMA), and
+"bit for bit" means equal to *that* R. Wherever R goes through BLAS, port the
+operation order R's BLAS uses here, and record the dependency.
 
 ## Required reading for every agent
 

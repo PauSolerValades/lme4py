@@ -1,5 +1,8 @@
 # Track E notes — accessors: ranef, VarCorr, fitted, residuals
 
+> Integrated into DESIGN D11, AGENTS.md (bit-for-bit), pitfalls 26-27 after merge. Kept as the track's original record;
+> the DESIGN entries are authoritative.
+
 Port of lme4 2.0-6 `ranef.merMod` (condVar = FALSE), `mkVarCorr`/`VarCorr.merMod`,
 `fitted.merMod`, `residuals.merMod`/`residuals.lmResp` (default type) for
 `LmerMod`, in `lme4python/accessors.py`. Sources: `R/lmer.R` 935-947,
