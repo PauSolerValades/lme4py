@@ -1,0 +1,58 @@
+# Rules shared by all track agents
+
+You run unattended: nobody answers questions; never ask. When your brief does
+not cover a decision, take the option closest to what R does, record it in your
+notes as `DESIGN`, and continue.
+
+## Read first
+
+`AGENTS.md`; `docs/DESIGN.md` (all entries; D6, D8, D9, D10 matter most);
+`docs/TRANSLATION_R_TO_PYTHON.md`; `tests/fixtures/README.md`. Reference
+implementations already in the repo:
+- end-to-end R tracing of a genuine `lmer()`: `tools/gen_fixture_opt_sleepstudy.R`
+  (uses `base::trace()`; proves the traced fit is identical to an untraced one);
+- its Python counterpart: `tests/test_lmer_sleepstudy.py` (`driver.TRACE`, bitwise
+  trace comparison, `first_trace_diff`).
+Reuse their patterns; do not duplicate helpers you can import.
+
+## Pinned upstream
+
+lme4 **2.0-6**: `curl -fsSL -o /tmp/lme4_2.0-6.tar.gz
+https://cran.r-project.org/src/contrib/Archive/lme4/lme4_2.0-6.tar.gz`. Never
+GitHub master. Extract into your own `/tmp/track<X>_src` (other agents run in
+parallel). R: `/home/psoler/.local/miniconda3/lib/R/bin` (not on PATH).
+Python: `/tmp/lme4venv` (numpy, pytest, nlopt 2.11.0). Build first:
+`make -j8 && make shared`.
+
+## Evidence
+
+- R is the oracle; evidence comes only from R fixtures you generate from a
+  genuine R call (format D8; text facts in a `key<TAB>value` file, D8).
+  Generators must be reproducible: re-running gives identical bytes (check it).
+- Target bit-for-bit (0 ulps). Where it cannot be, find out why and write it
+  down; never loosen a check silently.
+- Each new check needs a control showing it can fail.
+- `make test` and `/tmp/lme4venv/bin/python -m pytest -q` must pass at the end.
+
+## Parallel work: stay in your lane
+
+Three other agents work at the same time on other branches. Edit only what your
+brief lets you own. In shared files (`lme4python/driver.py`,
+`lme4python/modular.py`, `lme4python/__init__.py`) keep diffs small and local
+to the regions your brief names; do not reformat or reorganise. Existing tests
+must keep passing (change one only if your brief says so, and log why).
+Read-only for everyone: `src/`, `vendor/`, `Makefile`, `docs/DESIGN.md`,
+`AGENTS.md`, `docs/TRANSLATION_R_TO_PYTHON.md`, existing fixtures. A needed
+C-side change: stop and record it.
+
+## Notes and finishing
+
+Write `docs/tracks/TRACK_<X>_NOTES.md`: results with evidence, findings, the
+`DESIGN` decisions you took (options + choice), what you did not verify,
+proposed doc changes and new translation pitfalls.
+You are in a git worktree on branch `track-<x>`: commit there after each
+verified step; never touch other branches/worktrees; never push. One step at a
+time, each run on real input before the next. Stop when acceptance holds or
+when blocked (write the blocker and evidence, commit, stop). Final message:
+what you did, every acceptance command with its output, what you did not
+verify, and your notes' sections.
