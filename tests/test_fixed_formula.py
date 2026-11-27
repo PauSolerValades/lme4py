@@ -269,6 +269,20 @@ def test_control_poly_blas(monkeypatch) -> None:
     assert "X" in x_mismatches("poly_cake")
 
 
+def test_control_qr_norm_blas(monkeypatch) -> None:
+    """numpy's norm instead of R's BLAS dnrm2 in dqrdc2: poly() and contr.poly differ."""
+    monkeypatch.setattr(linpack, "dnrm2", lambda n, a, o: float(np.linalg.norm(a[o:o + n])))
+    assert x_mismatches("poly2") == ["X"]
+    assert x_mismatches("ordered_col") == ["X"]
+
+
+def test_control_integer_literal_label(monkeypatch) -> None:
+    """Term labels are deparse1line (no 'L'): keeping it renames I(nutrient * 2L - 1L)."""
+    orig = rformula.deparse
+    monkeypatch.setattr(rformula, "deparse", lambda e, keep_integer=True: orig(e, True))
+    assert x_mismatches("int_arith") == ["X_colnames"]
+
+
 def test_control_offset_dropped(monkeypatch) -> None:
     """model.offset ignored: the first devfun call already differs."""
     import dataclasses
