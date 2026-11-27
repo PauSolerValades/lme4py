@@ -526,19 +526,31 @@ def optwrap(optimizer, fn, par, lower=-np.inf, upper=np.inf, control: Mapping = 
             verbose=0) -> dict:
     if calc_derivs is None:
         calc_derivs = True
-    if optimizer != "nloptwrap":
+    if optimizer not in ("nloptwrap", "bobyqa"):     # bobyqa: Track M (refitML)
         raise NotImplementedError(f"optimizer {optimizer!r} not implemented (nloptwrap only)")
     par = np.array(par, dtype=np.float64)
     lower = np.resize(np.asarray(lower, dtype=np.float64), par.size)   # rep_len
     upper = np.resize(np.asarray(upper, dtype=np.float64), par.size)
     control = dict(control)
-    control["print_level"] = min(float(verbose), 3)
+    if optimizer == "bobyqa":
+        if np.all(par == 0):
+            par[:] = 0.001                           # "minor kludge"
+        if not isinstance(control.get("iprint"), (int, float)):
+            control["iprint"] = min(int(verbose), 3)
+    else:
+        control["print_level"] = min(float(verbose), 3)
     if verbose:
         raise NotImplementedError("verbose > 0 (NLopt progress printing) not implemented")
     # withCallingHandlers: record warnings raised by the optimizer, let them through
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        opt = nloptwrap(par, fn, lower, upper, control)
+        if optimizer == "bobyqa":
+            from .minqa import bobyqa
+            _set_phase("optimizer")
+            opt = bobyqa(par, fn, lower, upper, control)
+            opt["convergence"] = opt["ierr"]
+        else:
+            opt = nloptwrap(par, fn, lower, upper, control)
     curWarnings = [str(w.message) for w in caught]
     for w in caught:
         warnings.warn_explicit(w.message, w.category, w.filename, w.lineno)

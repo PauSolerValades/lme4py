@@ -99,10 +99,7 @@ def test_coef_counts_loglik_aic(name) -> None:
     assert (ll.df, ll.nobs, ll.nall) == tuple(int(T[k][0]) for k in ("logLik_df", "logLik_nobs", "logLik_nall"))
     assert repr(ll) == str(ll) == T["logLik_print"][0]
     assert bits(inf.AIC(m)) == bits(R["AIC"]) and bits(inf.BIC(m)) == bits(R["BIC"])
-    if m.REML:
-        with pytest.raises(NotImplementedError, match="refitML"):
-            inf.extractAIC(m)
-    else:
+    if not m.REML:     # REML fits: extractAIC via refitML, vs R in test_compare_drop1.py (Track M)
         assert bits(inf.extractAIC(m)) == bits(R["extractAIC"])
     la = inf.llikAIC(m)
     assert list(la["AICtab"]) == T["llikAIC_AICtab_names"]

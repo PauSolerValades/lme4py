@@ -216,9 +216,81 @@ def _anova_single(m: LmerMod):
     raise NotImplementedError("anova() of a single model (sequential F table): not yet")
 
 
+# ---- refitML ------------------------------------------------------------------------
+
+def _getLower(m: LmerMod) -> np.ndarray:
+    return m.lf.reTrms.lower.copy()
+
+
+def _getUpper(m: LmerMod) -> np.ndarray:
+    up = m.lf.reTrms.upper
+    return up.copy() if up is not None else np.full(len(m.lf.reTrms.lower), np.inf)
+
+
+def _mkdevfun(pp, resp, reCovs):
+    """lme4 ``mkdevfun(rho)`` for an lmerResp: ``devfun(par) = lmer_Deviance(pp$ptr(),
+    resp$ptr(), mkTheta(par))``. R initialises the C objects lazily inside the
+    first call; we do it here (same bits, DESIGN D10 C8). Returns (devfun, rho)."""
+    from . import driver
+    from ._capi import lmer_Deviance, lmerRespPtr, merPredDPtr
+    from .modular import mkMkPar, mkMkTheta
+    ppPtr, respPtr = merPredDPtr(pp), lmerRespPtr(resp)
+    ppPtr.initializePtr()
+    respPtr.initializePtr()
+    rho = driver.Rho(pp, resp, ppPtr, respPtr, mkMkPar(reCovs), mkMkTheta(reCovs))
+
+    def devfun(par) -> float:
+        d = lmer_Deviance(ppPtr, respPtr, rho.mkTheta(np.array(par, dtype=np.float64)))
+        if driver.TRACE is not None:
+            driver.TRACE.append((driver._phase, pp.theta.copy(), d))
+        return d
+
+    devfun.rho = rho
+    return devfun, rho
+
+
 def refitML(m: LmerMod, optimizer: str = "bobyqa") -> LmerMod:
-    """R ``refitML(x)``: the ML refit of a REML fit (an ML fit is returned as is)."""
+    """R ``refitML(x, optimizer = "bobyqa")`` (refitML.merMod): an ML fit is
+    returned as is; a REML fit is refitted with ML from its theta, with minqa's
+    bobyqa (lme4python.minqa) and derivatives, no convergence checks, as R."""
+    from . import driver
     from .inference import isREML
+    from .modular import merPredD, mkRespMod, upReCovs
     if not isREML(m):
         return m
-    raise NotImplementedError("refitML() needs minqa's bobyqa (not yet ported)")
+    rr = m.resp.resp
+    if not np.all(rr.weights == 1):
+        raise NotImplementedError("refitML() of a fit with prior weights")
+    resp = mkRespMod(rr.y, REML=0, offset=rr.offset)
+    xpp = m.pp.pp
+    n = xpp.X.shape[0]
+    pp = merPredD(xpp.X, xpp.Zt, xpp.Lambdat, xpp.Lind, xpp.theta, n=n)
+    reCovs = m.lf.reTrms.reCovs
+    devfun, rho = _mkdevfun(pp, resp, reCovs)
+    lower, upper = _getLower(m), _getUpper(m)
+    calc = {"calc_derivs": True} if optimizer == "bobyqa" else {}
+    opt = driver.optwrap(optimizer, devfun, rho.mkPar(pp.theta.copy()), lower=lower,
+                         upper=upper, **calc)
+    pP, rP = rho.ppPtr, rho.respPtr
+    p = xpp.X.shape[1]
+    dims = {"N": n, "n": n, "p": p, "nmp": n - p, "q": pp.Zt.shape[0], "nth": len(pp.theta),
+            "useSc": 1, "reTrms": len(m.cnms), "spFe": 0, "REML": 0, "GLMM": 0, "NLMM": 0}
+    wrss = rP.wrss()
+    ussq = pP.sqrL(1.0)
+    pwrss = wrss + ussq
+    cmp = {"ldL2": pP.ldL2(), "ldRX2": pP.ldRX2(), "wrss": wrss, "ussq": ussq, "pwrss": pwrss,
+           "drsum": math.nan, "dev": opt["fval"], "REML": math.nan,
+           "sigmaML": math.sqrt(pwrss / n), "sigmaREML": math.sqrt(pwrss / (n - p))}
+    optinfo = driver.OptInfo(optimizer=opt["optimizer"], control=opt["control"],
+                             derivs=opt["derivs"],
+                             conv=driver.OptConv(opt=driver.getConv(opt), lme4=None),
+                             feval=opt.get("feval"), message=driver.getMsg(opt),
+                             warnings=opt["warnings"], val=opt["par"])
+    out = driver.LmerMod(
+        fixef=dict(zip(m.fixef, pp.delb.tolist())), theta=pp.theta.copy(),
+        sigma=cmp["sigmaML"], logLik=math.nan, devcomp=driver.Devcomp(cmp, dims),
+        optinfo=optinfo, REML=False, cnms=m.cnms, flist=m.flist, b=pP.b(1.0),
+        y=resp.y.copy(), mu=resp.mu.copy(), reCovs=upReCovs(reCovs, pp.theta),
+        pp=pP, resp=rP, lf=m.lf, frame=m.frame, call={**m.call, "REML": False})
+    out.logLik = -driver.devCrit(out) / 2
+    return out

@@ -150,10 +150,8 @@ def BIC(m: LmerMod) -> float:
 
 def extractAIC(m: LmerMod, scale: float = 0, k: float = 2) -> tuple[int, float]:
     """R ``extractAIC(m)`` = ``c(edf, -2 L + k edf)`` with ``L = logLik(refitML(m))``."""
-    if m.REML:
-        raise NotImplementedError("extractAIC() of a REML fit needs refitML() (WP-CMP) "
-                                  "with the bobyqa optimizer (WP-OPT)")
-    L = logLik(m)
+    from .compare import refitML
+    L = logLik(refitML(m))
     return L.df, -2 * float(L) + k * L.df
 
 
@@ -314,7 +312,7 @@ def getME(m: LmerMod, name: str):
         "beta": lambda: m.pp.beta(1.0), "REML": lambda: dims["REML"],
         "is_REML": lambda: isREML(m), "n_rtrms": lambda: len(m.cnms),
         "n_rfacs": lambda: len(m.flist), "N": lambda: dims["N"], "n": lambda: dims["n"],
-        "p": lambda: dims["p"], "q": lambda: dims["q"], "npar": lambda: dims["npar"],
+        "p": lambda: dims["p"], "q": lambda: dims["q"], "npar": lambda: dims.get("npar", len(m.lf.reTrms.lower)),   # R: %||% length(getLower)
         "k": lambda: len(m.cnms), "m": lambda: dims["nth"], "cnms": lambda: list(m.cnms),
         "devcomp": lambda: m.devcomp, "offset": lambda: m.resp.resp.offset.copy(),
     }

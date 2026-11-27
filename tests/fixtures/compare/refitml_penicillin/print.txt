@@ -1,0 +1,14 @@
+Linear mixed model fit by maximum likelihood  ['lmerMod']
+Formula: diameter ~ 1 + (1 | plate) + (1 | sample)
+   Data: dat
+      AIC       BIC    logLik -2*log(L)  df.resid 
+ 340.1883  352.0676 -166.0942  332.1883       140 
+Random effects:
+ Groups   Name        Std.Dev.
+ plate    (Intercept) 0.8456  
+ sample   (Intercept) 1.7706  
+ Residual             0.5499  
+Number of obs: 144, groups:  plate, 24; sample, 6
+Fixed Effects:
+(Intercept)  
+      22.97  

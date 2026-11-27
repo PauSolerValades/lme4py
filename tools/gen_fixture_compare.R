@@ -222,3 +222,75 @@ for (nm in names(BOBY)) {
     fact(paste0(nm, "_msg"), r$msg); fact(paste0(nm, "_warnings"), w)
 }
 close_case("minqa::bobyqa on test problems")
+
+## ==== 2. refitML(m): traced genuine refits (minqa bobyqa) ============================
+## Every devfun call of refitML's optwrap("bobyqa", ...) is recorded (phase, theta,
+## deviance) by wrapping `fn` at optwrap's entry; phases: optimizer 3 (incl. bobyqa's
+## check call and rval's final call), derivs 4, reset 5. The traced refit is
+## identical() in its numbers to an untraced one.
+ns <- asNamespace("lme4")
+tr <- new.env()
+stepOf <- function(f, expr) {
+    b <- as.list(body(f)); i <- which(vapply(b, function(e) identical(e, expr), NA))
+    stopifnot(length(i) == 1L); i
+}
+at_reset <- stepOf(ns$optwrap, quote(if (!use.last.params) { fn(opt$par) }))
+trace_refit_on <- function() {
+    tr$theta <- list(); tr$dev <- numeric(); tr$ph <- integer(); tr$phase <- 3L
+    trace("optwrap", where = ns, at = c(1L, at_reset), print = FALSE, tracer = quote(
+        if (identical(optimizer, "bobyqa")) {
+            if (!exists(".f0", inherits = FALSE)) {      # entry: wrap fn
+                .f0 <- fn
+                fn <- function(x) { d <- .f0(x)
+                                    tr$theta[[length(tr$theta) + 1L]] <- environment(.f0)$pp$theta + 0
+                                    tr$dev <- c(tr$dev, d); tr$ph <- c(tr$ph, tr$phase); d }
+                tr$phase <- 3L
+            } else tr$phase <- 5L                         # before the reset fn(opt$par)
+        }))
+    trace("deriv12", where = ns, print = FALSE, tracer = quote(tr$phase <- 4L))
+}
+trace_refit_off <- function() { untrace("optwrap", where = ns); untrace("deriv12", where = ns) }
+put_trace <- function(prefix = "") {
+    put(paste0(prefix, "trace_phase"), tr$ph, type = "i4")
+    put(paste0(prefix, "trace_theta"), do.call(cbind, tr$theta), c(length(tr$theta[[1]]), length(tr$dev)))
+    put(paste0(prefix, "trace_deviance"), tr$dev)
+}
+put_mod <- function(m, prefix = "") {
+    put_fit(m, prefix)
+    put(paste0(prefix, "logLik"), logLik(m))
+    dc <- m@devcomp
+    put(paste0(prefix, "cmp"), dc$cmp); fact(paste0(prefix, "cmp_names"), names(dc$cmp))
+    fact(paste0(prefix, "dims"), dc$dims); fact(paste0(prefix, "dims_names"), names(dc$dims))
+    oi <- m@optinfo
+    fact(paste0(prefix, "optinfo"), c(oi$optimizer, oi$feval, oi$conv$opt, oi$message, is.null(oi$conv$lme4)))
+    fact(paste0(prefix, "optinfo_control"), paste0(names(oi$control), "=", unlist(oi$control)))
+    fact(paste0(prefix, "optinfo_warnings"), unlist(oi$warnings))
+    put(paste0(prefix, "optinfo_val"), oi$val)
+    if (!is.null(oi$derivs)) {
+        put(paste0(prefix, "gradient"), oi$derivs$gradient)
+        put(paste0(prefix, "Hessian"), oi$derivs$Hessian, dim(oi$derivs$Hessian))
+    }
+    fact(paste0(prefix, "call_REML"), isTRUE(m@call$REML)); fact(paste0(prefix, "isREML"), isREML(m))
+}
+REFIT <- list(
+    list(case = "refitml_sleepstudy", src = "acc_intercept", form = Reaction ~ Days + (Days | Subject)),
+    list(case = "refitml_dyestuff", src = "acc_dyestuff", form = Yield ~ 1 + (1 | Batch)),
+    list(case = "refitml_penicillin", src = "acc_penicillin", form = diameter ~ 1 + (1 | plate) + (1 | sample)),
+    list(case = "refitml_cs", src = "cs_slope", form = Reaction ~ Days + cs(Days | Subject)),
+    list(case = "refitml_pastes", src = "acc_pastes", form = strength ~ 1 + (1 | batch/cask))
+)
+for (cs in REFIT) {
+    dat <- loadData(cs$src)
+    m <- lmer(cs$form, dat)
+    plain <- refitML(m)
+    trace_refit_on(); w <- character()
+    r <- withCallingHandlers(refitML(m), warning = function(c) { w <<- c(w, conditionMessage(c)); invokeRestart("muffleWarning") })
+    trace_refit_off()
+    stopifnot(identical(fixef(r), fixef(plain)), identical(getME(r, "theta"), getME(plain, "theta")),
+              identical(r@devcomp, plain@devcomp), identical(r@optinfo, plain@optinfo))
+    open_case(cs$case)
+    fact("src", cs$src); fact("formula", deparse1(cs$form)); fact("warnings", w)
+    put_mod(m, "reml_"); put_mod(r); put_trace()
+    text("summary", print(summary(r))); text("print", print(r))
+    close_case(paste("refitML(lmer(", deparse1(cs$form), "))"))
+}
