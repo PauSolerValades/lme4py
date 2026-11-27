@@ -1,4 +1,7 @@
 Tests: `/tmp/lme4venv/bin/python -m pytest -q tests/test_random_terms.py` (all: `/tmp/lme4venv/bin/python -m pytest -q`; `make test`)
+
+> Integrated into DESIGN (D12-D14), pitfalls 36+ and ROADMAP after merge;
+> DESIGN entries are authoritative.
 Repro: `PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_random.R`
 
 # Track J notes — WP-RE: random-effects breadth

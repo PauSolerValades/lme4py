@@ -1,5 +1,8 @@
 # Track H notes — WP-INF: inference & summary
 
+> Integrated into DESIGN (D12-D14), pitfalls 36+ and ROADMAP after merge;
+> DESIGN entries are authoritative.
+
 Tests: `/tmp/lme4venv/bin/python -m pytest -q tests/test_inference.py` (whole suite: `/tmp/lme4venv/bin/python -m pytest -q`; `make test`)
 Repro: `PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_inference.R`
 

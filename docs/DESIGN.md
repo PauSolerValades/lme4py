@@ -440,3 +440,68 @@ an objective error must propagate out of nloptr (was swallowed as FORCED_STOP).
 - Not run: Hessian code -6 / gradient NAs (needs a NaN deviance near the optimum),
   status < 0 for non-BOBYQA algorithms.
 
+## D12 — `DESIGN` Inference & summary (Track H, WP-INF) `DECIDED`
+
+`lme4python/inference.py` + `lme4python/rformat.py` (R's round/format/print
+primitives). Everything bitwise (values) or byte-exact (text) vs genuine R on 7
+single-term fits (`tests/test_inference.py`, fixtures `tests/fixtures/inference/`):
+vcov, summary (object + text), print, coef, nobs, ngrps, df_residual, logLik
+(+df), AIC, BIC, extractAIC (ML), llikAIC, isSingular/isREML/isLMM/isGLMM/isNLMM,
+getME (common names), formula, model_matrix, model_frame, weights, family,
+na_action, methTitle, formatVC, cov2sdcor/sdcor2cov. rformat checked on random
+R input (round 3010, format 1500, zapsmall, quantile, abbreviate).
+- **H1** `vcov(m)` -> ndarray (`list(m.fixef)` order); R's attached correlation is
+  `summary(m).vcov_correlation`.
+- **H2** `logLik(m)` -> `LogLik(float)` with `df`, `nobs`, `nall`; prints as R.
+- **H3** getME: dense -> ndarray, sparse -> CSC, named vector -> dict; L, Ztlist,
+  mmList, ST, Tlist, devfun, devarg raise (L: CHMfactor representation open).
+- **H4** R character matrix -> `CharMatrix(values, rownames, colnames)`.
+- **H5** printing returns strings: `print_merMod(m)`, `print_summary(s)`, `str(summary(m))`.
+- **H6** text = R's except: no `   Data: <name>` line (name unknowable in Python;
+  R omits it without `data`), no `Control:` line.
+- **H7** `LmerMod` keeps R's live `pp`/`resp` (C handles), `lf`, `frame` (columns
+  as given), `call` (formula, REML).
+- **H8** `model_matrix` without R's assign/contrasts attributes.
+- **H9** C API v4: `merPredDRX`, `merPredDunsc`.
+Several random-effects terms: summary/print/coef/theta names raise (WP-RE).
+
+## D13 — `DESIGN` Random-effects breadth (Track J) `DECIDED`
+
+Multi-term `ranef`/`VarCorr` (crossed, nested, `||`, repeated factors),
+`(0 + x | g)`, `(x1 + x2 | g)`, numeric transforms, factors and `dummy()` in
+random terms, and lme4 2.x covariance structures `diag()`, `cs()`, `ar1()`
+(with `hom =`): bitwise equal to R on 22 model cases + the 6 shapes
+(lFormula, devfun trace, fit, accessors; `tests/test_random_terms.py`,
+fixtures `random/`), and 5 REML fits by hand.
+- **J1** `VarCorr(m).as_data_frame(order="cov.last"|"lower.tri")` -> dict of
+  columns grp/var1/var2 (lists, NA -> None), vcov/sdcor (ndarrays).
+- **J2** `ranef(m, drop=True)`: one-column frames -> `dict[level -> float]`;
+  `whichel=[names]`.
+- **J3** `modular.Covariance(kind, nc, hom, par)` (R method names);
+  `ReTrms.par`, `ReTrms.reCovs`; `LmerMod.reCovs` (= `attr(m, "reCovs")`);
+  `VcMat.type` (vcmat class suffix). `mkMkPar`/`mkMkTheta` as R (identity iff
+  all us). VarCorr uses `getLambda(setTheta(theta))` (a round trip for cs/ar1).
+- **J4** extra special arguments: ignored with a UserWarning (R: silently).
+- **J5** `||` inside a special: NotImplementedError (R drops the special).
+- **J6** transforms: `I log exp sqrt abs log10 log2 log1p expm1`, arithmetic;
+  per-element libm (Python `math`); names = R's deparse. Stateful transforms
+  not ported.
+- **J7** `dummy(f[, levels])`: R's matrix-variable column names.
+- Merge decision (D9) closed: accessors handle any number of terms.
+
+## D14 — `DESIGN` Fixed-effects formulas (Track I, WP-FIX) `DECIDED`
+
+`lme4python/rformula.py` ports what lme4 2.0-6 `mkFormula` does for the fixed
+part: R grammar subset + `deparse`, `terms.formula` (model.c termsform),
+model-frame evaluation (R arithmetic, libm, R's long-double sums),
+`model.matrix` (model.c modelmatrix), contrasts (`contr.treatment/sum/helmert/
+SAS/poly`, matrices), `poly`, `scale`, `offset()`, `.`, reformulas `nobars`/
+`subbars`/`noSpecials`. `lme4python/linpack.py` ports LINPACK dqrdc2/dqrsl and
+calls R's BLAS (OpenBLAS, via the core library's dependencies): needed for
+bitwise `poly`/`contr.poly`; replaces F6. 39 R cases bitwise (X, trace, ML and
+REML fits; `tests/test_fixed_formula.py`).
+- **I2** explicit/ordered levels: duck-typed Categorical (`categories`, `codes`,
+  `ordered`, or `.cat`), no pandas dependency; fixed part only.
+- **I4** `contrasts=` on `lmer`/`lFormula`: dict variable -> `"contr.*"` or matrix.
+- **I5/I6** `Formula.response`/`fixed` are text; `LFormula.offset` -> `mkRespMod`.
+- p = 0 escalated (lme4 leaves `ldRX2` uninitialized; ESCALATION_I).

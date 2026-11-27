@@ -11,10 +11,10 @@ holds one context. Status: ✅ done · 🔄 in progress (track) · ⛔ blocked (
 
 | WP | rank | area | status |
 |---|---|---|---|
-| WP-INF | 1 | inference & summary (vcov, summary, coef, AIC/BIC...) | ⬜ |
-| WP-FIX | 1 | fixed-effects formula breadth (interactions, `0+`, `I()`, transforms, poly, ordered factors) | ⬜ |
-| WP-DATA | 2 | data handling (NA, subset, weights, offset, contrasts, explicit levels) | ⬜ |
-| WP-RE | 2 | random-effects breadth + multi-term accessors + covariance structures | ⬜ |
+| WP-INF | 1 | inference & summary (vcov, summary, coef, AIC/BIC...) | ✅ items 1–7 (single-term + multi-term pending: wave 2) |
+| WP-FIX | 1 | fixed-effects formula breadth (interactions, `0+`, `I()`, transforms, poly, ordered factors) | ✅ items 1–7 · p = 0 ⛔ E1 |
+| WP-DATA | 2 | data handling (NA, subset, weights, offset, contrasts, explicit levels) | 🟡 contrasts + explicit levels (fixed part) done by Track I |
+| WP-RE | 2 | random-effects breadth + multi-term accessors + covariance structures | ✅ items 1–5 (ngrps in WP-INF) |
 | WP-PRED | 3 | predict / simulate (incl. R's RNG) | ⬜ |
 | WP-CMP | 3 | model comparison (anova, update, refit, refitML, drop1) | ⬜ |
 | WP-CI | 4 | confidence intervals (Wald, profile, bootstrap) | ⬜ |
@@ -124,3 +124,4 @@ nAGQ/AGQ, `glmerControl`), `glmer.nb`, `nlmer`, `lmList`, `allFit` for glmer.
 
 | wave | tracks | WPs | result |
 |---|---|---|---|
+| 1 | H, I, J | WP-INF, WP-FIX, WP-RE | merged (674 tests); 3 merge-only bugs fixed by orchestrator; E1 escalated |

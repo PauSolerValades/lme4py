@@ -280,3 +280,105 @@ nloptr's MAXTIME loop never repeats with NLopt 2.11.0.
 
 **Check:** read the library's source before trying to reproduce a branch.
 
+## 36. R's `round()` is neither Python's `round()` nor numpy's
+
+R >= 4.0 takes the closer of floor/ceil(x*10^d)/10^d computed in double:
+`round(0.05, 1)` is 0 in R, 0.1 in Python; numpy rounds 0.15 to 0.2, R to 0.1.
+
+**Check:** a few thousand random (x, digits) pairs against R (`rformat.fround`).
+
+## 37. `paste(x, NULL)` keeps the separator
+
+`paste("maximum likelihood", NULL)` is `"maximum likelihood "`: R's ML title has
+a trailing space, so print shows two spaces before `['lmerMod']`.
+
+**Check:** compare printed text byte for byte, including spaces.
+
+## 38. `format()` of a matrix formats all its entries together
+
+printCoefmat formats Estimate and Std. Error as one matrix (shared width and
+decimals), and `max(1L, digits - digmin)` takes the max over a length-2 vector.
+
+**Check:** a fit whose estimates and standard errors differ in magnitude (cake).
+
+## 39. R's number formatting is its own algorithm
+
+`format`/`print` choose significant digits with x87 long-double scaling, drop
+trailing zeros per value, then use one width and one decimal count for the
+vector, and pick fixed vs scientific by width. `%g` or `f"{x:.4g}"` differ.
+
+**Check:** hundreds of random vectors with several `digits`/`nsmall` vs R.
+
+## 40. A tracer can normalise what it records
+
+The R fixture's `rho$pp$theta + 0` turns `-0` into `+0`; R's core saw `-0`.
+
+**Check:** know what the recorder does to a value before comparing bits.
+
+## 41. `~ 0 + x + f` gives `f` every level
+
+Without an intercept the first *factor* is coded fully, even after numeric terms.
+
+**Check:** `colnames(model.matrix(~ 0 + x + f))` in R.
+
+## 42. `make.unique` reserves existing names first
+
+`make.unique(c("a","a","a.1","a"))` is `a a.2 a.1 a.3`.
+
+**Check:** a vector that already contains `a.1`.
+
+## 43. deparse() is the column name of a transform
+
+Spaces around `+ - *`, none around `/ ^`; numbers 15 significant digits,
+scientific only if narrower (`1e+05` but `123456`).
+
+**Check:** `deparse(str2lang(s))` for each spelling users may type.
+
+## 44. A parameter round trip is not the identity in bits
+
+lme4's VarCorr reads `getLambda(setTheta(theta))`: theta -> par -> theta.
+
+**Check:** port both directions and compare the round trip with R.
+
+## 45. Specials and `||`: R's expansion order decides
+
+`diag(x || g)` is fitted as two `us` terms (the `||` is split before the special
+is seen).
+
+**Check:** `sapply(lFormula(...)$reTrms$reCovs, class)` in R.
+
+## 46. R's LINPACK QR depends on the BLAS
+
+`qr()`/`qr.qy` call `dnrm2`/`ddot`;
+numpy's norm/dot give other last bits of `poly()` and `contr.poly`.
+
+**Check:** a numpy-BLAS control on a `poly` case must fail.
+
+## 47. Term labels drop the `L`
+
+`I(x * 2L)` names the column `I(x * 2)`
+(deparse1line), while the model frame calls it `I(x * 2L)`.
+
+## 48. Every `|` is an lme4 bar
+
+, even inside `I()`; R then stops. A port of
+`nobars` alone silently drops such a term.
+
+## 49. A term's variable order is the formula's order of first appearance
+
+(response included), not the order written in the term: `y ~ b:a + a`
+labels `b:a`, `y ~ a + a:b + b:a` has the one term `a:b`. 
+**Check:** `terms()`
+labels vs R (`tests/fixtures/fixed/terms.txt`).
+
+## 50. A factor in an interaction is coded by indicators when its margin is absent
+
+(`recipe:temp` -> 3 columns), and without an intercept the first
+factor gets all its levels (`contrasts = FALSE` is the identity, also for
+ordered factors). 
+**Check:** column names vs R's `model.matrix`.
+
+## 51. Uninitialized memory in the oracle
+
+lme4's `ldRX2` for p = 0 is garbage
+in R too; never fixture it as a target.
