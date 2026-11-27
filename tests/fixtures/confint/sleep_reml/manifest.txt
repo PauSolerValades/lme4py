@@ -34,6 +34,7 @@ bc6 f8 19 4
 ci_prof f8 6 2
 ci_prof90 f8 6 2
 ci_prof_m f8 6 2
+ci_prof_parm f8 2 2
 log_prof f8 75 7
 log_fc1 f8 21 4
 log_bk1 f8 21

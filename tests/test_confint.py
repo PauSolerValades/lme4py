@@ -189,6 +189,13 @@ def test_confint_method_profile(name):
     check_ci(confint(m, quiet=True), R, T, "ci_prof_m")
 
 
+@pytest.mark.parametrize("name", CASES)
+def test_confint_profile_parm(name):
+    """confint(m, parm = c(".sigma", "(Intercept)"), level = 0.9): profile(which=)."""
+    m, R, T = fit(name)
+    check_ci(confint(m, parm=[".sigma", "(Intercept)"], level=0.9, quiet=True), R, T, "ci_prof_parm")
+
+
 def test_profile_control(monkeypatch):
     """Control: one ulp off profile()'s step size (delta) moves the table's bits."""
     from lme4python.profiling import profile

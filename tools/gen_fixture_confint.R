@@ -119,6 +119,7 @@ run_case <- function(cs) {
     put_ci("ci_prof", confint(pr))
     put_ci("ci_prof90", confint(pr, level = 0.9))
     put_ci("ci_prof_m", suppressMessages(confint(m)))     # confint.merMod default = profile
+    put_ci("ci_prof_parm", suppressMessages(confint(m, parm = c(".sigma", "(Intercept)"), level = 0.9)))
     ## varianceProf / logProf: tables, splines, confint
     for (tr in c("var", "log")) {
         q <- tryCatch(if (tr == "var") varianceProf(pr) else logProf(pr), error = function(e) e)
