@@ -1,0 +1,14 @@
+formula	Reaction ~ Days + (1 | Subject)
+data	sleepstudy.csv
+col_class_Reaction	numeric
+col_class_Days	numeric
+col_class_Subject	factor
+X_colnames	(Intercept) Days
+cnms	Subject=(Intercept)
+flist	Subject
+nl	18
+levels_Subject	308 309 310 330 331 332 333 334 335 337 349 350 351 352 369 370 371 372
+optinfo_message	NLOPT_XTOL_REACHED: Optimization stopped because xtol_rel or xtol_abs (above) was reached.
+optinfo_optimizer	nloptwrap
+optinfo_conv_lme4	
+optinfo_warnings_count	0

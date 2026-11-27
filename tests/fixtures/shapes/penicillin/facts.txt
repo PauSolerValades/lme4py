@@ -1,0 +1,15 @@
+formula	diameter ~ 1 + (1 | plate) + (1 | sample)
+data	Penicillin.csv
+col_class_diameter	numeric
+col_class_plate	factor
+col_class_sample	factor
+X_colnames	(Intercept)
+cnms	plate=(Intercept) sample=(Intercept)
+flist	plate sample
+nl	24 6
+levels_plate	a b c d e f g h i j k l m n o p q r s t u v w x
+levels_sample	A B C D E F
+optinfo_message	NLOPT_XTOL_REACHED: Optimization stopped because xtol_rel or xtol_abs (above) was reached.
+optinfo_optimizer	nloptwrap
+optinfo_conv_lme4	
+optinfo_warnings_count	0

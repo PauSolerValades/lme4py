@@ -1,0 +1,15 @@
+formula	angle ~ recipe + temp + (1 | replicate)
+data	cake.csv
+col_class_angle	integer
+col_class_recipe	factor
+col_class_temp	numeric
+col_class_replicate	integer
+X_colnames	(Intercept) recipeB recipeC temp
+cnms	replicate=(Intercept)
+flist	replicate
+nl	15
+levels_replicate	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
+optinfo_message	NLOPT_XTOL_REACHED: Optimization stopped because xtol_rel or xtol_abs (above) was reached.
+optinfo_optimizer	nloptwrap
+optinfo_conv_lme4	
+optinfo_warnings_count	0

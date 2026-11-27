@@ -1,0 +1,13 @@
+formula	Yield ~ 1 + (1 | Batch)
+data	Dyestuff.csv
+col_class_Yield	numeric
+col_class_Batch	factor
+X_colnames	(Intercept)
+cnms	Batch=(Intercept)
+flist	Batch
+nl	6
+levels_Batch	A B C D E F
+optinfo_message	NLOPT_XTOL_REACHED: Optimization stopped because xtol_rel or xtol_abs (above) was reached.
+optinfo_optimizer	nloptwrap
+optinfo_conv_lme4	
+optinfo_warnings_count	0
