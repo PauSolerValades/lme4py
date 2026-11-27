@@ -103,12 +103,12 @@ def test_control_perturbed_input_fails(col, k, value, expect) -> None:
     assert mismatches(data) == expect
 
 
+# Track F: (Days||Subject), (1|Subject), a second term, a factor fixed effect and
+# g1:g2 grouping became supported (tests/test_shapes.py) and left this list.
 @pytest.mark.parametrize("formula", [
-    "Reaction ~ Days + (Days||Subject)", "Reaction ~ Days + (1|Subject)",
-    "Reaction ~ Days + (Days|Subject) + (1|Days)", "Reaction ~ log(Days) + (Days|Subject)",
+    "Reaction ~ log(Days) + (Days|Subject)",
     "Reaction ~ Days*Subject + (Days|Subject)", "~ Days + (Days|Subject)",
     "Reaction ~ 0 + Days + (Days|Subject)", "Reaction ~ Days + diag(Days|Subject)",
-    "Reaction ~ Days + Subject + (Days|Subject)", "Reaction ~ Days + (Days|Subject:Days)",
 ])
 def test_wrong_shapes_raise(formula) -> None:
     with pytest.raises(NotImplementedError, match="not implemented"):

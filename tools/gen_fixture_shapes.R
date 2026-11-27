@@ -198,3 +198,19 @@ run <- function(cs) {
 }
 
 for (cs in CASES) run(cs)
+
+## ---- R facts the Python tests rely on (no files written) ---------------------------
+## term order does not matter: mkReTrms orders terms by decreasing nl (rev(order(nl)))
+a <- lFormula(diameter ~ 1 + (1|plate) + (1|sample), Penicillin, REML = FALSE)$reTrms
+b <- lFormula(diameter ~ 1 + (1|sample) + (1|plate), Penicillin, REML = FALSE)$reTrms
+for (k in c("Zt", "Lambdat", "Lind", "theta", "lower", "cnms", "nl")) stopifnot(identical(a[[k]], b[[k]]))
+## a rank-deficient X is reduced by R (a message), which we do not port
+cake2 <- transform(cake, temp2 = 2 * temp)
+msg <- tryCatch(lFormula(angle ~ recipe + temp + temp2 + (1|replicate), cake2, REML = FALSE),
+                message = function(m) conditionMessage(m))
+stopifnot(identical(msg, "fixed-effect model matrix is rank deficient so dropping 1 column / coefficient\n"))
+## an interaction grouping factor with as many levels as observations: R stops
+err <- tryCatch(lFormula(Reaction ~ Days + (Days|Subject:Days), sleepstudy, REML = FALSE),
+                error = function(e) conditionMessage(e))
+stopifnot(identical(err, "number of levels of each grouping factor must be < number of observations (problems: Subject:Days)"))
+cat("R facts checked\n")

@@ -1,8 +1,12 @@
 """Model construction for lmer, ported from R (lme4 2.0-6, reformulas 0.4.4).
 
 Builds what R's ``lFormula()`` returns and the arrays R's ``mkLmerDevfun()``
-hands to the C++ core (``merPredD$new`` / ``lmerResp$new``), for one formula
-shape only (DESIGN D5): ``y ~ x + (x | g)`` with numeric ``x``.
+hands to the C++ core (``merPredD$new`` / ``lmerResp$new``). Formula subset
+(DESIGN D2; docs/tracks/TRACK_F_NOTES.md): ``y ~ [1 +] a + f + ... + (lhs | g) + ...``
+with numeric or factor (character) fixed terms; random terms ``(lhs | g)`` and
+``(lhs || g)`` where lhs is ``1``, ``0`` and numeric names joined by ``+``, and
+g is a name, ``g1:g2...`` or ``g1/g2...``. Everything else raises
+``NotImplementedError`` naming the feature.
 
 Sources (line numbers: lme4 2.0-6 tarball, reformulas 0.4.4 tarball):
   lme4/R/modular.R      mkFormula, lFormula, mkLmerDevfun, chkRank.drop.cols,
@@ -10,11 +14,14 @@ Sources (line numbers: lme4 2.0-6 tarball, reformulas 0.4.4 tarball):
   lme4/R/covariance.R   upReTrms, Covariance.us methods
   lme4/R/AllClass.R     merPredD / lmResp / lmerResp ``initialize``
   lme4/R/utilities.R    mkRespMod
-  reformulas/R/mkReTrms.R  mkReTrms, mkBlist
-Notes, findings and DESIGN choices: docs/tracks/TRACK_B_NOTES.md.
+  reformulas/R/mkReTrms.R  mkReTrms, mkBlist, makeFac, %i%
+  reformulas/R/utils.R     expandDoubleVerts, findbars_x, expandGrpVar
+  R 4.5.3 src/appl/dqrdc2.f  (rank of X)
+Notes, findings and DESIGN choices: docs/tracks/TRACK_B_NOTES.md, TRACK_F_NOTES.md.
 """
 from __future__ import annotations
 
+import math
 import re
 import warnings
 from dataclasses import dataclass
@@ -33,6 +40,13 @@ class CSC:
 
 
 @dataclass
+class Factor:
+    """R ``factor``: ``levels`` (labels, R's order) and 0-based ``codes``."""
+    levels: np.ndarray
+    codes: np.ndarray
+
+
+@dataclass
 class ReTrms:
     """Subset of R's ``reTrms`` (mkReTrms + upReTrms) used downstream."""
     Zt: CSC
@@ -41,12 +55,18 @@ class ReTrms:
     theta: np.ndarray
     lower: np.ndarray
     upper: np.ndarray
-    cnms: dict[str, list[str]]
+    # R named list, one entry per term in R's term order; names may repeat
+    # (``(x||g)``), so a list of (grouping name, column names) (Track F, DESIGN F2)
+    cnms: list[tuple[str, list[str]]]
+    flist: dict[str, Factor]    # grouping factors, repeated ones once (R's flist)
+    nl: list[int]               # levels per term
+    term_names: list[str]       # names(Ztlist), e.g. "Days | Subject" (checkZdims)
 
 
 @dataclass
 class LFormula:
-    """R ``lFormula()`` result. ``y`` is ``model.response(fr)`` (no model frame)."""
+    """R ``lFormula()`` result. ``y`` is ``model.response(fr)`` (no model frame);
+    it keeps R's type: an integer column stays integer (it decides R's mean())."""
     X: np.ndarray       # Fortran order (pitfall 2)
     X_colnames: list[str]
     y: np.ndarray
@@ -90,37 +110,145 @@ class LmerResp:
     REML: np.ndarray    # int32, length 1 (R integer field)
 
 
-# ---- formula (DESIGN D2: R formula string; D5: one shape) -------------------
+
+# ---- formula (DESIGN D2: R formula string, parsed by us; Track F notes F1) -----
 
 _NAME = r"[A-Za-z.][A-Za-z0-9._]*"
-_SHAPE = re.compile(
-    rf"^\s*({_NAME})\s*~\s*({_NAME})\s*\+\s*\(\s*({_NAME})\s*\|\s*({_NAME})\s*\)\s*$")
-_SUPPORTED = "only formulas of the shape `y ~ x + (x | g)` (plain column names) are implemented (DESIGN D5)"
-# (test on the formula string, name of the missing feature); first match wins
-_MISSING = [
-    (lambda f: "~" not in f or not f.split("~", 1)[0].strip(), "one-sided formulas (no response)"),
-    (lambda f: "||" in f, "double-bar `||` random-effects terms"),
-    (lambda f: f.count("|") > 1, "more than one random-effects term"),
-    (lambda f: re.search(r"\b(us|diag|cs|ar1)\s*\(", f), "covariance-structure specials (us/diag/cs/ar1)"),
-    (lambda f: re.search(r"[*:/^%]", f), "interaction / nesting operators"),
-    (lambda f: re.search(r"(^|[~+(|\s-])[01](?![\w.])|-", f), "explicit intercept terms (0, 1, -1)"),
-    (lambda f: re.search(rf"{_NAME}\s*\(", f), "function calls / transformations in formulas"),
-    (lambda f: f.split("~", 1)[1].count("+") > 1, "more than one fixed-effects term"),
-]
+_SUPPORTED = ("supported: `y ~ [1 +] a + f + ... + (lhs | g) + (lhs || g) + ...` with plain "
+              "column names, lhs of 1/0/names joined by +, g a name, g1:g2 or g1/g2")
 
 
-def parse_formula(formula: str) -> tuple[str, str, str, str]:
-    """``"y ~ x + (z | g)"`` -> ``("y", "x", "z", "g")``."""
-    m = _SHAPE.match(formula)
-    if m:
-        return m.groups()
-    if "~" in formula and "|" not in formula:
+@dataclass
+class Bar:
+    """One random-effects term ``(lhs | g)`` after ``||`` and ``/`` expansion."""
+    intercept: bool
+    vars: list[str]
+    group: list[str]        # > 1 name: interaction g1:g2:... (reformulas %i%)
+
+    @property
+    def gname(self) -> str:               # reformulas barnames(): deparse(x[[3]])
+        return ":".join(self.group)
+
+    @property
+    def name(self) -> str:                # mkReTrms term.names: deparse1(bar)
+        lhs = (["1"] if self.intercept and not self.vars else []) + \
+              (["0"] if not self.intercept else []) + self.vars
+        return f"{' + '.join(lhs)} | {self.gname}"
+
+
+@dataclass
+class Formula:
+    response: str
+    fixed: list[str]        # fixed-effects terms (intercept always present)
+    bars: list[Bar]
+
+
+def _split_top(s: str, sep: str = "+") -> list[str]:
+    """Split ``s`` on ``sep`` outside parentheses."""
+    out, depth, cur = [], 0, ""
+    for ch in s:
+        depth += (ch == "(") - (ch == ")")
+        if depth < 0:
+            raise ValueError(f"unbalanced parentheses in {s!r}")
+        if ch == sep and depth == 0:
+            out.append(cur.strip())
+            cur = ""
+        else:
+            cur += ch
+    if depth != 0:
+        raise ValueError(f"unbalanced parentheses in {s!r}")
+    return out + [cur.strip()]
+
+
+def _feature(term: str) -> str:
+    """Name of the missing feature an unsupported term uses."""
+    if re.search(r"\b(us|diag|cs|ar1|hom)\s*\(", term):
+        return "covariance-structure specials (us/diag/cs/ar1)"
+    if re.search(rf"{_NAME}\s*\(", term):
+        return "function calls / transformations in formulas"
+    if re.fullmatch(r"0|-\s*1|.*-.*", term):
+        return "removing the intercept (0, -1) / term subtraction"
+    if re.search(r"[*:/^%]", term):
+        return "interaction / nesting operators"
+    return "this formula term"
+
+
+def _bars(inner: str, formula: str) -> list[Bar]:
+    """``x | g`` / ``x || g`` (text inside the parentheses) -> expanded bars
+    (reformulas expandDoubleVerts, then findbars_x + expandGrpVar)."""
+    inner = inner.strip()
+    while inner.startswith("(") and inner.endswith(")") and _balanced(inner[1:-1]):
+        inner = inner[1:-1].strip()                     # ((x | g)): findbars_x unwraps
+    double = "||" in inner
+    lhs, _, g = inner.partition("||" if double else "|")
+    if "|" in g:
+        raise NotImplementedError(f"nested bars not implemented; {_SUPPORTED}; got {formula!r}")
+    pieces = _split_top(lhs)
+    intercept = "0" not in pieces
+    vars_: list[str] = []
+    for t in pieces:
+        if t in ("0", "1"):
+            continue
+        if not re.fullmatch(_NAME, t):
+            raise NotImplementedError(f"{_feature(t)} in random-effects term `{inner.strip()}` "
+                                      f"not implemented; {_SUPPORTED}; got {formula!r}")
+        if t not in vars_:
+            vars_.append(t)
+    g = g.strip()
+    if re.fullmatch(rf"{_NAME}(\s*/\s*{_NAME})+", g):
+        # expandGrpVar: a/b/c -> terms a, a:b, a:b:c; each reversed, list reversed
+        parts = [s.strip() for s in g.split("/")]
+        groups = [parts[:k][::-1] for k in range(len(parts), 0, -1)]
+    elif re.fullmatch(rf"{_NAME}(\s*:\s*{_NAME})*", g):
+        groups = [[s.strip() for s in g.split(":")]]
+    else:
+        raise NotImplementedError(f"grouping-factor expression `{g}` not implemented "
+                                  f"(only g, g1:g2, g1/g2); got {formula!r}")
+    if double:   # expandDoubleVerts: (1 | g) + (0 + x1 | g) + ...
+        lhss = ([(True, [])] if intercept else []) + [(False, [v]) for v in vars_]
+    else:
+        lhss = [(intercept, vars_)]
+    return [Bar(i, v, grp) for i, v in lhss for grp in groups]
+
+
+def parse_formula(formula: str) -> Formula:
+    """``"y ~ x + (z | g)"`` -> :class:`Formula`."""
+    lhs, tilde, rhs = formula.partition("~")
+    if not tilde or not lhs.strip():
+        raise NotImplementedError(f"one-sided formulas (no response) not implemented; got {formula!r}")
+    response = lhs.strip()
+    if not re.fullmatch(_NAME, response):
+        raise NotImplementedError(f"response `{response}`: {_feature(response)} not implemented; "
+                                  f"got {formula!r}")
+    fixed: list[str] = []
+    bars: list[Bar] = []
+    for t in _split_top(rhs):
+        if not t:
+            raise ValueError(f"invalid formula {formula!r}")
+        if t.startswith("(") and t.endswith(")") and _balanced(t[1:-1]) and "|" in t:
+            bars += _bars(t[1:-1], formula)
+        elif t == "1":
+            pass
+        elif re.fullmatch(_NAME, t):
+            if t not in fixed:            # terms(): repeated terms once
+                fixed.append(t)
+        else:
+            raise NotImplementedError(f"{_feature(t)} (term `{t}`) not implemented; "
+                                      f"{_SUPPORTED}; got {formula!r}")
+    if not bars:
         # R: reformulas::mkReTrms stop() (an error in R too, not a missing feature)
         raise ValueError("No random effects terms specified in formula")
-    for test, feature in _MISSING:
-        if test(formula):
-            raise NotImplementedError(f"{feature} not implemented; {_SUPPORTED}; got {formula!r}")
-    raise NotImplementedError(f"{_SUPPORTED}; got {formula!r}")
+    return Formula(response, fixed, bars)
+
+
+def _balanced(s: str) -> bool:
+    """True if ``s`` has no ')' closing a '(' opened before it (``(a)+(b)`` -> False)."""
+    depth = 0
+    for ch in s:
+        depth += (ch == "(") - (ch == ")")
+        if depth < 0:
+            return False
+    return depth == 0
 
 
 # ---- data (DESIGN: mapping column name -> 1-D array; see notes) -------------
@@ -142,11 +270,33 @@ def _isna(a: np.ndarray) -> np.ndarray:
     return np.zeros(a.shape, bool)
 
 
-def _numeric(a: np.ndarray, name: str) -> np.ndarray:
-    if a.dtype.kind not in "biuf":
-        # R would build contrasts (model.matrix) for a factor/character column
-        raise NotImplementedError(f"non-numeric covariate '{name}' (factor contrasts) not implemented")
-    return a.astype(np.float64)
+def _is_factor(a: np.ndarray) -> bool:
+    """R: character -> factor in model.frame/model.matrix; numeric stays numeric."""
+    if a.dtype.kind == "b":
+        # R codes a logical covariate like a factor ("xTRUE"); not ported
+        raise NotImplementedError("logical (bool) columns not implemented")
+    return a.dtype.kind not in "iuf"
+
+
+def _label(v) -> str:
+    """as.character() of a level: numbers with 15 significant digits, as R."""
+    return v if isinstance(v, str) else format(float(v), ".15g")
+
+
+def makeFac(a: np.ndarray) -> Factor:
+    """reformulas makeFac / R factor(): levels sorted. DESIGN D9 B2: code-point
+    order (R's under LC_COLLATE=C); numbers sort numerically, as in R."""
+    levels, codes = np.unique(a, return_inverse=True)
+    return Factor(np.array([_label(v) for v in levels], dtype=object), codes.ravel())
+
+
+def _interaction(f1: Factor, f2: Factor) -> Factor:
+    """reformulas ``f1 %i% f2`` (fix.order=TRUE): observed combinations, levels
+    ordered by (level of f1, level of f2); then factor(, exclude=NA) keeps them."""
+    n2 = len(f2.levels)
+    u, codes = np.unique(f1.codes * n2 + f2.codes, return_inverse=True)
+    labels = [f"{f1.levels[k // n2]}:{f2.levels[k % n2]}" for k in u]
+    return Factor(np.array(labels, dtype=object), codes.ravel())
 
 
 # ---- random-effects terms (reformulas mkReTrms/mkBlist, lme4 upReTrms) -------
@@ -166,82 +316,181 @@ def _us_diag(nc: int) -> np.ndarray:
     return np.cumsum(np.r_[1, np.arange(nc, 1, -1)])[:nc] - 1
 
 
-def mkReTrms(x: np.ndarray, g: np.ndarray, xname: str, gname: str) -> ReTrms:
-    """One term ``(x | g)``: reformulas::mkReTrms(calc.lambdat=FALSE) + lme4 upReTrms."""
-    # mkBlist: ff <- factor(g); levels = sorted unique values (DESIGN: collation, notes)
-    levels, codes = np.unique(g, return_inverse=True)
-    nl = len(levels)
-    mm = np.column_stack([np.ones_like(x), x])          # model.matrix(~ x)
-    cnms = {gname: ["(Intercept)", xname]}
-    n, nc = mm.shape
-    # sm <- KhatriRao(fac2sparse(ff), t(mm)); Zt <- drop0(Zt): row = level*nc + col,
-    # exact zeros not stored (Zt has 342 entries for sleepstudy, not 360)
-    rows = codes[:, None] * nc + np.arange(nc)
-    keep = mm != 0
-    Zt = CSC(mm[keep].astype(np.float64), rows[keep].astype(np.int32),
-             np.r_[0, np.cumsum(keep.sum(1))].astype(np.int32), (nl * nc, n))
-    # upReTrms with one Covariance.us(nc) term
-    thIdx = _us_theta_index(nc)
-    theta = np.zeros(nc * (nc + 1) // 2)
-    theta[_us_diag(nc)] = 1.0
-    lower = np.full(theta.size, -np.inf)
-    lower[_us_diag(nc)] = 0.0
-    dp = np.tile(np.arange(1, nc + 1), nl)                                    # getLambdat.dp
-    Li = (np.repeat(np.arange(nl) * nc, thIdx.size)
-          + np.tile(np.concatenate([np.arange(m) for m in range(1, nc + 1)]), nl))  # getLambdat.i
-    Lind = np.tile(thIdx, nl).astype(np.int32)
-    Lambdat = CSC(Lind.astype(np.float64), Li.astype(np.int32),
-                  np.r_[0, np.cumsum(dp)].astype(np.int32), (nl * nc, nl * nc))
-    return ReTrms(Zt, Lambdat, Lind, theta, lower, np.full(theta.size, np.inf), cnms)
+def mkBlist(bar: Bar, cols: Mapping[str, np.ndarray], n: int) -> dict:
+    """reformulas mkBlist for one bar: grouping factor, term's Zt block (rows
+    level*nc + column, Matrix KhatriRao(fac2sparse(ff), t(mm))), nl, cnms."""
+    ff = makeFac(cols[bar.group[0]])
+    for g in bar.group[1:]:
+        ff = _interaction(ff, makeFac(cols[g]))
+    mmcols, cnms = [], []
+    if bar.intercept:
+        mmcols.append(np.ones(n)); cnms.append("(Intercept)")
+    for v in bar.vars:                                  # model.matrix(~ lhs, fr)
+        if _is_factor(cols[v]):
+            raise NotImplementedError(f"non-numeric covariate '{v}' in a random-effects term "
+                                      "(factor contrasts) not implemented")
+        mmcols.append(cols[v].astype(np.float64)); cnms.append(v)
+    if not mmcols:
+        raise ValueError(f"random-effects term ({bar.name}) has no columns")
+    return {"ff": ff, "mm": np.column_stack(mmcols), "nl": len(ff.levels), "cnms": cnms}
+
+
+def mkReTrms(bars: list[Bar], cols: Mapping[str, np.ndarray], n: int) -> ReTrms:
+    """reformulas::mkReTrms(calc.lambdat=FALSE) + lme4 upReTrms, all terms
+    Covariance.us (the default special)."""
+    blist = [mkBlist(b, cols, n) for b in bars]
+    nl = [b["nl"] for b in blist]
+    ord_ = list(range(len(blist)))
+    if np.any(np.diff(nl) > 0):        # rev(order(nl)): stable ascending, reversed
+        ord_ = list(np.argsort(nl, kind="stable")[::-1])
+    blist = [blist[k] for k in ord_]
+    bars = [bars[k] for k in ord_]
+    nl = [nl[k] for k in ord_]
+    # Zt <- do.call(rbind, Ztlist); drop0(Zt): exact zeros not stored
+    xs, rs, off = [], [], 0
+    for b in blist:
+        mm = b["mm"]
+        nc = mm.shape[1]
+        xs.append(mm)
+        rs.append(off + b["ff"].codes[:, None] * nc + np.arange(nc))
+        off += b["nl"] * nc
+    x = np.column_stack(xs) if len(xs) > 1 else xs[0]
+    r = np.column_stack(rs) if len(rs) > 1 else rs[0]
+    keep = x != 0
+    Zt = CSC(x[keep].astype(np.float64), r[keep].astype(np.int32),
+             np.r_[0, np.cumsum(keep.sum(1))].astype(np.int32), (off, n))
+    # upReTrms: Covariance.us(nc) per term
+    R_dp, R_i, R_x, theta, lower = [], [], [], [], []
+    roff = thoff = 0
+    for b, nli in zip(blist, nl):
+        nc = len(b["cnms"])
+        thIdx = _us_theta_index(nc)
+        th = np.zeros(nc * (nc + 1) // 2)
+        th[_us_diag(nc)] = 1.0
+        lo = np.full(th.size, -np.inf)
+        lo[_us_diag(nc)] = 0.0
+        Li = np.concatenate([np.arange(m) for m in range(1, nc + 1)])   # getLambdat.i
+        for lev in range(nli):
+            R_dp.append(np.arange(1, nc + 1))                            # getLambdat.dp
+            R_i.append(roff + lev * nc + Li)
+            R_x.append(thoff + thIdx)
+        roff += nli * nc
+        thoff += th.size
+        theta.append(th); lower.append(lo)
+    Lind = np.concatenate(R_x).astype(np.int32)
+    Lambdat = CSC(Lind.astype(np.float64), np.concatenate(R_i).astype(np.int32),
+                  np.r_[0, np.cumsum(np.concatenate(R_dp))].astype(np.int32), (roff, roff))
+    flist: dict[str, Factor] = {}
+    for bar, b in zip(bars, blist):
+        flist.setdefault(bar.gname, b["ff"])            # repeated factors once
+    theta, lower = np.concatenate(theta), np.concatenate(lower)
+    return ReTrms(Zt, Lambdat, Lind, theta, lower, np.full(theta.size, np.inf),
+                  [(bar.gname, b["cnms"]) for bar, b in zip(bars, blist)], flist, nl,
+                  [bar.name for bar in bars])
+
+
+# ---- rank of X: R's LINPACK dqrdc2 (chkRank.drop.cols: qr(X, tol=1e-7, LAPACK=FALSE))
+
+def dqrdc2_rank(X: np.ndarray, tol: float = 1e-7) -> int:
+    """Rank as R's dqrdc2.f (Householder QR with limited column pivoting).
+    shortcut: numpy norm/dot instead of reference BLAS dnrm2/ddot (different
+    rounding); a column whose norm ratio is within rounding of tol may decide
+    differently from R. Port the BLAS kernels if such a case appears."""
+    x = np.array(X, dtype=np.float64, order="F")
+    n, p = x.shape
+    qraux = np.array([np.linalg.norm(x[:, j]) for j in range(p)]) if n > 0 else np.zeros(p)
+    work1 = qraux.copy()
+    work2 = np.where(qraux == 0.0, 1.0, qraux)
+    k = p + 1                                  # 1-based, as in Fortran
+    for l in range(1, min(n, p) + 1):
+        c = l - 1
+        while not (l >= k or qraux[c] >= work2[c] * tol):
+            for a in (qraux, work1, work2):    # move column l to the end
+                a[c:] = np.r_[a[c + 1:], a[c]]
+            x[:, c:] = np.column_stack([x[:, c + 1:], x[:, c]])
+            k -= 1
+        if l != n:
+            nrmxl = np.linalg.norm(x[c:, c])
+            if nrmxl != 0.0:
+                if x[c, c] != 0.0:
+                    nrmxl = math.copysign(nrmxl, x[c, c])
+                x[c:, c] *= 1.0 / nrmxl
+                x[c, c] = 1.0 + x[c, c]
+                for j in range(c + 1, p):
+                    t = -np.dot(x[c:, c], x[c:, j]) / x[c, c]
+                    x[c:, j] += t * x[c:, c]
+                    if qraux[j] != 0.0:
+                        tt = max(1.0 - (abs(x[c, j]) / qraux[j]) ** 2, 0.0)
+                        if abs(tt) >= 1e-6:
+                            qraux[j] = qraux[j] * math.sqrt(tt)
+                        else:
+                            qraux[j] = np.linalg.norm(x[c + 1:, j])
+                            work1[j] = qraux[j]
+                qraux[c] = x[c, c]
+                x[c, c] = -nrmxl
+    return min(k - 1, n)
 
 
 # ---- lFormula -----------------------------------------------------------------
 
+def _model_matrix(fixed: list[str], cols: Mapping[str, np.ndarray], n: int):
+    """model.matrix(fixedform, fr) with an intercept, default contrasts
+    (contr.treatment): factor f -> columns f<level> for levels 2..k."""
+    mats, names = [np.ones(n)], ["(Intercept)"]
+    for v in fixed:
+        a = cols[v]
+        if _is_factor(a):
+            f = makeFac(a)
+            if len(f.levels) < 2:
+                raise ValueError("contrasts can be applied only to factors with 2 or more levels")
+            for k in range(1, len(f.levels)):
+                mats.append((f.codes == k).astype(np.float64)); names.append(f"{v}{f.levels[k]}")
+        else:
+            mats.append(a.astype(np.float64)); names.append(v)
+    return np.asfortranarray(np.column_stack(mats)), names
+
+
 def lFormula(formula: str, data: Mapping[str, Any], REML: bool = True) -> LFormula:
     """R ``lFormula(formula, data, REML)`` with default control and no
     subset/weights/offset/na.action/contrasts."""
-    yname, xname, zname, gname = parse_formula(formula)
-    if zname != xname:
-        # supportable, but the fixed and random covariates would need separate checks
-        raise NotImplementedError("random-effects covariate different from the fixed one not implemented")
-    cols = {k: _column(data, k) for k in (yname, xname, gname)}
+    f = parse_formula(formula)
+    names = list(dict.fromkeys([f.response] + f.fixed
+                               + [v for b in f.bars for v in b.vars + b.group]))
+    cols = {k: _column(data, k) for k in names}
     lengths = {k: len(v) for k, v in cols.items()}
     if len(set(lengths.values())) != 1:
         raise ValueError(f"variable lengths differ: {lengths}")
     if any(_isna(v).any() for v in cols.values()):
         # R's default na.action = na.omit would drop those rows
         raise NotImplementedError("missing values (R's na.action) not implemented")
-    n = lengths[yname]
+    n = lengths[f.response]
     if n == 0:
         raise ValueError("0 (non-NA) cases")
-    x = _numeric(cols[xname], xname)
-    y = cols[yname]
+    y = cols[f.response]
     if y.dtype.kind not in "biuf":
         raise ValueError("response must be numeric")     # mkRespMod
-    y = y.astype(np.float64)
+    if y.dtype.kind == "b":
+        y = y.astype(np.int64)                           # mkRespMod: as.integer(y)
 
-    reTrms = mkReTrms(x, cols[gname], xname, gname)
-    bar = f"{xname} | {gname}"
+    reTrms = mkReTrms(f.bars, cols, n)
     # checkNlevels (defaults: check.nlev.gtr.1 = check.nobs.vs.nlev = "stop")
-    nlev = reTrms.Zt.shape[0] // len(reTrms.cnms[gname])
-    if nlev < 2:
+    nlev = {k: len(v.levels) for k, v in reTrms.flist.items()}
+    if any(v < 2 for v in nlev.values()):
         raise ValueError("grouping factors must have > 1 sampled level")
-    if nlev >= n:
+    if bad := [k for k, v in nlev.items() if v >= n]:
         raise ValueError("number of levels of each grouping factor must be < number of "
-                         f"observations (problems: {gname})")
-    # checkZdims (check.nobs.vs.nRE = "stop", allow.n = FALSE)
-    q = reTrms.Zt.shape[0]
-    if n <= q:
-        raise ValueError(f"number of observations (={n}) <= number of random effects (={q}) "
-                         f"for term ({bar}); the random-effects parameters and the residual "
-                         "variance (or scale parameter) are probably unidentifiable")
+                         f"observations (problems: {', '.join(bad)})")
+    # checkZdims (check.nobs.vs.nRE = "stop", allow.n = FALSE), per term
+    for name, (_, cn), nli in zip(reTrms.term_names, reTrms.cnms, reTrms.nl):
+        q = nli * len(cn)
+        if n <= q:
+            raise ValueError(f"number of observations (={n}) <= number of random effects (={q}) "
+                             f"for term ({name}); the random-effects parameters and the residual "
+                             "variance (or scale parameter) are probably unidentifiable")
 
-    X = np.asfortranarray(np.column_stack([np.ones(n), x]))   # model.matrix(~ x, fr)
-    # chkRank.drop.cols: qr(X, tol = 1e-7, LAPACK = FALSE) rank < p => drop columns.
-    # shortcut: for X = [1, x], dqrdc2 rank 1 iff |x - mean(x)| < 1e-7 |x| (|x| := 1 if 0);
-    # port the general LINPACK pivoting when X gains columns.
-    nx = np.linalg.norm(x) or 1.0
-    if np.linalg.norm(x - x.mean()) < 1e-7 * nx:
+    X, X_colnames = _model_matrix(f.fixed, cols, n)
+    # chkRank.drop.cols: qr(X, tol = 1e-7, LAPACK = FALSE) rank < p => R drops columns
+    if dqrdc2_rank(X, 1e-7) < X.shape[1]:
         raise NotImplementedError("rank-deficient fixed-effects model matrix (R drops columns) not implemented")
     # checkScaleX (check.scaleX = "warning"): non-0/1 columns, sd ratios and sd vs 1
     cont = [j for j in range(X.shape[1]) if not np.all(np.isin(X[:, j], (0.0, 1.0)))]
@@ -250,7 +499,7 @@ def lFormula(formula: str, data: Mapping[str, Any], REML: bool = True) -> LFormu
     if np.any(np.r_[logcomp, np.abs(np.log(sd))] > np.log(1e3)):
         warnings.warn("Some predictor variables are on very different scales: consider rescaling. "
                       "\nYou may also use (g)lmerControl(autoscale = TRUE) to improve numerical stability.")
-    return LFormula(X, ["(Intercept)", xname], y, reTrms, REML)
+    return LFormula(X, X_colnames, y, reTrms, REML)
 
 
 # ---- construction state (mkLmerDevfun up to the devfun) ----------------------
@@ -322,6 +571,6 @@ def mkLmerConstruction(lf: LFormula) -> tuple[MerPredD, LmerResp]:
         raise NotImplementedError("REML not implemented (current slice: REML=FALSE)")
     rt = lf.reTrms
     pp = merPredD(lf.X, rt.Zt, rt.Lambdat, rt.Lind, rt.theta, n=lf.X.shape[0])
-    # REMLpass <- if (REML) p else 0L. The "all (Intercept)" start-value branch of
-    # mkLmerDevfun is never taken here: cnms always includes x.
+    # REMLpass <- if (REML) p else 0L. mkLmerDevfun's start-value branch for
+    # all-(Intercept) terms needs the C core (setTheta): driver.mkLmerDevfun.
     return pp, mkRespMod(lf.y, REML=0)

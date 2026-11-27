@@ -164,6 +164,70 @@ class Rho:
     upper: np.ndarray = None
 
 
+# R's mean()/var()/sum() for the start values below: same accumulation as R's C
+# (80-bit LDOUBLE, sequential; numpy longdouble is the same x87 type on x86-64).
+# Sources: R 4.5.3 src/main/summary.c (real_mean, integer_mean, rsum),
+# src/library/stats/src/cov.c (cov_na_1, MEAN_), stats/R/ave.R.
+_LD = np.longdouble
+
+
+def _r_mean(x: np.ndarray) -> float:
+    n = len(x)
+    s = _LD(0)
+    for v in x:
+        s += v if x.dtype.kind == "f" else _LD(int(v))
+    if x.dtype.kind != "f":
+        return float(s / n)                     # integer_mean: no second pass
+    if not math.isfinite(float(s)):
+        raise NotImplementedError("mean() of values whose sum overflows")
+    s /= n
+    if math.isfinite(float(s)):
+        t = _LD(0)
+        for v in x:
+            t += v - s
+        s += t / n
+    return float(s)
+
+
+def _r_var(x: np.ndarray) -> float:
+    """var(x) for a NA-free vector: cov.c cov_na_1 with MEAN_."""
+    x = np.asarray(x, dtype=np.float64)            # coerceVector(x, REALSXP)
+    n = len(x)
+    if n <= 1:
+        return math.nan
+    s = _LD(0)
+    for v in x:
+        s += v
+    tmp = s / n
+    if math.isfinite(float(tmp)):
+        s = _LD(0)
+        for v in x:
+            s += v - tmp
+        tmp = tmp + s / n
+    xm = np.float64(tmp)
+    s = _LD(0)
+    for v in x:
+        d = v - xm                                 # double subtraction
+        s += _LD(d) * d
+    return float(s / (n - 1))
+
+
+def _r_ave(y: np.ndarray, codes: np.ndarray) -> np.ndarray:
+    """ave(y, f): each element replaced by its group's mean()."""
+    out = np.empty(len(y))
+    for k in np.unique(codes):
+        idx = np.flatnonzero(codes == k)
+        out[idx] = _r_mean(y[idx])
+    return out
+
+
+def _r_sum(x) -> float:
+    s = _LD(0)
+    for v in x:
+        s += v
+    return float(s)
+
+
 def mkLmerDevfun(lf: LFormula) -> Callable:
     pp, resp = mkLmerConstruction(lf)        # merPredD$new, mkRespMod
     ppPtr, respPtr = merPredDPtr(pp), lmerRespPtr(resp)
@@ -181,7 +245,17 @@ def mkLmerDevfun(lf: LFormula) -> Callable:
         return d
 
     devfun.rho = rho                          # R: environment(devfun)
-    # (start-value branch for all-(Intercept) terms: not reachable, modular.py)
+    # start values when all terms are (1|f) (modular.R:690-701). R's `start` is
+    # always NULL here: lmer() rejects start != None (getStart) before it matters.
+    rt = lf.reTrms
+    if (all(c == ["(Intercept)"] for _, c in rt.cnms) and len(rt.flist) == len(rt.lower)
+            and lf.y is not None):
+        v = np.array([_r_var(_r_ave(lf.y, f.codes)) for f in rt.flist.values()])
+        v_e = _r_var(lf.y) - _r_sum(v)
+        if not math.isnan(v_e) and v_e > 0:
+            v_rel = v / v_e
+            if np.all(v_rel >= rt.lower ** 2):
+                ppPtr.setTheta(np.sqrt(v_rel))   # writes pp.theta, as R's buffer
     _set_phase("init")
     if len(resp.y) > 0:
         devfun(rho.mkPar(pp.theta.copy()))    # one evaluation to set all values
