@@ -278,3 +278,24 @@ buffers match exactly or, where the C++ writes them, by pattern (table in
 - Shortcut: the rank check for `X = [1, x]` replaces LINPACK `dqrdc2` (tol 1e-7)
   by `|x - mean(x)| < 1e-7 |x|`; borderline cases may differ from R.
 
+
+## D10 — `DESIGN` Optimiser, Python↔C binding, public `lmer` `DECIDED`
+
+- **NLopt (owner):** R's `nloptr` 2.2.1 does not bundle NLopt; it links the
+  system `libnlopt.so.1` = **NLopt 2.11.0** (conda `nlopt 2.11.0`). We mirror
+  that: PyPI **`nlopt==2.11.0`** as a dynamic runtime dependency, called from
+  Python like R calls it from R code. Owner's preference is static shipping, but
+  R itself links NLopt dynamically, so we do too. Evidence target: R's fit took
+  `feval = 53` deviance evaluations; ours must take the same number and land on
+  R's theta bit-for-bit. If not, vendor NLopt 2.11.0 (like CHOLMOD), with evidence.
+- **Binding (owner):** `ctypes` (stdlib) over a shared `build/liblme4core.so`
+  (SuiteSparse linked in statically, BLAS dynamic as in R). A fundamental
+  difference from R (R uses `.Call`); no R behaviour to mimic. The pip build
+  backend is decided when packaging.
+- **REML (owner):** `lmer(formula, data, REML=True)` keeps R's signature and
+  default; REML raises `NotImplementedError("REML not yet ported; pass
+  REML=False")` until ported.
+- **Result (owner, D3):** dataclass `LmerMod` with R's names as attributes:
+  `fixef` (name -> value), `theta`, `sigma`, `logLik`, `deviance`, plus optimiser
+  info (`feval`, convergence status). R accessor functions (`ranef`, `VarCorr`,
+  ...) added when needed.
