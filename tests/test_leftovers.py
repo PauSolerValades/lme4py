@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import csv
 import math
+import warnings
 from functools import lru_cache
 from pathlib import Path
 
@@ -289,3 +290,43 @@ def test_control_devfun_live_u_and_sorted_mmList_fail() -> None:
     L = np.array([[m_ := fit("sleepstudy").theta[0], 0], fit("sleepstudy").theta[1:]])
     assert not same(L @ np.diag(1 / np.diag(L)), read_fixture(FX / "sleepstudy")["ST_1"])
     assert same(st, read_fixture(FX / "sleepstudy")["ST_1"]) and m_ > 0
+
+
+# ---- CHOLMOD error-handler parity (DESIGN D6 open; docs/tracks/ESCALATION_U.md) ------------
+
+CH = FX / "cholmod_notposdef"
+
+
+def _cholmod_calls():
+    F = dict(line.split("\t", 1) for line in (CH / "cholmod.txt").read_text().splitlines())
+    R = read_fixture(CH)
+    m = fit("sleepstudy")                 # the same genuine fit (REML) as R's
+    df = I.getME(m, "devfun")
+    out = []
+    for k in range(1, 6):
+        with warnings.catch_warnings(record=True) as w:
+            warnings.simplefilter("always")
+            try:
+                got = ("dev", df(R[f"theta_{k}"]))
+            except RuntimeError as e:
+                got = ("error", str(e))
+        want = ("error", F[f"error_{k}"]) if f"error_{k}" in F else ("dev", R[f"dev_{k}"][0])
+        out.append((got, want, [str(x.message) for x in w], F[f"warnings_{k}"]))
+    fit.cache_clear()                     # devfun moved the cached fit's C objects
+    return out
+
+
+def test_cholmod_not_posdef_values_as_R() -> None:
+    """At theta where L L' = LamtUt LamtUt' + I is numerically not positive definite
+    CHOLMOD continues with a zero pivot: the deviance (NaN) and R's later
+    'Downdated VtV' errors are R's."""
+    for got, want, _, _ in _cholmod_calls():
+        assert got[0] == want[0]
+        assert got[1] == want[1] if got[0] == "error" else same(got[1], want[1])
+
+
+@pytest.mark.xfail(strict=True, reason="ESCALATION_U: R's Matrix installs a CHOLMOD error "
+                   "handler (warnings 'CHOLMOD warning ...'); the core's cholmod_start has none")
+def test_cholmod_warnings_as_R() -> None:
+    for _, _, w, rw in _cholmod_calls():
+        assert w == (rw.split("\t") if rw else [])

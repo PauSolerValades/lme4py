@@ -1,0 +1,7 @@
+warnings_1	
+warnings_2	CHOLMOD warning 'not positive definite' at file 'Cholesky/t_cholmod_rowfac_worker.c', line 449	CHOLMOD warning 'not positive definite' at file 'Cholesky/t_cholmod_rowfac_worker.c', line 449
+warnings_3	CHOLMOD warning 'not positive definite' at file 'Cholesky/t_cholmod_rowfac_worker.c', line 449	CHOLMOD warning 'not positive definite' at file 'Cholesky/t_cholmod_rowfac_worker.c', line 449
+error_4	Downdated VtV is not positive definite
+warnings_4	
+error_5	Downdated VtV is not positive definite
+warnings_5	

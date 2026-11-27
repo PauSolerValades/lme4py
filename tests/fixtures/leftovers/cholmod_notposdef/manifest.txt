@@ -1,0 +1,9 @@
+# Track U: CHOLMOD warnings (tools/gen_fixture_leftovers.R)
+theta_1 f8 3
+dev_1 f8 1
+theta_2 f8 3
+dev_2 f8 1
+theta_3 f8 3
+dev_3 f8 1
+theta_4 f8 3
+theta_5 f8 3

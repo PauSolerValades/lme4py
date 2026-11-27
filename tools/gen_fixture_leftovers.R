@@ -238,3 +238,29 @@ infFacts <- function(m, P) {
 vcov_full_ref <- function(m) lme4:::vcov_full(m, sigma(m))
 
 for (cs in CASES) runCase(cs)
+
+## ---- CHOLMOD error-handler parity (DESIGN D6 open; docs/tracks/ESCALATION_U.md) ----------
+## lme4's devfun at theta where LamtUt LamtUt' + I is numerically not positive definite:
+## R's Matrix error handler (stubs.c, installed by M_cholmod_start) turns CHOLMOD's
+## status into R warnings / errors. Facts in cholmod.txt (not facts.txt: no fit case).
+cholmodCase <- function() {
+    out <- newdir("cholmod_notposdef"); P <- mkPut(out)
+    m <- lmer(Reaction ~ Days + (Days|Subject), readTyped(file.path(DATA, "sleepstudy.csv"), COLS$sleepstudy))
+    df <- getME(m, "devfun")
+    TH <- list(c(1, 0, 1), c(0, 1e20, 1e20), c(0, 1e10, 3e10), c(0, 1e100, 1e100), c(1e10, 0, 1e10))
+    facts <- list()
+    for (k in seq_along(TH)) {
+        w <- character()
+        r <- withCallingHandlers(tryCatch(df(TH[[k]]), error = function(e) conditionMessage(e)),
+                                 warning = function(x) { w <<- c(w, conditionMessage(x))
+                                                         invokeRestart("muffleWarning") })
+        P$put(paste0("theta_", k), TH[[k]], "f8")
+        if (is.character(r)) facts[[paste0("error_", k)]] <- r
+        else P$put(paste0("dev_", k), r, "f8")
+        facts[[paste0("warnings_", k)]] <- if (length(w)) w else ""
+    }
+    writeLines(paste(names(facts), vapply(facts, fmt, ""), sep = "\t"), file.path(out, "cholmod.txt"))
+    writeLines(c("# Track U: CHOLMOD warnings (tools/gen_fixture_leftovers.R)", P$manifest()),
+               file.path(out, "manifest.txt"))
+}
+cholmodCase()
