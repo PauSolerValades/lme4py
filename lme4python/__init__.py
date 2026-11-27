@@ -9,6 +9,8 @@ from .inference import (AIC, BIC, CharMatrix, Family, LogLik, SummaryMerMod, coe
                         isNLMM, isREML, isSingular, llikAIC, logLik, methTitle, model_frame,
                         model_matrix, na_action, ngrps, nobs, print_merMod, print_summary,
                         sdcor2cov, summary, vcov, weights)
+from .prediction import SimFrame, isRE, mkNewReTrms, predict, simulate   # Track L (WP-PRED)
+from . import rrng                                                       # Track L: R's RNG
 
 __all__ = ["CSC", "LFormula", "LmerResp", "MerPredD", "ReTrms", "lFormula", "merPredD",
            "mkLmerConstruction", "mkReTrms", "mkRespMod", "parse_formula",
@@ -20,4 +22,6 @@ __all__ = ["CSC", "LFormula", "LmerResp", "MerPredD", "ReTrms", "lFormula", "mer
            "df_residual", "extractAIC", "family", "formatVC", "formula", "getME", "isGLMM",
            "isLMM", "isNLMM", "isREML", "isSingular", "llikAIC", "logLik", "methTitle",
            "model_frame", "model_matrix", "na_action", "ngrps", "nobs", "print_merMod",
-           "print_summary", "sdcor2cov", "summary", "vcov", "weights"]
+           "print_summary", "sdcor2cov", "summary", "vcov", "weights",
+           # Track L (WP-PRED)
+           "SimFrame", "isRE", "mkNewReTrms", "predict", "simulate", "rrng"]

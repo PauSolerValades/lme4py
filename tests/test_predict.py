@@ -15,7 +15,7 @@ import pytest
 
 from fixtures_io import read_fixture
 from lme4python import lmer, rrng
-from lme4python import predict as P
+from lme4python import prediction as P
 
 HERE = Path(__file__).parent
 FX = HERE / "fixtures" / "predict"
