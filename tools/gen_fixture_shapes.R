@@ -213,4 +213,10 @@ stopifnot(identical(msg, "fixed-effect model matrix is rank deficient so droppin
 err <- tryCatch(lFormula(Reaction ~ Days + (Days|Subject:Days), sleepstudy, REML = FALSE),
                 error = function(e) conditionMessage(e))
 stopifnot(identical(err, "number of levels of each grouping factor must be < number of observations (problems: Subject:Days)"))
+## ties in nl: rev(order(nl)) puts the LATER of two tied terms first (not a stable
+## decreasing sort): nl = 5, 10, 5 -> terms b, c, a
+i <- 0:99
+dt <- data.frame(y = sin(i + 1), a = i %/% 20 + 1, b = i %% 10 + 1, c = i %% 5 + 1)
+stopifnot(identical(names(lFormula(y ~ (1|a) + (1|b) + (1|c), dt, REML = FALSE)$reTrms$cnms),
+                    c("b", "c", "a")))
 cat("R facts checked\n")

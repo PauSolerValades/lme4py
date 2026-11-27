@@ -113,6 +113,14 @@ def test_term_order_irrelevant_as_R() -> None:
     assert lformula_mismatches("penicillin", "diameter ~ (1 | plate) + 1 + (1|sample)") == []
 
 
+def test_tied_term_order_as_R() -> None:
+    """rev(order(nl)) with ties: nl = 5, 10, 5 -> b, c, a (R, generator)."""
+    i = np.arange(100)
+    d = {"y": np.sin(i + 1.0), "a": i // 20 + 1, "b": i % 10 + 1, "c": i % 5 + 1}
+    rt = lFormula("y ~ (1|a) + (1|b) + (1|c)", d, REML=False).reTrms
+    assert [g for g, _ in rt.cnms] == ["b", "c", "a"]
+
+
 def test_rank_deficient_X_not_ported() -> None:
     # R drops a column with a message (generator checks it); we raise
     data = load("cake")
