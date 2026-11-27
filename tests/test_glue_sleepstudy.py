@@ -108,7 +108,8 @@ def test_control_perturbed_input_fails(col, k, value, expect) -> None:
 @pytest.mark.parametrize("formula", [
     "Reaction ~ log(Days) + (Days|Subject)",
     "Reaction ~ Days*Subject + (Days|Subject)", "~ Days + (Days|Subject)",
-    "Reaction ~ 0 + Days + (Days|Subject)", "Reaction ~ Days + diag(Days|Subject)",
+    "Reaction ~ 0 + Days + (Days|Subject)",
+    "Reaction ~ Days + diag(Days||Subject)",   # diag(Days|Subject) ported by Track J
 ])
 def test_wrong_shapes_raise(formula) -> None:
     with pytest.raises(NotImplementedError, match="not implemented"):

@@ -8,7 +8,7 @@ Sources (lme4 2.0-6 tarball):
   R/VarCorr.R   mkVarCorr (1-62), VarCorr.merMod (64-86),
                 as.data.frame.VarCorr.merMod (88-133)
   R base        make.names / make.unique (behaviour checked in R 4.5.3)
-  R/covariance.R  getLambda for Covariance.us (772-780)
+  R/covariance.R  getLambda (Covariance classes: modular.Covariance)
 Shapes (DESIGN, D1/D3) and findings: docs/tracks/TRACK_E_NOTES.md (E1-E6),
   TRACK_J_NOTES.md.
 """
@@ -41,6 +41,7 @@ class VcMat:
     stddev: dict[str, float]
     correlation: np.ndarray
     names: list[str]
+    type: str = "us"     # class vcmat_<type>: us, diag, cs, homcs, ar1, hetar1
 
 
 @dataclass
@@ -145,20 +146,14 @@ def make_names(names: list[str], unique: bool = False) -> list[str]:
     return make_unique(out) if unique else out
 
 
-def _theta_length(cn) -> int:
-    return len(cn) * (len(cn) + 1) // 2      # Covariance.us
-
-
 def _terms(m: LmerMod):
-    """(group, column names, slice of b, slice of theta) per random-effects term,
-    in R's term order (m@cnms; b split by m@Gp)."""
-    ib = it = 0
-    for g, cn in m.cnms:
+    """(group, column names, slice of b, Covariance) per random-effects term,
+    in R's term order (m@cnms; b split by m@Gp; attr(m, "reCovs"))."""
+    ib = 0
+    for (g, cn), rc in zip(m.cnms, m.reCovs):
         nc, nl = len(cn), len(m.flist[g].levels)
-        nt = _theta_length(cn)
-        yield g, cn, slice(ib, ib + nc * nl), slice(it, it + nt)
+        yield g, cn, slice(ib, ib + nc * nl), rc
         ib += nc * nl
-        it += nt
 
 
 def ranef(m: LmerMod, condVar: bool = False) -> dict[str, RanefFrame]:
@@ -180,7 +175,7 @@ def ranef(m: LmerMod, condVar: bool = False) -> dict[str, RanefFrame]:
 
 
 def VarCorr(m: LmerMod) -> VarCorrMerMod:
-    """R ``VarCorr(m)`` (mkVarCorr with Covariance.us terms, relReCovs = TRUE).
+    """R ``VarCorr(m)`` (mkVarCorr, relReCovs = TRUE; any Covariance class).
     Names: one per term, the term's factor; if any repeat, R's
     ``make.names(nms, unique = TRUE)`` (``Subject``, ``Subject.1``)."""
     sc = m.sigma
@@ -189,17 +184,14 @@ def VarCorr(m: LmerMod) -> VarCorrMerMod:
     if len(set(nms)) < len(nms):
         nms = make_names(nms, unique=True)
     groups = {}
-    for nm, (g, cn, _, st) in zip(nms, terms):
-        nc = len(cn)
-        Li = np.zeros((nc, nc))
-        r, c = np.triu_indices(nc)                    # transposed: column-major lower.tri
-        Li[c, r] = m.theta[st]                        # ans[lower.tri(ans, diag=TRUE)] <- par
+    for nm, (g, cn, _, rc) in zip(nms, terms):
+        Li = rc.getLambda()                           # getLambda(reCovs[[i]])
         Si = sc * sc * _tcrossprod(Li)                # (sc * sc) * tcrossprod(Li)
         sd = np.sqrt(np.diag(Si))
         with np.errstate(invalid="ignore", divide="ignore"):   # sd 0: NaN, silently as R
             cor = Si / sd[:, None] / sd[None, :]      # Si/Si.sd/rep(Si.sd, each = nc)
         np.fill_diagonal(cor, 1.0)
-        groups[nm] = VcMat(Si, dict(zip(cn, sd.tolist())), cor, list(cn))
+        groups[nm] = VcMat(Si, dict(zip(cn, sd.tolist())), cor, list(cn), rc.vcmat_type)
     return VarCorrMerMod(groups, sc, True)
 
 

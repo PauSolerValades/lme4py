@@ -5,6 +5,8 @@ col_class_Days	numeric
 col_class_Subject	factor
 col_class_Half	character
 col_class_x2	numeric
+col_class_Phase	character
+col_class_fDays	character
 X_colnames	(Intercept)	Days
 cnms_names	Subject:Half	Subject	Subject
 cnms_1	(Intercept)

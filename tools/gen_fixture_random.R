@@ -22,7 +22,8 @@ DATA <- "tests/data"
 
 ss <- sleepstudy
 ## sleepstudy + a character factor and a second covariate (exact in a CSV)
-ss_x <- transform(sleepstudy, Half = ifelse(Days < 5, "a", "b"), x2 = (Days - 4.5)^2 / 10)
+ss_x <- transform(sleepstudy, Half = ifelse(Days < 5, "a", "b"), x2 = (Days - 4.5)^2 / 10,
+                  Phase = paste0("p", Days %/% 3), fDays = paste0("d", Days))
 asInt <- function(f) { stopifnot(identical(levels(f), as.character(seq_along(levels(f)))))
                        as.integer(as.character(f)) }
 CASES <- list(
@@ -50,7 +51,19 @@ CASES <- list(
          conv = list(replicate = asInt)),
     list(case = "factor_double",  data = "cake", form = angle ~ temp + (recipe||replicate),
          conv = list(replicate = asInt)),
-    list(case = "factor_numeric", data = "sleepstudy_x", ds = ss_x, form = Reaction ~ Days + (0 + Days + Half|Subject))
+    list(case = "factor_numeric", data = "sleepstudy_x", ds = ss_x, form = Reaction ~ Days + (0 + Days + Half|Subject)),
+    ## item 4: covariance structures (lme4 2.x specials)
+    list(case = "diag_slope",     data = "sleepstudy", form = Reaction ~ Days + diag(Days|Subject)),
+    list(case = "diag_hom",       data = "sleepstudy", form = Reaction ~ Days + diag(Days|Subject, hom = TRUE)),
+    list(case = "cs_slope",       data = "sleepstudy", form = Reaction ~ Days + cs(Days|Subject)),
+    list(case = "cs_factor",      data = "cake", form = angle ~ temp + cs(0 + recipe|replicate),
+         conv = list(replicate = asInt)),
+    list(case = "cs_hom",         data = "cake", form = angle ~ temp + cs(0 + recipe|replicate, hom = TRUE),
+         conv = list(replicate = asInt)),
+    list(case = "ar1_hom",        data = "sleepstudy_x", ds = ss_x, form = Reaction ~ Days + ar1(0 + Phase|Subject)),
+    list(case = "ar1_het",        data = "sleepstudy_x", ds = ss_x, form = Reaction ~ Days + ar1(0 + Phase|Subject, hom = FALSE)),
+    list(case = "mixed_structs",  data = "sleepstudy_x", ds = ss_x,
+         form = Reaction ~ Days + (1|Subject:Half) + cs(Days|Subject) + diag(1|Phase))
 )
 
 ## ---- tracing (copied from tools/gen_fixture_shapes.R) -----------------------
@@ -190,7 +203,7 @@ run <- function(cs) {
     dir.create(out, showWarnings = FALSE, recursive = TRUE)
     unlink(list.files(out, pattern = "[.](f8|i4|txt)$", full.names = TRUE))
     w <- mkPut(out); put <- w$put
-    txt <- c(paste0("formula\t", deparse(form)), paste0("data\t", basename(csv)),
+    txt <- c(paste0("formula\t", deparse1(form, collapse = " ")), paste0("data\t", basename(csv)),
              paste0("col_class_", names(allc), "\t", allc))
     m <- m0
     if (full) {
@@ -254,6 +267,61 @@ run <- function(cs) {
 }
 
 for (cs in CASES) run(cs)
+
+## Covariance.{us,diag,cs,ar1} methods on random par (lme4 2.0-6 R/covariance.R):
+## per class/hom/nc: initial par, lower, upper, thetaIndex, Lambdat dp/i; per
+## draw: par -> theta (getTheta), theta -> par (setTheta), getLambda after
+## setTheta (what VarCorr uses), and mkPar/mkTheta. The last draws hit setTheta's
+## fallback branch (l21 = l22 = 0: second sd 0).
+L <- asNamespace("lme4")
+out <- file.path(OUT, "covariance")
+dir.create(out, showWarnings = FALSE, recursive = TRUE)
+unlink(list.files(out, pattern = "[.](f8|i4|txt)$", full.names = TRUE))
+w <- mkPut(out); txt <- character()
+set.seed(3)
+for (kind in c("us", "diag", "cs", "ar1")) for (hom in if (kind == "us") NA else c(FALSE, TRUE))
+for (nc in 1:4) {
+    key <- paste0(kind, if (!is.na(hom)) if (hom) "_hom" else "_het", "_nc", nc)
+    obj <- if (is.na(hom)) new(paste0("Covariance.", kind), nc = nc)
+           else new(paste0("Covariance.", kind), nc = nc, hom = hom)
+    p0 <- obj@par; lo <- L$getLower(obj); up <- L$getUpper(obj)
+    w$put(paste0(key, "_par0"), p0); w$put(paste0(key, "_lower"), lo); w$put(paste0(key, "_upper"), up)
+    w$put(paste0(key, "_thetaIndex"), L$getThetaIndex(obj), "i4")
+    w$put(paste0(key, "_dp"), L$`getLambdat.dp`(obj), "i4")
+    w$put(paste0(key, "_i"), L$`getLambdat.i`(obj), "i4")
+    nd <- 40L
+    P <- matrix(0, length(p0), nd)
+    for (k in seq_len(nd)) {
+        p <- if (kind == "us") { q <- rnorm(length(p0)); q[is.finite(lo) & lo == 0] <- abs(q[is.finite(lo) & lo == 0]); q }
+             else { q <- rlnorm(length(p0))       # sds; cs/ar1 nc > 1: last is rho in (lower, 1)
+                    if (up[length(up)] == 1) q[length(q)] <- runif(1, lo[length(lo)], 1); q }
+        if (k > nd - 3L && kind %in% c("cs", "ar1") && !isTRUE(hom) && nc > 2) {   # fallback branch
+            p[2L] <- 0; p[length(p)] <- abs(p[length(p)]) }  # ar1: rho < 0 gives NaN^(1/k), an R error
+        P[, k] <- p
+    }
+    TH <- sapply(seq_len(nd), function(k) L$getTheta(L$setPar(obj, P[, k])))
+    TH <- matrix(TH, ncol = nd)
+    PB <- matrix(sapply(seq_len(nd), function(k) L$setTheta(obj, TH[, k])@par), ncol = nd)
+    LA <- matrix(sapply(seq_len(nd), function(k) c(L$getLambda(L$setTheta(obj, TH[, k])))), ncol = nd)
+    mkPar <- L$mkMkPar(list(obj)); mkTheta <- L$mkMkTheta(list(obj))
+    stopifnot(identical(matrix(sapply(seq_len(nd), function(k) mkTheta(P[, k])), ncol = nd), TH),
+              identical(matrix(sapply(seq_len(nd), function(k) mkPar(TH[, k])), ncol = nd), PB))
+    w$put(paste0(key, "_par"), P, "f8", dim(P))
+    w$put(paste0(key, "_theta"), TH, "f8", dim(TH))
+    w$put(paste0(key, "_parback"), PB, "f8", dim(PB))
+    w$put(paste0(key, "_Lambda"), LA, "f8", dim(LA))
+    txt <- c(txt, key)
+}
+writeLines(c("# Covariance methods on random par (set.seed(3)); keys: <kind>[_het|_hom]_nc<nc>; tools/gen_fixture_random.R",
+             w$manifest()), file.path(out, "manifest.txt"))
+writeLines(txt, file.path(out, "keys.txt"))
+
+## R facts (no files): with a covariance structure lFormula skips check.nobs.vs.nRE
+## (.anyStructured): 180 random effects for 180 observations pass with diag(), not with us
+lf <- lFormula(Reaction ~ Days + diag(0 + fDays|Subject), ss_x)
+stopifnot(nrow(lf$reTrms$Zt) == nrow(ss_x))
+err <- tryCatch(lFormula(Reaction ~ Days + (0 + fDays|Subject), ss_x), error = conditionMessage)
+stopifnot(startsWith(err, "number of observations (=180) <= number of random effects (=180) for term (0 + fDays | Subject)"))
 
 ## deparse() of calls in random terms (the column names R gives transforms)
 ex <- c("log(x+1)", "I(x^2)", "exp(x/2)", "sqrt( x )", "I(x*2-1)", "I(-x)", "I(x - (1+x))",

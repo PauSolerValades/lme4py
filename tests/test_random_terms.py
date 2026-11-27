@@ -77,7 +77,8 @@ def fit(case: str, formula: str | None = None, data=None):
     try:
         m = lmer(formula or one(facts(case), "formula"), load(case) if data is None else data,
                  REML=False)
-        return m, driver.TRACE
+        # the R tracer records `rho$pp$theta + 0`, which turns -0 into +0 (cs: 0 * rho < 0)
+        return m, [(ph, th + 0.0, d) for ph, th, d in driver.TRACE]
     finally:
         driver.TRACE = None
 
@@ -296,3 +297,110 @@ def test_control_transform_values_one_ulp(monkeypatch) -> None:
 def test_transform_spelling_irrelevant_as_R() -> None:
     """R deparses the call: log(Days+1) and log( Days + 1 ) are the same column."""
     assert lformula_mismatches("transform_log", "Reaction ~ Days + (log( Days+1 ) | Subject)") == []
+
+
+# ---- covariance structures (lme4 2.x Covariance classes) ----------------------------
+
+COV = FX / "covariance"
+
+
+def covariance_mismatches(key: str, Rc=None) -> list[str]:
+    """Covariance methods vs R on 40 random par (fixture random/covariance)."""
+    from lme4python.modular import Covariance
+    Rc = read_fixture(COV) if Rc is None else Rc
+    kind, *mid, ncs = key.split("_")
+    hom = {"het": False, "hom": True}.get(mid[0], False) if mid else False
+    nc = int(ncs[2:])
+    obj = Covariance(kind, nc, hom)
+    bad = []
+    for name, ours in [("par0", obj.par), ("lower", obj.getLower()), ("upper", obj.getUpper()),
+                       ("thetaIndex", obj.getThetaIndex()), ("dp", obj.getLambdat_dp()),
+                       ("i", obj.getLambdat_i())]:
+        R = Rc[f"{key}_{name}"]
+        if not (len(ours) == len(R) and bits(np.asarray(ours, float)) == bits(R.astype(float))):
+            bad.append(name)
+    P = Rc[f"{key}_par"]
+    th = [obj.setPar(p).getTheta() for p in P.T]
+    pb = [obj.setTheta(t).par for t in Rc[f"{key}_theta"].T]
+    la = [obj.setTheta(t).getLambda().ravel(order="F") for t in Rc[f"{key}_theta"].T]
+    for name, ours in [("theta", th), ("parback", pb), ("Lambda", la)]:
+        if bits(np.column_stack(ours)) != bits(Rc[f"{key}_{name}"]):
+            bad.append(name)
+    return bad
+
+
+@pytest.mark.parametrize("key", (COV / "keys.txt").read_text().split())
+def test_covariance_methods_as_R(key) -> None:
+    assert covariance_mismatches(key) == []
+
+
+def test_covariance_control_one_ulp_in_R_fixture_fails() -> None:
+    Rc = read_fixture(COV)
+    for key in ("cs_het_nc3", "ar1_hom_nc4", "diag_het_nc2", "us_nc3"):
+        for name in ("theta", "parback", "Lambda"):
+            R2 = copy.deepcopy(Rc)
+            a = R2[f"{key}_{name}"].reshape(-1, order="F")
+            k = int(np.flatnonzero(a)[len(np.flatnonzero(a)) // 2])
+            a[k] = np.nextafter(a[k], np.inf)
+            bad = covariance_mismatches(key, R2)
+            # R's theta is also the input of setTheta (parback, Lambda)
+            assert bad == [name] if name != "theta" else bad[0] == "theta", (key, name, bad)
+
+
+def test_control_r_pow_one_ulp(monkeypatch) -> None:
+    """ar1's rho^k (R_pow) one ulp off: getTheta differs, and the ar1 fit's trace."""
+    import lme4python.modular as modular
+    orig = modular._r_pow
+    monkeypatch.setattr(modular, "_r_pow", lambda x, y: orig(x, y) * (1 + 2.0 ** -52))
+    assert "theta" in covariance_mismatches("ar1_hom_nc4")
+    _, trace = fit("ar1_hom")
+    assert first_trace_diff(trace, read_fixture(FX / "ar1_hom")) is not None
+
+
+def test_control_r_log_one_ulp(fits, monkeypatch) -> None:
+    """ar1 setTheta (hom = FALSE) uses exp(log|v| - k log|rho|): log one ulp off
+    changes par (and VarCorr, which reads getLambda(setTheta(theta)))."""
+    import lme4python.modular as modular
+    orig = modular._r_log
+    monkeypatch.setattr(modular, "_r_log", lambda x: orig(x) * (1 + 2.0 ** -52))
+    assert "parback" in covariance_mismatches("ar1_het_nc4")
+
+
+@pytest.mark.parametrize("case, formula, expect", [
+    ("diag_slope", "Reaction ~ Days + (Days|Subject)",
+     ["Lambdat", "Lind", "lower", "par0", "theta0", "upper"]),
+    # ar1's hom default is TRUE (diag/cs: FALSE)
+    ("ar1_hom", "Reaction ~ Days + ar1(0 + Phase|Subject, hom = FALSE)",
+     ["Lambdat", "Lind", "lower", "par0", "theta0", "upper"]),
+    ("cs_factor", "angle ~ temp + cs(0 + recipe|replicate, hom = TRUE)",
+     ["Lambdat", "Lind", "lower", "par0", "theta0", "upper"]),
+])
+def test_control_covariance_structure(case, formula, expect) -> None:
+    assert lformula_mismatches(case, formula) == expect
+
+
+def test_control_vcmat_class(fits) -> None:
+    m, _ = fits("cs_hom")
+    F = facts("cs_hom")
+    F["VarCorr_1_class"] = ["vcmat_cs", "matrix", "array"]
+    assert accessor_diffs(m, read_fixture(FX / "cs_hom"), F) == ["VarCorr_1_class"]
+
+
+def test_structured_skips_nobs_vs_nRE_as_R() -> None:
+    """R (generator): 180 random effects for 180 observations pass lFormula with
+    diag() (.anyStructured -> check.nobs.vs.nRE ignored) and stop with us."""
+    data = load("ar1_hom")
+    assert lFormula("Reaction ~ Days + diag(0 + fDays|Subject)", data).reTrms.Zt.shape[0] == 180
+    with pytest.raises(ValueError, match=r"^number of observations \(=180\) <= number of random "
+                       r"effects \(=180\) for term \(0 \+ fDays \| Subject\)"):
+        lFormula("Reaction ~ Days + (0 + fDays|Subject)", data)
+
+
+def test_special_arguments() -> None:
+    data = load("ar1_hom")
+    with pytest.raises(ValueError, match="'hom' is not TRUE or FALSE"):
+        lFormula("Reaction ~ Days + diag(Days|Subject, hom = 1)", data)
+    with pytest.warns(UserWarning, match="ignored"):
+        lFormula("Reaction ~ Days + diag(Days|Subject, foo = 1)", data)
+    with pytest.raises(NotImplementedError, match=r"`\|\|` inside cs\(\)"):
+        lFormula("Reaction ~ Days + cs(Days||Subject)", data)
