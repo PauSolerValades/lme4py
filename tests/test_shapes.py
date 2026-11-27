@@ -121,12 +121,13 @@ def test_tied_term_order_as_R() -> None:
     assert [g for g, _ in rt.cnms] == ["b", "c", "a"]
 
 
-def test_rank_deficient_X_not_ported() -> None:
-    # R drops a column with a message (generator checks it); we raise
+def test_rank_deficient_X_drops_column() -> None:
+    # R drops temp2 with a message (generator checks it); ported by Track K
+    # (chkRank.drop.cols, R fixtures in tests/test_data_handling.py)
     data = load("cake")
     data["temp2"] = 2 * data["temp"]
-    with pytest.raises(NotImplementedError, match="rank-deficient"):
-        lFormula("angle ~ recipe + temp + temp2 + (1|replicate)", data, REML=False)
+    lf = lFormula("angle ~ recipe + temp + temp2 + (1|replicate)", data, REML=False)
+    assert lf.X_colnames == ["(Intercept)", "recipeB", "recipeC", "temp"]
 
 
 _x = np.arange(1.0, 11.0)

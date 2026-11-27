@@ -107,8 +107,8 @@ def test_control_perturbed_input_fails(col, k, value, expect) -> None:
 # g1:g2 grouping became supported (tests/test_shapes.py) and left this list.
 # Track I: Days*Subject, 0 + Days and log(Days) left it (fixed-part formulas,
 # tests/test_fixed_formula.py); log(Days) has -Inf, R stops in qr() (below).
+# Track K: "~ Days + (Days|Subject)" is R's check.formula.LHS error now (test_data_handling.py)
 @pytest.mark.parametrize("formula", [
-    "~ Days + (Days|Subject)",
     "Reaction ~ Days + diag(Days||Subject)",   # diag(Days|Subject) ported by Track J
 ])
 def test_wrong_shapes_raise(formula) -> None:
@@ -170,8 +170,7 @@ _G3 = np.repeat(np.arange(3), 4)
      r"number of observations \(=6\) <= number of random effects \(=6\) for term \(x \| g\)"),
     (dict(y=np.array(["a"] * 12), x=np.arange(12.), g=_G3), ValueError, "response must be numeric"),
     (dict(y=np.r_[np.inf, np.arange(11.)], x=np.arange(12.), g=_G3), ValueError, "NA/NaN/Inf in 'y'"),
-    # R drops the constant column with a message; not ported
-    (dict(y=np.arange(12.) ** 2, x=np.full(12, 3.0), g=_G3), NotImplementedError, "rank-deficient"),
+    # (a constant x: R drops the column with a message; ported by Track K, tests/test_data_handling.py)
 ])
 def test_R_checks(data, err, msg) -> None:
     with pytest.raises(err, match=msg):

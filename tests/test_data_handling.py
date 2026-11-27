@@ -7,6 +7,8 @@ Needs `make shared` and PyPI nlopt==2.11.0.
 from __future__ import annotations
 
 import csv
+import logging
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -14,8 +16,9 @@ import pytest
 
 import lme4python.driver as driver
 from fixtures_io import read_fixture
-from lme4python import fitted, lFormula, lmer, residuals
+from lme4python import fitted, lFormula, lmer, lmerControl, residuals
 from lme4python import inference as inf
+from test_fixed_formula import Categorical
 from test_lmer_sleepstudy import bits, describe, first_trace_diff
 from test_random_terms import _csc_equal, accessor_diffs
 
@@ -33,8 +36,9 @@ def facts(case: str) -> dict[str, list]:
     return out
 
 
-ERRORS = [c for c in ALL if "error" in facts(c)]
-FITS = [c for c in ALL if c not in ERRORS]
+ERRORS = [c for c in ALL if "error" in facts(c)]          # lmer() stops
+FITS = [c for c in ALL if (FX / c / "trace_deviance.f8").exists()]   # genuine traced fits
+LFONLY = [c for c in ALL if c not in ERRORS + FITS]        # lFormula checks (+ lmer error)
 
 
 def one(F, key) -> str:
@@ -56,6 +60,8 @@ def load(case: str) -> dict[str, np.ndarray]:
         elif t == "integer":
             assert "NA" not in vals
             out[c] = np.array(vals, dtype=np.int64)
+        elif t == "factor":            # explicit levels: a duck-typed Categorical (D14 I2)
+            out[c] = Categorical(vals, F[f"factor_levels_{c}"])
         else:
             out[c] = np.array([None if v == "NA" else v for v in vals], dtype=object)
     return out
@@ -66,11 +72,41 @@ def kwargs(case: str) -> dict:
     (DESIGN K1); na.action = na.exclude / "na.omit" -> "na.exclude" / "na.omit"."""
     F = facts(case)
     kw = {"REML": one(F, "REML") == "TRUE"}
+    ctrl = {}
     for k in F:
         if k.startswith("arg_"):
-            name = k[4:].replace(".", "_")
-            kw[name] = one(F, k).strip('"')
+            kw[k[4:].replace(".", "_")] = one(F, k).strip('"')
+        if k.startswith("control_"):
+            ctrl[k[8:].replace(".", "_")] = one(F, k)
+    if ctrl:
+        kw["control"] = lmerControl(**ctrl)
     return kw
+
+
+def conditions(f):
+    """Run f(); return (value or None, R-style conditions in order, error text or None):
+    warnings and log ("message") records interleaved, newlines escaped as the facts."""
+    out = []
+
+    class H(logging.Handler):
+        def emit(self, rec):
+            out.append(("message", rec.getMessage()))
+    h = H()
+    log = logging.getLogger("lme4python")
+    log.addHandler(h)
+    val = err = None
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("always")
+            warnings.showwarning = lambda m, *a, **k: out.append(("warning", str(m)))   # in order
+            try:
+                val = f()
+            except (ValueError, RuntimeError) as e:
+                err = str(e)
+    finally:
+        log.removeHandler(h)
+    esc = lambda t: t.replace("\n", "\\n")
+    return val, [f"{k}\t{esc(t)}" for k, t in out], None if err is None else esc(err)
 
 
 def nanbits(v) -> bytes:
@@ -212,11 +248,37 @@ def test_accessors_bitwise_equal_to_R(fits, case) -> None:
 def test_errors_as_R(case) -> None:
     F = facts(case)
     kw = kwargs(case)
+    _, _, err = conditions(lambda: lFormula(one(F, "formula"), load(case), **kwargs(case)))
+    assert err == one(F, "lf_error") if "lf_error" in F else err is None
     if case == "weights_negative":
         kw["weights"] = load(case)["w"] - 1           # R: weights = w - 1
     with pytest.raises(ValueError) as e:
         lmer(one(F, "formula"), load(case), **kw)
     assert str(e.value) == one(F, "error")
+
+
+@pytest.mark.parametrize("case", FITS + LFONLY)
+def test_lformula_conditions_as_R(case) -> None:
+    """lmerControl checks: R's warnings/messages in order, or R's error; X after
+    chkRank.drop.cols / checkScaleX bitwise; lmer()'s error where R's fails."""
+    R, F = read_fixture(FX / case), facts(case)
+    lf, conds, err = conditions(lambda: lFormula(one(F, "formula"), load(case), **kwargs(case)))
+    assert conds == ["\t".join(v) for _, v in _cond_items(case)]
+    assert err == (one(F, "lf_error") if "lf_error" in F else None)
+    if err is None:
+        assert lf.X_colnames == F["X_colnames"]
+        assert bits(lf.X) == bits(R["X"])
+    if case in LFONLY and err is None:
+        _, _, fe = conditions(lambda: lmer(one(F, "formula"), load(case), **kwargs(case)))
+        assert fe == (one(F, "fit_error") if "fit_error" in F else None)
+
+
+def _cond_items(case):
+    """lf_cond lines of facts.txt, in order (facts() keeps only the last per key)."""
+    for line in (FX / case / "facts.txt").read_text().splitlines():
+        k, _, v = line.partition("\t")
+        if k == "lf_cond":
+            yield k, v.split("\t")
 
 
 # ---- the same R cases through Python-native inputs ------------------------------------
@@ -291,3 +353,44 @@ def test_control_argument_ignored_fails(case, drop) -> None:
     finally:
         driver.TRACE = None
     assert first_trace_diff(trace, read_fixture(FX / case)) == 0
+
+
+def test_control_drop_without_pivot_fails(monkeypatch) -> None:
+    """Dropping the last columns instead of LINPACK's pivot order: other X."""
+    from lme4python import linpack
+    orig = linpack.dqrdc2
+
+    def no_pivot(X, tol=1e-7):
+        qr, rank, qraux, piv = orig(X, tol)
+        return qr, rank, qraux, np.arange(1, X.shape[1] + 1)
+    monkeypatch.setattr(linpack, "dqrdc2", no_pivot)
+    with pytest.raises(ValueError, match="Dropping columns failed"):   # R's own guard trips
+        lformula_mismatches("rankdef_middle")
+
+
+def test_control_reml_p_before_drop_fails(monkeypatch) -> None:
+    """REML must use p after the drop (R's ncol(X)); p + 1 breaks call #0."""
+    import lme4python.modular as modular
+    orig = modular.mkRespMod
+    monkeypatch.setattr(modular, "mkRespMod",
+                        lambda y, REML, **kw: orig(y, REML + (REML > 0), **kw))
+    _, trace = fit("rankdef_reml")
+    assert first_trace_diff(trace, read_fixture(FX / "rankdef_reml")) == 0
+
+
+def test_control_levels_dropped_fails() -> None:
+    """The Categorical's level order replaced by code-point order (D9 B2)."""
+    d = load("levels_group")
+    s = d["Subject"]
+    d["Subject"] = np.array(s.categories, dtype=object)[s.codes]
+    assert {"Zt", "levels_1"} <= set(lformula_mismatches("levels_group", data=d))
+
+
+def test_control_rankZ_as_q_fails(monkeypatch) -> None:
+    """rank(Z) = q (20) instead of R's 19: R's check passes, this one stops."""
+    import lme4python.modular as modular
+    monkeypatch.setattr(modular.np.linalg, "svd", lambda Z, compute_uv=False: np.ones(Z.shape[1]))
+    F = facts("rankZ_ok")
+    with pytest.raises(ValueError, match=r"rank\(Z\) \(=20\)"):
+        lFormula(one(F, "formula"), load("rankZ_ok"), **kwargs("rankZ_ok"))
+

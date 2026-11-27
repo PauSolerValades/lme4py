@@ -1,0 +1,1 @@
+# rankZ_stop: lmer(y ~ 1 + (1 | f1) + (1 | f2b), data = rz, REML = FALSE, control = lmerControl(check.nobs.vs.rankZ = "stop")); lme4 2.0-6, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_data.R

@@ -86,6 +86,7 @@ class LFormula:
     rows: np.ndarray | None = None      # 0-based data row of each observation
     row_names: list[str] | None = None  # row.names(fr)
     na_action: NaAction | None = None   # attr(fr, "na.action")
+    X_scale: dict | None = None         # attr(X, "scaled:scale") (check.scaleX *rescale)
 
 
 @dataclass
@@ -914,17 +915,167 @@ def dqrdc2_rank(X: np.ndarray, tol: float = 1e-7) -> int:
     return linpack.dqrdc2(X, tol)[1]
 
 
+# ---- input checks (modular.R: checkNlevels, checkZdims, checkZrank,
+# chkRank.drop.cols, checkScaleX; lmerControl checkControl; Track K) -------------
+
+def _doCheck(x) -> bool:
+    return isinstance(x, str) and x != "ignore"
+
+
+def _switch(cc: str, msg: str, cstr: str, default: bool = True) -> None:
+    """R ``switch(cc, warning = warning(msg), stop = stop(msg), <default>)``: no
+    "message" arm; ``default`` False = R's switch without a default (no-op)."""
+    if cc in ("warning", "warningSmall"):
+        warnings.warn(msg)
+    elif cc in ("stop", "stopSmall"):
+        raise ValueError(msg)
+    elif default:
+        raise ValueError(f"unknown check level for '{cstr}'")
+
+
+def _wmsg(n: int, cmp_val: int, msg2: str, msg3: str = "") -> tuple[bool, str]:
+    """modular.R wmsg with allow.n = FALSE (lmer)."""
+    return n <= cmp_val, (f"number of observations (={n}) <= {msg2} (={cmp_val}){msg3}; the "
+                          "random-effects parameters and the residual variance (or scale "
+                          "parameter) are probably unidentifiable")
+
+
+def checkNlevels(flist: dict, n: int, ctrl) -> None:
+    from .driver import _checkCtrlLevels
+    nlev = {k: len(v.levels) for k, v in flist.items()}
+    _checkCtrlLevels("check.nlev.gtr.1", cc := ctrl.check_nlev_gtr_1)
+    if _doCheck(cc) and any(v < 2 for v in nlev.values()):
+        _switch(cc, "grouping factors must have > 1 sampled level", "check.nlev.gtr.1")
+    _checkCtrlLevels("check.nobs.vs.nlev", cc := ctrl.check_nobs_vs_nlev)
+    if _doCheck(cc) and (bad := [k for k, v in nlev.items() if v >= n]):
+        _switch(cc, "number of levels of each grouping factor must be < number of observations "
+                f"(problems: {', '.join(bad)})", "check.nobs.vs.nlev", default=False)
+    _checkCtrlLevels("check.nlev.gtreq.5", cc := ctrl.check_nlev_gtreq_5)
+    if _doCheck(cc) and any(v < 5 for v in nlev.values()):
+        _switch(cc, "grouping factors with < 5 sampled levels may give unreliable estimates",
+                "check.nlev.gtreq.5")
+
+
+def checkZdims(reTrms: ReTrms, n: int, cc: str) -> None:
+    """Per term: n <= number of random effects (rows of its Zt block)."""
+    from .driver import _checkCtrlLevels
+    _checkCtrlLevels("check.nobs.vs.nRE", cc)
+    if not _doCheck(cc):
+        return
+    for name, (_, cn), nli in zip(reTrms.term_names, reTrms.cnms, reTrms.nl):
+        unident, msg = _wmsg(n, nli * len(cn), "number of random effects", f" for term ({name})")
+        if unident:
+            _switch(cc, msg, "check.nobs.vs.nRE")
+
+
+def checkZrank(Zt: CSC, n: int, cc: str, nonSmall: float = 1e6) -> None:
+    from .driver import _checkCtrlLevels
+    if not _doCheck(cc):
+        return
+    _checkCtrlLevels("check.nobs.vs.rankZ", cc, smallOK=True)
+    if "Small" in cc and Zt.shape[0] * Zt.shape[1] > nonSmall:
+        return
+    # shortcut: R's rankMatrix(<sparse>, method = "qr") counts |diag(R)| >= tol * max
+    # of Matrix's sparse QR (CSparse, not vendored), tol = max(dim) * eps; numpy's SVD
+    # rank with the same relative tolerance decides the same integer except at a
+    # borderline singular value (R fixtures rankZ_*); port CSparse's qr if one differs.
+    Z = np.zeros(Zt.shape)
+    Z[Zt.i, np.repeat(np.arange(Zt.shape[1]), np.diff(Zt.p))] = Zt.x
+    sv = np.linalg.svd(Z, compute_uv=False)
+    rankZ = int(np.sum(sv >= max(Z.shape) * np.finfo(float).eps * sv[0])) if sv.size and sv[0] > 0 else 0
+    unident, msg = _wmsg(n, rankZ, "rank(Z)")
+    if unident:
+        _switch(cc, msg, "check.nobs.vs.rankZ")
+
+
+def _rankMatrix_qr(X: np.ndarray, tol: float) -> int:
+    """Matrix::rankMatrix(<dense>, tol, method = "qr") = qr(., LAPACK = FALSE)$rank."""
+    if X.shape[0] < X.shape[1]:
+        warnings.warn("rankMatrix(x, method='qr'): computing t(x) as nrow(x) < ncol(x)")
+        X = X.T
+    return dqrdc2_rank(X, tol)
+
+
+def chkRank_drop_cols(X: np.ndarray, colnames: list[str], kind: str, tol: float = 1e-7):
+    """modular.R chkRank.drop.cols: X (and names) without the columns LINPACK's
+    pivoting moves past the rank (R's message/warning per ``kind``)."""
+    from . import linpack
+    from .driver import CHECK_RANKX, log
+    if kind not in CHECK_RANKX:
+        raise ValueError(f"undefined option for 'kind': {kind}")
+    if kind == "ignore":
+        return X, colnames
+    p = X.shape[1]
+    if kind == "stop.deficient":
+        if (rX := _rankMatrix_qr(X, tol)) < p:
+            raise ValueError(f"the fixed-effects model matrix is column rank deficient (rank(X) = "
+                             f"{rX} < {p} = p);\nthe fixed effects will be jointly unidentifiable")
+        return X, colnames
+    _, rnk, _, pivot = linpack.dqrdc2(X, tol)
+    if rnk == p:
+        return X, colnames
+    k = p - rnk
+    msg = (f"fixed-effect model matrix is rank deficient so dropping {k} "
+           + ("column / coefficient" if k == 1 else "columns / coefficients"))
+    if kind == "warn+drop.cols":
+        warnings.warn(msg)
+    elif kind != "silent.drop.cols":
+        log.info(msg)                                   # R message() (D10 C4)
+    keep = pivot[:rnk] - 1
+    X = np.asfortranarray(X[:, keep])
+    if _rankMatrix_qr(X, tol) < X.shape[1]:
+        raise ValueError("Dropping columns failed to produce full column rank design matrix")
+    return X, [colnames[j] for j in keep]
+
+
+def checkScaleX(X: np.ndarray, colnames: list[str], kind: str = "warning", tol: float = 1e3):
+    """modular.R checkScaleX: sd of the non-0/1 columns vs each other and vs 1;
+    the *rescale kinds divide those columns by their sd (results NOT adjusted).
+    Returns (X, attr(X, "scaled:scale") as {column: sd} or None)."""
+    from .driver import CHECK_SCALEX, _r_var
+    if kind not in CHECK_SCALEX:
+        raise ValueError(f"unknown check-scale option: {kind}")
+    if kind == "ignore":
+        return X, None
+    cont = [j for j in range(X.shape[1]) if not np.all(np.isin(X[:, j], (0.0, 1.0)))]
+    sd = np.array([math.sqrt(_r_var(X[:, j])) for j in cont])   # sd(): sqrt(var), LDOUBLE
+    logcomp = np.abs(np.log(sd[:, None] / sd[None, :]))[np.tril_indices(len(sd), -1)]
+    if np.any(np.r_[logcomp, np.abs(np.log(sd))] > np.log(tol)):
+        wmsg = "Some predictor variables are on very different scales:"
+        if kind in ("warning", "stop"):
+            wmsg += (" consider rescaling. \nYou may also use (g)lmerControl(autoscale = TRUE) "
+                     "to improve numerical stability.")
+            _switch(kind, wmsg, "check.scaleX")
+        else:
+            X = np.array(X, order="F")
+            X[:, cont] = X[:, cont] / sd[None, :]       # sweep(X[, cont], 2, col.sd, "/")
+            if kind == "warn+rescale":
+                warnings.warn(wmsg + " auto-rescaled (results NOT adjusted)")
+            return X, {colnames[j]: float(v) for j, v in zip(cont, sd)}
+    return X, None
+
+
 # ---- lFormula -----------------------------------------------------------------
 
 def lFormula(formula: str, data: Mapping[str, Any], REML: bool = True,
              contrasts: Mapping[str, Any] | None = None, subset=None, weights=None,
-             na_action: str = "na.omit", offset=None) -> LFormula:
+             na_action: str = "na.omit", offset=None, control=None) -> LFormula:
     """R ``lFormula(formula, data, REML, subset, weights, na.action, offset,
     contrasts)`` with default control. ``contrasts``: R's named list, a dict
     variable -> contr.* name or numeric matrix (Track I). Track K (DESIGN K1):
     ``subset`` a bool array or an R expression string (``"Days > 0"``);
     ``weights``/``offset`` a numeric array or an R expression string evaluated in
-    data (``"w"``); ``na_action`` "na.omit" (R's default), "na.exclude", "na.fail"."""
+    data (``"w"``); ``na_action`` "na.omit" (R's default), "na.exclude", "na.fail";
+    ``control``: ``lmerControl()``, its check_* options (R's checkControl)."""
+    from .driver import LmerControl, _checkCtrlLevels
+    from .rformula import Call, parse
+    control = control or LmerControl()
+    # checkFormulaData(checkLHS = check.formula.LHS == "stop"): a two-sided formula
+    _checkCtrlLevels("check.formula.LHS", control.check_formula_LHS)
+    form = parse(formula)
+    if (control.check_formula_LHS == "stop" and isinstance(form, Call) and form.fn == "~"
+            and len(form.args) == 1):
+        raise ValueError("!checkLHS || length(as.formula(formula, env = denv)) == 3 is not TRUE")
     # fixed part and the model frame's rows (subset, na.action): rformula (Tracks I, K);
     # first, as it also rejects bars that parse_formula's `+` split cannot see
     fx = fixed_part(formula, data, contrasts, subset, weights, offset, na_action)
@@ -937,37 +1088,14 @@ def lFormula(formula: str, data: Mapping[str, Any], REML: bool = True,
     y = fx.y
 
     reTrms = mkReTrms(f.bars, cols, n)
-    # checkNlevels (defaults: check.nlev.gtr.1 = check.nobs.vs.nlev = "stop")
-    nlev = {k: len(v.levels) for k, v in reTrms.flist.items()}
-    if any(v < 2 for v in nlev.values()):
-        raise ValueError("grouping factors must have > 1 sampled level")
-    if bad := [k for k, v in nlev.items() if v >= n]:
-        raise ValueError("number of levels of each grouping factor must be < number of "
-                         f"observations (problems: {', '.join(bad)})")
-    # checkZdims (check.nobs.vs.nRE = "stop", allow.n = FALSE), per term; R sets
-    # it to "ignore" when any term has a covariance structure (.anyStructured)
-    for name, (_, cn), nli in zip(reTrms.term_names, reTrms.cnms, reTrms.nl):
-        if not _all_us(reTrms.reCovs):
-            break
-        q = nli * len(cn)
-        if n <= q:
-            raise ValueError(f"number of observations (={n}) <= number of random effects (={q}) "
-                             f"for term ({name}); the random-effects parameters and the residual "
-                             "variance (or scale parameter) are probably unidentifiable")
-
-    X, X_colnames = fx.X, fx.X_colnames
-    # chkRank.drop.cols: qr(X, tol = 1e-7, LAPACK = FALSE) rank < p => R drops columns
-    if dqrdc2_rank(X, 1e-7) < X.shape[1]:
-        raise NotImplementedError("rank-deficient fixed-effects model matrix (R drops columns) not implemented")
-    # checkScaleX (check.scaleX = "warning"): non-0/1 columns, sd ratios and sd vs 1
-    cont = [j for j in range(X.shape[1]) if not np.all(np.isin(X[:, j], (0.0, 1.0)))]
-    sd = X[:, cont].std(axis=0, ddof=1)
-    logcomp = np.abs(np.log(sd[:, None] / sd[None, :]))[np.tril_indices(len(sd), -1)]
-    if np.any(np.r_[logcomp, np.abs(np.log(sd))] > np.log(1e3)):
-        warnings.warn("Some predictor variables are on very different scales: consider rescaling. "
-                      "\nYou may also use (g)lmerControl(autoscale = TRUE) to improve numerical stability.")
+    checkNlevels(reTrms.flist, n, control)
+    # with a covariance structure R sets check.nobs.vs.nRE to "ignore" (.anyStructured)
+    checkZdims(reTrms, n, control.check_nobs_vs_nRE if _all_us(reTrms.reCovs) else "ignore")
+    checkZrank(reTrms.Zt, n, control.check_nobs_vs_rankZ)
+    X, X_colnames = chkRank_drop_cols(fx.X, fx.X_colnames, control.check_rankX, 1e-7)
+    X, X_scale = checkScaleX(X, X_colnames, control.check_scaleX)
     return LFormula(X, X_colnames, y, reTrms, REML, fx.offset, fx.weights, fx.rows,
-                    fx.row_names, fx.na_action)
+                    fx.row_names, fx.na_action, X_scale)
 
 
 # ---- construction state (mkLmerDevfun up to the devfun) ----------------------

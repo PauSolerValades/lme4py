@@ -259,8 +259,8 @@ def test_control_term_order_by_degree(monkeypatch) -> None:
     assert rformula.terms_formula(rformula.parse(row[0])).term_labels == row[1].split(SEP)
     monkeypatch.setattr(rformula, "sorted", lambda r, key: list(r), raising=False)
     assert rformula.terms_formula(rformula.parse(row[0])).term_labels != row[1].split(SEP)
-    with pytest.raises(NotImplementedError, match="rank-deficient"):
-        x_mismatches("interact_power")
+    # Track K: R drops such columns (chkRank.drop.cols, ported): X no longer R's
+    assert "X" in x_mismatches("interact_power")
 
 
 def test_control_poly_blas(monkeypatch) -> None:

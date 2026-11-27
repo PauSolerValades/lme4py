@@ -1,0 +1,18 @@
+formula	Reaction ~ Days2 + Days + half + half2 + (1 | Subject)
+data	sleepstudy_r.csv
+REML	FALSE
+col_class_Reaction	numeric
+col_class_Days	numeric
+col_class_Subject	factor
+col_class_Days2	numeric
+col_class_Days1e4	numeric
+col_class_half	factor
+col_class_half2	factor
+col_class_obsf	character
+col_class_const	character
+control_check.rankX	warn+drop.cols
+factor_levels_Subject	372	371	370	369	352	351	350	349	337	335	334	333	332	331	330	310	309	308	999
+factor_levels_half	b	a
+factor_levels_half2	b	a
+lf_cond	warning	fixed-effect model matrix is rank deficient so dropping 2 columns / coefficients
+X_colnames	(Intercept)	Days2	halfa

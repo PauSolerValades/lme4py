@@ -34,7 +34,21 @@ ss_na$Days[100] <- NA
 ss_na$Subject[150] <- NA
 ss_na$w[170] <- NA
 ss_na$junk <- ifelse(ss$obs %% 2 == 1, NA, 1.0)   # NA but not a model variable
-DATASETS <- list(sleepstudy_k = ss, sleepstudy_na = ss_na)
+## items 4-6: collinear / badly scaled columns, explicit factor levels
+ss_r <- sleepstudy
+ss_r$Subject <- factor(as.character(ss_r$Subject),                 # reversed levels + an unused one
+                       levels = c(rev(levels(ss_r$Subject)), "999"))
+ss_r$Days2 <- 2 * ss_r$Days
+ss_r$Days1e4 <- 1e4 * ss_r$Days
+ss_r$half <- factor(ifelse(ss_r$Days < 5, "a", "b"), levels = c("b", "a"))
+ss_r$half2 <- ss_r$half
+ss_r$obsf <- as.character(seq_len(nrow(ss_r)))
+ss_r$const <- "k"
+## checkZrank: n = 20, (1|f1) + (1|f2): f2a 10 levels (Z rank 19 < q = 20, connected),
+## f2b 11 levels (rank 20 = n)
+rz <- data.frame(y = ((1:20) %% 7) * 1.25 + (1:20) / 4, f1 = as.character(rep(1:10, 2)),
+                 f2a = as.character(c(1:10, 2:10, 1)), f2b = as.character(c(1:10, 2:11)))
+DATASETS <- list(sleepstudy_k = ss, sleepstudy_na = ss_na, sleepstudy_r = ss_r, rz = rz)
 
 F1 <- Reaction ~ Days + (Days|Subject)
 CASES <- list(
@@ -68,7 +82,56 @@ CASES <- list(
     list(case = "na_fail",            data = "sleepstudy_na", form = F1, REML = FALSE,
          args = alist(na.action = na.fail), error = TRUE),
     list(case = "weights_negative",   data = "sleepstudy_k", form = F1, REML = FALSE,
-         args = alist(weights = w - 1), error = TRUE)
+         args = alist(weights = w - 1), error = TRUE),
+    ## item 4: rank-deficient X (chkRank.drop.cols); REML then uses the reduced p
+    list(case = "rankdef_reml",       data = "sleepstudy_r", form = Reaction ~ Days + Days2 + (Days|Subject),
+         REML = TRUE),
+    list(case = "rankdef_middle",     data = "sleepstudy_r",
+         form = Reaction ~ Days2 + Days + half + half2 + (1|Subject), REML = FALSE),
+    list(case = "rankdef_warn",       data = "sleepstudy_r", form = Reaction ~ Days2 + Days + half + half2 + (1|Subject),
+         REML = FALSE, ctrl = list(check.rankX = "warn+drop.cols"), lfonly = TRUE),
+    list(case = "rankdef_silent",     data = "sleepstudy_r", form = Reaction ~ Days2 + Days + half + half2 + (1|Subject),
+         REML = FALSE, ctrl = list(check.rankX = "silent.drop.cols"), lfonly = TRUE),
+    list(case = "rankdef_stop",       data = "sleepstudy_r", form = Reaction ~ Days2 + Days + half + half2 + (1|Subject),
+         REML = FALSE, ctrl = list(check.rankX = "stop.deficient"), lfonly = TRUE),
+    list(case = "rankdef_ignore",     data = "sleepstudy_r", form = Reaction ~ Days2 + Days + half + half2 + (1|Subject),
+         REML = FALSE, ctrl = list(check.rankX = "ignore"), lfonly = TRUE),
+    ## item 5: explicit levels of grouping factors (and of a factor in a random term)
+    list(case = "levels_group",       data = "sleepstudy_r", form = F1, REML = TRUE),
+    list(case = "levels_interaction", data = "sleepstudy_r", form = Reaction ~ Days + (1|Subject) + (1|Subject:half),
+         REML = FALSE),
+    list(case = "levels_lhs",         data = "sleepstudy_r", form = Reaction ~ Days + (half|Subject), REML = FALSE),
+    ## item 6: lmerControl checks
+    list(case = "nlev5_warning",      data = "sleepstudy_r", form = Reaction ~ Days + (1|half), REML = FALSE,
+         ctrl = list(check.nlev.gtreq.5 = "warning")),
+    list(case = "nlev5_message",      data = "sleepstudy_r", form = Reaction ~ Days + (1|half), REML = FALSE,
+         ctrl = list(check.nlev.gtreq.5 = "message"), lfonly = TRUE),
+    list(case = "nlev_gtr1_warning",  data = "sleepstudy_r", form = Reaction ~ Days + (1|Subject) + (1|const),
+         REML = FALSE, ctrl = list(check.nlev.gtr.1 = "warning"), lfonly = TRUE),
+    list(case = "nobs_nlev_warning",  data = "sleepstudy_r", form = Reaction ~ Days + (1|obsf), REML = FALSE,
+         ctrl = list(check.nobs.vs.nlev = "warning", check.nobs.vs.nRE = "warning"), lfonly = TRUE),
+    list(case = "nobs_nlev_message",  data = "sleepstudy_r", form = Reaction ~ Days + (1|obsf), REML = FALSE,
+         ctrl = list(check.nobs.vs.nlev = "message", check.nobs.vs.nRE = "ignore"), lfonly = TRUE),
+    list(case = "rankZ_ok",           data = "rz", form = y ~ 1 + (1|f1) + (1|f2a), REML = FALSE,
+         ctrl = list(check.nobs.vs.rankZ = "stop"), lfonly = TRUE),
+    list(case = "rankZ_stop",         data = "rz", form = y ~ 1 + (1|f1) + (1|f2b), REML = FALSE,
+         ctrl = list(check.nobs.vs.rankZ = "stop"), lfonly = TRUE),
+    list(case = "rankZ_warningSmall", data = "rz", form = y ~ 1 + (1|f1) + (1|f2b), REML = FALSE,
+         ctrl = list(check.nobs.vs.rankZ = "warningSmall"), lfonly = TRUE),
+    list(case = "formula_lhs_stop",   data = "sleepstudy_r", form = ~ Days + (Days|Subject), REML = FALSE,
+         lfonly = TRUE),
+    list(case = "scaleX_warning",     data = "sleepstudy_r", form = Reaction ~ Days1e4 + (1|Subject), REML = FALSE,
+         lfonly = TRUE),
+    list(case = "scaleX_stop",        data = "sleepstudy_r", form = Reaction ~ Days1e4 + (1|Subject), REML = FALSE,
+         ctrl = list(check.scaleX = "stop"), lfonly = TRUE),
+    list(case = "scaleX_warn_rescale", data = "sleepstudy_r", form = Reaction ~ Days1e4 + (1|Subject), REML = FALSE,
+         ctrl = list(check.scaleX = "warn+rescale")),
+    list(case = "scaleX_message_rescale", data = "sleepstudy_r", form = Reaction ~ Days1e4 + (1|Subject),
+         REML = FALSE, ctrl = list(check.scaleX = "message+rescale"), lfonly = TRUE),
+    list(case = "scaleX_silent_rescale", data = "sleepstudy_r", form = Reaction ~ Days1e4 + (1|Subject),
+         REML = FALSE, ctrl = list(check.scaleX = "silent.rescale"), lfonly = TRUE),
+    list(case = "scaleX_ignore",      data = "sleepstudy_r", form = Reaction ~ Days1e4 + (1|Subject), REML = FALSE,
+         ctrl = list(check.scaleX = "ignore"), lfonly = TRUE)
 )
 
 ## ---- tracing (copied from tools/gen_fixture_random.R) -----------------------
@@ -185,7 +248,21 @@ accessors <- function(m, put) {
 
 ## the call a user would type: lmer(form, data = D, REML = ., <args>)
 mkcall <- function(fun, cs, dname)
-    as.call(c(list(as.name(fun), cs$form, data = as.name(dname), REML = cs$REML), cs$args))
+    as.call(c(list(as.name(fun), cs$form, data = as.name(dname), REML = cs$REML), cs$args,
+              if (length(cs$ctrl)) list(control = as.call(c(quote(lmerControl), cs$ctrl)))))
+
+## evaluate, recording every warning/message (class, text) in order; error text or NULL
+withConds <- function(expr) {
+    conds <- character()
+    val <- tryCatch(withCallingHandlers(expr,
+        warning = function(w) { conds <<- c(conds, paste0("warning\t", conditionMessage(w)))
+                                invokeRestart("muffleWarning") },
+        message = function(m) { conds <<- c(conds, paste0("message\t", sub("\n$", "", conditionMessage(m))))
+                                invokeRestart("muffleMessage") }),
+        error = function(e) structure(conditionMessage(e), class = "err"))
+    list(val = val, conds = gsub("\n", "\\\\n", conds),
+         error = if (inherits(val, "err")) gsub("\n", "\\\\n", unclass(val)))
+}
 
 ## ---- one case ------------------------------------------------------------------------
 run <- function(cs) {
@@ -194,7 +271,8 @@ run <- function(cs) {
     csv <- file.path(DATA, paste0(cs$data, ".csv"))
     allc <- vapply(ds, rclass, "")
     write.csv(ds, csv, row.names = FALSE)
-    back <- read.csv(csv, colClasses = allc)
+    back <- read.csv(csv, colClasses = ifelse(allc == "factor", "character", allc))
+    for (nm in names(ds)[allc == "factor"]) back[[nm]] <- factor(back[[nm]], levels = levels(ds[[nm]]))
     stopifnot(identical(back, ds))
     env <- list2env(list(D = ds, B = back))
     dir.create(out, showWarnings = FALSE, recursive = TRUE)
@@ -204,8 +282,29 @@ run <- function(cs) {
     txt <- c(paste0("formula\t", deparse1(cs$form, collapse = " ")), paste0("data\t", basename(csv)),
              paste0("REML\t", cs$REML),
              paste0("col_class_", names(allc), "\t", allc),
-             if (length(argtxt)) paste0("arg_", names(argtxt), "\t", argtxt))
-    if (isTRUE(cs$error)) {
+             if (length(argtxt)) paste0("arg_", names(argtxt), "\t", argtxt),
+             if (length(cs$ctrl)) paste0("control_", names(cs$ctrl), "\t", unlist(cs$ctrl)),
+             vapply(names(ds)[allc == "factor"], function(nm)
+                 paste0("factor_levels_", nm, "\t", tabs(levels(ds[[nm]]))), ""))
+    ## lFormula: conditions in order, error or arrays
+    lc <- withConds(eval(mkcall("lFormula", cs, "D"), env))
+    txt <- c(txt, if (length(lc$conds)) paste0("lf_cond\t", lc$conds),
+             if (!is.null(lc$error)) paste0("lf_error\t", lc$error))
+    if (isTRUE(cs$lfonly)) {
+        if (is.null(lc$error)) {
+            put("X", lc$val$X, "f8", dim(lc$val$X))
+            txt <- c(txt, paste0("X_colnames\t", tabs(colnames(lc$val$X))))
+        }
+        if (grepl("^rankZ", cs$case)) {
+            Zt <- lFormula(cs$form, ds, control = lmerControl(check.nobs.vs.rankZ = "ignore"))$reTrms$Zt
+            txt <- c(txt, paste0("rankZ\t", rankMatrix(if (nrow(Zt) < ncol(Zt)) t(Zt) else Zt, method = "qr")))
+        }
+        if (is.null(lc$error)) {     # does lmer() then fit? (e.g. check.rankX = "ignore")
+            fe <- withConds(eval(mkcall("lmer", cs, "D"), env))$error
+            if (!is.null(fe)) txt <- c(txt, paste0("fit_error\t", fe))
+        }
+        cat(cs$case, ": lFormula", length(lc$conds), "conditions", if (!is.null(lc$error)) "error", "\n")
+    } else if (isTRUE(cs$error)) {
         err <- tryCatch({ eval(mkcall("lmer", cs, "D"), env); NULL }, error = conditionMessage)
         stopifnot(is.character(err))
         txt <- c(txt, paste0("error\t", gsub("\n", "\\\\n", err)))

@@ -1,0 +1,41 @@
+# nlev5_warning: lmer(Reaction ~ Days + (1 | half), data = sleepstudy_r, REML = FALSE, control = lmerControl(check.nlev.gtreq.5 = "warning")); lme4 2.0-6, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_data.R
+X f8 180 2
+y f8 180
+Zt.x f8 180
+Zt.i i4 180
+Zt.p i4 181
+Zt csc 2 180
+Lambdat.x f8 2
+Lambdat.i i4 2
+Lambdat.p i4 3
+Lambdat csc 2 2
+Lind i4 2
+theta0 f8 1
+lower f8 1
+trace_theta f8 1 17
+trace_deviance f8 17
+trace_phase i4 17
+optinfo_feval i4 1
+optinfo_conv_opt i4 1
+optinfo_val f8 1
+fixef f8 2
+theta f8 1
+sigma f8 1
+logLik f8 1
+logLik_ML f8 1
+logLik_REML f8 1
+devcomp_cmp f8 10
+devcomp_dims i4 13
+weights_prior f8 180
+frame_y f8 180
+ranef_1 f8 2 1
+VarCorr_sc f8 1
+VarCorr_1_cov f8 1 1
+VarCorr_1_stddev f8 1
+VarCorr_1_correlation f8 1 1
+vcdf_cov_last_vcov f8 2
+vcdf_cov_last_sdcor f8 2
+vcdf_lower_tri_vcov f8 2
+vcdf_lower_tri_sdcor f8 2
+fitted f8 180
+residuals f8 180

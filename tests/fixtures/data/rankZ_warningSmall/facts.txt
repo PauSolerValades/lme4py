@@ -1,0 +1,11 @@
+formula	y ~ 1 + (1 | f1) + (1 | f2b)
+data	rz.csv
+REML	FALSE
+col_class_y	numeric
+col_class_f1	character
+col_class_f2a	character
+col_class_f2b	character
+control_check.nobs.vs.rankZ	warningSmall
+lf_cond	warning	number of observations (=20) <= rank(Z) (=20); the random-effects parameters and the residual variance (or scale parameter) are probably unidentifiable
+X_colnames	(Intercept)
+rankZ	20

@@ -1,0 +1,2 @@
+# nlev_gtr1_warning: lmer(Reaction ~ Days + (1 | Subject) + (1 | const), data = sleepstudy_r, REML = FALSE, control = lmerControl(check.nlev.gtr.1 = "warning")); lme4 2.0-6, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_data.R
+X f8 180 2

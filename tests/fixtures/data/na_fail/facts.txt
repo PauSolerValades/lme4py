@@ -9,4 +9,5 @@ col_class_w	numeric
 col_class_off	numeric
 col_class_junk	numeric
 arg_na.action	na.fail
+lf_error	missing values in object
 error	missing values in object

@@ -82,6 +82,10 @@ def _makeCC(action: str, tol: float, **extra) -> dict:
     return {"action": action, "tol": tol, **extra}
 
 
+CHECK_RANKX = ("message+drop.cols", "silent.drop.cols", "warn+drop.cols", "stop.deficient", "ignore")
+CHECK_SCALEX = ("warning", "stop", "silent.rescale", "message+rescale", "warn+rescale", "ignore")
+
+
 @dataclass
 class LmerControl:
     """R ``lmerControl()``: the fields the lmer path reads. R's dotted names use
@@ -97,8 +101,21 @@ class LmerControl:
     check_conv_singular: dict = field(default_factory=lambda: _makeCC("message", getSingTol()))
     check_conv_hess: dict = field(default_factory=lambda: _makeCC("warning", 1e-6))
     optCtrl: dict = field(default_factory=dict)
+    # ---- Track K: checkControl (lmerControl.R merControl defaults; used by lFormula)
+    check_nobs_vs_rankZ: str = "ignore"
+    check_nobs_vs_nlev: str = "stop"
+    check_nlev_gtreq_5: str = "ignore"
+    check_nlev_gtr_1: str = "stop"
+    check_nobs_vs_nRE: str = "stop"
+    check_rankX: str = "message+drop.cols"
+    check_scaleX: str = "warning"
+    check_formula_LHS: str = "stop"
+    # ---- end Track K
 
     def __post_init__(self) -> None:
+        for name, kinds in (("check_rankX", CHECK_RANKX), ("check_scaleX", CHECK_SCALEX)):
+            if getattr(self, name) not in kinds:          # R: match.arg (exact names here)
+                raise ValueError("'arg' should be one of " + ", ".join(f"'{k}'" for k in kinds))
         # R chk.cconv (lmerControl.R:52-60): a bare string such as "stop" is the
         # check's default list with that action (found by Track G).
         defaults = {f.name: f for f in fields(self)}
@@ -635,10 +652,13 @@ def _doCheck(x) -> bool:
     return isinstance(x, str) and x != "ignore"
 
 
-def _checkCtrlLevels(cstr: str, val) -> None:
-    if val is not None and val not in ("message", "warning", "stop", "ignore"):
+def _checkCtrlLevels(cstr: str, val, smallOK: bool = False) -> None:
+    bvals = ["message", "warning", "stop", "ignore"]
+    if smallOK:                       # outer(bvals, c("", "Small"), paste0), column-major
+        bvals = bvals + [b + "Small" for b in bvals]
+    if val is not None and val not in bvals:
         raise ValueError(f"invalid control level '{val}' in {cstr}: valid options are "
-                         "{'message','warning','stop','ignore'}")
+                         "{" + ",".join(f"'{b}'" for b in bvals) + "}")
 
 
 def _signal(level: str, msg: str, cstr: str, message_ok: bool = False) -> None:
@@ -807,7 +827,12 @@ def mkMerMod(rho: Rho, opt: dict, lf: LFormula, lme4conv) -> LmerMod:
                       conv=OptConv(opt=getConv(opt), lme4=lme4conv),
                       feval=opt.get("feval"), message=getMsg(opt), warnings=opt["warnings"],
                       val=opt["par"])
-    m = LmerMod(fixef=dict(zip(lf.X_colnames, beta.tolist())), theta=rho.pp.theta.copy(),
+    fixef = dict(zip(lf.X_colnames, beta.tolist()))
+    # fixef.merMod: a rescaled X (check.scaleX *rescale) is unscaled: beta / sd (no
+    # "scaled:center" there, so R's intercept shift is sum(numeric(0)) = 0), Track K
+    for k, sd in (getattr(lf, "X_scale", None) or {}).items():
+        fixef[k] = fixef[k] / sd
+    m = LmerMod(fixef=fixef, theta=rho.pp.theta.copy(),
                 sigma=cmp["sigmaREML" if reml else "sigmaML"],   # sigma.merMod
                 logLik=nan, devcomp=Devcomp(cmp, dims), optinfo=optinfo, REML=bool(reml),
                 # Track E (accessors)
@@ -832,7 +857,7 @@ def lmer(formula: str, data: Mapping[str, Any], REML: bool = True,
     if control.optimizer is None or control.optimizer == "none":
         raise NotImplementedError("optimizer=None (no optimisation) not implemented")
     lmod = lFormula(formula, data, REML=REML, contrasts=contrasts, subset=subset,
-                    weights=weights, na_action=na_action, offset=offset)
+                    weights=weights, na_action=na_action, offset=offset, control=control)
     devfun = mkLmerDevfun(lmod)
     rho: Rho = devfun.rho
     nobs = lmod.X.shape[0]               # nrow(lmod$fr)

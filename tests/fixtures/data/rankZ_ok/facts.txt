@@ -1,0 +1,10 @@
+formula	y ~ 1 + (1 | f1) + (1 | f2a)
+data	rz.csv
+REML	FALSE
+col_class_y	numeric
+col_class_f1	character
+col_class_f2a	character
+col_class_f2b	character
+control_check.nobs.vs.rankZ	stop
+X_colnames	(Intercept)
+rankZ	19
