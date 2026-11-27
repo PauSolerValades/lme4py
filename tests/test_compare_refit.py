@@ -115,3 +115,62 @@ def test_refitML_trace_control() -> None:
         assert first_trace_diff(driver.TRACE, R) is not None
     finally:
         driver.TRACE = None
+
+
+# ---- refit(m, newresp) ------------------------------------------------------------------
+
+REFIT2 = sorted(p.name for p in FX.iterdir() if p.name.startswith("refit_"))
+
+
+@lru_cache(maxsize=None)
+def case2(name: str):
+    import logging
+    from lme4python.compare import refit
+    d = FX / name
+    T, R = facts(d), read_fixture(d)
+    m = lmer(T["formula"][0], load(T["src"][0]), REML=T["REML"][0] == "TRUE")
+    if T["refitml"][0] == "TRUE":
+        m = refitML(m)
+    msgs = []
+    h = logging.Handler()
+    h.emit = lambda rec: msgs.append(rec.getMessage())
+    logging.getLogger("lme4python").addHandler(h)
+    driver.TRACE = []
+    try:
+        with warnings.catch_warnings(record=True) as w:
+            warnings.simplefilter("always")
+            r = refit(m, R["newresp"])
+        trace = driver.TRACE
+    finally:
+        driver.TRACE = None
+        logging.getLogger("lme4python").removeHandler(h)
+    return m, r, trace, [str(x.message) for x in w], msgs, R, T, d
+
+
+@pytest.mark.parametrize("name", REFIT2)
+def test_refit_equals_R(name) -> None:
+    m, r, trace, w, msgs, R, T, d = case2(name)
+    check_mod(m, R, T, "orig_")
+    k = first_trace_diff(trace, R)
+    assert k is None, describe(trace, k, R)
+    check_mod(r, R, T)
+    assert w == T["warnings"] and msgs == T["messages"]
+    assert r.optinfo.conv.lme4.messages == T["lme4conv"]
+    assert str(inf.summary(r)) == r_text(d, "summary")
+    assert inf.print_merMod(r) == r_text(d, "print")
+
+
+def test_refit_control() -> None:
+    """Control: a newresp changed by 1e-9 changes the trace (1 ulp of y[0] rounds away)."""
+    from lme4python.compare import refit
+    m, _, _, _, _, R, _, _ = case2("refit_ml")
+    y = R["newresp"].copy()
+    y[0] = y[0] + 1e-9
+    driver.TRACE = []
+    try:
+        refit(m, y)
+        assert first_trace_diff(driver.TRACE, R) is not None
+    finally:
+        driver.TRACE = None
+    with pytest.raises(ValueError, match="length"):
+        refit(m, y[:-1])

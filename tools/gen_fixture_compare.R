@@ -239,21 +239,26 @@ stepOf <- function(f, expr) {
     stopifnot(length(i) == 1L); i
 }
 at_reset <- stepOf(ns$optwrap, quote(if (!use.last.params) { fn(opt$par) }))
+nlo <- get("nloptr", envir = ns)
+at_opt <- stepOf(nlo, quote(num.evals <- 0))
 trace_refit_on <- function() {
     tr$theta <- list(); tr$dev <- numeric(); tr$ph <- integer(); tr$phase <- 3L
+    ## wrap the objective at optwrap's entry (refit/refitML build devfun with
+    ## mkdevfun: no init call); phase 5 before optwrap's reset fn(opt$par)
     trace("optwrap", where = ns, at = c(1L, at_reset), print = FALSE, tracer = quote(
-        if (identical(optimizer, "bobyqa")) {
-            if (!exists(".f0", inherits = FALSE)) {      # entry: wrap fn
-                .f0 <- fn
-                fn <- function(x) { d <- .f0(x)
-                                    tr$theta[[length(tr$theta) + 1L]] <- environment(.f0)$pp$theta + 0
-                                    tr$dev <- c(tr$dev, d); tr$ph <- c(tr$ph, tr$phase); d }
-                tr$phase <- 3L
-            } else tr$phase <- 5L                         # before the reset fn(opt$par)
-        }))
+        if (!exists(".f0", inherits = FALSE)) {
+            .f0 <- fn
+            fn <- function(x) { d <- .f0(x)
+                                tr$theta[[length(tr$theta) + 1L]] <- environment(.f0)$pp$theta + 0
+                                tr$dev <- c(tr$dev, d); tr$ph <- c(tr$ph, tr$phase); d }
+            tr$phase <- 3L
+        } else tr$phase <- 5L))
+    trace("nloptr", where = ns, at = c(1L, at_opt), print = FALSE, tracer = quote(
+        if (!exists("ret", inherits = FALSE)) tr$phase <- 2L else tr$phase <- 3L))
     trace("deriv12", where = ns, print = FALSE, tracer = quote(tr$phase <- 4L))
 }
-trace_refit_off <- function() { untrace("optwrap", where = ns); untrace("deriv12", where = ns) }
+trace_refit_off <- function() { untrace("optwrap", where = ns); untrace("deriv12", where = ns)
+                                untrace("nloptr", where = ns) }
 put_trace <- function(prefix = "") {
     put(paste0(prefix, "trace_phase"), tr$ph, type = "i4")
     put(paste0(prefix, "trace_theta"), do.call(cbind, tr$theta), c(length(tr$theta[[1]]), length(tr$dev)))
@@ -297,4 +302,40 @@ for (cs in REFIT) {
     put_mod(m, "reml_"); put_mod(r); put_trace()
     text("summary", print(summary(r))); text("print", print(r))
     close_case(paste("refitML(lmer(", deparse1(cs$form), "))"))
+}
+
+## ==== 2. refit(m, newresp): traced genuine refits ===================================
+## newresp: the response plus deterministic noise (set.seed), stored as newresp.f8.
+REFIT2 <- list(
+    list(case = "refit_ml", src = "acc_intercept", form = Reaction ~ Days + (Days | Subject), REML = FALSE, sd = 5),
+    list(case = "refit_reml", src = "acc_intercept", form = Reaction ~ Days + (Days | Subject), REML = TRUE, sd = 5),
+    list(case = "refit_penicillin", src = "acc_penicillin", form = diameter ~ 1 + (1 | plate) + (1 | sample), REML = TRUE, sd = 0.5),
+    list(case = "refit_refitml", src = "acc_intercept", form = Reaction ~ Days + (1 | Subject), REML = TRUE, sd = 5, refitml = TRUE),
+    list(case = "refit_singular", src = "acc_intercept", form = Reaction ~ Days + (Days | Subject), REML = FALSE, sd = 0, shrink = TRUE)
+)
+for (cs in REFIT2) {
+    dat <- loadData(cs$src)
+    m <- lmer(cs$form, dat, REML = cs$REML)
+    if (isTRUE(cs$refitml)) m <- refitML(m)
+    set.seed(42)
+    y0 <- model.response(model.frame(m))
+    newy <- if (isTRUE(cs$shrink)) { # random slopes removed: a singular refit
+        b <- ranef(m)$Subject; fitted(m) - b[as.character(dat$Subject), "Days"] * dat$Days + (y0 - fitted(m)) * 0.3
+    } else y0 + rnorm(length(y0), 0, cs$sd)
+    plain <- refit(m, newy)
+    trace_refit_on(); w <- character(); msg <- character()
+    r <- withCallingHandlers(refit(m, newy),
+        warning = function(c) { w <<- c(w, conditionMessage(c)); invokeRestart("muffleWarning") },
+        message = function(c) { msg <<- c(msg, sub("\n$", "", conditionMessage(c))); invokeRestart("muffleMessage") })
+    trace_refit_off()
+    stopifnot(identical(fixef(r), fixef(plain)), identical(getME(r, "theta"), getME(plain, "theta")),
+              identical(r@devcomp, plain@devcomp), identical(r@optinfo, plain@optinfo))
+    open_case(cs$case)
+    fact("src", cs$src); fact("formula", deparse1(cs$form)); fact("REML", cs$REML)
+    fact("refitml", isTRUE(cs$refitml)); fact("warnings", w); fact("messages", msg)
+    put("newresp", newy)
+    put_mod(m, "orig_"); put_mod(r); put_trace()
+    fact("lme4conv", unlist(r@optinfo$conv$lme4$messages))
+    text("summary", print(summary(r))); text("print", print(r))
+    close_case(paste("refit(<", deparse1(cs$form), ">, newresp)"))
 }

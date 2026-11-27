@@ -1,0 +1,23 @@
+src	acc_penicillin
+formula	diameter ~ 1 + (1 | plate) + (1 | sample)
+REML	TRUE
+refitml	FALSE
+warnings
+messages
+orig_cmp_names	ldL2	ldRX2	wrss	ussq	pwrss	drsum	REML	dev	sigmaML	sigmaREML
+orig_dims	144	144	1	143	30	2	1	2	0	1	0	0	2
+orig_dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM	npar
+orig_optinfo	nloptwrap	41	0	NLOPT_XTOL_REACHED: Optimization stopped because xtol_rel or xtol_abs (above) was reached.	FALSE
+orig_optinfo_control	print_level=0
+orig_optinfo_warnings
+orig_call_REML	FALSE
+orig_isREML	TRUE
+cmp_names	ldL2	ldRX2	wrss	ussq	pwrss	drsum	REML	dev	sigmaML	sigmaREML
+dims	144	144	1	143	30	2	1	2	0	1	0	0	2
+dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM	npar
+optinfo	nloptwrap	35	0	NLOPT_XTOL_REACHED: Optimization stopped because xtol_rel or xtol_abs (above) was reached.	FALSE
+optinfo_control	print_level=0
+optinfo_warnings
+call_REML	FALSE
+isREML	TRUE
+lme4conv

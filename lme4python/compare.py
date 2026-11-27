@@ -294,3 +294,58 @@ def refitML(m: LmerMod, optimizer: str = "bobyqa") -> LmerMod:
         pp=pP, resp=rP, lf=m.lf, frame=m.frame, call={**m.call, "REML": False})
     out.logLik = -driver.devCrit(out) / 2
     return out
+
+
+# ---- refit -----------------------------------------------------------------------------
+
+def refit(m: LmerMod, newresp=None, control=None, verbose: int = 0, **kw) -> LmerMod:
+    """R ``refit(object, newresp, control, verbose)`` (refit.merMod) for an lmer
+    fit: the same model (structure, optimizer, theta as the start) refitted to
+    ``newresp`` (default: the old response). As R: no restart_edge/boundary
+    steps; derivatives only if the fit has them; convergence checks with
+    ``control`` (default ``lmerControl()``)."""
+    from . import driver
+    from .modular import merPredD, mkRespMod
+    if kw:
+        warnings.warn("additional arguments to refit.merMod ignored")
+    if verbose:
+        raise NotImplementedError("refit(verbose > 0)")
+    if isinstance(newresp, dict) or (isinstance(newresp, (list, tuple)) and newresp
+                                     and np.ndim(newresp[0]) > 0):
+        vals = list(newresp.values()) if isinstance(newresp, dict) else list(newresp)
+        if len(vals) != 1:
+            raise ValueError("refit not implemented for 'newresp' lists of length > 1: "
+                             "consider 'lapply(object,refit)'")
+        newresp = vals[0]                       # refit(fit, simulate(fit)): one column
+    if control is not None and not control.optCtrl:   # use the object's optimizer control
+        control = driver.LmerControl(**{**control.__dict__, "optCtrl": {
+            k: v for k, v in m.optinfo.control.items() if k not in ("xst", "xt")}})
+    if control is None:
+        control = driver.lmerControl()
+    rr = m.resp.resp
+    if not np.all(rr.weights == 1):
+        raise NotImplementedError("refit() of a fit with prior weights")
+    xpp = m.pp.pp
+    n = xpp.X.shape[0]
+    if not np.all(xpp.Xwts == 1):
+        raise NotImplementedError("refit() with non-unit Xwts")
+    pp = merPredD(xpp.X, xpp.Zt, xpp.Lambdat, xpp.Lind, xpp.theta, n=n)   # object@pp$copy()
+    y = rr.y if newresp is None else np.asarray(newresp, dtype=np.float64).ravel()
+    if y.size != rr.y.size:
+        raise ValueError("length(newresp) == length(rr$y) is not TRUE")
+    resp = mkRespMod(y, REML=int(rr.REML[0]), offset=rr.offset)
+    devfun, rho = _mkdevfun(pp, resp, m.lf.reTrms.reCovs)
+    rho.lower, rho.upper = _getLower(m), _getUpper(m)
+    x0 = rho.mkPar(pp.theta.copy())
+    opt = driver.optwrap(m.optinfo.optimizer, devfun, x0, lower=rho.lower, upper=rho.upper,
+                         control=control.optCtrl, calc_derivs=m.optinfo.derivs is not None)
+    cc = driver.checkConv(opt["derivs"], opt["par"], ctrl=control, lbound=rho.lower,
+                          ubound=rho.upper)
+    out = driver.mkMerMod(rho, opt, m.lf, lme4conv=cc)
+    frame = dict(m.frame)
+    lhs = m.call["formula"].partition("~")[0].strip()
+    if newresp is not None and lhs in frame:
+        # shortcut: a response expression (log(y)) keeps its raw column in m.frame (H7)
+        frame[lhs] = y.copy()
+    out.frame, out.call = frame, dict(m.call)
+    return out
