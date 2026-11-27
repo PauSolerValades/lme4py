@@ -40,6 +40,7 @@ CONTROLS = {
     "grad_stop": lmerControl(check_conv_grad=grad_cc("stop"), optCtrl={"maxeval": 40}),
     "grad_message": lmerControl(check_conv_grad=grad_cc("message"), optCtrl={"maxeval": 40}),
     "roundoff": lmerControl(optCtrl={"xtol_rel": 0, "ftol_abs": 0, "xtol_abs": 0}),
+    "roundoff_best": lmerControl(optCtrl={"xtol_rel": 0, "ftol_abs": 0, "xtol_abs": 0}),
 }
 
 
@@ -103,35 +104,94 @@ def lme4conv_as_R(c):
     return out
 
 
+def mismatches(case, m, trace, conds) -> list[str]:
+    """Names of the checks where our run differs from R's (empty = equal)."""
+    R, facts = load(case)
+    bad = []
+
+    def chk(name, ok):
+        if not ok:
+            bad.append(name)
+
+    k = first_trace_diff(trace, R)
+    chk("trace" if k is None else f"trace: {describe(trace, k, R)}", k is None)
+    chk("conditions", conds == r_conditions(facts))
+    if "error" in facts:
+        chk("error", type(m) is ERRORS[case] and str(m) == facts["error"])
+        return bad
+    if isinstance(m, Exception):
+        return bad + [f"raised {m!r}"]
+    oi = m.optinfo
+    chk("feval", oi.feval == int(R["optinfo_feval"][0]))
+    chk("conv.opt", oi.conv.opt == int(R["optinfo_conv_opt"][0]))
+    chk("message", oi.message == facts["optinfo_message"])
+    chk("warnings", len(oi.warnings) == int(facts["optinfo_warnings_count"]))
+    chk("val", bits(oi.val) == bits(R["optinfo_val"]))
+    if "optinfo_derivs_gradient" in R:
+        chk("derivs", oi.derivs is not None
+            and bits(oi.derivs.gradient) == bits(R["optinfo_derivs_gradient"])
+            and bits(oi.derivs.Hessian) == bits(R["optinfo_derivs_Hessian"]))
+    else:
+        chk("derivs", oi.derivs is None)
+    want = {k: v for k, v in facts.items() if k.startswith("lme4conv")}
+    chk("lme4conv", lme4conv_as_R(oi.conv.lme4) == want)
+    chk("fixef", bits(list(m.fixef.values())) == bits(R["fixef"]))
+    chk("theta", bits(m.theta) == bits(R["theta"]))
+    chk("sigma", bits(m.sigma) == bits(R["sigma"][0]))
+    chk("logLik", bits(m.logLik) == bits(R["logLik"][0]))
+    chk("deviance", bits(m.deviance) == bits(R["deviance"][0]))
+    return bad
+
+
 @pytest.mark.parametrize("case", CONTROLS)
 def test_branch_as_R(case) -> None:
-    R, facts = load(case)
-    m, trace, conds = run(case)
-    k = first_trace_diff(trace, R)
-    assert k is None, describe(trace, k, R)
-    assert conds == r_conditions(facts)
-    if "error" in facts:
-        assert type(m) is ERRORS[case] and str(m) == facts["error"]
-        return
-    assert not isinstance(m, Exception), repr(m)
-    oi = m.optinfo
-    assert oi.feval == int(R["optinfo_feval"][0])
-    assert oi.conv.opt == int(R["optinfo_conv_opt"][0])
-    assert oi.message == facts["optinfo_message"]
-    assert len(oi.warnings) == int(facts["optinfo_warnings_count"])
-    assert bits(oi.val) == bits(R["optinfo_val"])
-    if "optinfo_derivs_gradient" in R:
-        assert bits(oi.derivs.gradient) == bits(R["optinfo_derivs_gradient"])
-        assert bits(oi.derivs.Hessian) == bits(R["optinfo_derivs_Hessian"])
-    else:
-        assert oi.derivs is None
-    want = {k: v for k, v in facts.items() if k.startswith("lme4conv")}
-    assert lme4conv_as_R(oi.conv.lme4) == want
-    assert bits(list(m.fixef.values())) == bits(R["fixef"])
-    assert bits(m.theta) == bits(R["theta"])
-    assert bits(m.sigma) == bits(R["sigma"][0])
-    assert bits(m.logLik) == bits(R["logLik"][0])
-    assert bits(m.deviance) == bits(R["deviance"][0])
+    assert mismatches(case, *run(case)) == []
+
+
+# Controls: the same case with the branch switched off (or R's behaviour not
+# followed) must fail the check named here.
+_cc = lambda **kw: lmerControl(**kw)
+CONTROL_CASES = {
+    "check_boundary": (_cc(boundary_tol=0), "trace"),
+    "check_boundary_reject": (_cc(), "trace"),
+    "restart_edge": (_cc(restart_edge=False), "trace"),
+    "use_last_params": (_cc(), "trace"),
+    "hess_relTol": (_cc(check_conv_hess=_makeCC("warning", 0.05)), "conditions"),
+    "hess_singular": (_cc(), "conditions"),
+    "hess_negative": (_cc(check_conv_hess=_makeCC("ignore", 1e-6), optCtrl={"maxeval": 5}), "conditions"),
+    "maxeval40": (_cc(check_conv_grad=grad_cc("ignore"), optCtrl={"maxeval": 40}), "conditions"),
+    "grad_stop": (_cc(optCtrl={"maxeval": 40}), "error"),
+    "grad_message": (_cc(optCtrl={"maxeval": 40}), "error"),
+}
+
+
+@pytest.mark.parametrize("case", CONTROL_CASES)
+def test_control_branch_off_fails(case) -> None:
+    control, check = CONTROL_CASES[case]
+    bad = mismatches(case, *run(case, control))
+    print(case, bad)
+    assert any(b.split(":")[0] == check for b in bad)
+
+
+def test_control_roundoff_last_point_instead_of_best(monkeypatch) -> None:
+    """Control for the C7 shortcut: returning NLopt's *last* evaluated point (not
+    the best) on status < 0 must fail roundoff_best (in "roundoff" both coincide)."""
+    orig = driver.NLoptR_Optimize
+
+    def last_point(x0, eval_f, lb, ub, opts):
+        last = [None]
+
+        def g(x):
+            last[0] = x.copy()
+            return eval_f(x)
+        r = orig(x0, g, lb, ub, opts)
+        if r["status"] < 0:
+            r["solution"] = last[0]
+        return r
+    monkeypatch.setattr(driver, "NLoptR_Optimize", last_point)
+    bad = mismatches("roundoff_best", *run("roundoff_best"))
+    print(bad)
+    assert "val" in bad
 
 
 def test_nloptr_objective_error_propagates_as_R() -> None:

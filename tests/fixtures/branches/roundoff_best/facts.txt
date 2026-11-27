@@ -1,0 +1,11 @@
+note	as roundoff, other data: status -4 and NLopt's returned x is NOT its last evaluated point (tests which x Python must return, DESIGN C7)
+control	lmerControl(optCtrl = list(xtol_rel = 0, ftol_abs = 0, xtol_abs = 0))
+optinfo_message	NLOPT_ROUNDOFF_LIMITED: Roundoff errors led to a breakdown of the optimization algorithm. In this case, the returned minimum may still be useful. (e.g. this error occurs in NEWUOA if one tries to achieve a tolerance too close to machine precision.)
+optinfo_warnings_count	0
+lme4conv	list
+lme4conv_code	NULL
+lme4conv_messages_count	1
+lme4conv_message_1	boundary (singular) fit: see help('isSingular')
+conditions_count	2
+condition_1	warning	convergence code -4 from nloptwrap: NLOPT_ROUNDOFF_LIMITED: Roundoff errors led to a breakdown of the optimization algorithm. In this case, the returned minimum may still be useful. (e.g. this error occurs in NEWUOA if one tries to achieve a tolerance too close to machine precision.)
+condition_2	message	boundary (singular) fit: see help('isSingular')
