@@ -12,5 +12,6 @@ theta f8 3
 sigma f8 1
 logLik f8 1
 deviance f8 1
+REMLcrit f8 1
 L_type i4 6
 L_perm i4 4128

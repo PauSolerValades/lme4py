@@ -1,5 +1,6 @@
 formula	y ~ service + (1 | s) + (1 | d) + (1 | dept:service)
 data	InstEval.csv.gz
+REML	FALSE
 nrow	73421
 col_class_y	integer
 col_class_service	factor

@@ -4,7 +4,7 @@
 # gives identical bytes).
 # Run: PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_large.R
 #
-# Per case:
+# Per case (ML unless the case says REML = TRUE):
 #  1. data: the formula's columns, write.csv to gzip, read back with explicit
 #     colClasses and checked identical; factors as labels, their R levels (in R's
 #     order) go to facts.txt (levels_<column>), R's column classes too.
@@ -31,16 +31,20 @@ mkCrossed <- function() {
     y <- round(10 + ua[a] + ub[b] + rnorm(n, sd = 3)) + 0   # + 0: no -0 (CSV loses its sign)
     data.frame(y = y, a = factor(a), b = factor(b))
 }
+IEVARS <- c("y", "service", "s", "d", "dept")    # one InstEval.csv.gz for both cases
 CASES <- list(
-    list(case = "insteval", data = "InstEval",
+    list(case = "insteval", data = "InstEval", vars = IEVARS,
          form = y ~ service + (1|s) + (1|d) + (1|dept:service)),
     list(case = "crossed_metis", data = "crossed2000",
-         form = y ~ 1 + (1|a) + (1|b), mk = mkCrossed))
+         form = y ~ 1 + (1|a) + (1|b), mk = mkCrossed),
+    ## lmer's default REML; vector-valued (2x2) random effects; R's CHOLMOD picks METIS
+    list(case = "insteval_slope", data = "InstEval", REML = TRUE, vars = IEVARS,
+         form = y ~ service + (1|s) + (service|d)))
 
 rclass <- function(v) if (is.factor(v)) "factor" else class(v)[1]
 getData <- function(cs) {
     ds <- if (is.null(cs$mk)) get(cs$data, envir = asNamespace("lme4")) else cs$mk()
-    ds[all.vars(cs$form)]
+    ds[if (is.null(cs$vars)) all.vars(cs$form) else cs$vars]
 }
 
 ## ---- 1. data ---------------------------------------------------------------------
@@ -129,23 +133,24 @@ fmt <- function(v) if (is.numeric(v)) paste(sprintf("%.17g", v), collapse = " ")
 ## ---- one case ---------------------------------------------------------------------
 run <- function(cs) {
     form <- cs$form; out <- file.path(OUT, cs$case)
+    REML <- isTRUE(cs$REML)
     w <- writeData(cs); d <- w$d
     back <- read.csv(gzfile(w$csv), colClasses = ifelse(w$cls == "factor", "character", w$cls))
     for (nm in names(d)) if (is.factor(d[[nm]])) back[[nm]] <- factor(back[[nm]], levels = levels(d[[nm]]))
     ## lFormula arrays (md5 only: rebuilt from the data by the Python test)
-    lf <- lFormula(form, d, REML = FALSE); rt <- lf$reTrms
+    lf <- lFormula(form, d, REML = REML); rt <- lf$reTrms
     ## untraced fit (timed), fit on read-back data, traced fit; RNG state untouched
     set.seed(1); seed0 <- .Random.seed
-    tm <- system.time(m0 <- lmer(form, d, REML = FALSE))[["elapsed"]]
+    tm <- system.time(m0 <- lmer(form, d, REML = REML))[["elapsed"]]
     stopifnot(identical(.Random.seed, seed0))      # no R RNG draw inside lmer (CHOLMOD/METIS)
     set.seed(2)
-    mb <- lmer(form, back, REML = FALSE)
+    mb <- lmer(form, back, REML = REML)
     stopifnot(identical(fixef(mb), fixef(m0)), identical(getME(mb, "theta"), getME(m0, "theta")),
               identical(mb@optinfo, m0@optinfo), identical(getME(mb, "L"), getME(m0, "L")))
     install_traces()
     tr$phase <- NA_integer_; tr$theta <- list(); tr$dev <- numeric(); tr$ph <- integer()
     tr$opts <- NULL
-    m <- lmer(form, d, REML = FALSE)
+    m <- lmer(form, d, REML = REML)
     for (f in TRACED) untrace(f, where = ns)
     stopifnot(identical(fixef(m), fixef(m0)), identical(getME(m, "theta"), getME(m0, "theta")),
               identical(m@optinfo, m0@optinfo), identical(getME(m, "L"), getME(m0, "L")), !anyNA(tr$ph))
@@ -173,12 +178,13 @@ run <- function(cs) {
     put("theta", getME(m, "theta"), "f8")
     put("sigma", sigma(m), "f8")
     put("logLik", as.numeric(logLik(m)), "f8")
-    put("deviance", deviance(m), "f8")
+    put("deviance", deviance(m, REML = FALSE), "f8")   # REML: m@devcomp$cmp[["dev"]]
+    put("REMLcrit", REMLcrit(m), "f8")
     put("L_type", L@type, "i4")
     put("L_perm", L@perm, "i4")
     writeLines(c(
         paste0("# ", cs$case, ": ", deparse(form), " on ", cs$data,
-               ", ML, lme4 2.0-6, reformulas 0.4.4, Matrix 1.7-5, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_large.R"),
+               if (REML) ", REML" else ", ML", ", lme4 2.0-6, reformulas 0.4.4, Matrix 1.7-5, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_large.R"),
         "# trace_*: every devfun call of a genuine lmer(); L_*: getME(m, \"L\") slots (0-based perm)",
         paste0("# trace_phase codes: ", paste(PHASES, names(PHASES), sep = "=", collapse = " ")),
         wr$manifest()), file.path(out, "manifest.txt"))
@@ -186,6 +192,7 @@ run <- function(cs) {
     txt <- c(
         paste0("formula\t", deparse(form)),
         paste0("data\t", basename(w$csv)),
+        paste0("REML\t", REML),
         paste0("nrow\t", nrow(d)),
         paste0("col_class_", names(w$cls), "\t", w$cls),
         paste0("levels_", names(d)[w$cls == "factor"], "\t",

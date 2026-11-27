@@ -17,12 +17,12 @@ import pytest
 
 import lme4python.driver as driver
 from fixtures_io import read_fixture
-from lme4python import lFormula, lmer
+from lme4python import REMLcrit, devCrit, lFormula, lmer
 from test_lmer_sleepstudy import bits, describe, first_trace_diff
 
 HERE = Path(__file__).parent
 FX = HERE / "fixtures" / "large"
-CASES = ["insteval", "crossed_metis"]
+CASES = ["insteval", "crossed_metis", "insteval_slope"]
 pytestmark = pytest.mark.slow
 
 
@@ -71,7 +71,8 @@ def md5(v, dtype: str) -> str:
 def fit_traced(case: str, data=None):
     driver.TRACE = []
     try:
-        m = lmer(facts(case)["formula"], load(case) if data is None else data, REML=False)
+        F = facts(case)
+        m = lmer(F["formula"], load(case) if data is None else data, REML=F["REML"] == "TRUE")
         return m, driver.TRACE
     finally:
         driver.TRACE = None
@@ -100,7 +101,7 @@ def L_mismatches(L, R, F) -> list[str]:
 @pytest.mark.parametrize("case", CASES)
 def test_lformula_arrays_equal_R(case) -> None:
     F = facts(case)
-    lf = lFormula(F["formula"], load(case), REML=False)
+    lf = lFormula(F["formula"], load(case), REML=F["REML"] == "TRUE")
     rt = lf.reTrms
     got = {"X": md5(lf.X, "<f8"), "y": md5(lf.y, "<f8"), "Zt.x": md5(rt.Zt.x, "<f8"),
            "Zt.i": md5(rt.Zt.i, "<i4"), "Zt.p": md5(rt.Zt.p, "<i4"), "Lind": md5(rt.Lind, "<i4"),
@@ -128,8 +129,11 @@ def test_fit_bitwise_equal_to_R(case) -> None:
     assert list(m.fixef) == F["X_colnames"].split()
     assert bits(list(m.fixef.values())) == bits(R["fixef"])
     assert bits(m.theta) == bits(R["theta"])
-    for k in ("sigma", "logLik", "deviance"):
+    assert m.REML == (F["REML"] == "TRUE")
+    for k in ("sigma", "logLik"):
         assert bits(getattr(m, k)) == bits(R[k][0]), k
+    assert bits(devCrit(m, REML=False)) == bits(R["deviance"][0])
+    assert bits(REMLcrit(m)) == bits(R["REMLcrit"][0])
     oi = m.optinfo
     assert oi.feval == int(R["optinfo_feval"][0])
     assert oi.conv.opt == int(R["optinfo_conv_opt"][0])
@@ -145,11 +149,11 @@ def test_fit_bitwise_equal_to_R(case) -> None:
 
 @pytest.mark.parametrize("case", CASES)
 def test_cholmod_factor_equal_to_R(case) -> None:
-    """The final factor: ordering (AMD for insteval, METIS for crossed_metis),
+    """The final factor: ordering (AMD for insteval, METIS for the others),
     supernodal, R's permutation, and every slot incl. L@x bitwise (md5)."""
     R, F = read_fixture(FX / case), facts(case)
     L = fitted(case)[0].pp.L()
-    assert L.type[0] == {"insteval": 2, "crossed_metis": 3}[case] and L.type[2] == 1
+    assert L.type[0] == {"insteval": 2, "crossed_metis": 3, "insteval_slope": 3}[case] and L.type[2] == 1
     assert L_mismatches(L, R, F) == []
     cc = L.colcount.astype(float)
     assert (cc.sum(), (cc * cc).sum()) == (float(F["L_lnz"]), float(F["L_fl"]))

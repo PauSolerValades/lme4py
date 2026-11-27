@@ -1,5 +1,6 @@
 formula	y ~ 1 + (1 | a) + (1 | b)
 data	crossed2000.csv.gz
+REML	FALSE
 nrow	40000
 col_class_y	numeric
 col_class_a	factor
