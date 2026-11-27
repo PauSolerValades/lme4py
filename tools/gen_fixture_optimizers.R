@@ -126,7 +126,7 @@ run_case <- function(cs) {
               identical(r$conds, ref$conds), identical(r$out, ref$out), !anyNA(tr$ph))
     open_case(cs$case)
     fact("src", cs$src); fact("formula", deparse1(cs$form)); fact("REML", cs$REML)
-    fact("ctrl", paste0(names(cs$ctrl), "=", vapply(cs$ctrl, deparse1, "")))
+    fact("ctrl", paste0(names(cs$ctrl), "=", vapply(cs$ctrl, function(v) deparse1(v), "")))
     if (!is.null(cs$y)) put("y", dat$y)
     put("trace_phase", tr$ph, type = "i4")
     put("trace_theta", do.call(cbind, tr$theta), c(length(tr$theta[[1]]), length(tr$dev)))
@@ -139,8 +139,10 @@ run_case <- function(cs) {
     oi <- m@optinfo
     fact("optimizer", oi$optimizer); fact("feval", oi$feval); fact("conv_opt", oi$conv$opt)
     fact("message", oi$message)
-    fact("control", paste0(names(oi$control), "=", vapply(oi$control, function(v)
-        paste(fmt(v), collapse = ","), "")))
+    if (length(oi$control))
+        fact("control", paste0(names(oi$control), "=", vapply(oi$control, function(v)
+            paste(fmt(v), collapse = ","), "")))
+    else fact("control", character(0))
     fact("control_types", vapply(oi$control, typeof, ""))
     fact("optwarnings", unlist(oi$warnings))
     fact("lme4conv_null", is.null(oi$conv$lme4))
@@ -205,6 +207,9 @@ CASES <- list(
     ## three-term model (6 parameters)
     list(case = "nm_crossed_slope_ml", src = "crossed_slope", REML = FALSE,
          form = Reaction ~ Days + (Days | Subject) + (1 | Days), ctrl = list(optimizer = "Nelder_Mead")),
+    ## ---- optimizer = NULL: no optimization (one devfun call at the start) ---------------
+    list(case = "none_start", src = "acc_intercept", form = SLEEP, REML = TRUE,
+         ctrl = list(optimizer = NULL), start = c(0.9, 0.02, 0.2)),
     ## ---- item 4: start= ---------------------------------------------------------------
     list(case = "start_num_nloptwrap", src = "acc_intercept", form = SLEEP, REML = FALSE,
          ctrl = list(), start = c(0.8, 0.1, 0.3)),
@@ -260,7 +265,9 @@ for (nm in names(ERR)) {
     stopifnot(is.character(e))
     fact(nm, e)
 }
-close_case("lmer(start = <bad>) errors")
+fact("optimizer_none", tryCatch(lmer(SLEEP, dat, control = lmerControl(optimizer = "none")),
+                                error = function(e) conditionMessage(e)))
+close_case("lmer(start = <bad>) errors; lmerControl(optimizer = \"none\")")
 
 ## ---- item 5: allFit(m) ---------------------------------------------------------------
 ## Per fit (R's order, names): status, fixef, theta, logLik, feval, optinfo, the optCtrl

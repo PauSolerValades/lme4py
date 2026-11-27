@@ -4,3 +4,4 @@ invalid	'start' has invalid names "fixef"
 invalid2	'start' has invalid names c("foo", "bar")
 nonnumeric	'start' has non-numeric components
 character	'start' is not NULL, a numeric vector, or a list
+optimizer_none	deprecated use of optimizer=="none"; use NULL instead

@@ -961,8 +961,6 @@ def lmer(formula: str, data: Mapping[str, Any], REML: bool = True,
     matrix, R's named list, Track I; ``subset``/``weights``/``na_action``/``offset``
     as ``lFormula``, Track K)."""
     control = control or lmerControl()
-    if control.optimizer is None or control.optimizer == "none":
-        raise NotImplementedError("optimizer=None (no optimisation) not implemented")
     lmod = lFormula(formula, data, REML=REML, contrasts=contrasts, subset=subset,
                     weights=weights, na_action=na_action, offset=offset, control=control)
     devfun = mkLmerDevfun(lmod, start=start)
@@ -971,11 +969,18 @@ def lmer(formula: str, data: Mapping[str, Any], REML: bool = True,
     npar = len(rho.lower)
     calc_derivs = (control.calc_derivs if control.calc_derivs is not None else
                    (nobs < control.check_conv_nobsmax and npar < control.check_conv_nparmax))
-    opt = optimizeLmer(devfun, optimizer=control.optimizer, restart_edge=control.restart_edge,
-                       boundary_tol=control.boundary_tol, control=control.optCtrl,
-                       verbose=verbose, start=start, calc_derivs=calc_derivs,
-                       force_calc_derivs=bool(control.calc_derivs),
-                       use_last_params=control.use_last_params)
+    if control.optimizer == "none":
+        raise ValueError('deprecated use of optimizer=="none"; use NULL instead')
+    if control.optimizer is None:        # R: length(control$optimizer) == 0 (Track P)
+        s = getStart(start, rho)
+        opt = {"par": s, "fval": devfun(s), "conv": 1000, "message": "no optimization",
+               "optimizer": None, "control": None, "warnings": None, "derivs": None}
+    else:
+        opt = optimizeLmer(devfun, optimizer=control.optimizer, restart_edge=control.restart_edge,
+                           boundary_tol=control.boundary_tol, control=control.optCtrl,
+                           verbose=verbose, start=start, calc_derivs=calc_derivs,
+                           force_calc_derivs=bool(control.calc_derivs),
+                           use_last_params=control.use_last_params)
     cc = checkConv(opt["derivs"], opt["par"], ctrl=control, lbound=rho.lower,
                    ubound=rho.upper, nobs=nobs, ndim=npar)
     m = mkMerMod(rho, opt, lmod, lme4conv=cc)

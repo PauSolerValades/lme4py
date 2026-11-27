@@ -45,6 +45,7 @@ CASES = {
         "FtolAbs": 1e-8, "FtolRel": 1e-10, "xst": [0.1, 0.05, 0.1], "xt": [1e-6, 1e-6, 1e-6]})),
     "nm_maxfun": dict(control=lmerControl(optimizer="Nelder_Mead", optCtrl={"maxfun": 40})),
     "nm_crossed_slope_ml": dict(control=lmerControl(optimizer="Nelder_Mead")),
+    "none_start": dict(control=lmerControl(optimizer=None), start=[0.9, 0.02, 0.2]),
     "start_num_nloptwrap": dict(start=[0.8, 0.1, 0.3]),
     "start_theta_bobyqa_reml": dict(control=lmerControl(optimizer="bobyqa"),
                                     start={"theta": [0.5, -0.2, 0.4]}),
@@ -165,12 +166,14 @@ def mismatches(case: str, m, trace, conds) -> list[str]:
         and nan_bits(list(m.devcomp.cmp.values())) == nan_bits(R["cmp"]))
     chk("dims", [str(v) for v in m.devcomp.dims.values()] == T["dims"])
     oi = m.optinfo
-    chk("optimizer", oi.optimizer == T["optimizer"][0])
+    chk("optimizer", oi.optimizer == (T["optimizer"] or [None])[0])
     chk(f"feval {oi.feval}", str(oi.feval if oi.feval is not None else "NA") == T["feval"][0])
     chk(f"conv.opt {oi.conv.opt}", str(oi.conv.opt) == T["conv_opt"][0])
     chk(f"message {oi.message!r}", oi.message == T["message"][0])
-    chk(f"control {oi.control}", [f"{k}={_fmt(v)}" for k, v in oi.control.items()] == T["control"])
-    chk(f"optwarnings {oi.warnings}", oi.warnings == T["optwarnings"])
+    chk(f"control {oi.control}", [f"{k}={_fmt(v)}" for k, v in (oi.control or {}).items()]
+        == T["control"])
+    chk(f"optwarnings {oi.warnings}", (oi.warnings or []) == T["optwarnings"])
+    chk(f"optimizer None", (oi.optimizer is None) == (T["optimizer"] == []))
     lc = oi.conv.lme4
     chk("lme4conv", (lc is None) == (T["lme4conv_null"][0] == "TRUE"))
     if lc is not None:
@@ -195,6 +198,14 @@ def cached(case: str):
 def test_cases_cover_fixtures() -> None:
     assert sorted([*CASES, "start_errors"]) == sorted(
         p.name for p in FX.iterdir() if p.is_dir() and not p.name.startswith(("allfit_", "adj_")))
+
+
+def test_optimizer_none_string_error_as_R() -> None:
+    want = facts(FX / "start_errors")["optimizer_none"][0]
+    with pytest.raises(ValueError) as e:
+        lmer("Reaction ~ Days + (Days | Subject)", load("acc_intercept"),
+             control=lmerControl(optimizer="none"))
+    assert str(e.value) == want
 
 
 @pytest.mark.parametrize("name", START_ERRORS)
