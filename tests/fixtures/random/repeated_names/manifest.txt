@@ -1,0 +1,47 @@
+# repeated_names: Reaction ~ Days + (Days || Subject) + (1 | Subject:Half) on sleepstudy_half, ML, lme4 2.0-6, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_random.R
+X f8 180 2
+y f8 180
+Zt.x f8 522
+Zt.i i4 522
+Zt.p i4 181
+Zt csc 72 180
+Lambdat.x f8 72
+Lambdat.i i4 72
+Lambdat.p i4 73
+Lambdat csc 72 72
+Lind i4 72
+theta0 f8 3
+par0 f8 3
+lower f8 3
+upper f8 3
+trace_theta f8 3 87
+trace_deviance f8 87
+trace_phase i4 87
+optinfo_feval i4 1
+optinfo_conv_opt i4 1
+optinfo_val f8 3
+optinfo_derivs_gradient f8 3
+optinfo_derivs_Hessian f8 3 3
+fixef f8 2
+theta f8 3
+sigma f8 1
+logLik f8 1
+deviance f8 1
+ranef_1 f8 36 1
+ranef_2 f8 18 2
+VarCorr_sc f8 1
+VarCorr_1_cov f8 1 1
+VarCorr_1_stddev f8 1
+VarCorr_1_correlation f8 1 1
+VarCorr_2_cov f8 1 1
+VarCorr_2_stddev f8 1
+VarCorr_2_correlation f8 1 1
+VarCorr_3_cov f8 1 1
+VarCorr_3_stddev f8 1
+VarCorr_3_correlation f8 1 1
+vcdf_cov_last_vcov f8 4
+vcdf_cov_last_sdcor f8 4
+vcdf_lower_tri_vcov f8 4
+vcdf_lower_tri_sdcor f8 4
+fitted f8 180
+residuals f8 180

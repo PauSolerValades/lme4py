@@ -1,0 +1,12 @@
+# acc_dyestuff: Yield ~ 1 + (1 | Batch) on Dyestuff, ML, lme4 2.0-6, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_random.R
+ranef_1 f8 6 1
+VarCorr_sc f8 1
+VarCorr_1_cov f8 1 1
+VarCorr_1_stddev f8 1
+VarCorr_1_correlation f8 1 1
+vcdf_cov_last_vcov f8 2
+vcdf_cov_last_sdcor f8 2
+vcdf_lower_tri_vcov f8 2
+vcdf_lower_tri_sdcor f8 2
+fitted f8 30
+residuals f8 30

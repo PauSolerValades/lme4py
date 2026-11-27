@@ -1,0 +1,16 @@
+# acc_penicillin: diameter ~ 1 + (1 | plate) + (1 | sample) on Penicillin, ML, lme4 2.0-6, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_random.R
+ranef_1 f8 24 1
+ranef_2 f8 6 1
+VarCorr_sc f8 1
+VarCorr_1_cov f8 1 1
+VarCorr_1_stddev f8 1
+VarCorr_1_correlation f8 1 1
+VarCorr_2_cov f8 1 1
+VarCorr_2_stddev f8 1
+VarCorr_2_correlation f8 1 1
+vcdf_cov_last_vcov f8 3
+vcdf_cov_last_sdcor f8 3
+vcdf_lower_tri_vcov f8 3
+vcdf_lower_tri_sdcor f8 3
+fitted f8 144
+residuals f8 144
