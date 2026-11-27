@@ -360,11 +360,12 @@ def model_frame(m: LmerMod, fixed_only: bool = False) -> dict[str, np.ndarray]:
 
 def weights(m: LmerMod, type: str = "prior") -> np.ndarray:
     """R ``weights(m, type)``: "prior" = resp$weights, "working" = pp$Xwts^2."""
+    from .rformula import napredict         # Track K: R pads na.exclude rows with NA
     if type == "prior":
-        return m.resp.resp.weights.copy()
+        return napredict(m.na_action, m.resp.resp.weights.copy())
     if type == "working":
         x = m.pp.pp.Xwts
-        return x * x
+        return napredict(m.na_action, x * x)
     raise ValueError(f"'arg' should be one of \"prior\", \"working\"; got {type!r}")
 
 
@@ -381,8 +382,9 @@ def family(m: LmerMod) -> Family:
 
 
 def na_action(m: LmerMod):
-    """R ``na.action(m)``: None (no missing values handling yet, WP-DATA)."""
-    return None
+    """R ``na.action(m)``: ``rformula.NaAction`` (omitted rows, R's class as
+    ``kind``) or None (R NULL: nothing omitted). Track K."""
+    return m.na_action
 
 
 # ---- 7. methTitle, formatVC, cov2sdcor / sdcor2cov --------------------------------

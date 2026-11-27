@@ -572,22 +572,25 @@ def r_factor(x, ordered: bool = False) -> RFactor:
     """factor(x) / ordered(x): levels = sort(unique(x)), as.character. Character
     levels sort in code-point order (DESIGN D9 B2); numbers and logicals by value."""
     if isinstance(x, RFactor):                      # factor(f): drops unused levels
-        used = np.unique(x.codes)
-        remap = np.full(len(x.levels), -1)
+        used = np.unique(x.codes[x.codes >= 0])
+        remap = np.full(len(x.levels) + 1, -1)      # last slot: NA code -1 stays -1
         remap[used] = np.arange(len(used))
         return RFactor([x.levels[k] for k in used], remap[x.codes], ordered or x.ordered)
     if isinstance(x, RMatrix):
         raise NotImplementedError("factor() of a matrix not implemented")
-    u, codes = np.unique(x, return_inverse=True)
-    return RFactor([as_character(v) for v in u.tolist()], codes.ravel(), ordered)
+    na = _na_rows(x)
+    codes = np.full(len(x), -1)                     # NA -> code -1 (R: NA is not a level)
+    u, codes[~na] = np.unique(x[~na], return_inverse=True)
+    return RFactor([as_character(v) for v in u.tolist()], codes, ordered)
 
 
 def _drop_unused(f: RFactor) -> RFactor:
     """model.frame(drop.unused.levels = TRUE): ``f[, drop = TRUE]``."""
-    used = np.unique(f.codes)
+    used = np.unique(f.codes[f.codes >= 0])
     if len(used) == len(f.levels):
         return f
-    return RFactor([f.levels[k] for k in used], np.searchsorted(used, f.codes),
+    return RFactor([f.levels[k] for k in used],
+                   np.where(f.codes >= 0, np.searchsorted(used, f.codes), -1),
                    f.ordered, f.contrasts)
 
 
@@ -610,15 +613,16 @@ def data_column(data: Mapping[str, Any], name: str):
         if a.dtype.kind in "biuf":
             return a
         if a.dtype.kind in "UO":
-            if a.dtype.kind == "O" and not all(isinstance(s, str) for s in a):
-                if any(s is None or (isinstance(s, float) and s != s) for s in a):
-                    raise NotImplementedError("missing values (R's na.action) not implemented")
+            # character column; None / float NaN = R's NA_character_ (kept as None)
+            na = [s is None or (isinstance(s, float) and s != s) for s in a] \
+                if a.dtype.kind == "O" else [False] * len(a)
+            if not all(m or isinstance(s, str) for s, m in zip(a, na)) and a.dtype.kind == "O":
                 raise ValueError(f"column '{name}': mixed-type object column")
-            return a.astype(str).astype(object)
+            return np.array([None if m else str(s) for s, m in zip(a, na)], dtype=object)
         raise NotImplementedError(f"column '{name}' of dtype {a.dtype} not implemented")
-    codes = codes.astype(np.int64).ravel()
-    if codes.ndim != 1 or (codes < 0).any():
-        raise NotImplementedError("missing values (R's na.action) not implemented")
+    codes = codes.astype(np.int64).ravel()          # -1: missing (pandas), R's NA
+    if codes.ndim != 1 or (codes < -1).any():
+        raise ValueError(f"column '{name}': invalid categorical codes")
     levels = [as_character(c) for c in list(cats)]
     if len(set(levels)) != len(levels):
         raise ValueError(f"column '{name}': duplicated factor levels")
@@ -633,11 +637,35 @@ def _nrow(v) -> int:
     return len(v)
 
 
-def _has_na(v) -> bool:
+def _na_rows(v) -> np.ndarray:
+    """Rows where R's is.na() is TRUE (a matrix: in any column, na.omit.data.frame)."""
     if isinstance(v, RFactor):
-        return False
-    x = v.x if isinstance(v, RMatrix) else v
-    return x.dtype.kind == "f" and bool(np.isnan(x).any())
+        return v.codes < 0
+    x = v.x if isinstance(v, RMatrix) else np.asarray(v)
+    if x.dtype.kind == "f":
+        na = np.isnan(x)
+    elif x.dtype.kind == "O":
+        na = np.array([s is None or (isinstance(s, float) and s != s) for s in x.ravel()],
+                      bool).reshape(x.shape)
+    else:
+        na = np.zeros(x.shape, bool)
+    return na.any(axis=1) if na.ndim == 2 else na
+
+
+def _has_na(v) -> bool:
+    return bool(_na_rows(v).any())
+
+
+def _take(v, rows: np.ndarray):
+    """Model-frame rows ``rows`` (0-based) of a frame value."""
+    if isinstance(v, RFactor):
+        return RFactor(v.levels, v.codes[rows], v.ordered, v.contrasts)
+    if isinstance(v, RMatrix):
+        return RMatrix(v.x[rows], v.colnames)
+    a = np.asarray(v)
+    if a.ndim == 0:                     # a Categorical given as is (model_frame): its factor
+        return _take(data_column({"x": a.item()}, "x"), rows)
+    return a[rows]
 
 
 # ---- evaluation (R arithmetic on numeric vectors) ----------------------------------------
@@ -774,6 +802,9 @@ class _Eval:
             return a + b if fn == "+" else a - b if fn == "-" else a * b
         if fn in ("==", "!=", "<", ">", "<=", ">=") and len(args) == 2 and not named:
             a, b = self(pos[0]), self(pos[1])
+            if any(not isinstance(x, RMatrix) and _has_na(x) for x in (a, b)):
+                # R gives NA there (e.g. a subset= row R fills with NA): not ported
+                raise NotImplementedError(f"`{fn}` of missing values (R gives NA) not implemented")
             a = np.array(a.levels, dtype=object)[a.codes] if isinstance(a, RFactor) else a
             b = np.array(b.levels, dtype=object)[b.codes] if isinstance(b, RFactor) else b
             if isinstance(a, RMatrix) or isinstance(b, RMatrix):
@@ -835,6 +866,8 @@ def _scale(x: np.ndarray) -> RMatrix:
     """scale.default(x) (center = scale = TRUE) of a NA-free vector."""
     from .driver import _LD, _r_mean        # R's colMeans/sum accumulate in long double
     x = np.asarray(x, np.float64)
+    if np.isnan(x).any():
+        raise NotImplementedError("scale() of a variable with missing values (R: na.rm) not implemented")
     s = _LD(0)
     for v in x:
         s += v
@@ -867,6 +900,8 @@ def _poly(x: np.ndarray, degree: int, raw: bool) -> RMatrix:
     names = [str(k) for k in range(1, degree + 1)]
     if raw:
         return RMatrix(_elementwise(_r_pow, x[:, None], np.arange(1, degree + 1)[None, :]), names)
+    if np.isnan(np.asarray(x, np.float64)).any():
+        raise ValueError("missing values are not allowed in 'poly'")
     if degree >= len(np.unique(x)):
         raise ValueError("'degree' must be less than number of unique points")
     x = np.asarray(x, np.float64)
@@ -1093,6 +1128,60 @@ class FixedPart:
     X_colnames: list[str]
     offset: np.ndarray | None          # model.offset(fr); None = no offset (R NULL)
     n: int
+    # ---- Track K (WP-DATA): the model frame's rows
+    weights: np.ndarray | None = None  # model.weights(fr); None = no weights (R NULL)
+    rows: np.ndarray | None = None     # 0-based data row of each frame row (subset, na.action)
+    row_names: list[str] | None = None  # row.names(fr): data rows as R's "1".."N"
+    na_action: "NaAction | None" = None  # attr(fr, "na.action"); None = R NULL
+
+
+@dataclass
+class NaAction:
+    """R ``attr(fr, "na.action")``: class ``kind`` ("omit" / "exclude"), the
+    omitted rows as 1-based positions in the frame before omission (``omit``,
+    R's integer values) and their row names (``names``)."""
+    kind: str
+    omit: np.ndarray
+    names: list[str]
+
+
+def napredict(na: NaAction | None, x: np.ndarray) -> np.ndarray:
+    """R ``napredict``/``naresid``: x unchanged, except for na.exclude: NA (nan)
+    inserted at the omitted positions (stats naresid.exclude)."""
+    if na is None or na.kind != "exclude":
+        return x
+    out = np.full(len(x) + len(na.omit), np.nan)
+    keep = np.ones(len(out), bool)
+    keep[na.omit - 1] = False
+    out[keep] = x
+    return out
+
+
+_NA_ACTIONS = ("na.omit", "na.exclude", "na.fail")
+
+
+def _extra(value, data: Mapping[str, Any], what: str) -> np.ndarray:
+    """``weights=`` / ``offset=``: an R expression (str) evaluated in data, as
+    model.frame evaluates its extras, or a 1-D numeric array (DESIGN, Track K)."""
+    v = _Eval(data)(parse(value)) if isinstance(value, str) else np.asarray(value)
+    if isinstance(v, (RFactor, RMatrix)) or v.ndim != 1 or v.dtype.kind not in "iuf":
+        raise ValueError(f"'{what}' must be a numeric vector")
+    return v
+
+
+def _subset_rows(subset, data: Mapping[str, Any], N: int) -> np.ndarray:
+    """R model.frame ``subset``: a logical vector (an R expression evaluated in data,
+    or a bool array) selects rows. Index vectors: escalated (ESCALATION_K, item 1)."""
+    v = _Eval(data)(parse(subset)) if isinstance(subset, str) else np.asarray(subset)
+    if not (isinstance(v, np.ndarray) and v.dtype.kind == "b"):
+        raise NotImplementedError("subset= other than a logical vector (row indices) not "
+                                  "implemented: 1- vs 0-based indices await the owner "
+                                  "(docs/tracks/ESCALATION_K.md)")
+    if v.shape != (N,):
+        # shortcut: R recycles a shorter logical subset; length N only
+        raise NotImplementedError(f"a logical subset of length {v.size} != {N} rows (R recycles) "
+                                  "not implemented")
+    return np.flatnonzero(v)
 
 
 def model_frame(formula: str, data: Mapping[str, Any], fixed_only: bool = False) -> dict:
@@ -1124,9 +1213,16 @@ def frame_varnames(formula: str, framenames: list[str], fixed_only: bool = False
 
 
 def fixed_part(formula: str, data: Mapping[str, Any],
-               contrasts: Mapping[str, Any] | None = None) -> FixedPart:
-    """model.response / model.offset / model.matrix(nobars(formula), fr, contrasts)
-    as lme4 2.0-6 mkFormula computes them (fr from subbars(formula))."""
+               contrasts: Mapping[str, Any] | None = None, subset=None, weights=None,
+               offset=None, na_action: str = "na.omit") -> FixedPart:
+    """model.response / model.offset / model.weights / model.matrix(nobars(formula),
+    fr, contrasts) as lme4 2.0-6 mkFormula computes them, with
+    ``fr <- model.frame(subbars(formula), data, subset, weights, na.action, offset,
+    drop.unused.levels = TRUE)``: every variable is evaluated on all of data, then
+    rows are subset, then NA rows dropped (R's order: poly()/scale() see all rows)."""
+    if na_action not in _NA_ACTIONS:
+        raise NotImplementedError(f"na_action={na_action!r} not implemented "
+                                  f"(one of {', '.join(_NA_ACTIONS)})")
     form = parse(formula)
     if not (isinstance(form, Call) and form.fn == "~" and len(form.args) == 2):
         raise NotImplementedError(f"one-sided formulas (no response) not implemented; got {formula!r}")
@@ -1148,10 +1244,6 @@ def fixed_part(formula: str, data: Mapping[str, Any],
     fr_names = fr_terms.varnames
     ev = _Eval(data)
 
-    def value(var):
-        v = ev(var)
-        return _drop_unused(v) if isinstance(v, RFactor) else v
-
     # fixed formula: RHS <- nobars(RHS); '.' expands to the frame's columns
     rhs = nobars_(form.arg(1))
     fixedform = Call("~", ((None, form.arg(0)), (None, Num(1.0) if rhs is None else rhs)))
@@ -1161,14 +1253,35 @@ def fixed_part(formula: str, data: Mapping[str, Any],
     for nm in t.varnames:
         if nm not in fr_names:
             raise ValueError("model frame and formula mismatch in model.matrix()")
-    # every frame variable is evaluated by model.frame (errors / NA / lengths)
-    vals = {nm: value(v) for v, nm in zip(fr_terms.variables, fr_names)}
-    n = _nrow(vals[fr_names[0]])
+    # every frame variable is evaluated by model.frame (errors / lengths), on all rows;
+    # extras (weights), (offset) after the variables, in R's match_vars order
+    vals = {nm: ev(v) for v, nm in zip(fr_terms.variables, fr_names)}
+    if weights is not None:
+        vals["(weights)"] = _extra(weights, data, "weights")
+    if offset is not None:
+        vals["(offset)"] = _extra(offset, data, "offset")
+    N = _nrow(vals[fr_names[0]])
     for nm, v in vals.items():
-        if _nrow(v) != n:
+        if _nrow(v) != N:
             raise ValueError(f"variable lengths differ (found for '{nm}')")   # model.frame
-        if _has_na(v):
-            raise NotImplementedError("missing values (R's na.action) not implemented")
+    # C_modelframe: data[subset, , drop = FALSE], then na.action (na.omit.data.frame)
+    rows = np.arange(N) if subset is None else _subset_rows(subset, data, N)
+    vals = {nm: _take(v, rows) for nm, v in vals.items()}
+    row_names = [str(i + 1) for i in rows]
+    omit = np.zeros(len(rows), bool)
+    for v in vals.values():
+        omit |= _na_rows(v)
+    na = None
+    if omit.any():
+        if na_action == "na.fail":
+            raise ValueError("missing values in object")
+        out = np.flatnonzero(omit)
+        na = NaAction(na_action[3:], out + 1, [row_names[i] for i in out])
+        keep = np.flatnonzero(~omit)
+        vals = {nm: _take(v, keep) for nm, v in vals.items()}
+        rows, row_names = rows[keep], [row_names[i] for i in keep]
+    vals = {nm: _drop_unused(v) if isinstance(v, RFactor) else v for nm, v in vals.items()}
+    n = len(rows)
     if n == 0:
         raise ValueError("0 (non-NA) cases")
     # model.response
@@ -1181,12 +1294,14 @@ def fixed_part(formula: str, data: Mapping[str, Any],
         raise ValueError("response must be numeric")         # mkRespMod
     if y.dtype.kind == "b":
         y = y.astype(np.int64)                               # mkRespMod: as.integer(y)
-    # model.offset(fr): 0 + each offset() variable, in variable order
-    offset = None
+    # model.offset(fr): fr$"(offset)" (else 0 if there are offset() terms) + each
+    # offset() variable, in variable order
+    off = vals.get("(offset)")
+    off = None if off is None else np.asarray(off, np.float64)
     for i in fr_terms.offset:
         o = vals[fr_names[i]]
         if isinstance(o, RFactor) or isinstance(o, RMatrix) or o.dtype.kind not in "biuf":
             raise ValueError("'offset' must be numeric")
-        offset = (0.0 if offset is None else offset) + np.asarray(o, np.float64)
+        off = (0.0 if off is None else off) + np.asarray(o, np.float64)
     X, names = model_matrix(t, [vals[nm] for nm in t.varnames], contrasts)
-    return FixedPart(y, X, names, offset, n)
+    return FixedPart(y, X, names, off, n, vals.get("(weights)"), rows, row_names, na)

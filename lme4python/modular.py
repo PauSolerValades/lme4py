@@ -31,7 +31,7 @@ from typing import Any, Mapping
 
 import numpy as np
 
-from .rformula import fixed_part
+from .rformula import NaAction, RFactor, _take, data_column, fixed_part, r_factor
 
 
 @dataclass
@@ -81,6 +81,11 @@ class LFormula:
     reTrms: ReTrms
     REML: bool
     offset: np.ndarray | None = None    # model.offset(fr) from offset() terms (Track I)
+    # ---- Track K (WP-DATA): model.weights(fr), the frame's rows (rformula.FixedPart)
+    weights: np.ndarray | None = None
+    rows: np.ndarray | None = None      # 0-based data row of each observation
+    row_names: list[str] | None = None  # row.names(fr)
+    na_action: NaAction | None = None   # attr(fr, "na.action")
 
 
 @dataclass
@@ -540,25 +545,10 @@ def _balanced(s: str) -> bool:
 
 # ---- data (DESIGN: mapping column name -> 1-D array; see notes) -------------
 
-def _column(data: Mapping[str, Any], name: str) -> np.ndarray:
-    if name not in data:
-        raise KeyError(f"object '{name}' not found")   # R's model.frame message
-    a = np.asarray(data[name])
-    if a.ndim != 1:
-        raise ValueError(f"column '{name}' must be 1-D, got shape {a.shape}")
-    return a
-
-
-def _isna(a: np.ndarray) -> np.ndarray:
-    if a.dtype.kind == "f":
-        return np.isnan(a)
-    if a.dtype.kind == "O":
-        return np.array([v is None or (isinstance(v, float) and v != v) for v in a], bool)
-    return np.zeros(a.shape, bool)
-
-
 def _is_factor(a: np.ndarray) -> bool:
     """R: character -> factor in model.frame/model.matrix; numeric stays numeric."""
+    if isinstance(a, RFactor):          # explicit levels (duck-typed Categorical, D14 I2)
+        return True
     if a.dtype.kind == "b":
         # R codes a logical covariate like a factor ("xTRUE"); not ported
         raise NotImplementedError("logical (bool) columns not implemented")
@@ -572,7 +562,12 @@ def _label(v) -> str:
 
 def makeFac(a: np.ndarray) -> Factor:
     """reformulas makeFac / R factor(): levels sorted. DESIGN D9 B2: code-point
-    order (R's under LC_COLLATE=C); numbers sort numerically, as in R."""
+    order (R's under LC_COLLATE=C); numbers sort numerically, as in R. A factor
+    with explicit levels (rformula.RFactor, a Categorical) keeps their order and
+    drops unused ones, as R's factor(f) (Track K)."""
+    if isinstance(a, RFactor):
+        f = r_factor(a)
+        return Factor(np.array(f.levels, dtype=object), f.codes)
     levels, codes = np.unique(a, return_inverse=True)
     return Factor(np.array([_label(v) for v in levels], dtype=object), codes.ravel())
 
@@ -922,24 +917,23 @@ def dqrdc2_rank(X: np.ndarray, tol: float = 1e-7) -> int:
 # ---- lFormula -----------------------------------------------------------------
 
 def lFormula(formula: str, data: Mapping[str, Any], REML: bool = True,
-             contrasts: Mapping[str, Any] | None = None) -> LFormula:
-    """R ``lFormula(formula, data, REML, contrasts)`` with default control and no
-    subset/weights/offset argument/na.action. ``contrasts``: R's named list, a dict
-    variable -> contr.* name or numeric matrix (Track I)."""
-    # fixed part: model.response, model.offset, model.matrix (rformula, Track I);
+             contrasts: Mapping[str, Any] | None = None, subset=None, weights=None,
+             na_action: str = "na.omit", offset=None) -> LFormula:
+    """R ``lFormula(formula, data, REML, subset, weights, na.action, offset,
+    contrasts)`` with default control. ``contrasts``: R's named list, a dict
+    variable -> contr.* name or numeric matrix (Track I). Track K (DESIGN K1):
+    ``subset`` a bool array or an R expression string (``"Days > 0"``);
+    ``weights``/``offset`` a numeric array or an R expression string evaluated in
+    data (``"w"``); ``na_action`` "na.omit" (R's default), "na.exclude", "na.fail"."""
+    # fixed part and the model frame's rows (subset, na.action): rformula (Tracks I, K);
     # first, as it also rejects bars that parse_formula's `+` split cannot see
-    fx = fixed_part(formula, data, contrasts)
+    fx = fixed_part(formula, data, contrasts, subset, weights, offset, na_action)
     f = parse_formula(formula)
     n = fx.n
-    # random-term variables only (the fixed part is evaluated by rformula, Track I);
-    # all.vars of transformed covariates such as log(x + 1) (Track J)
+    # random-term variables (all.vars of transforms such as log(x + 1), Track J): the
+    # frame's rows of the data columns (fixed_part checked lengths and NAs, Track K)
     names = list(dict.fromkeys(v for b in f.bars for t in b.vars + b.group for v in _all_vars(t)))
-    cols = {k: _column(data, k) for k in names}
-    if bad := [k for k, v in cols.items() if len(v) != n]:
-        raise ValueError(f"variable lengths differ (found for '{bad[0]}')")
-    if any(_isna(v).any() for v in cols.values()):
-        # R's default na.action = na.omit would drop those rows
-        raise NotImplementedError("missing values (R's na.action) not implemented")
+    cols = {k: _take(data_column(data, k), fx.rows) for k in names}
     y = fx.y
 
     reTrms = mkReTrms(f.bars, cols, n)
@@ -972,7 +966,8 @@ def lFormula(formula: str, data: Mapping[str, Any], REML: bool = True,
     if np.any(np.r_[logcomp, np.abs(np.log(sd))] > np.log(1e3)):
         warnings.warn("Some predictor variables are on very different scales: consider rescaling. "
                       "\nYou may also use (g)lmerControl(autoscale = TRUE) to improve numerical stability.")
-    return LFormula(X, X_colnames, y, reTrms, REML, fx.offset)
+    return LFormula(X, X_colnames, y, reTrms, REML, fx.offset, fx.weights, fx.rows,
+                    fx.row_names, fx.na_action)
 
 
 # ---- construction state (mkLmerDevfun up to the devfun) ----------------------
@@ -1022,14 +1017,23 @@ def merPredD(X: np.ndarray, Zt: CSC, Lambdat: CSC, Lind: np.ndarray, theta: np.n
         delu=np.zeros(q), theta=np.array(theta, np.float64), u0=np.zeros(q))
 
 
-def mkRespMod(y: np.ndarray, REML: int, offset: np.ndarray | None = None) -> LmerResp:
-    """R ``mkRespMod(fr, REML)`` for lmer, no weights (utilities.R), then
-    ``lmerResp$new`` / ``lmResp`` initialize (AllClass.R). ``offset``: model.offset(fr)."""
+def mkRespMod(y: np.ndarray, REML: int, offset: np.ndarray | None = None,
+              weights: np.ndarray | None = None) -> LmerResp:
+    """R ``mkRespMod(fr, REML)`` for lmer (utilities.R), then ``lmerResp$new`` /
+    ``lmResp`` initialize (AllClass.R). ``offset``/``weights``: model.offset(fr),
+    model.weights(fr) (None = R NULL)."""
     y = np.array(y, np.float64)
     if not np.all(np.isfinite(y)):
         raise ValueError("NA/NaN/Inf in 'y'")
     n = y.size
-    weights = np.ones(n)
+    if weights is None:
+        weights = np.ones(n)                                  # rep.int(1, n)
+    else:
+        weights = np.array(weights, np.float64)               # lmResp: as.numeric
+        if weights.shape != (n,):
+            raise ValueError("length(weights) == n is not TRUE")
+        if not np.all(weights >= 0):
+            raise ValueError("all(weights >= 0) is not TRUE")   # R's stopifnot message
     mu = np.zeros(n)
     sqrtrwt = np.sqrt(weights)
     offset = np.zeros(n) if offset is None else np.array(offset, np.float64)   # rep.int(0, N)
@@ -1049,4 +1053,4 @@ def mkLmerConstruction(lf: LFormula) -> tuple[MerPredD, LmerResp]:
     # Track D. mkLmerDevfun's start-value branch for all-(Intercept) terms needs
     # the C core (setTheta): driver.mkLmerDevfun (Track F).
     p = lf.X.shape[1]
-    return pp, mkRespMod(lf.y, REML=p if lf.REML else 0, offset=lf.offset)
+    return pp, mkRespMod(lf.y, REML=p if lf.REML else 0, offset=lf.offset, weights=lf.weights)

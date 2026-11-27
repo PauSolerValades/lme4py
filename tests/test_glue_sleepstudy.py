@@ -127,8 +127,10 @@ def test_unsupported_inputs_raise() -> None:
         lFormula("Reaction ~ Subject + (Subject|Days)", data)
     data["Days"] = data["Days"].copy()
     data["Days"][3] = np.nan
-    with pytest.raises(NotImplementedError, match="missing values"):
-        lFormula(FORMULA, data, REML=False)
+    # Track K ported na.action (R's default na.omit drops the row; vs R: test_data_handling)
+    assert lFormula(FORMULA, data, REML=False).X.shape == (179, 2)
+    with pytest.raises(ValueError, match="^missing values in object$"):   # R's na.fail
+        lFormula(FORMULA, data, REML=False, na_action="na.fail")
 
 
 def test_integer_grouping_column_same_arrays() -> None:

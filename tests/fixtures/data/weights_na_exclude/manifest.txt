@@ -1,0 +1,44 @@
+# weights_na_exclude: lmer(Reaction ~ Days + (Days | Subject), data = sleepstudy_na, REML = TRUE, weights = w, na.action = na.exclude); lme4 2.0-6, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_data.R
+X f8 165 2
+y f8 165
+Zt.x f8 313
+Zt.i i4 313
+Zt.p i4 166
+Zt csc 34 165
+Lambdat.x f8 51
+Lambdat.i i4 51
+Lambdat.p i4 35
+Lambdat csc 34 34
+Lind i4 51
+theta0 f8 3
+lower f8 3
+model_weights f8 165
+trace_theta f8 3 98
+trace_deviance f8 98
+trace_phase i4 98
+optinfo_feval i4 1
+optinfo_conv_opt i4 1
+optinfo_val f8 3
+optinfo_derivs_gradient f8 3
+optinfo_derivs_Hessian f8 3 3
+fixef f8 2
+theta f8 3
+sigma f8 1
+logLik f8 1
+logLik_ML f8 1
+logLik_REML f8 1
+devcomp_cmp f8 10
+devcomp_dims i4 13
+weights_prior f8 180
+frame_y f8 165
+ranef_1 f8 17 2
+VarCorr_sc f8 1
+VarCorr_1_cov f8 2 2
+VarCorr_1_stddev f8 2
+VarCorr_1_correlation f8 2 2
+vcdf_cov_last_vcov f8 4
+vcdf_cov_last_sdcor f8 4
+vcdf_lower_tri_vcov f8 4
+vcdf_lower_tri_sdcor f8 4
+fitted f8 180
+residuals f8 180

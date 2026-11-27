@@ -22,6 +22,7 @@ from fractions import Fraction
 import numpy as np
 
 from .driver import LmerMod
+from .rformula import napredict
 
 
 @dataclass
@@ -209,9 +210,10 @@ def VarCorr(m: LmerMod) -> VarCorrMerMod:
 
 
 def fitted(m: LmerMod) -> np.ndarray:
-    """R ``fitted(m)`` = ``resp$mu``. R's names are the model-frame row names,
-    here always ``"1".."n"`` = index + 1 (no na.action yet; notes E2)."""
-    return m.mu.copy()
+    """R ``fitted(m)`` = ``napredict(na.action, resp$mu)``: with na.exclude, NA (nan)
+    at the omitted rows (Track K). R's names are the model frame's row names,
+    ``m.row_names`` (with na.exclude: ``"1".."N"`` of the rows after subset; DESIGN K2)."""
+    return napredict(m.na_action, m.mu.copy())
 
 
 def residuals(m: LmerMod, type: str = "response") -> np.ndarray:
@@ -219,4 +221,4 @@ def residuals(m: LmerMod, type: str = "response") -> np.ndarray:
     Names as ``fitted``."""
     if type not in ("response", "working"):
         raise NotImplementedError(f"residuals(type={type!r}) not implemented (response, working)")
-    return m.y - m.mu
+    return napredict(m.na_action, m.y - m.mu)           # naresid: na.exclude pads NA

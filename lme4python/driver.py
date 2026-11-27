@@ -187,6 +187,11 @@ class LmerMod:
     frame: dict = None         # R m@frame: the formula's columns, as given (D9 B1)
     call: dict = None          # R m@call: formula (string), REML
     # ---- end Track H
+    # ---- Track K (WP-DATA): attr(m@frame, "na.action") (rformula.NaAction; None =
+    # R NULL) and row.names(m@frame) (data rows as "1".."N"; DESIGN K2)
+    na_action: Any = None
+    row_names: list = None
+    # ---- end Track K
 
     @property
     def deviance(self) -> float:
@@ -755,9 +760,11 @@ def devCrit(object: LmerMod, REML: bool | None = None) -> float:
     cmp, dims = object.devcomp.cmp, object.devcomp.dims
     if REML is None:
         REML = object.REML
-    # shortcut: prior weights are all 1 (mkRespMod has no weights), so
-    # ldW = sum(log(weights)) = 0; read the weights once weights are ported.
-    ldW = 0.0
+    if REML != object.REML:
+        # ldW <- sum(log(weights(object, method = "prior"))): weights() pads na.exclude
+        # rows with NA, so R's result is NA then (checked in R, Track K); R's log, LDOUBLE sum
+        from .rformula import _r_log, napredict
+        ldW = _r_sum([_r_log(v) for v in napredict(object.na_action, object.resp.resp.weights)])
     if REML:
         if object.REML:
             return cmp["REML"]
@@ -807,20 +814,25 @@ def mkMerMod(rho: Rho, opt: dict, lf: LFormula, lme4conv) -> LmerMod:
                 cnms=lf.reTrms.cnms, flist=lf.reTrms.flist, b=pp.b(1.0),
                 y=rho.resp.y.copy(), mu=rho.resp.mu.copy(),
                 pp=pp, resp=resp, lf=lf,           # Track H
-                reCovs=upReCovs(lf.reTrms.reCovs, rho.pp.theta))   # Track J
+                reCovs=upReCovs(lf.reTrms.reCovs, rho.pp.theta),   # Track J
+                na_action=lf.na_action, row_names=lf.row_names)   # Track K
     m.logLik = -devCrit(m) / 2         # logLik.merMod, REML = isREML(m)
     return m
 
 
 def lmer(formula: str, data: Mapping[str, Any], REML: bool = True,
          control: LmerControl | None = None, start=None, verbose: int = 0,
-         contrasts: Mapping[str, Any] | None = None) -> LmerMod:
-    """R ``lmer(formula, data, REML, control, start, verbose, contrasts)`` (D10;
-    ``contrasts``: variable -> contr.* name or matrix, R's named list, Track I)."""
+         contrasts: Mapping[str, Any] | None = None, subset=None, weights=None,
+         na_action: str = "na.omit", offset=None) -> LmerMod:
+    """R ``lmer(formula, data, REML, control, start, verbose, subset, weights,
+    na.action, offset, contrasts)`` (D10; ``contrasts``: variable -> contr.* name or
+    matrix, R's named list, Track I; ``subset``/``weights``/``na_action``/``offset``
+    as ``lFormula``, Track K)."""
     control = control or lmerControl()
     if control.optimizer is None or control.optimizer == "none":
         raise NotImplementedError("optimizer=None (no optimisation) not implemented")
-    lmod = lFormula(formula, data, REML=REML, contrasts=contrasts)
+    lmod = lFormula(formula, data, REML=REML, contrasts=contrasts, subset=subset,
+                    weights=weights, na_action=na_action, offset=offset)
     devfun = mkLmerDevfun(lmod)
     rho: Rho = devfun.rho
     nobs = lmod.X.shape[0]               # nrow(lmod$fr)
@@ -836,5 +848,12 @@ def lmer(formula: str, data: Mapping[str, Any], REML: bool = True,
                    ubound=rho.upper, nobs=nobs, ndim=npar)
     m = mkMerMod(rho, opt, lmod, lme4conv=cc)
     from .inference import _model_frame   # Track H (lazy: inference imports driver)
-    m.frame, m.call = _model_frame(formula, data), {"formula": formula, "REML": REML}
+    from .rformula import _extra, _take
+    # m@frame: the frame's rows (subset, na.action) + R's extras (weights), (offset)
+    frame = {k: _take(v, lmod.rows) for k, v in _model_frame(formula, data).items()}
+    if weights is not None:
+        frame["(weights)"] = lmod.weights
+    if offset is not None:
+        frame["(offset)"] = _take(_extra(offset, data, "offset"), lmod.rows)
+    m.frame, m.call = frame, {"formula": formula, "REML": REML}
     return m

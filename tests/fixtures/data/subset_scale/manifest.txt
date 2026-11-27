@@ -1,0 +1,43 @@
+# subset_scale: lmer(Reaction ~ scale(Days) + (1 | Subject), data = sleepstudy_k, REML = FALSE, subset = obs > 15); lme4 2.0-6, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_data.R
+X f8 165 2
+y f8 165
+Zt.x f8 165
+Zt.i i4 165
+Zt.p i4 166
+Zt csc 17 165
+Lambdat.x f8 17
+Lambdat.i i4 17
+Lambdat.p i4 18
+Lambdat csc 17 17
+Lind i4 17
+theta0 f8 1
+lower f8 1
+trace_theta f8 1 19
+trace_deviance f8 19
+trace_phase i4 19
+optinfo_feval i4 1
+optinfo_conv_opt i4 1
+optinfo_val f8 1
+optinfo_derivs_gradient f8 1
+optinfo_derivs_Hessian f8 1 1
+fixef f8 2
+theta f8 1
+sigma f8 1
+logLik f8 1
+logLik_ML f8 1
+logLik_REML f8 1
+devcomp_cmp f8 10
+devcomp_dims i4 13
+weights_prior f8 165
+frame_y f8 165
+ranef_1 f8 17 1
+VarCorr_sc f8 1
+VarCorr_1_cov f8 1 1
+VarCorr_1_stddev f8 1
+VarCorr_1_correlation f8 1 1
+vcdf_cov_last_vcov f8 2
+vcdf_cov_last_sdcor f8 2
+vcdf_lower_tri_vcov f8 2
+vcdf_lower_tri_sdcor f8 2
+fitted f8 165
+residuals f8 165
