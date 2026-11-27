@@ -33,8 +33,11 @@ Anything else ("looks the same", "compiles") is not evidence.
 
 - **Current slice:** `lmer` only, Gaussian response, formula
   `Reaction ~ Days + (Days|Subject)` on `sleepstudy`, fit by **ML (`REML=FALSE`)**.
-- Do not add `glmer`, `nlmer`, REML, or weightings until the current slice passes.
-  Build one vertical slice, verify it end-to-end, then widen.
+- **Status: the slice passes end to end.** `lme4python.lmer(..., REML=False)`
+  reproduces R's `lmer()` bit for bit: the same 76 devfun calls (theta and
+  deviance bitwise), fixef/theta/sigma/logLik at 0 ulps (`tests/test_lmer_sleepstudy.py`).
+- Widen one step at a time, in the order the owner picks (REML, accessors,
+  more model shapes, packaging, ...). Do not add `glmer`/`nlmer` without that.
 
 ## Verification rules (non-negotiable)
 
@@ -88,7 +91,7 @@ make shared          # build/liblme4core.so for Python (ctypes, D10); pytest nee
 make test-cholmod    # C acceptance test of the vendored CHOLMOD
 make test-eigen      # vendored Eigen + CHOLMOD wrapper, lme4's compile flags
 make test            # all C/C++ tests (test-* targets)
-python3 -m venv /tmp/lme4venv && /tmp/lme4venv/bin/pip install pytest numpy  # once
+python3 -m venv /tmp/lme4venv && /tmp/lme4venv/bin/pip install pytest numpy nlopt==2.11.0  # once (D10)
 /tmp/lme4venv/bin/python -m pytest -q   # config: pytest.ini
 tools/vendor_suitesparse.sh            # re-vendor SuiteSparse (needs network)
 tools/vendor_eigen.sh                  # re-vendor Eigen (needs network)

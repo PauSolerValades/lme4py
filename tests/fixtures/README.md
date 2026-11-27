@@ -41,3 +41,13 @@ are state, not R-code output (Track B notes, Finding 1). Note `init_pp_Lambdat` 
 Core state after R's `devfun(theta)`, for `theta_t0` (start) and `theta_hat`
 (optimum): `deviance_*`, `ldL2_*`, `LamtUt_*`, `perm_*` (CHOLMOD fill-reducing
 permutation; fixed at analysis, so equal for both).
+
+## sleepstudy_ml_opt (Track C)
+
+Every devfun call of a genuine R `lmer(..., REML = FALSE)` (traced with
+`base::trace()`; the traced fit is identical to an untraced one), with a phase
+code per call, plus `optinfo` and the nloptr options R used (`optinfo.txt`, text
+facts). Subdirectory `singular/`: a model ending on a bound (covers
+`restart_edge`). Generator: `tools/gen_fixture_opt_sleepstudy.R`; details in
+`sleepstudy_ml_opt/README.md`.
+

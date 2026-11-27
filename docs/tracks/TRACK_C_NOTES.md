@@ -1,5 +1,8 @@
 # Track C notes — lmer() driver: optimizer, result object
 
+> Integrated into DESIGN D8/D10, pitfalls 17-22, AGENTS.md and the fixtures README
+> after merge. Kept as the track's original record; DESIGN entries are authoritative.
+
 Brief: `docs/tracks/TRACK_C.md`. Upstream read: lme4 **2.0-6** and nloptr
 **2.2.1** tarballs (`src/contrib/nloptr_2.2.1.tar.gz`; the `Archive/` URL is 404
 because 2.2.1 is the current release). PyPI `nlopt==2.11.0` in `/tmp/lme4venv`

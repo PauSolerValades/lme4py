@@ -244,6 +244,8 @@ array (`.f8` float64, `.i4` int32) plus a text `manifest.txt` with names, dtypes
 and shapes; sparse matrices as R's dgCMatrix slots. Exact round-trip by
 construction, fast to read from C++ (`fread`) and Python (`np.fromfile`), no
 dependencies. Spec: `tests/fixtures/README.md`.
+Strings and text facts (optimizer messages, option lists) go in a text file next
+to the manifest (`optinfo.txt`: `key<TAB>value`, doubles `%.17g`) — Track C, C6.
 First use: R's real sleepstudy `LamtUt` through the ported CHOLMOD path gives
 R's `ldL2` with **0 ulps** difference and R's permutation exactly, at theta0 and
 at the optimum (`make test-sleepstudy-cholmod`; a 1e-9 input perturbation makes
@@ -304,3 +306,41 @@ buffers match exactly or, where the C++ writes them, by pattern (table in
   `fixef` (name -> value), `theta`, `sigma`, `logLik`, `deviance`, plus optimiser
   info (`feval`, convergence status). R accessor functions (`ranef`, `VarCorr`,
   ...) added when needed.
+
+### D10 status (Track C, merged)
+
+`lme4python/driver.py` ports lme4 2.0-6's `lmer()` ML path: `mkLmerDevfun`
+(devfun closure, its one `devfun(theta0)`), `optimizeLmer` (+ `restart_edge`),
+`optwrap`, `nloptwrap`/nloptr 2.2.1 (the same 15 NLopt calls, in order, with
+nloptr's defaults), `deriv12`, `checkConv`, `mkMerMod`. Evidence
+(`tests/test_lmer_sleepstudy.py`, R fixture `sleepstudy_ml_opt/` from a traced
+genuine `lmer()`): **the same 76 devfun calls as R** (init 1, nloptr probes 2,
+BOBYQA 53, derivatives 19, reset 1), every theta and deviance bitwise; feval,
+status, message, gradient and Hessian bitwise; fit at 0 ulps. A singular case
+(57 calls) covers `restart_edge`. **PyPI NLopt 2.11.0 follows R's path exactly:
+vendoring NLopt is not needed** (re-check if a model diverges). Control: one
+optimizer option off by one ulp changes call #32.
+
+Decisions (Track C notes C1–C8; accepted):
+- **C1** `LmerMod`: `fixef` (dict), `theta`, `sigma`, `logLik` (float), `deviance`,
+  `REML`, `optinfo` nested as R keeps it (`m.optinfo.feval`, `.conv.opt`,
+  `.message`, `.derivs.gradient/Hessian`, `.conv.lme4.messages/code`,
+  `.warnings`, `.val`). R `list()` -> empty, R `NULL` -> `None`.
+- **C2** `lmerControl()` -> dataclass `LmerControl`, R defaults; R's dotted names
+  use `_` (`boundary.tol` -> `boundary_tol`); `optCtrl` keeps R's name. Only
+  `optimizer="nloptwrap"`; other optimizers, `verbose>0`, `start` raise
+  `NotImplementedError`.
+- **C3** unknown `optCtrl` names are silently dropped, as nloptr does.
+- **C4** R conditions: `warning()` -> `warnings.warn`; `message()` -> a line on
+  stderr; `stop()` -> `RuntimeError` / `ValueError` / `NotImplementedError`.
+- **C5** devfun-call trace: `driver.TRACE` (None = off), test instrumentation.
+- **C6** text facts file for fixtures (D8).
+- **C7** shortcut: NLopt status < 0 — Python's nlopt raises and loses x; we
+  return BOBYQA's best evaluated point (R returns NLopt's x). Never run.
+- **C8** `initializePtr` eagerly in `mkLmerDevfun` (R: lazily at the first
+  `ptr()`, i.e. inside that same first devfun call); same bits.
+
+Not run against R yet: `check_boundary` (phase 7), an actual restart
+(`bgrad < 0`), `use_last_params`, Hessian/relTol warnings, check level "stop",
+nloptr's MAXTIME retry loop, status < 0.
+

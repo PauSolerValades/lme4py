@@ -153,3 +153,45 @@ the source) before treating its values as inputs.
 
 **Check:** read the R function to its last line, not just its start.
 
+## 17. A wrapper may call your function more often than the optimizer does
+
+nloptr evaluates the objective twice at `x0` before NLopt starts (type check and
+`is.nloptr()`); `feval` does not count them. They change the C core's state.
+
+**Check:** count *every* call of the objective in R (`trace()`), not only `feval`.
+
+## 18. A missing list field is `NULL`, silently
+
+`opt$value` on a list that has `fval` is `NULL`; `deriv12` then re-evaluates
+the optimum (one extra call).
+
+**Check:** when porting `x$name`, confirm the producer sets that exact name.
+
+## 19. `<<-` and handlers: verify the scoping in R
+
+In `optwrap`, the warning handler's `curWarnings <<- ...` never reaches
+`optinfo$warnings` (verified in R). Port the observed behaviour, not the
+intended one.
+
+**Check:** inspect the variable in R after the call before porting the assignment.
+
+## 20. Library defaults the caller never wrote still apply
+
+nloptr fills `xtol_rel = 1e-4`; it changes BOBYQA's *path*, not only when it stops.
+
+**Check:** dump the options at the C boundary in R (all of them, defaults included).
+
+## 21. Python bindings may raise where the C API returns a status
+
+PyPI `nlopt` raises on a negative NLopt status and loses `x`; R gets `x` back
+(DESIGN D10, C7).
+
+**Check:** for every status the C library can return, know what the binding does.
+
+## 22. An exported function can shadow a submodule of the same name
+
+`from .lmer import lmer` in `__init__.py` makes `lme4python.lmer` the function,
+hiding the module (hence `driver.py`).
+
+**Check:** module names differ from exported function names.
+

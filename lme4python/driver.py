@@ -36,6 +36,8 @@ from .modular import LFormula, lFormula, mkLmerConstruction
 # tools/gen_fixture_opt_sleepstudy.R). None = off. Entries: (phase, theta, deviance).
 PHASES = {"init": 1, "nloptr_x0": 2, "optimizer": 3, "derivs": 4, "reset": 5,
           "restart_edge": 6, "check_boundary": 7}
+# shortcut: module-global state, so tracing two fits concurrently (threads) mixes
+# their entries; switch to contextvars if tracing is ever used concurrently.
 TRACE: list | None = None
 _phase = "init"
 
