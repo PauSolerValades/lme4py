@@ -128,6 +128,12 @@ differ from R's on the round fixture; multi-term models raise naming WP-RE.
 - `terms(m)` and `str()` of the summary: not implemented.
 - `extractAIC` of REML fits (needs `refitML` with bobyqa: WP-CMP, WP-OPT).
 
+Merge risk with WP-FIX (Track I): `inference._model_frame` (variable list via
+`parse_formula`: response, fixed names, bar vars/groups) and
+`formula(fixed_only/random_only)` (top-level `+` split, bar terms = `(... | ...)`)
+assume today's plain-name formula subset; transformed terms (`log(x)`, `I()`,
+interactions) need R's variable extraction there.
+
 ## Proposed doc changes (read-only files)
 
 - `tests/fixtures/README.md`: add "## inference/ (Track H)" pointing to
