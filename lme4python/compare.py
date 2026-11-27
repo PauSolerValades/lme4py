@@ -349,3 +349,90 @@ def refit(m: LmerMod, newresp=None, control=None, verbose: int = 0, **kw) -> Lme
         frame[lhs] = y.copy()
     out.frame, out.call = frame, dict(m.call)
     return out
+
+
+# ---- update -----------------------------------------------------------------------------
+
+def _expand_dots(obj, value):
+    """stats model.c ExpandDots: replace ``.`` in ``obj`` by ``value``, in
+    parentheses where precedence needs it."""
+    from .rformula import Call, Sym, _call
+    if isinstance(obj, Sym):
+        return value if obj.name == "." else obj
+    if not isinstance(obj, Call):
+        return obj
+    op = value.fn if isinstance(value, Call) else None
+    a = [x for _, x in obj.args]
+    is_dot = lambda e: isinstance(e, Sym) and e.name == "."   # noqa: E731
+
+    def wrap(e, ops):
+        x = _expand_dots(e, value)
+        return _call("(", x) if is_dot(e) and op in ops else x
+
+    pm = ("+", "-")
+    if obj.fn == "+":
+        if len(a) not in (1, 2):
+            raise ValueError("invalid formula in 'update'")
+        new = [_expand_dots(e, value) for e in a]
+    elif obj.fn == "-":
+        if len(a) not in (1, 2):
+            raise ValueError("invalid formula in 'update'")
+        new = [wrap(e, pm) for e in a]
+    elif obj.fn in ("*", "/"):
+        if len(a) != 2:
+            raise ValueError("invalid formula in 'update'")
+        new = [wrap(a[0], pm), wrap(a[1], pm)]
+    elif obj.fn == ":":
+        if len(a) != 2:
+            raise ValueError("invalid formula in 'update'")
+        new = [wrap(a[0], ("+", "-", "*", "/")), wrap(a[1], pm)]
+    elif obj.fn == "^":
+        if len(a) != 2:
+            raise ValueError("invalid formula in 'update'")
+        new = [wrap(a[0], ("+", "-", "*", "/", ":")), wrap(a[1], pm)]
+    else:
+        new = [_expand_dots(e, value) for e in a]
+    return Call(obj.fn, tuple((n, x) for (n, _), x in zip(obj.args, new)))
+
+
+def update_formula(old: str, new: str) -> str:
+    """stats ``update.formula(old, new)``: C_updateform (``.`` expansion) then
+    ``formula(terms.formula(tmp, simplify = TRUE))`` (labels containing ``|``
+    parenthesised, offsets added back, ``- 1`` without intercept), deparsed."""
+    from .rformula import Call, deparse, parse, terms_formula
+    o, nw = parse(old), parse(new)
+    if not (isinstance(o, Call) and o.fn == "~" and isinstance(nw, Call) and nw.fn == "~"):
+        raise ValueError("formula expected")
+    if len(o.args) == 2:
+        lhs, rhs = o.arg(0), o.arg(1)
+        if len(nw.args) == 1:
+            nw = Call("~", ((None, lhs), nw.args[0]))
+        nw = Call("~", ((None, _expand_dots(nw.arg(0), lhs)), (None, _expand_dots(nw.arg(1), rhs))))
+    else:
+        rhs = o.arg(0)
+        k = len(nw.args) - 1
+        args = list(nw.args)
+        args[k] = (None, _expand_dots(nw.arg(k), rhs))
+        nw = Call("~", tuple(args))
+    t = terms_formula(nw)
+    tmp = [f"( {lab} )" if "|" in lab else lab for lab in t.term_labels]
+    tmp += [t.varnames[i] for i in t.offset]
+    rhs_s = " + ".join(tmp) if tmp else "1"
+    if not t.intercept:
+        rhs_s += " - 1"
+    if len(nw.args) == 2:
+        return deparse(parse(f"{deparse(nw.arg(0))} ~ {rhs_s}"))
+    return deparse(parse(f"~ {rhs_s}"))
+
+
+def update(m: LmerMod, formula: str | None = None, **args) -> LmerMod:
+    """R ``update(object, formula., ...)`` (update.merMod): the fit's call with
+    ``formula`` updated by ``update_formula(formula(m), formula)`` and the given
+    ``lmer`` arguments replaced, evaluated again (a new ``lmer()`` fit)."""
+    from .driver import lmer
+    from .inference import formula as formula_of
+    call = dict(m.call)
+    if formula is not None:
+        call["formula"] = update_formula(formula_of(m), formula)
+    call.update(args)
+    return lmer(**call)

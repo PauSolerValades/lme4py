@@ -1,0 +1,24 @@
+Linear mixed model fit by REML ['lmerMod']
+Formula: log(Reaction) ~ Days + (1 | Subject)
+   Data: dat
+
+REML criterion at convergence: -262.9
+
+Scaled residuals: 
+    Min      1Q  Median      3Q     Max 
+-3.3244 -0.5512  0.0602  0.5520  3.7035 
+
+Random effects:
+ Groups   Name        Variance Std.Dev.
+ Subject  (Intercept) 0.016414 0.12812 
+ Residual             0.009435 0.09714 
+Number of obs: 180, groups:  Subject, 18
+
+Fixed effects:
+            Estimate Std. Error t value
+(Intercept) 5.530065   0.033060  167.27
+Days        0.033668   0.002521   13.36
+
+Correlation of Fixed Effects:
+     (Intr)
+Days -0.343

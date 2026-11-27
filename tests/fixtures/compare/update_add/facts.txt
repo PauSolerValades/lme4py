@@ -1,0 +1,14 @@
+src	acc_intercept
+formula	Reaction ~ Days + (1 | Subject)
+REML	FALSE
+update_call	update(m, . ~ . + (0 + Days | Subject))
+new_formula	Reaction ~ Days + (1 | Subject) + (0 + Days | Subject)
+cmp_names	ldL2	ldRX2	wrss	ussq	pwrss	drsum	REML	dev	sigmaML	sigmaREML
+dims	180	180	2	178	36	2	1	2	0	0	0	0	2
+dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM	npar
+optinfo	nloptwrap	29	0	NLOPT_XTOL_REACHED: Optimization stopped because xtol_rel or xtol_abs (above) was reached.	FALSE
+optinfo_control	print_level=0
+optinfo_warnings
+call_REML	FALSE
+isREML	FALSE
+new_isREML	FALSE

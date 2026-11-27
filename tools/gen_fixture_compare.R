@@ -339,3 +339,38 @@ for (cs in REFIT2) {
     text("summary", print(summary(r))); text("print", print(r))
     close_case(paste("refit(<", deparse1(cs$form), ">, newresp)"))
 }
+
+## ==== 2. update(m, formula., ...) ====================================================
+## update.formula on formula strings: old <TAB> new <TAB> deparse1(update(old, new))
+UF <- list(c("Reaction ~ Days + (Days | Subject)", ". ~ . - Days"),
+           c("Reaction ~ Days + (1 | Subject)", ". ~ . + (0 + Days | Subject)"),
+           c("Reaction ~ Days + ((1 | Subject) + (0 + Days | Subject))", "~ . + I(Days^2)"),
+           c("y ~ a + b", "log(.) ~ .:c"), c("y ~ a*b", ". ~ . - a:b - 1"),
+           c("y ~ x", "~ . + offset(z)"), c("y ~ x + z", ". ~ .^2"), c("y ~ x + z", ". ~ (.)/w"),
+           c("~ a + b", "~ . - b"), c("y ~ 0 + x", ". ~ . + 1"), c("y ~ x", "z ~ . * w"))
+writeLines(vapply(UF, function(p) paste(c(p, deparse1(update(as.formula(p[1]), as.formula(p[2])))),
+                                         collapse = "\t"), ""), file.path(OUT, "update_formula.txt"))
+## model updates: the new fit (values bitwise), its formula and printed text
+UPD <- list(
+    list(case = "update_drop", src = "acc_intercept", form = Reaction ~ Days + (Days | Subject), REML = FALSE,
+         call = quote(update(m, . ~ . - Days))),
+    list(case = "update_reml", src = "acc_intercept", form = Reaction ~ Days + (Days | Subject), REML = TRUE,
+         call = quote(update(m, REML = FALSE))),
+    list(case = "update_add", src = "acc_intercept", form = Reaction ~ Days + (1 | Subject), REML = FALSE,
+         call = quote(update(m, . ~ . + (0 + Days | Subject)))),
+    list(case = "update_doublebar", src = "acc_intercept", form = Reaction ~ 1 + (Days || Subject), REML = TRUE,
+         call = quote(update(m, . ~ . + Days))),
+    list(case = "update_lhs", src = "acc_intercept", form = Reaction ~ Days + (1 | Subject), REML = TRUE,
+         call = quote(update(m, log(.) ~ .)))
+)
+for (cs in UPD) {
+    dat <- loadData(cs$src)
+    m <- eval(bquote(lmer(.(cs$form), dat, REML = .(cs$REML))))
+    u <- suppressMessages(eval(cs$call))
+    open_case(cs$case)
+    fact("src", cs$src); fact("formula", deparse1(cs$form)); fact("REML", cs$REML)
+    fact("update_call", deparse1(cs$call)); fact("new_formula", deparse1(formula(u)))
+    put_mod(u); fact("new_isREML", isREML(u))
+    text("summary", print(summary(u))); text("print", print(u))
+    close_case(deparse1(cs$call))
+}
