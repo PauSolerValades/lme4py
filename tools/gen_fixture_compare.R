@@ -134,3 +134,48 @@ put("upper", pchisq(x, df, lower.tail = FALSE)); put("lower", pchisq(x, df))
 put("upper_log", pchisq(x, df, lower.tail = FALSE, log.p = TRUE))
 put("lower_log", pchisq(x, df, log.p = TRUE))
 close_case("pchisq(x, df, lower.tail, log.p) on random input")
+
+## ==== 1. anova(m1, m2, ...): LRT table + printed text ================================
+## A case: model formulas/REML, the anova call, its columns (NA as NA), row names,
+## heading, print text, and the conditions R signalled (warnings/messages).
+ss <- loadData("acc_intercept"); pen <- loadData("acc_penicillin")
+put_anova <- function(a) {
+    for (k in names(a)) put(paste0("col_", gsub("[^A-Za-z0-9]", "_", k)), a[[k]])
+    fact("colnames", names(a)); fact("row_names", rownames(a)); fact("heading", attr(a, "heading"))
+    text("print", print(a))
+}
+run_anova <- function(case, models, call, note) {
+    open_case(case)
+    for (i in seq_along(models)) {
+        m <- models[[i]]
+        fact(paste0("model_", i), c(names(models)[i], deparse1(formula(m)), isREML(m)))
+    }
+    conds <- character()
+    a <- withCallingHandlers(eval(call),
+        warning = function(w) { conds <<- c(conds, paste0("warning: ", conditionMessage(w)))
+                                invokeRestart("muffleWarning") },
+        message = function(mm) { conds <<- c(conds, paste0("message: ", sub("\n$", "", conditionMessage(mm))))
+                                 invokeRestart("muffleMessage") })
+    fact("call", deparse1(call)); fact("conditions", conds)
+    put_anova(a)
+    close_case(note)
+}
+fm0 <- lmer(Reaction ~ 1 + (1 | Subject), ss, REML = FALSE)
+fm1 <- lmer(Reaction ~ Days + (1 | Subject), ss, REML = FALSE)
+fm2 <- lmer(Reaction ~ Days + (Days | Subject), ss, REML = FALSE)
+fmd <- lmer(Reaction ~ 1 + (Days || Subject), ss, REML = FALSE)        # npar 4, as fm1
+p1 <- lmer(diameter ~ 1 + (1 | plate), pen, REML = FALSE)
+p2 <- lmer(diameter ~ 1 + (1 | plate) + (1 | sample), pen, REML = FALSE)
+r1 <- lmer(Reaction ~ Days + (1 | Subject), ss)
+r2 <- lmer(Reaction ~ Days + (Days | Subject), ss)
+run_anova("anova_ml3", list(fm0 = fm0, fm1 = fm1, fm2 = fm2), quote(anova(fm0, fm2, fm1)),
+          "ML fits, out of npar order")
+run_anova("anova_generic_names", list(fm1 = fm1, fm2 = fm2), quote(do.call(anova, list(fm1, fm2))),
+          "names not found: MODEL1, MODEL2 + warning")
+run_anova("anova_df0", list(fm1 = fm1, fmd = fmd), quote(anova(fm1, fmd)),
+          "equal npar: Df 0, Pr NA")
+run_anova("anova_penicillin", list(p1 = p1, p2 = p2), quote(anova(p2, p1)), "crossed terms")
+run_anova("anova_reml_norefit", list(r1 = r1, r2 = r2), quote(anova(r1, r2, refit = FALSE)),
+          "REML fits, refit = FALSE (no refit)")
+run_anova("anova_mixed_norefit", list(r1 = r1, fm2 = fm2), quote(anova(r1, fm2, refit = FALSE)),
+          "REML + ML, refit = FALSE: warning")

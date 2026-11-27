@@ -837,4 +837,5 @@ def lmer(formula: str, data: Mapping[str, Any], REML: bool = True,
     m = mkMerMod(rho, opt, lmod, lme4conv=cc)
     from .inference import _model_frame   # Track H (lazy: inference imports driver)
     m.frame, m.call = _model_frame(formula, data), {"formula": formula, "REML": REML}
+    m.call["data"] = data                 # Track M: R's call$data (anova's same-data check)
     return m

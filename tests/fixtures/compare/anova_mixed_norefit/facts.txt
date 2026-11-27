@@ -1,0 +1,7 @@
+model_1	r1	Reaction ~ Days + (1 | Subject)	TRUE
+model_2	fm2	Reaction ~ Days + (Days | Subject)	FALSE
+call	anova(r1, fm2, refit = FALSE)
+conditions	warning: some models fit with REML = TRUE, some not
+colnames	npar	AIC	BIC	logLik	-2*log(L)	Chisq	Df	Pr(>Chisq)
+row_names	r1	fm2
+heading	Data: ss	Models:	r1: Reaction ~ Days + (1 | Subject)	fm2: Reaction ~ Days + (Days | Subject)

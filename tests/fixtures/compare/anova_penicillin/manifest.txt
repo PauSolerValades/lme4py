@@ -1,0 +1,9 @@
+# crossed terms; lme4 2.0-6, R 4.5.3; tools/gen_fixture_compare.R
+col_npar f8 2
+col_AIC f8 2
+col_BIC f8 2
+col_logLik f8 2
+col__2_log_L_ f8 2
+col_Chisq f8 2
+col_Df f8 2
+col_Pr__Chisq_ f8 2

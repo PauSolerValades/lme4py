@@ -1,0 +1,7 @@
+model_1	fm1	Reaction ~ Days + (1 | Subject)	FALSE
+model_2	fm2	Reaction ~ Days + (Days | Subject)	FALSE
+call	do.call(anova, list(fm1, fm2))
+conditions	warning: failed to find model names, assigning generic names
+colnames	npar	AIC	BIC	logLik	-2*log(L)	Chisq	Df	Pr(>Chisq)
+row_names	MODEL1	MODEL2
+heading	Data: ss	Models:	MODEL1: Reaction ~ Days + (1 | Subject)	MODEL2: Reaction ~ Days + (Days | Subject)

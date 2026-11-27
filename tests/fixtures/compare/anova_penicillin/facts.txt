@@ -1,0 +1,7 @@
+model_1	p1	diameter ~ 1 + (1 | plate)	FALSE
+model_2	p2	diameter ~ 1 + (1 | plate) + (1 | sample)	FALSE
+call	anova(p2, p1)
+conditions
+colnames	npar	AIC	BIC	logLik	-2*log(L)	Chisq	Df	Pr(>Chisq)
+row_names	p1	p2
+heading	Data: pen	Models:	p1: diameter ~ 1 + (1 | plate)	p2: diameter ~ 1 + (1 | plate) + (1 | sample)

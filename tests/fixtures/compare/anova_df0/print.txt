@@ -1,0 +1,7 @@
+Data: ss
+Models:
+fm1: Reaction ~ Days + (1 | Subject)
+fmd: Reaction ~ 1 + ((1 | Subject) + (0 + Days | Subject))
+    npar    AIC    BIC  logLik -2*log(L)  Chisq Df Pr(>Chisq)
+fm1    4 1802.1 1814.8 -897.04    1794.1                     
+fmd    4 1783.6 1796.4 -887.80    1775.6 18.476  0           
