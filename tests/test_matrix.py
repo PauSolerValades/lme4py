@@ -1,13 +1,15 @@
 """Track T: combination matrix, post-fit functions x fit options, vs genuine R
 (tests/fixtures/matrix/<config>/, tools/gen_fixture_matrix.R). A cell passes if every
 value is bitwise equal to R's and every text byte-exact (minus R's ``Data:`` /
-``Control:`` lines, DESIGN H6), or, where R stops, if we raise R's message.
+``Control:`` lines, DESIGN H6), or, where R stops, if we raise R's message; and the
+warnings and messages R signalled are ours, in order.
 Profile cells are ``slow`` (~5 s each) and skipped unless selected:
 ``pytest -m slow tests/test_matrix.py``.
 Needs ``make shared``."""
 from __future__ import annotations
 
 import csv
+import logging
 import math
 import re
 import warnings
@@ -260,24 +262,49 @@ def _cells():
     return out
 
 
+class _Conds(logging.Handler):
+    """R's conditions in signalling order: our logger messages (R message(), C4) and
+    warnings, as the generator records them ("message: ..." / "warning: ...")."""
+    def __init__(self) -> None:
+        super().__init__()
+        self.out: list[str] = []
+
+    def emit(self, r) -> None:
+        self.out.append("message: " + r.getMessage())
+
+
 def run_cell(cfg: str, cell: str):
-    """None if the cell matches R, else a description of the difference."""
+    """None if the cell matches R (values, text or error, and the warnings and messages
+    R signalled, in order), else a description of the difference."""
     F = facts(cfg)
     m = fit(cfg)
     d = Diff()
     chk_fit(d, cfg, "fit", m)
     if d:
         return f"fit differs: {d}"
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        if F[f"status_{cell}"] == ["error"]:
-            want = F[f"error_{cell}"][0]
+    lg, h = logging.getLogger("lme4python"), _Conds()
+    old = lg.handlers[:]
+    lg.handlers = [h]
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("always")
+            warnings.showwarning = lambda msg, *a, **k: h.out.append(f"warning: {msg}")
+            err = None
             try:
                 CELLS[cell](cfg, m, d)
             except Exception as e:                       # noqa: BLE001  R's stop() -> any error
-                return None if str(e) == want else f"error {str(e)!r} != R's {want!r}"
+                err = e
+    finally:
+        lg.handlers = old
+    if F[f"status_{cell}"] == ["error"]:
+        want = F[f"error_{cell}"][0]
+        if err is None:
             return f"no error; R: {want!r}"
-        CELLS[cell](cfg, m, d)
+        if str(err) != want:
+            return f"error {str(err)!r} != R's {want!r}"
+    elif err is not None:
+        raise err
+    d.chk(f"conditions {h.out} != R's {F[f'cond_{cell}']}", h.out == F[f"cond_{cell}"])
     return f"differs: {d}" if d else None
 
 
@@ -315,3 +342,9 @@ def test_control_text_and_error(monkeypatch) -> None:
     F["error_refit"] = ["replacement has 180 rows, data has 165"]
     monkeypatch.setattr(__import__(__name__), "facts", lambda c: F)
     assert run_cell("ss_naexcl_reml", "refit") is not None
+    # conditions: one warning fewer than R signalled
+    F = dict(real_facts("ss_reml"))
+    assert F["cond_boot"][-1] == "warning: extreme order statistics used as endpoints"
+    F["cond_boot"] = F["cond_boot"][:-1]
+    monkeypatch.setattr(__import__(__name__), "facts", lambda c: F)
+    assert "conditions" in run_cell("ss_reml", "boot")

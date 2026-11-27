@@ -643,10 +643,10 @@ class Covariance:
         if self.kind == "cs":
             a = np.empty(nc)
             a_ = 0.0
-            for j in range(nc):
-                a[j] = a_
-                a_ = a_ + ((1 - rho * a_) * (1 - rho * a_)) / (1 - rho2 * a_)
             with np.errstate(invalid="ignore", divide="ignore"):   # R: suppressWarnings
+                for j in range(nc):         # (rho = 1: the unused last a_ is 0/0, Track T)
+                    a[j] = a_
+                    a_ = a_ + ((1 - rho * a_) * (1 - rho * a_)) / (1 - rho2 * a_)
                 v_ = np.sqrt(1 - rho2 * a)
                 w = (rho - rho2 * a) / v_
             v = np.column_stack([v_, w]).ravel()                # rbind(v., w), column-major
@@ -658,6 +658,8 @@ class Covariance:
         v1 = np.array([_r_pow(rho, float(k)) for k in range(nc)])
         with np.errstate(invalid="ignore"):
             v2 = np.array([_r_pow(rho, float(k)) for k in range(nc - 1)]) * np.sqrt(1 - rho2)
+        if 1 - rho2 < 0:          # R's sqrt() warns here (no suppressWarnings for ar1; Track T)
+            warnings.warn("NaNs produced")
         if self.hom:
             return par[0] * np.r_[v1, v2]
         return par[_seq(np.arange(1, nc + 1), np.arange(nc, 0, -1)) - 1] * \
