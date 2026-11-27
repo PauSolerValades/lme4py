@@ -576,3 +576,21 @@ them out) on 14 fits.
 - **M7** drop1 scope: term labels or a formula; sumFun/trace not implemented.
 - **M8** `fixed_part(assign_out=)` gives R's assign + term labels.
 minqa's RESCUE is not ported (minqa passes an uninitialised X; NotImplementedError).
+
+## D18 — `DESIGN` Diagnostics (Track N, WP-DIAG) `DECIDED`
+
+`ranef(m)` with conditional variances (R's default condVar=TRUE), residual types,
+`hatvalues`, `cooks_distance`, `rstudent`, `rePCA` (+ summary importance): bitwise
+equal to R on 11 cases (single/multi-term, crossed, nested, ||, cs/diag, weights +
+na.exclude, ML/REML; `tests/test_diagnostics.py`, fixtures `diagnostics/`).
+- **N1** `RanefFrame.postVar` (array nc x nc x nlevels, or dict for a factor with
+  several terms, R's names); `drop=True` -> `RanefVector` (dict + `.postVar`).
+- **N2** one term per factor: ported C++ `merPredD::condVar` (C API v5); several:
+  R's Matrix path (cholmod_spsolve + ssmult order), not the C++ (1 ulp apart).
+- **N3** C API v5 `merPredDL` -> `_capi.CHMfactor` (R's dCHMsimpl slots).
+- **N4** `diagnostics.chm_solve`: CHOLMOD simplicial LL' solve ported, incl. its
+  1/2/3-column chains and the 4-RHS kernel without 3-chains; supernodal refused.
+- **N5** `rePCA` -> dict of `Prcomp(sdev, rotation, center, scale)`, `.summary()`.
+- **N6** Python names: `cooks_distance`; `residuals(type, scaled)`, match.arg.
+- **N7** LAPACK (dgetrf/dgecon/dgetrs/dgesdd) from the OpenBLAS R's Matrix uses;
+  `rankMatrix` via numpy SVD (shortcut).

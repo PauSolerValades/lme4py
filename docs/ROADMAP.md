@@ -18,7 +18,7 @@ holds one context. Status: ✅ done · 🔄 in progress (track) · ⛔ blocked (
 | WP-PRED | 3 | predict / simulate (incl. R's RNG) | ✅ items 1–3 (L) · follow-up: newdata via `rformula.data_column` (NA, Categorical), se.fit |
 | WP-CMP | 3 | model comparison (anova, update, refit, refitML, drop1) | ✅ items 1–3 (M) |
 | WP-CI | 4 | confidence intervals (Wald, profile, bootstrap) | ⬜ |
-| WP-DIAG | 5 | diagnostics (hatvalues, cooks, influence, rstudent, condVar, rePCA) | 🔄 Track N |
+| WP-DIAG | 5 | diagnostics (hatvalues, cooks, influence, rstudent, condVar, rePCA) | ✅ items 1–2 + rePCA (N) · influence() and plots open |
 | WP-OPT | 5 | other optimizers (bobyqa/minqa, Nelder_Mead, nlminbwrap, allFit) | 🟡 bobyqa (minqa) ported by M, not yet selectable in `lmerControl` |
 | WP-HARD | 6 | engine hardening (CHOLMOD error handler, runtime-error path, METIS RNG, scale) | ⬜ |
 | WP-PKG | 6 | packaging / distribution | 👤 owner deferred |

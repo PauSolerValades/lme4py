@@ -482,3 +482,25 @@ a control needs a perturbation the output can see.
 
 `format(c(NA, 1, 2))` is `"NA" " 1" " 2"`: format with NA width 2 when the value
 is R's NA, not "NaN".
+
+## 69. The same R function can take two numerical paths
+
+`ranef(condVar = TRUE)` uses C++ for one term per factor and Matrix sparse
+algebra for several; the two sum in different orders.
+
+**Check:** a fixture for each branch (`any(lengths(rp$terms) > 1)`).
+
+## 70. A sparse solver's result depends on how many right-hand sides it gets
+
+CHOLMOD solves 4 columns per kernel call, and the 4-column L' kernel has no
+3-column chains: a column solved alone differs by an ulp from the same column in a
+block of 4. Keep R's blocking (aligned to R's column index).
+
+**Check:** solve each column alone; it must differ from R somewhere.
+
+## 71. `solve(<matrix>, <Matrix>)` is a general LU solve
+
+Matrix coerces a triangular base matrix to a general dgeMatrix (dgetrf + dgetrs +
+an rcond check), not a triangular solve.
+
+**Check:** read the S4 method R dispatches to (`selectMethod("solve", ...)`).
