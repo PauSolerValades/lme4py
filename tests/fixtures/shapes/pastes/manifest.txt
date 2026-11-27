@@ -1,0 +1,29 @@
+# pastes: strength ~ 1 + (1 | batch/cask) on Pastes, ML, lme4 2.0-6, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_shapes.R
+# X, y, Zt, Lambdat, Lind, theta0, lower: lFormula(); trace_*: every devfun call of a genuine lmer()
+# trace_phase codes: 1=init 2=nloptr_x0 3=optimizer 4=derivs 5=reset 6=restart_edge 7=check_boundary
+X f8 60 1
+y f8 60
+Zt.x f8 120
+Zt.i i4 120
+Zt.p i4 61
+Zt csc 40 60
+Lambdat.x f8 40
+Lambdat.i i4 40
+Lambdat.p i4 41
+Lambdat csc 40 40
+Lind i4 40
+theta0 f8 2
+lower f8 2
+trace_theta f8 2 48
+trace_deviance f8 48
+trace_phase i4 48
+optinfo_feval i4 1
+optinfo_conv_opt i4 1
+optinfo_val f8 2
+optinfo_derivs_gradient f8 2
+optinfo_derivs_Hessian f8 2 2
+fixef f8 1
+theta f8 2
+sigma f8 1
+logLik f8 1
+deviance f8 1

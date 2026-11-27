@@ -118,3 +118,14 @@ def test_tcrossprod_as_R_openblas() -> None:
     n_plain = int(np.sum(plain != tc[3]))
     print(f"plain-sum T22 mismatches: {n_plain} / {th.shape[1]}")
     assert n_plain > 0
+
+
+def test_multi_term_models_raise_until_verified() -> None:
+    """Accessors are verified against R for one random-effects term only (merge of
+    Tracks E+F); several terms must refuse rather than guess R's order/naming."""
+    from test_shapes import facts, load
+    data = load("penicillin")
+    m = lmer(facts("penicillin")["formula"], data, REML=False)
+    for f in (ranef, VarCorr):
+        with pytest.raises(NotImplementedError, match="2 random-effects terms"):
+            f(m)

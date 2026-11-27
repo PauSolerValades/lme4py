@@ -1,0 +1,15 @@
+formula	strength ~ 1 + (1 | batch/cask)
+data	Pastes.csv
+col_class_strength	numeric
+col_class_batch	factor
+col_class_cask	factor
+X_colnames	(Intercept)
+cnms	cask:batch=(Intercept) batch=(Intercept)
+flist	cask:batch batch
+nl	30 10
+levels_cask:batch	a:A a:B a:C a:D a:E a:F a:G a:H a:I a:J b:A b:B b:C b:D b:E b:F b:G b:H b:I b:J c:A c:B c:C c:D c:E c:F c:G c:H c:I c:J
+levels_batch	A B C D E F G H I J
+optinfo_message	NLOPT_FTOL_REACHED: Optimization stopped because ftol_rel or ftol_abs (above) was reached.
+optinfo_optimizer	nloptwrap
+optinfo_conv_lme4	
+optinfo_warnings_count	0

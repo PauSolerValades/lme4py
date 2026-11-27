@@ -1,0 +1,29 @@
+# dyestuff: Yield ~ 1 + (1 | Batch) on Dyestuff, ML, lme4 2.0-6, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_shapes.R
+# X, y, Zt, Lambdat, Lind, theta0, lower: lFormula(); trace_*: every devfun call of a genuine lmer()
+# trace_phase codes: 1=init 2=nloptr_x0 3=optimizer 4=derivs 5=reset 6=restart_edge 7=check_boundary
+X f8 30 1
+y f8 30
+Zt.x f8 30
+Zt.i i4 30
+Zt.p i4 31
+Zt csc 6 30
+Lambdat.x f8 6
+Lambdat.i i4 6
+Lambdat.p i4 7
+Lambdat csc 6 6
+Lind i4 6
+theta0 f8 1
+lower f8 1
+trace_theta f8 1 27
+trace_deviance f8 27
+trace_phase i4 27
+optinfo_feval i4 1
+optinfo_conv_opt i4 1
+optinfo_val f8 1
+optinfo_derivs_gradient f8 1
+optinfo_derivs_Hessian f8 1 1
+fixef f8 1
+theta f8 1
+sigma f8 1
+logLik f8 1
+deviance f8 1

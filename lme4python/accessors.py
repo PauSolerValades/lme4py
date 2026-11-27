@@ -77,11 +77,15 @@ def _as_character(levels) -> list[str]:
 
 def _terms(m: LmerMod):
     """(name, nc, slice of b, slice of theta) per random-effects term, in R's order.
-    shortcut: cnms is a dict, so one term per grouping factor (R's asgn is 1:n);
-    revisit with Track F's multi-term shapes (e.g. ``||``)."""
+    Verified against R for one term only: with several terms (crossed, nested,
+    ``||``) R's output order/naming is not yet checked, so they raise."""
+    if len(m.cnms) != 1:
+        raise NotImplementedError(
+            f"accessors for models with {len(m.cnms)} random-effects terms are not yet "
+            "verified against R (one term only)")
     ib = it = 0
-    for g, cn in m.cnms.items():
-        nc, nl = len(cn), len(m.flist[g])
+    for g, cn in m.cnms:
+        nc, nl = len(cn), len(m.flist[g].levels)
         yield g, cn, slice(ib, ib + nc * nl), slice(it, it + nc * (nc + 1) // 2)
         ib += nc * nl
         it += nc * (nc + 1) // 2
@@ -95,7 +99,7 @@ def ranef(m: LmerMod, condVar: bool = False) -> dict[str, RanefFrame]:
     for g, cn, sb, _ in _terms(m):
         mat = m.b[sb].reshape(-1, len(cn))            # matrix(.., ncol = nc, byrow = TRUE)
         out[g] = RanefFrame({c: mat[:, k].copy() for k, c in enumerate(cn)},
-                            _as_character(m.flist[g]))
+                            _as_character(m.flist[g].levels))
     return out
 
 
