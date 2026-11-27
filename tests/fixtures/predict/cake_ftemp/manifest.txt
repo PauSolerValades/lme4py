@@ -1,0 +1,8 @@
+# Track L: cake_ftemp (tools/gen_fixture_predict.R)
+fixef f8 8
+theta f8 1
+sigma f8 1
+pred_nd f8 2
+pred_nd_NA f8 2
+sim_nd f8 2 1
+simseed_nd i4 626

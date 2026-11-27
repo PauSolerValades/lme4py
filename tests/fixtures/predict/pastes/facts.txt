@@ -1,0 +1,16 @@
+data	Pastes.csv
+formula	strength ~ 1 + (1 | batch/cask)
+REML	TRUE
+col_class_strength	numeric
+col_class_batch	factor
+col_class_cask	factor
+nd_class_batch	character
+nd_class_cask	character
+pred_full	re.form=~(1 | batch/cask)
+pred_nd	newdata=TRUE; allow.new.levels=TRUE
+pred_nd_batch	newdata=TRUE; re.form=~(1 | batch); allow.new.levels=TRUE
+sim_a	nsim=2; seed=13
+simrows_a	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60
+sim_nd	nsim=2; seed=14; newdata=TRUE; allow.new.levels=TRUE
+simrows_nd	1 2 3 4 5
+err_nd	new levels detected in newdata: a:Z, d:A

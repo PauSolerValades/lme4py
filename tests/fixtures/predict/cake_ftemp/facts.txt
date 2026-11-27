@@ -1,0 +1,18 @@
+data	cake.csv
+formula	angle ~ recipe + factor(temp) + (1 | replicate)
+REML	TRUE
+col_class_angle	integer
+col_class_recipe	factor
+col_class_temp	numeric
+col_class_replicate	integer
+nd_class_recipe	character
+nd_class_temp	numeric
+nd_class_replicate	integer
+ndbad_class_recipe	character
+ndbad_class_temp	numeric
+ndbad_class_replicate	integer
+pred_nd	newdata=TRUE
+pred_nd_NA	newdata=TRUE; re.form=NA
+sim_nd	nsim=1; seed=31; newdata=TRUE
+simrows_nd	1 2
+err_nd_bad	factor factor(temp) has new levels 300
