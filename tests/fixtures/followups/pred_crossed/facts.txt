@@ -1,0 +1,16 @@
+formula	diameter ~ 1 + (1 | plate) + (1 | sample)
+data	Penicillin.csv
+REML	TRUE
+col_class_diameter	numeric
+col_class_plate	character
+col_class_sample	character
+ndclass_p_plate	character
+nd_p_plate	a	NA	b	NA
+ndclass_p_sample	character
+nd_p_sample	NA	A	B	NA
+call_1	p
+error_1	NAs are not allowed in prediction data for grouping variables unless allow.new.levels is TRUE
+call_2	p	allow.new.levels=TRUE
+prednames_2	1	2	3	4
+call_3	p	allow.new.levels=TRUE	re.form=~(1 | sample)
+prednames_3	1	2	3	4

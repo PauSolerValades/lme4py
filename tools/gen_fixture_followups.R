@@ -55,10 +55,10 @@ tabs <- function(v) { v <- as.character(v); stopifnot(!grepl("[\t\n]", v[!is.na(
                       paste(ifelse(is.na(v), "NA", v), collapse = "\t") }
 rclass <- function(v) if (is.factor(v)) "factor" else class(v)[1]
 
-readData <- function(name) {
+readData <- function(name, classes = NULL) {
     csv <- file.path(DATA, paste0(name, ".csv"))
-    pkg <- if (exists(name, envir = asNamespace("lme4"))) get(name, envir = asNamespace("lme4"))
-    d <- if (is.null(pkg)) read.csv(csv, colClasses = CLASSES[[name]])
+    pkg <- if (is.null(classes) && exists(name, envir = asNamespace("lme4"))) get(name, envir = asNamespace("lme4"))
+    d <- if (is.null(pkg)) read.csv(csv, colClasses = classes %||% CLASSES[[name]])
          else read.csv(csv, colClasses = vapply(pkg[names(read.csv(csv, nrows = 1))], function(v)
                        if (is.factor(v)) "character" else class(v)[1], ""))
     stopifnot(!any(vapply(d, rclass, "") == "factor"))
@@ -93,7 +93,7 @@ finish <- function(cs, st, call, txt) {
 }
 
 runInfl <- function(cs) {
-    d <- readData(cs$data)
+    d <- readData(cs$data, cs$classes)
     f <- fitCase(cs, d); m <- f$m
     st <- startCase(cs, d, f$call); put <- st$w$put; txt <- st$txt
     fact <- function(key, v) txt <<- c(txt, paste0(key, "\t", tabs(v)))
@@ -160,3 +160,84 @@ runStart <- function() {
     finish(cs, st, f$call, txt)
 }
 runStart()
+
+## ---- predict(m, newdata) with NA (na.action = na.pass, predict's default) and
+## factor columns (explicit levels, in another order, with unused levels).
+## newdata sets: nd_<set>_<col> values (double: binary .f8, else facts), ndclass_<set>_<col>,
+## ndlevels_<set>_<col> (facts);
+## calls: call_<k> = set, then arguments as name=deparsed value; result pred_<k> or
+## error_<k> (R's condition message).
+CAKE <- c(replicate = "integer", recipe = "character", temp = "numeric", angle = "numeric")
+ND <- list(
+    a = data.frame(Days = c(1, NA, 3, 4, 5), Subject = c("308", NA, "309", "999", NA)),
+    b = data.frame(Days = c(1, NA, 3), Subject = c("308", "308", "309")),
+    c = data.frame(Days = c(1, 2, 3), Subject = c("308", NA, "309")),
+    f = data.frame(Days = c(0, 1, 2, 3), Subject = factor(c("308", "372", "308", "309"),
+                                                         levels = c("372", "999", "308", "309"))),
+    k = data.frame(recipe = factor(c("A", "C", "B", "B", "C"), levels = c("C", "Z", "B", "A")),
+                   temp = c(175, NA, 185, 205, 215), replicate = c(1L, 2L, 3L, NA, 16L)),
+    ## NA in a fixed factor: get.orig.levs makes NA a new level, X gets a column too many
+    k2 = data.frame(recipe = c("A", NA), temp = c(175, 185), replicate = c(1L, 2L)),
+    n = data.frame(recipe = c("A", "D"), temp = c(175, 185), replicate = c(1L, 2L)),
+    p = data.frame(plate = c("a", NA, "b", NA), sample = c(NA, "A", "B", NA)),
+    ## many rows, one NA: R's X %*% beta takes simple_matprod (long double) for all
+    r = local({ set.seed(42); n <- 2000
+        data.frame(recipe = sample(c("A", "B", "C"), n, TRUE), temp = c(NA, runif(n - 1, 170, 230)),
+                   replicate = sample(1:15, n, TRUE)) })
+)
+PRED <- list(
+    list(case = "pred_ss", data = "sleepstudy", form = Reaction ~ Days + (Days|Subject), REML = TRUE,
+         calls = list(list("a"), list("a", allow.new.levels = TRUE), list("a", re.form = NA),
+                      list("b"), list("b", re.form = ~(1|Subject)), list("b", random.only = TRUE),
+                      list("c"), list("c", allow.new.levels = TRUE),
+                      list("c", allow.new.levels = TRUE, random.only = TRUE),
+                      list("f"), list("f", re.form = NA))),
+    list(case = "pred_intercept", data = "sleepstudy", form = Reaction ~ Days + (1|Subject), REML = TRUE,
+         calls = list(list("c"), list("c", allow.new.levels = TRUE))),
+    list(case = "pred_cake", data = "cake", form = angle ~ recipe + temp + (1|replicate), REML = TRUE,
+         classes = CAKE,
+         calls = list(list("k", allow.new.levels = TRUE), list("k", re.form = NA), list("k"),
+                      list("n", re.form = NA), list("k2", re.form = NA))),
+    ## the fit's factor has explicit levels (C, A, B): treatment contrasts against C
+    list(case = "pred_cake_levels", data = "cake", form = angle ~ recipe + temp + (1|replicate),
+         REML = TRUE, classes = CAKE, levels = list(recipe = c("C", "A", "B")),
+         calls = list(list("k", allow.new.levels = TRUE), list("n", re.form = NA))),
+    list(case = "pred_crossed", data = "Penicillin", form = diameter ~ 1 + (1|plate) + (1|sample),
+         REML = TRUE, calls = list(list("p"), list("p", allow.new.levels = TRUE),
+                                   list("p", allow.new.levels = TRUE, re.form = ~(1|sample)))),
+    list(case = "pred_cake_matprod", data = "cake", form = angle ~ recipe * temp + (1|replicate),
+         REML = TRUE, classes = CAKE, calls = list(list("r", re.form = NA), list("r")))
+)
+
+runPred <- function(cs) {
+    d <- readData(cs$data, cs$classes)
+    for (v in names(cs$levels)) d[[v]] <- factor(d[[v]], levels = cs$levels[[v]])
+    f <- fitCase(cs, d); m <- f$m
+    st <- startCase(cs, d, f$call); put <- st$w$put; txt <- st$txt
+    fact <- function(key, v) txt <<- c(txt, paste0(key, "\t", tabs(v)))
+    for (v in names(cs$levels)) fact(paste0("levels_", v), levels(d[[v]]))
+    put("fixef", fixef(m)); put("theta", getME(m, "theta")); put("sigma", sigma(m))
+    sets <- unique(vapply(cs$calls, `[[`, "", 1))
+    for (s in sets) {
+        nd <- ND[[s]]
+        for (cn in names(nd)) {
+            v <- nd[[cn]]
+            fact(paste0("ndclass_", s, "_", cn), rclass(v))
+            if (is.factor(v)) fact(paste0("ndlevels_", s, "_", cn), levels(v))
+            if (is.double(v)) put(paste0("nd_", s, "_", cn), v)     # exact: binary
+            else fact(paste0("nd_", s, "_", cn), as.character(v))
+        }
+    }
+    for (k in seq_along(cs$calls)) {
+        cl <- cs$calls[[k]]
+        args <- cl[-1]
+        fact(paste0("call_", k), c(cl[[1]], if (length(args))
+            paste0(names(args), "=", vapply(args, function(a) deparse1(a), ""))))
+        p <- tryCatch(do.call(predict, c(list(m, newdata = ND[[cl[[1]]]]), args)),
+                      error = function(e) structure(conditionMessage(e), class = "err"))
+        if (inherits(p, "err")) fact(paste0("error_", k), unclass(p))
+        else { put(paste0("pred_", k), p); fact(paste0("prednames_", k), names(p)) }
+    }
+    finish(cs, st, f$call, txt)
+}
+for (cs in PRED) runPred(cs)

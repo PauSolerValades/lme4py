@@ -1,0 +1,7 @@
+# pred_cake_matprod: lmer(angle ~ recipe * temp + (1 | replicate), data = d, REML = TRUE) on cake.csv, lme4 2.0-6, Matrix 1.7-5, R 4.5.3; tools/gen_fixture_followups.R
+fixef f8 6
+theta f8 1
+sigma f8 1
+nd_r_temp f8 2000
+pred_1 f8 2000
+pred_2 f8 2000

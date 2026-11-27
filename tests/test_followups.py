@@ -191,3 +191,105 @@ def test_start() -> None:
         with pytest.raises(ValueError) as e:
             update(m, start=s)
         assert str(e.value) == F[key][0]
+
+
+# ---- item 2: predict(m, newdata) with NA (na.pass) and categorical columns ---------------
+
+class Categorical:
+    """Duck-typed pandas Categorical (no pandas dependency, D9 B2); code -1 = NA."""
+
+    def __init__(self, values, categories, ordered=False):
+        self.categories = list(categories)
+        self.codes = np.array([-1 if v is None else self.categories.index(v) for v in values],
+                              dtype=np.int8)
+        self.ordered = ordered
+
+    def __len__(self):
+        return len(self.codes)
+
+
+PRED = sorted(p.name for p in FX.iterdir() if p.name.startswith("pred_"))
+
+
+def newdata(F, s: str, R) -> dict:
+    out = {}
+    for k in F:
+        if not k.startswith(f"ndclass_{s}_"):
+            continue
+        c = k[len(f"ndclass_{s}_"):]
+        cls = F[k][0]
+        if cls == "numeric":                # R doubles: binary, exact
+            out[c] = R[f"nd_{s}_{c}"]
+            continue
+        vals = [None if v == "NA" else v for v in F[f"nd_{s}_{c}"]]
+        if cls == "integer":                # an R integer NA has no numpy int: double
+            out[c] = np.array([np.nan if v is None else float(v) for v in vals])
+        elif cls == "factor":
+            out[c] = Categorical(vals, F[f"ndlevels_{s}_{c}"])
+        else:
+            out[c] = np.array(vals, dtype=object)
+    return out
+
+
+def call_args(items: list[str]) -> dict:
+    import math
+    out = {}
+    for it in items:
+        k, _, v = it.partition("=")
+        out[k.replace(".", "_")] = {"TRUE": True, "FALSE": False, "NA": math.nan}.get(v, v)
+    return out
+
+
+@lru_cache(maxsize=None)
+def pred_fit(case: str):
+    F = facts(case)
+    d = load(case)
+    for k in F:
+        if k.startswith("levels_"):
+            v = k[len("levels_"):]
+            d[v] = Categorical(list(d[v]), F[k])
+    return fit(case, d), read_fixture(FX / case), F
+
+
+def pred_calls():
+    for case in PRED:
+        for k in facts(case):
+            if k.startswith("call_"):
+                yield case, int(k[5:])
+
+
+@pytest.mark.parametrize("case,k", list(pred_calls()))
+def test_predict_newdata(case, k) -> None:
+    from lme4python import predict
+    m, R, F = pred_fit(case)
+    assert same(list(m.fixef.values()), R["fixef"]) and same(m.theta, R["theta"])
+    s, *args = F[f"call_{k}"]
+    nd = newdata(F, s, R)
+    if f"error_{k}" in F:
+        with pytest.raises(ValueError) as e:
+            predict(m, nd, **call_args(args))
+        assert str(e.value) == F[f"error_{k}"][0]
+    else:
+        assert same(predict(m, nd, **call_args(args)), R[f"pred_{k}"])
+
+
+def test_predict_newdata_controls(monkeypatch) -> None:
+    """Each NA mechanism can fail: R's X %*% beta with an NA is simple_matprod with a
+    double sum (a long double sum or BLAS dgemv differ); an NA grouping value must
+    empty that term's Zt entries (keeping the stand-in level's entries differs)."""
+    import lme4python.prediction as P
+    from lme4python import predict
+    m, R, F = pred_fit("pred_cake_matprod")
+    nd = newdata(F, "r", R)
+    X, _ = P._newdata_X(m, nd)
+    beta = np.array(list(m.fixef.values()))
+    with np.errstate(invalid="ignore"):
+        ld = np.array([float(sum((np.longdouble(x * b) for x, b in zip(row, beta)),
+                                 np.longdouble(0))) for row in X])
+    assert same(predict(m, nd, re_form=np.nan), R["pred_1"])
+    assert not same(ld, R["pred_1"])
+    ok = ~np.isnan(X).any(axis=1)
+    assert not np.array_equal(bits(P._dgemv(X[ok], beta)), bits(R["pred_1"][ok]))
+    m, R, F = pred_fit("pred_crossed")
+    monkeypatch.setattr(P, "_drop_na_entries", lambda rt, na_rows: rt.Zt)
+    assert not same(predict(m, newdata(F, "p", R), allow_new_levels=True), R["pred_2"])

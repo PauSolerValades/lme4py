@@ -21,11 +21,12 @@ import numpy as np
 
 from . import rrng
 from .accessors import fitted, ranef
-from .modular import (CSC, Factor, _all_vars, _column, _csc_matmul, _is_factor, _label,
+from .modular import (CSC, Factor, _all_vars, _csc_matmul, _is_factor, _label,
                       makeFac, mkReTrms, parse_formula)
 from .rformula import (Call, Num, RFactor, Sym, _all_names, _call_heads, _drop_unused, _Eval,
-                       model_matrix, nobars_, no_specials_, parse, r_factor,
+                       data_column, model_matrix, nobars_, no_specials_, parse, r_factor,
                        terms_formula)
+from .rformula import _nrow as _col_nrow
 
 # ---- R's X %*% beta: BLAS dgemv (R 4.5.3 src/main/array.c matprod, ncy == 1) ----------
 
@@ -39,10 +40,17 @@ def _dgemv(X: np.ndarray, beta: np.ndarray) -> np.ndarray:
     X = np.asfortranarray(X, dtype=np.float64)
     beta = np.ascontiguousarray(beta, dtype=np.float64)
     nr, nc = X.shape
-    if np.isnan(X).any() or np.isinf(X).any() or np.isnan(beta).any() or np.isinf(beta).any():
-        # R then uses simple_matprod (long double sums); not ported
-        raise NotImplementedError("X %*% beta with NaN/Inf (R's simple_matprod) not implemented")
     y = np.zeros(nr)
+    if np.isnan(X).any() or np.isinf(X).any() or np.isnan(beta).any() or np.isinf(beta).any():
+        # R's simple_matprod (array.c): per row, a plain double sum from 0 (a long
+        # double sum differs from R: control in tests/test_followups.py)
+        with np.errstate(invalid="ignore"):
+            for r in range(nr):
+                acc = 0.0
+                for j in range(nc):
+                    acc += float(X[r, j]) * float(beta[j])
+                y[r] = acc
+        return y
     if nr == 0 or nc == 0:
         return y
     lib = _b()
@@ -135,7 +143,12 @@ def _relevel(x, xl: list[str], nm: str, is_name: bool) -> tuple[RFactor, list[st
         raise ValueError(f"factor {nm} has new levels {', '.join(new)}")
     xl = xl + new
     pos = {lv: k for k, lv in enumerate(xl)}
-    codes = np.array([pos[x.levels[c]] for c in x.codes], dtype=np.int64)
+    codes = np.array([pos[x.levels[c]] if c >= 0 else -1 for c in x.codes], dtype=np.int64)
+    if is_name and (codes < 0).any():
+        # get.orig.levs appends unique(as.character(newdata[[n]])), NA included, and
+        # model.frame's factor(, exclude = NULL) makes NA a level (X gets a column)
+        codes[codes < 0] = len(xl)
+        xl, new = xl + ["NA"], new + [None]
     return RFactor(xl, codes, x.ordered), new
 
 
@@ -156,7 +169,8 @@ def _fixed_X(m, newdata: Mapping[str, Any] | None):
             x, _ = _relevel(x, xl, nm, isinstance(var, Sym))
         vals.append(x)
     if vals:
-        X, names = model_matrix(t, vals)
+        with np.errstate(invalid="ignore"):  # NA (nan) rows of newdata: NA in X, as R
+            X, names = model_matrix(t, vals)
     else:                                    # y ~ 1: model_matrix needs a variable for n
         if not t.intercept:
             raise NotImplementedError("a fixed part without columns (p = 0) not implemented")
@@ -174,8 +188,8 @@ def _fixed_X(m, newdata: Mapping[str, Any] | None):
 def _newdata_X(m, newdata: Mapping[str, Any]):
     X0, names0, _ = _fixed_X(m, None)
     if names0 != list(m.fixef) or not np.array_equal(X0, m.pp.pp.X):
-        # e.g. lmer(contrasts=) or an ordered / explicitly-levelled factor: the fit's
-        # factor coding is not recoverable from m.frame
+        # e.g. lmer(contrasts=): the fit's factor coding is not recoverable from
+        # m.frame (explicitly levelled factors are: m.frame keeps them, Track Q)
         raise NotImplementedError("predict(newdata=) for this fit (contrasts=, ordered or "
                                   "explicitly levelled factors) not implemented")
     X, _, offset = _fixed_X(m, newdata)
@@ -186,8 +200,12 @@ def _newdata_X(m, newdata: Mapping[str, Any]):
 
 # ---- mkNewReTrms ----------------------------------------------------------------------------
 
-def _labels(a: np.ndarray) -> list[str]:
-    return [_label(v) for v in a.tolist()]
+def _labels(a) -> list[str | None]:
+    """as.character() of a data column (rformula.data_column value); NA -> None."""
+    if isinstance(a, RFactor):
+        return [a.levels[c] if c >= 0 else None for c in a.codes]
+    return [None if v is None or (isinstance(v, float) and v != v) else _label(v)
+            for v in a.tolist()]
 
 
 def _r_term_levels(m, data, group: list[str]) -> list[str]:
@@ -198,13 +216,14 @@ def _r_term_levels(m, data, group: list[str]) -> list[str]:
     pos = []
     for g in group:
         orig = list(makeFac(m.frame[g]).levels)
-        lab = _labels(np.asarray(data[g]))
-        xl = orig + [lv for lv in dict.fromkeys(lab) if lv not in set(orig)]
+        lab = _labels(data_column(data, g))
+        xl = orig + [lv for lv in dict.fromkeys(lab) if lv is not None and lv not in set(orig)]
         present = set(lab)
         lv = [v for v in xl if v in present]
         idx = {v: k for k, v in enumerate(lv)}
-        pos.append(([idx[v] for v in lab], lv))
-    combos = sorted(set(zip(*[p for p, _ in pos])))
+        pos.append(([idx.get(v, -1) for v in lab], lv))
+    # NA in any variable: no level (R's flist NA)
+    combos = sorted({c for c in zip(*[p for p, _ in pos]) if min(c) >= 0})
     return [":".join(pos[k][1][c[k]] for k in range(len(group))) for c in combos]
 
 
@@ -218,6 +237,23 @@ def _new_levels_msg(new: list[str]) -> str:
     return "new levels detected in newdata: " + s
 
 
+def _drop_na_entries(rt, na_rows: dict[str, np.ndarray]) -> CSC:
+    """Zt without the entries of term t in the columns (rows of newdata) where t's
+    grouping factor is NA (they lie in t's own row block)."""
+    blocks, off = [], 0
+    for (g, cn), nl in zip(rt.cnms, rt.nl):
+        blocks.append((g, off, off + nl * len(cn)))
+        off += nl * len(cn)
+    Zt = rt.Zt
+    keep, colp = np.ones(len(Zt.x), dtype=bool), [0]
+    for j in range(Zt.shape[1]):
+        for p in range(Zt.p[j], Zt.p[j + 1]):
+            keep[p] = not any(g in na_rows and na_rows[g][j] and lo <= Zt.i[p] < hi
+                              for g, lo, hi in blocks)
+        colp.append(int(keep[:Zt.p[j + 1]].sum()))
+    return CSC(Zt.x[keep], Zt.i[keep], np.array(colp, dtype=np.int32), Zt.shape)
+
+
 @dataclass
 class NewReTrms:
     """mkNewReTrms result: Zt (rows in R's level order), b, Lambdat, flist."""
@@ -228,11 +264,36 @@ class NewReTrms:
 
 
 def mkNewReTrms(m, data: Mapping[str, Any], bars: list, allow_new_levels: bool = False) -> NewReTrms:
-    """lme4 ``mkNewReTrms(object, newdata, re.form, allow.new.levels)`` for data
-    without NAs (the model frame when R's newdata is NULL)."""
+    """lme4 ``mkNewReTrms(object, newdata, re.form, na.action = na.pass,
+    allow.new.levels)``. NA in a grouping variable: R's NA error unless
+    allow_new_levels, else that row gets no random effect of the term (an empty
+    Zt column, as Matrix's fac2sparse); NA in a covariate gives NA."""
     names = list(dict.fromkeys(v for b in bars for t in b.vars + b.group for v in _all_vars(t)))
-    cols = {k: _column(data, k) for k in names}
-    n = len(next(iter(cols.values())))
+    cols = {k: data_column(data, k) for k in names}       # Track K's column view (D16 follow-up)
+    n = _col_nrow(next(iter(cols.values())))
+    # NA in grouping variables: rows to empty per grouping factor; mkReTrms sees a
+    # level the variable already has instead, so its levels (nl, term order) stay R's
+    na_rows: dict[str, np.ndarray] = {}
+    for b in bars:
+        isna = [np.array([v is None for v in _labels(cols[g])]) for g in b.group]
+        if not any(x.any() for x in isna):
+            continue
+        g0 = b.group[0]
+        if len(b.group) > 1 or any(g0 in _all_vars(t) for bb in bars for t in bb.vars):
+            # shortcut: an NA in an interaction / nested grouping factor, or in a
+            # grouping variable also used as a covariate; port when needed
+            raise NotImplementedError("NA in this grouping factor in newdata not implemented")
+        na_rows[b.gname] = isna[0]
+        c = cols[g0]
+        if isna[0].all():
+            raise ValueError(f"Invalid grouping factor specification, {g0}")
+        fill = int(np.argmin(isna[0]))
+        if isinstance(c, RFactor):
+            cols[g0] = RFactor(c.levels, np.where(isna[0], c.codes[fill], c.codes), c.ordered)
+        else:
+            c = c.copy()
+            c[isna[0]] = c[fill]
+            cols[g0] = c
     for b in bars:
         for v in b.vars:
             if v in cols and _is_factor(cols[v]) and v in m.frame and \
@@ -241,6 +302,11 @@ def mkNewReTrms(m, data: Mapping[str, Any], bars: list, allow_new_levels: bool =
                 raise NotImplementedError(f"factor '{v}' in a random-effects term with other "
                                           "levels in newdata than in the fit not implemented")
     rt = mkReTrms(bars, cols, n)
+    if na_rows:
+        if not allow_new_levels:
+            raise ValueError("NAs are not allowed in prediction data for grouping variables "
+                             "unless allow.new.levels is TRUE")
+        rt.Zt = _drop_na_entries(rt, na_rows)
     re = ranef(m, condVar=False)           # R predict.R:310 (condVar = FALSE)
     if not all(g in re for g, _ in rt.cnms):
         raise ValueError("grouping factors specified in re.form that were not present in original model")
@@ -268,9 +334,11 @@ def mkNewReTrms(m, data: Mapping[str, Any], bars: list, allow_new_levels: bool =
             bs += [float(re[g].columns[c][rows[lv]]) if lv in rows else 0.0 for c in cn]
         off += nl * nc
     Zt = CSC(rt.Zt.x, remap[rt.Zt.i], rt.Zt.p, rt.Zt.shape)
-    flist = {g: Factor(np.array(rlev[g], dtype=object),
-                       np.array([rlev[g].index(lv) for lv in rt.flist[g].levels])[rt.flist[g].codes])
-             for g in rt.flist}
+    flist = {}
+    for g, f in rt.flist.items():
+        codes = np.array([rlev[g].index(lv) for lv in f.levels])[f.codes]
+        flist[g] = Factor(np.array(rlev[g], dtype=object),
+                          np.where(na_rows[g], -1, codes) if g in na_rows else codes)
     Lambdat = CSC(np.asarray(m.theta, np.float64)[rt.Lind - 1], rt.Lambdat.i, rt.Lambdat.p,
                   rt.Lambdat.shape)
     return NewReTrms(Zt, np.array(bs), Lambdat, flist)
@@ -302,7 +370,7 @@ def _predict(m, newdata, bars, random_only: bool, allow_new_levels: bool) -> np.
 
 
 def _nrow(data: Mapping[str, Any]) -> int:
-    lens = {len(np.asarray(v)) for v in data.values()}
+    lens = {_col_nrow(data_column(data, k)) for k in data}
     if len(lens) != 1:
         raise ValueError("newdata columns must have one common length")
     return lens.pop()
@@ -315,7 +383,10 @@ def predict(m, newdata: Mapping[str, Any] | None = None, newparams=None, re_form
     allow.new.levels, se.fit)`` for an lmer fit. ``re_form``: None (R NULL: all
     random effects), ``math.nan`` or ``"~0"`` (R NA / ~0: none), or a formula
     string such as ``"~(1|Subject)"``. Returns an ndarray (R's names "1".."n"
-    are dropped, as ``fitted``). ``newdata``: mapping column -> 1-D array, no NAs."""
+    are dropped, as ``fitted``). ``newdata``: mapping column -> 1-D array or
+    duck-typed Categorical (rformula.data_column); NA (nan, None, code -1) as R's
+    default ``na.action = na.pass``: NA predictions, or R's error for NA grouping
+    values unless ``allow_new_levels`` (then no random effect for that row)."""
     if type not in ("link", "response"):
         raise ValueError("'arg' should be one of \"link\", \"response\"")
     if terms is not None:
@@ -453,7 +524,7 @@ def _formula_parts(formula: str, data: Mapping[str, Any]):
     if any(b.special != "us" for b in bars):
         raise NotImplementedError("covariance specials in simulate(<formula>) / templates "
                                   "not implemented")
-    cols = {k: _column(data, k) for k in dict.fromkeys(
+    cols = {k: data_column(data, k) for k in dict.fromkeys(
         v for b in bars for t_ in b.vars + b.group for v in _all_vars(t_))}
     return X, names, offset, mkReTrms(bars, cols, n)
 
