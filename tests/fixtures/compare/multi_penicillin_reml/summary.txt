@@ -1,0 +1,20 @@
+Linear mixed model fit by REML ['lmerMod']
+Formula: diameter ~ 1 + (1 | plate) + (1 | sample)
+   Data: dat
+
+REML criterion at convergence: 330.9
+
+Scaled residuals: 
+     Min       1Q   Median       3Q      Max 
+-2.07923 -0.67140  0.06292  0.58377  2.97959 
+
+Random effects:
+ Groups   Name        Variance Std.Dev.
+ plate    (Intercept) 0.7169   0.8467  
+ sample   (Intercept) 3.7311   1.9316  
+ Residual             0.3024   0.5499  
+Number of obs: 144, groups:  plate, 24; sample, 6
+
+Fixed effects:
+            Estimate Std. Error t value
+(Intercept)  22.9722     0.8086   28.41

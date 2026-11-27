@@ -1,0 +1,17 @@
+src	crossed_slope
+formula	Reaction ~ Days + (Days | Subject) + (1 | Days)
+REML	FALSE
+coef_names	Subject	Days
+coef_1_rownames	308	309	310	330	331	332	333	334	335	337	349	350	351	352	369	370	371	372
+coef_1_colnames	(Intercept)	Days
+coef_2_rownames	0	1	2	3	4	5	6	7	8	9
+coef_2_colnames	(Intercept)	Days
+getME_theta_names	Subject.(Intercept)	Subject.Days.(Intercept)	Subject.Days	Days.(Intercept)
+getME_par_names	Subject.(Intercept)	Subject.Days.(Intercept)	Subject.Days	Days.(Intercept)
+getME_lower_names	Subject.(Intercept)	Subject.Days.(Intercept)	Subject.Days	Days.(Intercept)
+getME_p_i_names	Days | Subject	1 | Days
+getME_l_i_names	Subject	Days
+getME_q_i_names	Days | Subject	1 | Days
+getME_m_i_names	Days | Subject	1 | Days
+getME_Tp_names	beg__	Subject	Days
+VarCorr_class	vcmat_us	vcmat_us

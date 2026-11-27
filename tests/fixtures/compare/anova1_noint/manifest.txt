@@ -1,0 +1,5 @@
+# anova(m); lme4 2.0-6, R 4.5.3; tools/gen_fixture_compare.R
+col_npar f8 2
+col_Sum_Sq f8 2
+col_Mean_Sq f8 2
+col_F_value f8 2

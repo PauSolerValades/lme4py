@@ -1,0 +1,15 @@
+Linear mixed model fit by REML ['lmerMod']
+Formula: Reaction ~ Days + ((1 | Subject) + (0 + Days | Subject)) + (1 |  
+    Subject:Half)
+   Data: dat
+REML criterion at convergence: 1742.77
+Random effects:
+ Groups       Name        Std.Dev.
+ Subject.Half (Intercept) 10.088  
+ Subject      Days         5.663  
+ Subject.1    (Intercept) 23.256  
+ Residual                 25.201  
+Number of obs: 180, groups:  Subject:Half, 36; Subject, 18
+Fixed Effects:
+(Intercept)         Days  
+     252.05        10.32  

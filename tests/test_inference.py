@@ -99,10 +99,7 @@ def test_coef_counts_loglik_aic(name) -> None:
     assert (ll.df, ll.nobs, ll.nall) == tuple(int(T[k][0]) for k in ("logLik_df", "logLik_nobs", "logLik_nall"))
     assert repr(ll) == str(ll) == T["logLik_print"][0]
     assert bits(inf.AIC(m)) == bits(R["AIC"]) and bits(inf.BIC(m)) == bits(R["BIC"])
-    if m.REML:
-        with pytest.raises(NotImplementedError, match="refitML"):
-            inf.extractAIC(m)
-    else:
+    if not m.REML:     # REML fits: extractAIC via refitML, vs R in test_compare_drop1.py (Track M)
         assert bits(inf.extractAIC(m)) == bits(R["extractAIC"])
     la = inf.llikAIC(m)
     assert list(la["AICtab"]) == T["llikAIC_AICtab_names"]
@@ -115,8 +112,8 @@ def test_coef_control_and_multiterm() -> None:
     f = inf.coef(m)["Subject"]
     assert bits(np.column_stack(list(f.columns.values()))[::-1]) != bits(R["coef_Subject"])
     pen = lmer("diameter ~ 1 + (1|plate) + (1|sample)", load_shape("penicillin"), REML=False)
-    with pytest.raises(NotImplementedError, match="WP-RE"):
-        inf.coef(pen)
+    # multi-term coef: vs R in tests/test_compare_multiterm.py (Track M lifted the guard)
+    assert list(inf.coef(pen)) == ["plate", "sample"]
     assert inf.ngrps(pen) == {"plate": 24, "sample": 6}   # R: ngrps(fm) (Penicillin)
 
 
@@ -274,10 +271,7 @@ def test_text_controls() -> None:
     assert inf.print_summary(inf.summary(m), digits=5) != r_text("cake_reml", "summary")
     assert str(inf.summary(m, correlation=False)) != r_text("cake_reml", "summary")
     assert inf.print_merMod(m, digits=3) != r_text("cake_reml", "print")
-    pen = lmer("diameter ~ 1 + (1|plate) + (1|sample)", load_shape("penicillin"), REML=False)
-    for f in (inf.summary, inf.print_merMod):
-        with pytest.raises(NotImplementedError, match="WP-RE"):
-            f(pen)
+    # multi-term summary/print: vs R in tests/test_compare_multiterm.py (Track M)
 
 
 # ---- R formatting primitives on random input (rformat.py) ------------------------

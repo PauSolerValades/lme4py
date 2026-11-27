@@ -1,0 +1,8 @@
+Single term deletions
+
+Model:
+Reaction ~ Days + I(Days^2) + (Days | Subject)
+          npar    AIC
+<none>         1764.3
+Days         1 1769.2
+I(Days^2)    1 1763.9

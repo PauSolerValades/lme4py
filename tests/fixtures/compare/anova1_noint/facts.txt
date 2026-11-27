@@ -1,0 +1,8 @@
+src	acc_cake
+formula	angle ~ 0 + recipe + temp + (1 | replicate)
+REML	TRUE
+call	anova(m)
+conditions
+colnames	npar	Sum Sq	Mean Sq	F value
+row_names	recipe	temp
+heading	Analysis of Variance Table

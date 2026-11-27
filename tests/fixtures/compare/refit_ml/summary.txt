@@ -1,0 +1,26 @@
+Linear mixed model fit by maximum likelihood  ['lmerMod']
+Formula: Reaction ~ Days + (Days | Subject)
+   Data: dat
+
+      AIC       BIC    logLik -2*log(L)  df.resid 
+   1775.9    1795.0    -881.9    1763.9       174 
+
+Scaled residuals: 
+    Min      1Q  Median      3Q     Max 
+-3.9214 -0.4514  0.0176  0.5283  5.1488 
+
+Random effects:
+ Groups   Name        Variance Std.Dev. Corr 
+ Subject  (Intercept) 563.90   23.747        
+          Days         33.95    5.827   0.08 
+ Residual             705.98   26.570        
+Number of obs: 180, groups:  Subject, 18
+
+Fixed effects:
+            Estimate Std. Error t value
+(Intercept)  251.810      6.699  37.589
+Days          10.348      1.537   6.734
+
+Correlation of Fixed Effects:
+     (Intr)
+Days -0.148

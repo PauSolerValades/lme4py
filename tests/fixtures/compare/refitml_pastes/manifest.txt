@@ -1,0 +1,20 @@
+# refitML(lmer( strength ~ 1 + (1 | batch/cask) )); lme4 2.0-6, R 4.5.3; tools/gen_fixture_compare.R
+reml_fixef f8 1
+reml_theta f8 2
+reml_sigma f8 1
+reml_logLik f8 1
+reml_cmp f8 10
+reml_optinfo_val f8 2
+reml_gradient f8 2
+reml_Hessian f8 2 2
+fixef f8 1
+theta f8 2
+sigma f8 1
+logLik f8 1
+cmp f8 10
+optinfo_val f8 2
+gradient f8 2
+Hessian f8 2 2
+trace_phase i4 39
+trace_theta f8 2 39
+trace_deviance f8 39

@@ -1,0 +1,19 @@
+src	acc_intercept
+formula	Reaction ~ Days + (Days | Subject)
+warnings
+reml_cmp_names	ldL2	ldRX2	wrss	ussq	pwrss	drsum	REML	dev	sigmaML	sigmaREML
+reml_dims	180	180	2	178	36	3	1	1	0	2	0	0	3
+reml_dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM	npar
+reml_optinfo	nloptwrap	43	0	NLOPT_XTOL_REACHED: Optimization stopped because xtol_rel or xtol_abs (above) was reached.	FALSE
+reml_optinfo_control	print_level=0
+reml_optinfo_warnings
+reml_call_REML	FALSE
+reml_isREML	TRUE
+cmp_names	ldL2	ldRX2	wrss	ussq	pwrss	drsum	dev	REML	sigmaML	sigmaREML
+dims	180	180	2	178	36	3	1	1	0	0	0	0
+dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM
+optinfo	bobyqa	109	0	Normal exit from bobyqa	TRUE
+optinfo_control	iprint=0
+optinfo_warnings
+call_REML	FALSE
+isREML	FALSE

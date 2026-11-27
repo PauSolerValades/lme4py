@@ -1,0 +1,36 @@
+rosen3_feval	774
+rosen3_ierr	0
+rosen3_msg	Normal exit from bobyqa
+rosen3_warnings
+boxed4_feval	49
+boxed4_ierr	0
+boxed4_msg	Normal exit from bobyqa
+boxed4_warnings
+quart6_feval	1194
+quart6_ierr	0
+quart6_msg	Normal exit from bobyqa
+quart6_warnings
+maxfun_feval	30
+maxfun_ierr	1
+maxfun_msg	bobyqa -- maximum number of function evaluations exceeded
+maxfun_warnings	maxfun < 10 * length(par)^2 is not recommended.
+one_dim_feval	14
+one_dim_ierr	0
+one_dim_msg	Normal exit from bobyqa
+one_dim_warnings
+on_bound_feval	45
+on_bound_ierr	0
+on_bound_msg	Normal exit from bobyqa
+on_bound_warnings
+npt7_feval	391
+npt7_ierr	0
+npt7_msg	Normal exit from bobyqa
+npt7_warnings
+npt10_feval	212
+npt10_ierr	0
+npt10_msg	Normal exit from bobyqa
+npt10_warnings	Setting npt > 2 * length(par) + 1 is not recommended.
+tight5_feval	37
+tight5_ierr	0
+tight5_msg	Normal exit from bobyqa
+tight5_warnings

@@ -1,0 +1,15 @@
+src	cs_factor
+formula	angle ~ temp + cs(0 + recipe | replicate)
+REML	FALSE
+coef_names	replicate
+coef_1_rownames	1	2	3	4	5	6	7	8	9	10	11	12	13	14	15
+coef_1_colnames	recipeA	recipeB	recipeC	(Intercept)	temp
+getME_theta_names	replicate.recipeA	replicate.recipeB.recipeA	replicate.recipeC.recipeA	replicate.recipeB	replicate.recipeC.recipeB	replicate.recipeC
+getME_par_names	replicate.recipeA	replicate.recipeB	replicate.recipeC	replicate.rho
+getME_lower_names	replicate.recipeA	replicate.recipeB	replicate.recipeC	replicate.rho
+getME_p_i_names	0 + recipe | replicate
+getME_l_i_names	replicate
+getME_q_i_names	0 + recipe | replicate
+getME_m_i_names	0 + recipe | replicate
+getME_Tp_names	beg__	replicate
+VarCorr_class	vcmat_cs

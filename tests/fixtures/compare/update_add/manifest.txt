@@ -1,0 +1,9 @@
+# update(m, . ~ . + (0 + Days | Subject)); lme4 2.0-6, R 4.5.3; tools/gen_fixture_compare.R
+fixef f8 2
+theta f8 2
+sigma f8 1
+logLik f8 1
+cmp f8 10
+optinfo_val f8 2
+gradient f8 2
+Hessian f8 2 2

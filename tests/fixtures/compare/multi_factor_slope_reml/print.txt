@@ -1,0 +1,15 @@
+Linear mixed model fit by REML ['lmerMod']
+Formula: angle ~ temp + (recipe | replicate)
+   Data: dat
+REML criterion at convergence: 1652.132
+Random effects:
+ Groups    Name        Std.Dev. Corr      
+ replicate (Intercept) 5.193              
+           recipeB     2.914    0.40      
+           recipeC     3.914    0.30 0.99 
+ Residual              4.535              
+Number of obs: 270, groups:  replicate, 15
+Fixed Effects:
+(Intercept)         temp  
+      1.772        0.158  
+optimizer (nloptwrap) convergence code: 0 (OK) ; 0 optimizer warnings; 1 lme4 warnings 

@@ -1,0 +1,11 @@
+Reaction ~ Days + (Days | Subject)	. ~ . - Days	Reaction ~ (Days | Subject)
+Reaction ~ Days + (1 | Subject)	. ~ . + (0 + Days | Subject)	Reaction ~ Days + (1 | Subject) + (0 + Days | Subject)
+Reaction ~ Days + ((1 | Subject) + (0 + Days | Subject))	~ . + I(Days^2)	Reaction ~ Days + (1 | Subject) + (0 + Days | Subject) + I(Days^2)
+y ~ a + b	log(.) ~ .:c	log(y) ~ a:c + b:c
+y ~ a*b	. ~ . - a:b - 1	y ~ a + b - 1
+y ~ x	~ . + offset(z)	y ~ x + offset(z)
+y ~ x + z	. ~ .^2	y ~ x + z + x:z
+y ~ x + z	. ~ (.)/w	y ~ x + z + x:z:w
+~ a + b	~ . - b	~a
+y ~ 0 + x	. ~ . + 1	y ~ x
+y ~ x	z ~ . * w	z ~ x + w + x:w

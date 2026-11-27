@@ -1,0 +1,21 @@
+Linear mixed model fit by maximum likelihood  ['lmerMod']
+Formula: strength ~ 1 + (1 | batch/cask)
+   Data: dat
+
+      AIC       BIC    logLik -2*log(L)  df.resid 
+    256.0     264.4    -124.0     248.0        56 
+
+Scaled residuals: 
+     Min       1Q   Median       3Q      Max 
+-1.48467 -0.52624  0.01215  0.46735  1.38919 
+
+Random effects:
+ Groups     Name        Variance Std.Dev.
+ cask:batch (Intercept) 8.434    2.9041  
+ batch      (Intercept) 1.199    1.0951  
+ Residual               0.678    0.8234  
+Number of obs: 60, groups:  cask:batch, 30; batch, 10
+
+Fixed effects:
+            Estimate Std. Error t value
+(Intercept)  60.0533     0.6421   93.52

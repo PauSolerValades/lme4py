@@ -1,0 +1,19 @@
+src	mixed_structs
+formula	Reaction ~ Days + (1 | Subject:Half) + cs(Days | Subject) + diag(1 | 	    Phase)
+REML	FALSE
+coef_names	Subject:Half	Subject	Phase
+coef_1_rownames	308:a	308:b	309:a	309:b	310:a	310:b	330:a	330:b	331:a	331:b	332:a	332:b	333:a	333:b	334:a	334:b	335:a	335:b	337:a	337:b	349:a	349:b	350:a	350:b	351:a	351:b	352:a	352:b	369:a	369:b	370:a	370:b	371:a	371:b	372:a	372:b
+coef_1_colnames	(Intercept)	Days
+coef_2_rownames	308	309	310	330	331	332	333	334	335	337	349	350	351	352	369	370	371	372
+coef_2_colnames	(Intercept)	Days
+coef_3_rownames	p0	p1	p2	p3
+coef_3_colnames	(Intercept)	Days
+getME_theta_names	Subject:Half.(Intercept)	Subject.(Intercept)	Subject.Days.(Intercept)	Subject.Days	Phase.(Intercept)
+getME_par_names	Subject:Half.(Intercept)	Subject.(Intercept)	Subject.Days	Subject.rho	Phase.(Intercept)
+getME_lower_names	Subject:Half.(Intercept)	Subject.(Intercept)	Subject.Days	Subject.rho	Phase.(Intercept)
+getME_p_i_names	1 | Subject:Half	Days | Subject	1 | Phase
+getME_l_i_names	Subject:Half	Subject	Phase
+getME_q_i_names	1 | Subject:Half	Days | Subject	1 | Phase
+getME_m_i_names	1 | Subject:Half	Days | Subject	1 | Phase
+getME_Tp_names	beg__	Subject:Half	Subject	Phase
+VarCorr_class	vcmat_us	vcmat_cs	vcmat_diag

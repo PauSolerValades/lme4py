@@ -1,0 +1,21 @@
+Linear mixed model fit by maximum likelihood  ['lmerMod']
+Formula: diameter ~ 1 + (1 | plate) + (1 | sample)
+   Data: dat
+
+      AIC       BIC    logLik -2*log(L)  df.resid 
+    340.2     352.1    -166.1     332.2       140 
+
+Scaled residuals: 
+     Min       1Q   Median       3Q      Max 
+-2.08031 -0.67227  0.06412  0.58356  2.97932 
+
+Random effects:
+ Groups   Name        Variance Std.Dev.
+ plate    (Intercept) 0.7150   0.8456  
+ sample   (Intercept) 3.1352   1.7706  
+ Residual             0.3024   0.5499  
+Number of obs: 144, groups:  plate, 24; sample, 6
+
+Fixed effects:
+            Estimate Std. Error t value
+(Intercept)  22.9722     0.7446   30.85

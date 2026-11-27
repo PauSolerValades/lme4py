@@ -12,6 +12,8 @@ from .inference import (AIC, BIC, CharMatrix, Family, LogLik, SummaryMerMod, coe
 from .prediction import (SimFrame, isRE, mkDataTemplate, mkNewReTrms, mkParsTemplate,  # Track L
                          predict, simulate, simulate_formula)
 from . import rrng                                                       # Track L: R's RNG
+from .compare import (AnovaTable, anova, drop1, print_anova, refit, refitML, update,
+                      update_formula)
 
 __all__ = ["CSC", "LFormula", "LmerResp", "MerPredD", "ReTrms", "lFormula", "merPredD",
            "mkLmerConstruction", "mkReTrms", "mkRespMod", "parse_formula",
@@ -26,4 +28,7 @@ __all__ = ["CSC", "LFormula", "LmerResp", "MerPredD", "ReTrms", "lFormula", "mer
            "print_summary", "sdcor2cov", "summary", "vcov", "weights",
            # Track L (WP-PRED)
            "SimFrame", "isRE", "mkDataTemplate", "mkNewReTrms", "mkParsTemplate", "predict",
-           "simulate", "simulate_formula", "rrng"]
+           "simulate", "simulate_formula", "rrng",
+           # Track M (WP-CMP)
+           "AnovaTable", "anova", "drop1", "print_anova", "refit", "refitML", "update",
+           "update_formula"]

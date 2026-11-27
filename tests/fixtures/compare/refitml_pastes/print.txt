@@ -1,0 +1,14 @@
+Linear mixed model fit by maximum likelihood  ['lmerMod']
+Formula: strength ~ 1 + (1 | batch/cask)
+   Data: dat
+      AIC       BIC    logLik -2*log(L)  df.resid 
+ 255.9945  264.3718 -123.9972  247.9945        56 
+Random effects:
+ Groups     Name        Std.Dev.
+ cask:batch (Intercept) 2.9041  
+ batch      (Intercept) 1.0951  
+ Residual               0.8234  
+Number of obs: 60, groups:  cask:batch, 30; batch, 10
+Fixed Effects:
+(Intercept)  
+      60.05  

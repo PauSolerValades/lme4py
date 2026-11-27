@@ -1,0 +1,17 @@
+src	acc_penicillin
+formula	diameter ~ 1 + (1 | plate) + (1 | sample)
+REML	TRUE
+coef_names	plate	sample
+coef_1_rownames	a	b	c	d	e	f	g	h	i	j	k	l	m	n	o	p	q	r	s	t	u	v	w	x
+coef_1_colnames	(Intercept)
+coef_2_rownames	A	B	C	D	E	F
+coef_2_colnames	(Intercept)
+getME_theta_names	plate.(Intercept)	sample.(Intercept)
+getME_par_names	plate.(Intercept)	sample.(Intercept)
+getME_lower_names	plate.(Intercept)	sample.(Intercept)
+getME_p_i_names	1 | plate	1 | sample
+getME_l_i_names	plate	sample
+getME_q_i_names	1 | plate	1 | sample
+getME_m_i_names	1 | plate	1 | sample
+getME_Tp_names	beg__	plate	sample
+VarCorr_class	vcmat_us	vcmat_us

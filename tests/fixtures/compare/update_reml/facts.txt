@@ -1,0 +1,14 @@
+src	acc_intercept
+formula	Reaction ~ Days + (Days | Subject)
+REML	TRUE
+update_call	update(m, REML = FALSE)
+new_formula	Reaction ~ Days + (Days | Subject)
+cmp_names	ldL2	ldRX2	wrss	ussq	pwrss	drsum	REML	dev	sigmaML	sigmaREML
+dims	180	180	2	178	36	3	1	1	0	0	0	0	3
+dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM	npar
+optinfo	nloptwrap	53	0	NLOPT_SUCCESS: Generic success return value.	FALSE
+optinfo_control	print_level=0
+optinfo_warnings
+call_REML	FALSE
+isREML	FALSE
+new_isREML	FALSE

@@ -1,0 +1,19 @@
+# refit(< Reaction ~ Days + (Days | Subject) >, newresp); lme4 2.0-6, R 4.5.3; tools/gen_fixture_compare.R
+newresp f8 180
+orig_fixef f8 2
+orig_theta f8 3
+orig_sigma f8 1
+orig_logLik f8 1
+orig_cmp f8 10
+orig_optinfo_val f8 3
+orig_gradient f8 3
+orig_Hessian f8 3 3
+fixef f8 2
+theta f8 3
+sigma f8 1
+logLik f8 1
+cmp f8 10
+optinfo_val f8 3
+trace_phase i4 65
+trace_theta f8 3 65
+trace_deviance f8 65

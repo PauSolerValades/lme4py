@@ -1,0 +1,7 @@
+# pchisq(x, df, lower.tail, log.p) on random input; lme4 2.0-6, R 4.5.3; tools/gen_fixture_compare.R
+x f8 4307
+df f8 4307
+upper f8 4307
+lower f8 4307
+upper_log f8 4307
+lower_log f8 4307

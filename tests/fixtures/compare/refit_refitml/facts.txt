@@ -1,0 +1,23 @@
+src	acc_intercept
+formula	Reaction ~ Days + (1 | Subject)
+REML	TRUE
+refitml	TRUE
+warnings
+messages
+orig_cmp_names	ldL2	ldRX2	wrss	ussq	pwrss	drsum	dev	REML	sigmaML	sigmaREML
+orig_dims	180	180	2	178	18	1	1	1	0	0	0	0
+orig_dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM
+orig_optinfo	bobyqa	18	0	Normal exit from bobyqa	TRUE
+orig_optinfo_control	iprint=0
+orig_optinfo_warnings
+orig_call_REML	FALSE
+orig_isREML	FALSE
+cmp_names	ldL2	ldRX2	wrss	ussq	pwrss	drsum	REML	dev	sigmaML	sigmaREML
+dims	180	180	2	178	18	1	1	1	0	0	0	0	1
+dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM	npar
+optinfo	bobyqa	16	0	Normal exit from bobyqa	FALSE
+optinfo_control	iprint=0
+optinfo_warnings
+call_REML	FALSE
+isREML	FALSE
+lme4conv

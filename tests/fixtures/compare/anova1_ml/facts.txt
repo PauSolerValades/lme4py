@@ -1,0 +1,8 @@
+src	acc_intercept
+formula	Reaction ~ Days + (Days | Subject)
+REML	FALSE
+call	anova(m)
+conditions
+colnames	npar	Sum Sq	Mean Sq	F value
+row_names	Days
+heading	Analysis of Variance Table

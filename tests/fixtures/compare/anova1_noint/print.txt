@@ -1,0 +1,4 @@
+Analysis of Variance Table
+       npar Sum Sq Mean Sq F value
+recipe    3 8988.4  2996.1 129.353
+temp      1 1966.7  1966.7  84.909

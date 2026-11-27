@@ -1,0 +1,7 @@
+model_1	fm1	Reaction ~ Days + (1 | Subject)	FALSE
+model_2	fmd	Reaction ~ 1 + ((1 | Subject) + (0 + Days | Subject))	FALSE
+call	anova(fm1, fmd)
+conditions
+colnames	npar	AIC	BIC	logLik	-2*log(L)	Chisq	Df	Pr(>Chisq)
+row_names	fm1	fmd
+heading	Data: ss	Models:	fm1: Reaction ~ Days + (1 | Subject)	fmd: Reaction ~ 1 + ((1 | Subject) + (0 + Days | Subject))
