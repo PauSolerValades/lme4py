@@ -177,7 +177,7 @@ def c_refitML(cfg, m, d):
 
 
 def c_refit(cfg, m, d):
-    chk_fit(d, cfg, "refit", L.refit(m, L.simulate(m, seed=1).columns))
+    chk_fit(d, cfg, "refit", L.refit(m, L.simulate(m, seed=1)))
 
 
 def c_predict(cfg, m, d):

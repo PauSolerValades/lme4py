@@ -207,8 +207,19 @@ def anova(*models: LmerMod, refit: bool = True, model_names: list[str] | None = 
     cols = {"npar": np.array(npar),
             "AIC": np.array([AIC(m) for m in mods]), "BIC": np.array([BIC(m) for m in mods]),
             "logLik": llk, "-2*log(L)": -2 * llk, "Chisq": chisq, "Df": dfc, "Pr(>Chisq)": pr}
-    # header: R's "Data: <name>" line is omitted (DESIGN H6); no subset= yet
+    subset = [m.call.get("subset") for m in mods]
+    same = lambda a, b: (a is b if a is None or b is None else  # noqa: E731  identical()
+                         a == b if isinstance(a, str) or isinstance(b, str) else
+                         np.array_equal(a, b))
+    if not all(same(s, subset[0]) for s in subset):
+        raise ValueError("all models must use the same subset")
+    # header: R's "Data: <name>" line is omitted (DESIGN H6), so is the "Subset:" line of a
+    # subset given as an array (no R expression, DESIGN Q3)
     heading = ["Models:"] + [f"{n}: {_formula_text(m)}" for n, m in zip(names, mods)]
+    if isinstance(subset[0], str):                     # abbrDeparse(subset[[1]]) (Track T)
+        from .inference import deparse_lines
+        ln = deparse_lines(subset[0])
+        heading.insert(0, "Subset: " + (ln[0] + " ..." if len(ln) > 1 else ln[0]))
     return AnovaTable(cols, names, heading)
 
 
@@ -305,6 +316,10 @@ def refit(m: LmerMod, newresp=None, control=None, verbose: int = 0, **kw) -> Lme
         warnings.warn("additional arguments to refit.merMod ignored")
     if verbose:
         raise NotImplementedError("refit(verbose > 0)")
+    from .prediction import SimFrame
+    na_attr = None                              # attr(newresp, "na.action")
+    if isinstance(newresp, SimFrame):           # a data.frame is an R list (Track T)
+        na_attr, newresp = newresp.na_action, newresp.columns
     if isinstance(newresp, dict) or (isinstance(newresp, (list, tuple)) and newresp
                                      and np.ndim(newresp[0]) > 0):
         vals = list(newresp.values()) if isinstance(newresp, dict) else list(newresp)
@@ -323,8 +338,15 @@ def refit(m: LmerMod, newresp=None, control=None, verbose: int = 0, **kw) -> Lme
     pp = merPredD(xpp.X, xpp.Zt, xpp.Lambdat, xpp.Lind, xpp.theta, n=n)   # object@pp$copy()
     pp.Xwts[:] = xpp.Xwts                       # the copy keeps the fit's Xwts (sqrt(weights))
     y = rr.y if newresp is None else np.asarray(newresp, dtype=np.float64).ravel()
-    if y.size != rr.y.size:
-        raise ValueError("length(newresp) == length(rr$y) is not TRUE")
+    if newresp is not None:
+        if m.na_action is not None and na_attr is None:       # newresp[-na.act]
+            y = np.delete(y, [i for i in m.na_action.omit - 1 if i < y.size])
+        N, nrows = y.size, rr.y.size                           # object@frame[[rcol]] <- newresp
+        if N > nrows or (N < nrows and not (N > 0 and nrows % N == 0)):
+            raise ValueError(f"replacement has {N} row{'' if N == 1 else 's'}, data has {nrows}")
+        if N != nrows:
+            raise ValueError("length(newresp <- as.numeric(as.vector(newresp))) == "
+                             "length(rr$y) is not TRUE")
     resp = mkRespMod(y, REML=int(rr.REML[0]), offset=rr.offset, weights=rr.weights)
     devfun, rho = _mkdevfun(pp, resp, m.lf.reTrms.reCovs)
     rho.lower, rho.upper = _getLower(m), _getUpper(m)

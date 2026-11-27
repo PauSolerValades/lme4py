@@ -111,9 +111,6 @@ def bootMer(x, FUN: Callable, nsim: int = 1, seed=None, use_u: bool = False, re_
         raise NotImplementedError("type='semiparametric' not implemented")
     if verbose:
         raise NotImplementedError("verbose=TRUE not implemented")
-    if x.na_action is not None and len(getattr(x.na_action, "omit", []) or []) > 0:
-        raise NotImplementedError("bootMer() of a fit with omitted NA rows (simulate "
-                                  "na.action = na.exclude padding) not implemented")
     if seed is not None:
         rrng.set_seed(seed)
     elif rrng.get_random_seed() is None:
@@ -122,8 +119,9 @@ def bootMer(x, FUN: Callable, nsim: int = 1, seed=None, use_u: bool = False, re_
     mle = {"beta": x.pp.beta(1.0), "theta": x.theta.copy()}
     if isLMM(x):
         mle["sigma"] = x.sigma
-    ss = simulate(x, nsim=nsim, re_form=re_form) if re_form is not None else \
-        simulate(x, nsim=nsim, use_u=use_u)
+    # R: simulate(x, nsim, na.action = na.exclude, ...); refit() drops the NA rows again
+    ss = simulate(x, nsim=nsim, re_form=re_form, na_action="na.exclude") if re_form is not None \
+        else simulate(x, nsim=nsim, use_u=use_u, na_action="na.exclude")
     control = (x.call or {}).get("control")
     res, msgs = [], {"message": [], "warning": [], "error": []}
     errval = np.full(len(t0), np.nan)

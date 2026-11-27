@@ -407,10 +407,12 @@ def predict(m, newdata: Mapping[str, Any] | None = None, newparams=None, re_form
 @dataclass
 class SimFrame:
     """R's simulate() data.frame: columns ``sim_1..sim_nsim``, ``row_names``, and
-    ``seed`` = attr(, "seed") (R's ``.Random.seed`` after set.seed, int32)."""
+    ``seed`` = attr(, "seed") (R's ``.Random.seed`` after set.seed, int32), and
+    ``na_action`` = attr(, "na.action") (the fit's rformula.NaAction; None = NULL)."""
     columns: dict[str, np.ndarray]
     row_names: list[str]
     seed: np.ndarray
+    na_action: Any = None
 
 
 _MISSING = object()
@@ -460,10 +462,13 @@ def _simulate_values(etapred: np.ndarray, Lambdat: CSC | None, Zt: CSC | None, s
 
 def simulate(m, nsim: int = 1, seed=None, use_u: bool | None = None, re_form=_MISSING,
              newdata: Mapping[str, Any] | None = None, newparams=None,
-             allow_new_levels: bool = False, family=None) -> SimFrame:
+             allow_new_levels: bool = False, family=None, na_action: str | None = None) -> SimFrame:
     """R ``simulate(m, nsim, seed, use.u, re.form, newdata, newparams,
-    allow.new.levels)`` for an lmer fit, with R's RNG (:mod:`rrng`): the same seed
+    allow.new.levels, na.action)`` for an lmer fit, with R's RNG (:mod:`rrng`): the same seed
     gives R's numbers. ``use_u`` None and ``re_form`` unset = R's missing (re.form NA).
+    ``na_action`` None = R's missing (the fit's na.action applies), else "na.exclude" /
+    "na.omit" / "na.pass" / "na.fail" replaces its class (rows dropped for NA are then
+    padded with NA, or not).
     ``m`` a formula string: R's ``simulate.formula`` (de novo simulation from
     ``newdata`` and ``newparams``; see :func:`simulate_formula`)."""
     if isinstance(m, str):
@@ -491,9 +496,42 @@ def simulate(m, nsim: int = 1, seed=None, use_u: bool | None = None, re_form=_MI
     cond = {_bar_key(b) for b in bars} if bars is not None else set()
     comp = [b for b in full if _bar_key(b) not in cond]
     if not comp:
-        return _simulate_values(etapred, None, None, m.sigma, nsim, RNGstate)
-    newRE = mkNewReTrms(m, m.frame if newdata is None else newdata, comp, allow_new_levels)
-    return _simulate_values(etapred, newRE.Lambdat, newRE.Zt, m.sigma, nsim, RNGstate)
+        sf = _simulate_values(etapred, None, None, m.sigma, nsim, RNGstate)
+    else:
+        newRE = mkNewReTrms(m, m.frame if newdata is None else newdata, comp, allow_new_levels)
+        sf = _simulate_values(etapred, newRE.Lambdat, newRE.Zt, m.sigma, nsim, RNGstate)
+    return _simulate_na(m, sf, newdata, na_action)
+
+
+def _simulate_na(m, sf: SimFrame, newdata, na_action: str | None) -> SimFrame:
+    """.simulateFun's tail (Track T): row names = names(fitted(m)) of the non-NA rows
+    (the frame's row names), or newdata's; then each column napredict()ed with the
+    fit's na.action, its class replaced by ``na_action``'s when given; row names
+    refilled from the padded names; attr(, "na.action") kept."""
+    import dataclasses
+    from .rformula import napredict
+    if newdata is None and m.row_names is not None:
+        sf.row_names = list(m.row_names)
+    na = m.na_action
+    if na is not None and na_action is not None:
+        kinds = {"na.exclude": "exclude", "na.omit": "omit", "na.pass": "NULL"}
+        if na_action == "na.fail":
+            raise ValueError("missing values in object")             # na.fail(NA)
+        if na_action not in kinds:
+            raise ValueError(f"unknown na_action {na_action!r}")
+        na = dataclasses.replace(na, kind=kinds[na_action])           # class(fit.na.action) <-
+    sf.na_action = na
+    if na is None or na.kind != "exclude":
+        return sf
+    if newdata is not None:
+        raise NotImplementedError("simulate(newdata=) of a fit with na.exclude not implemented")
+    sf.columns = {k: napredict(na, v) for k, v in sf.columns.items()}
+    names = [None] * (len(sf.row_names) + len(na.omit))          # naresid.exclude: names(omit)
+    for i, nm in zip(na.omit - 1, na.names):
+        names[i] = nm
+    rest = iter(sf.row_names)
+    sf.row_names = [nm if nm is not None else next(rest) for nm in names]
+    return sf
 
 
 # ---- de novo: simulate.formula, mkParsTemplate, mkDataTemplate (utilities.R) ---------------

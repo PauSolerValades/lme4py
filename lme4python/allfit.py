@@ -140,6 +140,9 @@ def summary_allFit(object: AllFit) -> SummaryAllFit:
     ok = {k: v for k, v in object.fits.items() if which_OK[k]}
     names = list(ok)
     first = ok[names[0]]
+    sdcor = np.array([VarCorr(v).as_data_frame()["sdcor"] for v in ok.values()])
+    if len(_vc_names(first)) != sdcor.shape[1]:        # colnames(sdcor) <- cnm (diag(): R stops)
+        raise ValueError("length of 'dimnames' [2] not equal to array extent")
     return SummaryAllFit(
         which_OK=which_OK,
         msgs={k: (v.optinfo.conv.lme4.messages if v.optinfo.conv.lme4 is not None else None)
@@ -148,7 +151,7 @@ def summary_allFit(object: AllFit) -> SummaryAllFit:
         fixef=np.array([list(v.fixef.values()) for v in ok.values()]),
         fixef_names=list(first.fixef),
         llik={k: float(logLik(v)) for k, v in ok.items()},
-        sdcor=np.array([VarCorr(v).as_data_frame()["sdcor"] for v in ok.values()]),
+        sdcor=sdcor,
         sdcor_names=_vc_names(first),
         theta=np.array([v.theta for v in ok.values()]),
         theta_names=_theta_names(first),
