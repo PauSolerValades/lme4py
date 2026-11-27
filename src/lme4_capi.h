@@ -32,7 +32,8 @@
 extern "C" {
 #endif
 
-#define LME4_CAPI_VERSION 3   /* 3: + setTheta, updateXwts, updateDecomp, lm_updateMu
+#define LME4_CAPI_VERSION 4   /* 4: + merPredDRX, merPredDunsc (Track H)
+                                 3: + setTheta, updateXwts, updateDecomp, lm_updateMu
                                  2: first .Call mirror; 1: withdrawn lme4_fit_lmer_ml() */
 
 enum lme4_status {
@@ -84,6 +85,11 @@ int lme4_merPredDlinPred(lme4_merPredD *pp, double fac, double *out);
 int lme4_merPredDsqrL   (lme4_merPredD *pp, double fac, double *out);
 int lme4_merPredDldL2   (lme4_merPredD *pp, double *out);
 int lme4_merPredDldRX2  (lme4_merPredD *pp, double *out);
+/* v4 (R: merPredDRX(ptr), merPredDunsc(ptr)): p x p, column-major, `out` sized p*p.
+ * RX = upper Cholesky factor of the fixed-effects block; unsc = tcrossprod(RX^-1),
+ * the unscaled variance-covariance matrix of the fixed effects (vcov.merMod). */
+int lme4_merPredDRX     (lme4_merPredD *pp, double *out);
+int lme4_merPredDunsc   (lme4_merPredD *pp, double *out);
 
 /* Methods used by R's merPredD$initializePtr (AllClass.R), same semantics:
  *   R: merPredDsetTheta(ptr, theta)

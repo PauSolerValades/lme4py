@@ -178,6 +178,14 @@ class LmerMod:
     y: np.ndarray = None       # resp$y   (residuals)
     mu: np.ndarray = None      # resp$mu  (fitted, residuals)
     # ---- end Track E
+    # ---- Track H: what inference.py reads (vcov, summary, print, getME, ...).
+    # R's merMod holds the live pp/resp reference objects; so do we (not snapshots).
+    pp: Any = None             # R m@pp:   _capi.merPredDPtr (+ its buffers, .pp)
+    resp: Any = None           # R m@resp: _capi.lmerRespPtr (+ its buffers, .resp)
+    lf: Any = None             # lFormula() result (X, X_colnames, reTrms)
+    frame: dict = None         # R m@frame: the formula's columns, as given (D9 B1)
+    call: dict = None          # R m@call: formula (string), REML
+    # ---- end Track H
 
     @property
     def deviance(self) -> float:
@@ -796,7 +804,8 @@ def mkMerMod(rho: Rho, opt: dict, lf: LFormula, lme4conv) -> LmerMod:
                 logLik=nan, devcomp=Devcomp(cmp, dims), optinfo=optinfo, REML=bool(reml),
                 # Track E (accessors)
                 cnms=lf.reTrms.cnms, flist=lf.reTrms.flist, b=pp.b(1.0),
-                y=rho.resp.y.copy(), mu=rho.resp.mu.copy())
+                y=rho.resp.y.copy(), mu=rho.resp.mu.copy(),
+                pp=pp, resp=resp, lf=lf)           # Track H
     m.logLik = -devCrit(m) / 2         # logLik.merMod, REML = isREML(m)
     return m
 
@@ -821,4 +830,7 @@ def lmer(formula: str, data: Mapping[str, Any], REML: bool = True,
                        use_last_params=control.use_last_params)
     cc = checkConv(opt["derivs"], opt["par"], ctrl=control, lbound=rho.lower,
                    ubound=rho.upper, nobs=nobs, ndim=npar)
-    return mkMerMod(rho, opt, lmod, lme4conv=cc)
+    m = mkMerMod(rho, opt, lmod, lme4conv=cc)
+    from .inference import _model_frame   # Track H (lazy: inference imports driver)
+    m.frame, m.call = _model_frame(formula, data), {"formula": formula, "REML": REML}
+    return m

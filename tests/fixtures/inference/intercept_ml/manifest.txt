@@ -1,0 +1,63 @@
+# lmer(Reaction ~ Days + (1 | Subject), sleepstudy, REML = FALSE); lme4 2.0-6, R 4.5.3; tools/gen_fixture_inference.R
+fixef f8 2
+theta f8 1
+sigma f8 1
+unsc f8 2 2
+vcov f8 2 2
+vcov_x f8 2 2
+vcov_cor_x f8 2 2
+vcov_cor_sd f8 2
+coefficients f8 2 3
+summary_sigma f8 1
+summary_logLik f8 1
+AICtab f8 5
+summary_residuals f8 180
+summary_residuals_quantile f8 5
+coef_Subject f8 18 2
+logLik f8 1
+AIC f8 1
+BIC f8 1
+extractAIC f8 2
+llikAIC_AICtab f8 5
+X f8 180 2
+Zt.x f8 180
+Zt.i i4 180
+Zt.p i4 181
+Zt csc 18 180
+Z.x f8 180
+Z.i i4 180
+Z.p i4 19
+Z csc 180 18
+Lambdat.x f8 18
+Lambdat.i i4 18
+Lambdat.p i4 19
+Lambdat csc 18 18
+Lambda.x f8 18
+Lambda.i i4 18
+Lambda.p i4 19
+Lambda csc 18 18
+A.x f8 180
+A.i i4 180
+A.p i4 181
+A csc 18 180
+getME_y f8 180
+getME_mu f8 180
+getME_u f8 18
+getME_beta f8 2
+getME_offset f8 180
+getME_sigma f8 1
+getME_b f8 18
+getME_RX f8 2 2
+getME_RZX f8 18 2
+getME_Lind i4 18
+getME_Gp i4 2
+getME_theta f8 1
+getME_lower f8 1
+getME_par f8 1
+getME_fixef f8 2
+model_frame_Reaction f8 180
+model_frame_Days f8 180
+weights f8 180
+weights_working f8 180
+cov2sdcor_Subject f8 1 1
+sdcor2cov_Subject f8 1 1

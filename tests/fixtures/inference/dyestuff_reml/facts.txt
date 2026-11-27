@@ -1,0 +1,81 @@
+call	lmer(Yield ~ 1 + (1 | Batch), Dyestuff)
+vcov_dimnames	(Intercept)
+coefficients_rownames	(Intercept)
+coefficients_colnames	Estimate	Std. Error	t value
+AICtab_names	REML
+summary_methTitle	Linear mixed model fit by REML
+summary_objClass	lmerMod
+summary_useScale	TRUE
+summary_isLmer	TRUE
+summary_fitMsgs
+summary_corrSet	NA
+summary_family	TRUE
+summary_names	methTitle	objClass	devcomp	isLmer	useScale	logLik	family	link	ngrps	coefficients	sigma	vcov	varcor	AICtab	call	residuals	fitMsgs	optinfo	corrSet
+coef_names	Batch
+coef_Batch_rownames	A	B	C	D	E	F
+coef_Batch_colnames	(Intercept)
+nobs	30
+ngrps	6
+ngrps_names	Batch
+df_residual	27
+logLik_df	3
+logLik_nobs	30
+logLik_nall	30
+llikAIC_AICtab_names	REML
+isSingular	FALSE
+isREML	TRUE
+isLMM	TRUE
+isGLMM	FALSE
+isNLMM	FALSE
+isSingular_tol0.5	FALSE
+X_colnames	(Intercept)
+getME_theta_names	Batch.(Intercept)
+getME_lower_names	Batch.(Intercept)
+getME_par_names	Batch.(Intercept)
+getME_fixef_names	(Intercept)
+getME_REML	1
+getME_is_REML	TRUE
+getME_n_rtrms	1
+getME_n_rfacs	1
+getME_N	30
+getME_n	30
+getME_p	1
+getME_q	6
+getME_npar	1
+getME_k	1
+getME_m	1
+getME_p_i	1
+getME_p_i_names	1 | Batch
+getME_l_i	6
+getME_l_i_names	Batch
+getME_q_i	6
+getME_q_i_names	1 | Batch
+getME_m_i	1
+getME_m_i_names	1 | Batch
+getME_Tp	0	1
+getME_Tp_names	beg__	Batch
+getME_cnms	Batch=(Intercept)
+getME_flist	Batch
+getME_flist_Batch	A	B	C	D	E	F
+formula	Yield ~ 1 + (1 | Batch)
+formula_fixed	Yield ~ 1
+formula_random	Yield ~ (1 | Batch)
+model_matrix_dimnames	(Intercept)
+model_matrix_assign	0
+model_matrix_contrasts	=
+model_frame_names	Yield	Batch
+model_frame_classes	numeric	factor
+model_frame_fixed_names	Yield
+family	gaussian	identity
+na_action_is_null	TRUE
+methTitle	Linear mixed model fit by REML
+formatVC_Std.Dev._dim	2	3
+formatVC_Std.Dev._colnames	Groups	Name	Std.Dev.
+formatVC_Std.Dev.	Batch	Residual	(Intercept)		42.001	49.510
+formatVC_Variance_dim	2	3
+formatVC_Variance_colnames	Groups	Name	Variance
+formatVC_Variance	Batch	Residual	(Intercept)		1764.1	2451.2
+formatVC_Variance+Std.Dev._dim	2	4
+formatVC_Variance+Std.Dev._colnames	Groups	Name	Variance	Std.Dev.
+formatVC_Variance+Std.Dev.	Batch	Residual	(Intercept)		1764.1	2451.2	42.001	49.510
+formatVC_digits3	Batch	Residual	(Intercept)		42.0	49.5

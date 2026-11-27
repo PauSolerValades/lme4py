@@ -1,0 +1,81 @@
+call	lmer(angle ~ recipe + temp + (1 | replicate), cake)
+vcov_dimnames	(Intercept)	recipeB	recipeC	temp
+coefficients_rownames	(Intercept)	recipeB	recipeC	temp
+coefficients_colnames	Estimate	Std. Error	t value
+AICtab_names	REML
+summary_methTitle	Linear mixed model fit by REML
+summary_objClass	lmerMod
+summary_useScale	TRUE
+summary_isLmer	TRUE
+summary_fitMsgs
+summary_corrSet	NA
+summary_family	TRUE
+summary_names	methTitle	objClass	devcomp	isLmer	useScale	logLik	family	link	ngrps	coefficients	sigma	vcov	varcor	AICtab	call	residuals	fitMsgs	optinfo	corrSet
+coef_names	replicate
+coef_replicate_rownames	1	2	3	4	5	6	7	8	9	10	11	12	13	14	15
+coef_replicate_colnames	(Intercept)	recipeB	recipeC	temp
+nobs	270
+ngrps	15
+ngrps_names	replicate
+df_residual	264
+logLik_df	6
+logLik_nobs	270
+logLik_nall	270
+llikAIC_AICtab_names	REML
+isSingular	FALSE
+isREML	TRUE
+isLMM	TRUE
+isGLMM	FALSE
+isNLMM	FALSE
+isSingular_tol0.5	FALSE
+X_colnames	(Intercept)	recipeB	recipeC	temp
+getME_theta_names	replicate.(Intercept)
+getME_lower_names	replicate.(Intercept)
+getME_par_names	replicate.(Intercept)
+getME_fixef_names	(Intercept)	recipeB	recipeC	temp
+getME_REML	4
+getME_is_REML	TRUE
+getME_n_rtrms	1
+getME_n_rfacs	1
+getME_N	270
+getME_n	270
+getME_p	4
+getME_q	15
+getME_npar	1
+getME_k	1
+getME_m	1
+getME_p_i	1
+getME_p_i_names	1 | replicate
+getME_l_i	15
+getME_l_i_names	replicate
+getME_q_i	15
+getME_q_i_names	1 | replicate
+getME_m_i	1
+getME_m_i_names	1 | replicate
+getME_Tp	0	1
+getME_Tp_names	beg__	replicate
+getME_cnms	replicate=(Intercept)
+getME_flist	replicate
+getME_flist_replicate	1	2	3	4	5	6	7	8	9	10	11	12	13	14	15
+formula	angle ~ recipe + temp + (1 | replicate)
+formula_fixed	angle ~ recipe + temp
+formula_random	angle ~ (1 | replicate)
+model_matrix_dimnames	(Intercept)	recipeB	recipeC	temp
+model_matrix_assign	0	1	1	2
+model_matrix_contrasts	recipe=contr.treatment
+model_frame_names	angle	recipe	temp	replicate
+model_frame_classes	integer	factor	numeric	factor
+model_frame_fixed_names	angle	recipe	temp
+family	gaussian	identity
+na_action_is_null	TRUE
+methTitle	Linear mixed model fit by REML
+formatVC_Std.Dev._dim	2	3
+formatVC_Std.Dev._colnames	Groups	Name	Std.Dev.
+formatVC_Std.Dev.	replicate	Residual	(Intercept)		6.2615	4.8127
+formatVC_Variance_dim	2	3
+formatVC_Variance_colnames	Groups	Name	Variance
+formatVC_Variance	replicate	Residual	(Intercept)		39.206	23.162
+formatVC_Variance+Std.Dev._dim	2	4
+formatVC_Variance+Std.Dev._colnames	Groups	Name	Variance	Std.Dev.
+formatVC_Variance+Std.Dev.	replicate	Residual	(Intercept)		39.206	23.162	6.2615	4.8127
+formatVC_digits3	replicate	Residual	(Intercept)		6.26	4.81

@@ -1,0 +1,12 @@
+Linear mixed model fit by REML ['lmerMod']
+Formula: angle ~ recipe + temp + (1 | replicate)
+   Data: cake
+REML criterion at convergence: 1663.848
+Random effects:
+ Groups    Name        Std.Dev.
+ replicate (Intercept) 6.261   
+ Residual              4.813   
+Number of obs: 270, groups:  replicate, 15
+Fixed Effects:
+(Intercept)      recipeB      recipeC         temp  
+      1.516       -1.478       -1.522        0.158  

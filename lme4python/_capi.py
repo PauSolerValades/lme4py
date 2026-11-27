@@ -19,7 +19,7 @@ import numpy as np
 
 from .modular import CSC, LmerResp, MerPredD
 
-CAPI_VERSION = 3
+CAPI_VERSION = 4
 
 _P = C.POINTER(C.c_double)
 _PI = C.POINTER(C.c_int)
@@ -75,6 +75,8 @@ def _load() -> C.CDLL:
     }
     for name in ("beta", "u", "b", "linPred"):
         sig[f"lme4_merPredD{name}"] = [C.c_void_p, C.c_double, _P]
+    for name in ("RX", "unsc"):                    # v4 (Track H): p x p
+        sig[f"lme4_merPredD{name}"] = [C.c_void_p, _P]
     for name, args in sig.items():
         f = getattr(lib, name)
         f.argtypes, f.restype = args, C.c_int
@@ -177,6 +179,14 @@ class merPredDPtr:
     def sqrL(self, fac: float) -> float: return self._scalar(_lib.lme4_merPredDsqrL, fac)
     def ldL2(self) -> float: return self._scalar(_lib.lme4_merPredDldL2)
     def ldRX2(self) -> float: return self._scalar(_lib.lme4_merPredDldRX2)
+
+    def _mat(self, name: str) -> np.ndarray:      # v4 (Track H): R merPredDRX / merPredDunsc
+        out = np.empty((self._p, self._p), order="F")
+        _check(getattr(_lib, f"lme4_merPredD{name}")(self.h, out.ctypes.data_as(_P)))
+        return out
+
+    def RX(self) -> np.ndarray: return self._mat("RX")
+    def unsc(self) -> np.ndarray: return self._mat("unsc")
 
 
 class lmerRespPtr:

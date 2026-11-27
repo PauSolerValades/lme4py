@@ -1,0 +1,13 @@
+Linear mixed model fit by maximum likelihood  ['lmerMod']
+Formula: Reaction ~ Days + (1 | Subject)
+   Data: sleepstudy
+      AIC       BIC    logLik -2*log(L)  df.resid 
+1802.0786 1814.8505 -897.0393 1794.0786       176 
+Random effects:
+ Groups   Name        Std.Dev.
+ Subject  (Intercept) 36.01   
+ Residual             30.90   
+Number of obs: 180, groups:  Subject, 18
+Fixed Effects:
+(Intercept)         Days  
+     251.41        10.47  

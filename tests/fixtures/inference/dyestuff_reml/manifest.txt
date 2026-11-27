@@ -1,0 +1,61 @@
+# lmer(Yield ~ 1 + (1 | Batch), Dyestuff); lme4 2.0-6, R 4.5.3; tools/gen_fixture_inference.R
+fixef f8 1
+theta f8 1
+sigma f8 1
+unsc f8 1 1
+vcov f8 1 1
+vcov_x f8 1 1
+vcov_cor_x f8 1 1
+vcov_cor_sd f8 1
+coefficients f8 1 3
+summary_sigma f8 1
+summary_logLik f8 1
+AICtab f8 1
+summary_residuals f8 30
+summary_residuals_quantile f8 5
+coef_Batch f8 6 1
+logLik f8 1
+AIC f8 1
+BIC f8 1
+llikAIC_AICtab f8 1
+X f8 30 1
+Zt.x f8 30
+Zt.i i4 30
+Zt.p i4 31
+Zt csc 6 30
+Z.x f8 30
+Z.i i4 30
+Z.p i4 7
+Z csc 30 6
+Lambdat.x f8 6
+Lambdat.i i4 6
+Lambdat.p i4 7
+Lambdat csc 6 6
+Lambda.x f8 6
+Lambda.i i4 6
+Lambda.p i4 7
+Lambda csc 6 6
+A.x f8 30
+A.i i4 30
+A.p i4 31
+A csc 6 30
+getME_y f8 30
+getME_mu f8 30
+getME_u f8 6
+getME_beta f8 1
+getME_offset f8 30
+getME_sigma f8 1
+getME_b f8 6
+getME_RX f8 1 1
+getME_RZX f8 6 1
+getME_Lind i4 6
+getME_Gp i4 2
+getME_theta f8 1
+getME_lower f8 1
+getME_par f8 1
+getME_fixef f8 1
+model_frame_Yield f8 30
+weights f8 30
+weights_working f8 30
+cov2sdcor_Batch f8 1 1
+sdcor2cov_Batch f8 1 1

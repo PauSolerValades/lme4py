@@ -176,6 +176,20 @@ int lme4_merPredDldRX2(lme4_merPredD *pp, double *out) {
     return guard([&] { need_ptr(pp); need_ptr(out); *out = pp->ldRX2(); });
 }
 
+// v4 (Track H): external.cpp merPredDRX / merPredDunsc (wrap(MatrixXd) -> R matrix,
+// column-major, as Eigen's default storage).
+#define GETTER_MAT(NAME, CALL)                                          \
+    int lme4_##NAME(lme4_merPredD *pp, double *out) {                   \
+        return guard([&] {                                              \
+            need_ptr(pp); need_ptr(out);                                \
+            Eigen::MatrixXd m(pp->CALL());                              \
+            std::copy(m.data(), m.data() + m.size(), out);              \
+        });                                                             \
+    }
+GETTER_MAT(merPredDRX, RX)
+GETTER_MAT(merPredDunsc, unsc)
+#undef GETTER_MAT
+
 // v3: R's initializePtr methods (external.cpp merPredDsetTheta, ...UpdateXwts,
 // ...UpdateDecomp, lm_updateMu). The core checks sizes (as in R); the boundary
 // only checks pointers and, for xPenalty, its shape (A2).

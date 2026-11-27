@@ -1,0 +1,19 @@
+Linear mixed model fit by REML ['lmerMod']
+Formula: Yield ~ 1 + (1 | Batch)
+   Data: Dyestuff
+
+REML criterion at convergence: 319.7
+
+Scaled residuals: 
+    Min      1Q  Median      3Q     Max 
+-1.4117 -0.7634  0.1418  0.7792  1.8296 
+
+Random effects:
+ Groups   Name        Variance Std.Dev.
+ Batch    (Intercept) 1764     42.00   
+ Residual             2451     49.51   
+Number of obs: 30, groups:  Batch, 6
+
+Fixed effects:
+            Estimate Std. Error t value
+(Intercept)  1527.50      19.38    78.8
