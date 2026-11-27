@@ -1,11 +1,13 @@
 """Track P item 5: allFit(m) vs genuine R allFit() (tests/fixtures/optimizers/allfit_*,
 tools/gen_fixture_optimizers.R): every fit R's allFit made with an optimizer we have
 (bitwise: fixef, theta, logLik, sigma, sdcor, optinfo), summary.allFit's table, the
-verbose lines and print.allFit's text. R's nlminbwrap fit has no counterpart yet
-(PORT nlminb not ported, Track P notes); it is checked to be the one missing row."""
+verbose lines and print.allFit's text, all rows incl. nlminbwrap (ported by Track S;
+enabled at the S merge)."""
 from __future__ import annotations
 
 from functools import lru_cache
+
+import numpy as np
 
 import pytest
 
@@ -42,9 +44,8 @@ def mismatches(case: str, af, out, T, R) -> list[str]:
             bad.append(name)
 
     rnames = T["fit_names"]
-    chk("fit names", [n for n in rnames if n != "nlminbwrap"] == list(af.fits))
-    want = "".join(l + "\n" for l in (FX / case / "verbose.txt").read_text().splitlines()
-                   if not l.startswith("nlminbwrap"))
+    chk("fit names", list(rnames) == list(af.fits))
+    want = "".join(l + "\n" for l in (FX / case / "verbose.txt").read_text().splitlines())
     chk(f"verbose {out!r}", out == want)
     for i, name in enumerate(rnames, 1):
         if name not in af.fits:
@@ -58,13 +59,15 @@ def mismatches(case: str, af, out, T, R) -> list[str]:
         chk(f"{name} sigma", bits(f.sigma) == bits(R[k + "sigma"]))
         chk(f"{name} sdcor", bits(VarCorr(f).as_data_frame()["sdcor"]) == bits(R[k + "sdcor"]))
         oi = f.optinfo
-        chk(f"{name} optinfo", [oi.optimizer, str(oi.feval), str(oi.conv.opt), oi.message]
+        # R NA_integer_ (nlminbwrap's feval) is None here (D10 TD2: integer NA -> None)
+        chk(f"{name} optinfo", [oi.optimizer, "NA" if oi.feval is None else str(oi.feval),
+                                str(oi.conv.opt), oi.message]
             == T[k + "optinfo"])
         chk(f"{name} control", [f"{a}={_fmt(v)}" for a, v in oi.control.items()] == T[k + "control"])
         lc = oi.conv.lme4
         chk(f"{name} lme4conv", (lc.messages if lc is not None else []) == T[k + "lme4conv_messages"])
     s = summary_allFit(af)
-    rows = [i for i, n in enumerate(rnames) if n != "nlminbwrap"]
+    rows = list(range(len(rnames)))
     chk("which_OK", list(s.which_OK.values()) == [T["which_OK"][i] == "TRUE" for i in rows])
     chk("fixef names", s.fixef_names == T["fixef_colnames"])
     chk("sdcor names", s.sdcor_names == T["sdcor_names"])
@@ -73,23 +76,24 @@ def mismatches(case: str, af, out, T, R) -> list[str]:
     chk("summary sdcor", bits(s.sdcor) == bits(R["sdcor"][rows]))
     chk("summary theta", bits(s.theta) == bits(R["theta"][rows]))
     chk("summary llik", bits(list(s.llik.values())) == bits(R["llik"][rows]))
-    chk("summary feval", bits(list(s.feval.values())) == bits(R["feval"][rows]))
+    # NA-aware: R's NA (NaN payload 1954) must be missing here; the rest bitwise
+    fe = np.array([np.nan if v is None else v for v in s.feval.values()], dtype=float)
+    rf = R["feval"][rows]
+    chk("summary feval", np.array_equal(np.isnan(fe), np.isnan(rf))
+        and bits(fe[~np.isnan(fe)]) == bits(rf[~np.isnan(rf)]))
     return bad
 
 
 @pytest.mark.parametrize("case", CASES)
 def test_allfit_equals_R(case) -> None:
     assert mismatches(case, *run(case)) == []
-    # the one R row without a counterpart: nlminbwrap, which R fitted fine
-    T = run(case)[2]
-    assert [n for n in T["fit_names"] if n not in run(case)[0].fits] == ["nlminbwrap"]
 
 
 @pytest.mark.parametrize("case", CASES)
 def test_print_allfit_as_R(case) -> None:
-    """print.allFit text vs R's print of R's own fits minus nlminbwrap (same
-    optimizers as ours), without R's ``data:`` line (DESIGN H6)."""
-    r = [l for l in (FX / case / "print_without_nlminbwrap.txt").read_text().splitlines(True)
+    """print.allFit text vs R's print of R's own fits (all optimizers, incl.
+    nlminbwrap), without R's ``data:`` line (DESIGN H6)."""
+    r = [l for l in (FX / case / "print.txt").read_text().splitlines(True)
          if not l.startswith("data: ")]
     assert print_allFit(run(case)[0]) == "".join(r)
 

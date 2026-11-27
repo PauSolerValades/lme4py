@@ -23,7 +23,7 @@ from .driver import LmerMod, _r_var, lmerControl
 METH_TAB_0 = [("bobyqa", ""), ("Nelder_Mead", ""), ("nlminbwrap", ""), ("nmkbw", ""),
               ("optimx", "L-BFGS-B"), ("nloptwrap", "NLOPT_LN_NELDERMEAD"),
               ("nloptwrap", "NLOPT_LN_BOBYQA")]
-UNAVAILABLE = ("nlminbwrap", "nmkbw", "optimx")   # R: requireNamespace(...) fails
+UNAVAILABLE = ("nmkbw", "optimx")   # nlminbwrap: ported by Track S   # R: requireNamespace(...) fails
 OPT_CTRLS = {"bobyqa": ["npt", "rhobeg", "rhoend", "iprint", "maxfun"],
              "Nelder_Mead": ["iprint", "maxfun", "FtolAbs", "FtolRel", "XtolRel", "MinfMax",
                              "xst", "xt", "verbose", "warnOnly"],
