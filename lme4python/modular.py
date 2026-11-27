@@ -42,6 +42,8 @@ class ReTrms:
     lower: np.ndarray
     upper: np.ndarray
     cnms: dict[str, list[str]]
+    # R reTrms$flist reduced to each factor's levels (accessors; Track E notes E3)
+    flist: dict[str, np.ndarray] | None = None
 
 
 @dataclass
@@ -192,7 +194,8 @@ def mkReTrms(x: np.ndarray, g: np.ndarray, xname: str, gname: str) -> ReTrms:
     Lind = np.tile(thIdx, nl).astype(np.int32)
     Lambdat = CSC(Lind.astype(np.float64), Li.astype(np.int32),
                   np.r_[0, np.cumsum(dp)].astype(np.int32), (nl * nc, nl * nc))
-    return ReTrms(Zt, Lambdat, Lind, theta, lower, np.full(theta.size, np.inf), cnms)
+    return ReTrms(Zt, Lambdat, Lind, theta, lower, np.full(theta.size, np.inf), cnms,
+                  {gname: levels})
 
 
 # ---- lFormula -----------------------------------------------------------------

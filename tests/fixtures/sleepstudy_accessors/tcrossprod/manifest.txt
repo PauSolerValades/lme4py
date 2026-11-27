@@ -1,0 +1,3 @@
+# column k: theta = Li[lower.tri(Li, diag = TRUE)], tcrossprod = c(tcrossprod(Li)); set.seed(1), rnorm; tools/gen_fixture_accessors.R
+theta f8 3 2000
+tcrossprod f8 4 2000

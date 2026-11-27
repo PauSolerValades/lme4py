@@ -160,6 +160,14 @@ class LmerMod:
     devcomp: Devcomp
     optinfo: OptInfo
     REML: bool = False
+    # ---- Track E: state the accessors (accessors.py) read, snapshotted at fit time.
+    # R reads pp$b(1) / resp$mu / resp$y live from the reference objects (notes E4).
+    cnms: dict[str, list[str]] = field(default_factory=dict)   # R m@cnms
+    flist: dict[str, np.ndarray] = field(default_factory=dict) # levels of m@flist
+    b: np.ndarray = None       # pp$b(1)  (ranef)
+    y: np.ndarray = None       # resp$y   (residuals)
+    mu: np.ndarray = None      # resp$mu  (fitted, residuals)
+    # ---- end Track E
 
     @property
     def deviance(self) -> float:
@@ -696,7 +704,10 @@ def mkMerMod(rho: Rho, opt: dict, lf: LFormula, lme4conv) -> LmerMod:
                       val=opt["par"])
     m = LmerMod(fixef=dict(zip(lf.X_colnames, beta.tolist())), theta=rho.pp.theta.copy(),
                 sigma=cmp["sigmaREML" if reml else "sigmaML"],   # sigma.merMod
-                logLik=nan, devcomp=Devcomp(cmp, dims), optinfo=optinfo, REML=bool(reml))
+                logLik=nan, devcomp=Devcomp(cmp, dims), optinfo=optinfo, REML=bool(reml),
+                # Track E (accessors)
+                cnms=lf.reTrms.cnms, flist=lf.reTrms.flist, b=pp.b(1.0),
+                y=rho.resp.y.copy(), mu=rho.resp.mu.copy())
     m.logLik = -devCrit(m) / 2         # logLik.merMod, REML = isREML(m)
     return m
 
