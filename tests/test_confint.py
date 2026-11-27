@@ -231,3 +231,28 @@ def test_semichol_control():
         v, V = eigen_sym(S.T)
         return np.linalg.qr(np.sqrt(np.maximum(v, 0))[:, None] * V.T, mode="r")
     assert _semichol_mismatches(numpy_semichol) > 0
+
+
+@pytest.mark.parametrize("name", CASES)
+@pytest.mark.parametrize("tr", ["var", "log"])
+def test_variance_log_prof(name, tr):
+    """varianceProf / logProf: table, splines, confint (or R's error)."""
+    from lme4python.confint import confint_profile
+    from lme4python.profiling import logProf, varianceProf
+    m, R, T = fit(name)
+    pr, _ = prof(name)
+    f = varianceProf if tr == "var" else logProf
+    if f"{tr}_error" in T:
+        with pytest.raises(ValueError, match=T[f"{tr}_error"][0]):
+            f(pr)
+        return
+    q = f(pr)
+    assert list(q.columns) == T[f"{tr}_colnames"] and q.par == T[f"{tr}_par"]
+    M = np.column_stack(list(q.columns.values()))
+    assert nan_bits(M.ravel(order="F")) == nan_bits(R[f"{tr}_prof"].ravel(order="F"))
+    assert list(q.forward) == T[f"{tr}_spline_names"]
+    for i, nm in enumerate(T[f"{tr}_spline_names"], 1):
+        assert nan_bits(q.forward[nm].coefficients.ravel(order="F")) == nan_bits(R[f"{tr}_fc{i}"].ravel(order="F"))
+        assert nan_bits(q.backward[nm].knots) == nan_bits(R[f"{tr}_bk{i}"])
+        assert nan_bits(q.backward[nm].coefficients.ravel(order="F")) == nan_bits(R[f"{tr}_bc{i}"].ravel(order="F"))
+    check_ci(confint_profile(q), R, T, f"{tr}_ci")

@@ -119,6 +119,21 @@ run_case <- function(cs) {
     put_ci("ci_prof", confint(pr))
     put_ci("ci_prof90", confint(pr, level = 0.9))
     put_ci("ci_prof_m", suppressMessages(confint(m)))     # confint.merMod default = profile
+    ## varianceProf / logProf: tables, splines, confint
+    for (tr in c("var", "log")) {
+        q <- tryCatch(if (tr == "var") varianceProf(pr) else logProf(pr), error = function(e) e)
+        if (inherits(q, "error")) { fact(paste0(tr, "_error"), conditionMessage(q)); next }
+        num <- as.matrix(q[, names(q) != ".par"])
+        put(paste0(tr, "_prof"), num, dim(num)); fact(paste0(tr, "_colnames"), colnames(num))
+        fact(paste0(tr, "_par"), as.character(q$.par))
+        fw <- attr(q, "forward"); bw <- attr(q, "backward")
+        fact(paste0(tr, "_spline_names"), names(fw))
+        for (i in seq_along(fw)) {
+            put(paste0(tr, "_fc", i), coef(fw[[i]]), dim(coef(fw[[i]])))
+            put(paste0(tr, "_bk", i), bw[[i]]$knots); put(paste0(tr, "_bc", i), coef(bw[[i]]), dim(coef(bw[[i]])))
+        }
+        put_ci(paste0(tr, "_ci"), confint(q))
+    }
     close_case(paste(deparse(cs$form), "REML =", cs$REML))
 }
 for (cs in CASES) run_case(cs)

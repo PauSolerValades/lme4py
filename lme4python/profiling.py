@@ -489,3 +489,64 @@ def profile(fitted, which=None, alphamax: float = 0.01, maxpts: int = 100, delta
     par = [k for k, v in ans.items() for _ in range(v.shape[0])]
     cols = dict(zip([".zeta"] + names, (allrows[:, k].copy() for k in range(ncol))))
     return Profile(cols, par, forspl, bakspl, lower[seqnvp], upper[seqnvp])
+
+
+# ---- varianceProf / logProf (profile.R) ------------------------------------------------
+
+def _rename(pr: Profile, sig: list[str], new: dict[str, str]) -> Profile:
+    ren = lambda k: new.get(k, k)
+    return Profile({ren(k): v.copy() for k, v in pr.columns.items()}, [ren(p) for p in pr.par],
+                   {ren(k): v for k, v in pr.forward.items()},
+                   {ren(k): v for k, v in pr.backward.items()}, pr.lower, pr.upper)
+
+
+def _refit_splines(x: Profile, nm: str, rows) -> None:
+    isp = splines.interpSpline(x.columns[nm][rows], x.columns[".zeta"][rows])
+    x.forward[nm] = isp
+    x.backward[nm] = splines.backSpline(isp)
+
+
+def varianceProf(pr: Profile, ranef: bool = True) -> Profile:
+    """R ``varianceProf(x, ranef)``: the profile on the variance scale (``.sigNN``
+    -> ``.sigsqNN`` squared, ``.sigma`` -> ``.sigmasq``), splines recomputed."""
+    import re
+    pat = r"^\.sig" if ranef else r"^\.sigma"
+    sigs = [k for k in pr.columns if re.match(pat, k)]
+    if not sigs:
+        return pr
+    sigP = r"^(\.sig(ma)?)" if ranef else r"^(\.sigma)"
+    x = _rename(pr, sigs, {k: re.sub(sigP, r"\1sq", k, count=1) for k in pr.columns})
+    for old in sigs:
+        nm = re.sub(sigP, r"\1sq", old, count=1)
+        x.columns[nm] = x.columns[nm] * x.columns[nm]                 # x^2
+        _refit_splines(x, nm, [k for k, p in enumerate(x.par) if p == nm])
+    return x
+
+
+def logProf(pr: Profile, base: float = math.e, ranef: bool = True) -> Profile:
+    """R ``logProf(x, base, ranef)`` (``log(pr)``): ``.sigNN`` -> ``.lsigNN`` on the
+    log scale; rows with a non-finite log are dropped, splines recomputed."""
+    import re
+    sigP = r"^\.sig" if ranef else r"^\.sigma"
+    repP = ".lsig" if ranef else ".lsigma"
+    sigs = [k for k in pr.columns if re.match(sigP, k)]
+    if not sigs:
+        return pr
+    x = _rename(pr, sigs, {k: re.sub(sigP, repP, k, count=1) for k in pr.columns})
+    lb = 1.0 if base == math.e and math.log(base) == 1.0 else math.log(base)
+
+    def rlog(v):
+        if base == 10:
+            return math.log10(v) if v > 0 else (-math.inf if v == 0 else math.nan)
+        if base == 2:
+            return math.log2(v) if v > 0 else (-math.inf if v == 0 else math.nan)
+        return (math.log(v) if v > 0 else (-math.inf if v == 0 else math.nan)) / lb
+    new = [re.sub(sigP, repP, k, count=1) for k in sigs]
+    for nm in new:
+        x.columns[nm] = np.array([rlog(float(v)) for v in x.columns[nm]])
+        rows = [k for k, p in enumerate(x.par) if p == nm and math.isfinite(x.columns[nm][k])]
+        _refit_splines(x, nm, rows)
+    keep = np.all(np.isfinite(np.column_stack([x.columns[nm] for nm in new])), axis=1)
+    x.columns = {k: v[keep] for k, v in x.columns.items()}
+    x.par = [p for p, k in zip(x.par, keep) if k]
+    return x

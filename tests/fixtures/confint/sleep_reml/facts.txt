@@ -34,3 +34,9 @@ ci_prof90_rownames	.sig01	.sig02	.sig03	.sigma	(Intercept)	Days
 ci_prof90_colnames	5 %	95 %
 ci_prof_m_rownames	.sig01	.sig02	.sig03	.sigma	(Intercept)	Days
 ci_prof_m_colnames	2.5 %	97.5 %
+var_error	spline must be monotone
+log_colnames	.zeta	.lsig01	.lsig02	.lsig03	.lsigma	(Intercept)	Days
+log_par	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig03	.lsig03	.lsig03	.lsig03	.lsig03	.lsig03	.lsig03	.lsig03	.lsig03	.lsig03	.lsig03	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days
+log_spline_names	.lsig01	.lsig02	.lsig03	.lsigma	(Intercept)	Days
+log_ci_rownames	.lsig01	.lsig02	.lsig03	.lsigma	(Intercept)	Days
+log_ci_colnames	2.5 %	97.5 %

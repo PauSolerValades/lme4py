@@ -34,3 +34,13 @@ ci_prof90_rownames	.sig01	.sigma	(Intercept)
 ci_prof90_colnames	5 %	95 %
 ci_prof_m_rownames	.sig01	.sigma	(Intercept)
 ci_prof_m_colnames	2.5 %	97.5 %
+var_colnames	.zeta	.sigsq01	.sigmasq	(Intercept)
+var_par	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)
+var_spline_names	.sigsq01	.sigmasq	(Intercept)
+var_ci_rownames	.sigsq01	.sigmasq	(Intercept)
+var_ci_colnames	2.5 %	97.5 %
+log_colnames	.zeta	.lsig01	.lsigma	(Intercept)
+log_par	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsigma	.lsigma	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)
+log_spline_names	.lsig01	.lsigma	(Intercept)
+log_ci_rownames	.lsig01	.lsigma	(Intercept)
+log_ci_colnames	2.5 %	97.5 %

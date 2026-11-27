@@ -15,7 +15,7 @@ from . import rrng                                                       # Track
 from .compare import (AnovaTable, anova, drop1, print_anova, refit, refitML, update,
                       update_formula)
 from .confint import ConfInt, confint, confint_profile                    # Track O
-from .profiling import Profile, profile
+from .profiling import Profile, logProf, profile, varianceProf
 
 __all__ = ["CSC", "LFormula", "LmerResp", "MerPredD", "ReTrms", "lFormula", "merPredD",
            "mkLmerConstruction", "mkReTrms", "mkRespMod", "parse_formula",
@@ -35,4 +35,5 @@ __all__ = ["CSC", "LFormula", "LmerResp", "MerPredD", "ReTrms", "lFormula", "mer
            "AnovaTable", "anova", "drop1", "print_anova", "refit", "refitML", "update",
            "update_formula",
            # Track O (WP-CI)
-           "ConfInt", "confint", "confint_profile", "Profile", "profile"]
+           "ConfInt", "confint", "confint_profile", "Profile", "logProf", "profile",
+           "varianceProf"]

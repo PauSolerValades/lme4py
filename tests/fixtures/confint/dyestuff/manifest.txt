@@ -22,3 +22,25 @@ bc3 f8 21 4
 ci_prof f8 3 2
 ci_prof90 f8 3 2
 ci_prof_m f8 3 2
+var_prof f8 60 4
+var_fc1 f8 20 4
+var_bk1 f8 20
+var_bc1 f8 20 4
+var_fc2 f8 19 4
+var_bk2 f8 19
+var_bc2 f8 19 4
+var_fc3 f8 21 4
+var_bk3 f8 21
+var_bc3 f8 21 4
+var_ci f8 3 2
+log_prof f8 59 4
+log_fc1 f8 19 4
+log_bk1 f8 19
+log_bc1 f8 19 4
+log_fc2 f8 19 4
+log_bk2 f8 19
+log_bc2 f8 19 4
+log_fc3 f8 21 4
+log_bk3 f8 21
+log_bc3 f8 21 4
+log_ci f8 3 2
