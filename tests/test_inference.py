@@ -289,8 +289,11 @@ def test_round_vs_R() -> None:
     R = read_fixture(RF)
     got = [inf.rformat.fround(x, d) for x, d in zip(R["round_x"], R["round_digits"])]
     assert bits(got) == bits(R["round_value"])
-    # control: Python's round() (correctly rounded decimal) differs from R's on some
-    assert bits([round(x, int(d)) for x, d in zip(R["round_x"], R["round_digits"])]) != bits(R["round_value"])
+    # controls: Python's round() (15 cases, e.g. round(0.05, 1) = 0.1, R: 0) and
+    # numpy's round (10 cases, e.g. 0.15 -> 0.2, R: 0.1) both differ from R's
+    pairs = list(zip(R["round_x"].tolist(), R["round_digits"].tolist()))
+    assert sum(round(x, d) != r for (x, d), r in zip(pairs, R["round_value"])) == 15
+    assert sum(float(np.round(x, d)) != r for (x, d), r in zip(pairs, R["round_value"])) == 10
 
 
 def test_format_vs_R() -> None:
