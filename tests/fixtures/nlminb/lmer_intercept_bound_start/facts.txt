@@ -1,0 +1,19 @@
+src	acc_intercept
+formula	y ~ Days + (1 | Subject)
+REML	FALSE
+ctrl	optimizer="nlminbwrap"
+start	1
+nreduc_uninitialised_calls	5
+cmp_names	ldL2	ldRX2	wrss	ussq	pwrss	drsum	REML	dev	sigmaML	sigmaREML
+dims	180	180	2	178	18	1	1	1	0	0	0	0	1
+dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM	npar
+optimizer	nlminbwrap
+feval	NA
+conv_opt	0
+message	both X-convergence and relative convergence (5)
+control
+optwarnings
+lme4conv_null	FALSE
+lme4conv_messages	boundary (singular) fit: see help('isSingular')
+lme4conv_code	NULL
+conditions	message: boundary (singular) fit: see help('isSingular')

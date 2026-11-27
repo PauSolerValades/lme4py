@@ -1,0 +1,7 @@
+# nlminb test problem maxeval_improving; R 4.5.3, lme4 2.0-6; tools/gen_fixture_nlminb.R
+trace_x f8 3 58
+trace_f f8 58
+trace_iv i4 87 58
+trace_v f8 175 58
+par f8 3
+objective f8 1

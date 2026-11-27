@@ -1,0 +1,8 @@
+call	3	3	|	5	-5	|	-5	5
+control	=
+nreduc_uninitialised_calls
+convergence	1
+iterations	0
+evaluations	1	1
+message	See PORT documentation.  Code (82)
+warnings

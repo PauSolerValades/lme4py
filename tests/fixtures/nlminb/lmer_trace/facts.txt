@@ -1,0 +1,19 @@
+src	acc_penicillin
+formula	diameter ~ 1 + (1 | plate) + (1 | sample)
+REML	FALSE
+ctrl	optimizer="nlminbwrap"	optCtrl=list(trace = 1)
+start
+nreduc_uninitialised_calls
+cmp_names	ldL2	ldRX2	wrss	ussq	pwrss	drsum	REML	dev	sigmaML	sigmaREML
+dims	144	144	1	143	30	2	1	2	0	0	0	0	2
+dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM	npar
+optimizer	nlminbwrap
+feval	NA
+conv_opt	0
+message	relative convergence (4)
+control	trace=1
+optwarnings
+lme4conv_null	FALSE
+lme4conv_messages
+lme4conv_code	NULL
+conditions

@@ -1,0 +1,8 @@
+call	-1.2	1	3	|	-2	-Inf	0	|	Inf	2	Inf
+control	=
+nreduc_uninitialised_calls
+convergence	0
+iterations	45
+evaluations	61	153
+message	relative convergence (4)
+warnings

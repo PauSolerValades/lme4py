@@ -1,0 +1,8 @@
+call	3	3	|	-5	-5	|	5	5
+control	rel.tol=1
+nreduc_uninitialised_calls
+convergence	1
+iterations	0
+evaluations	0	0
+message	'control' component 'rel.tol' = 1, is out of range
+warnings

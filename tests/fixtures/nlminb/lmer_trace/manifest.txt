@@ -1,0 +1,13 @@
+# lmer(diameter ~ 1 + (1 | plate) + (1 | sample), REML = FALSE, nlminbwrap); R 4.5.3, lme4 2.0-6; tools/gen_fixture_nlminb.R
+# lmer(diameter ~ 1 + (1 | plate) + (1 | sample), REML = FALSE, list(trace = 1)); R 4.5.3, lme4 2.0-6; tools/gen_fixture_nlminb.R
+trace_phase i4 47
+trace_theta f8 2 47
+trace_deviance f8 47
+fixef f8 1
+theta f8 2
+sigma f8 1
+logLik f8 1
+cmp f8 10
+optinfo_val f8 2
+gradient f8 2
+Hessian f8 2 2

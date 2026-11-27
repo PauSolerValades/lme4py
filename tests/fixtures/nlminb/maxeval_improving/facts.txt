@@ -1,0 +1,8 @@
+call	-2.1899999999999999	-0.66000000000000003	2.9199999999999999	|	-2	-2	0.5	|	Inf	Inf	2
+control	eval.max=16
+nreduc_uninitialised_calls
+convergence	1
+iterations	12
+evaluations	16	41
+message	function evaluation limit reached without convergence (9)
+warnings

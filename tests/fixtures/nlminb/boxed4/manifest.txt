@@ -1,0 +1,7 @@
+# nlminb test problem boxed4; R 4.5.3, lme4 2.0-6; tools/gen_fixture_nlminb.R
+trace_x f8 4 66
+trace_f f8 66
+trace_iv i4 90 66
+trace_v f8 192 66
+par f8 4
+objective f8 1

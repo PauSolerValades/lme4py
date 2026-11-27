@@ -1,0 +1,7 @@
+# nlminb test problem one_dim; R 4.5.3, lme4 2.0-6; tools/gen_fixture_nlminb.R
+trace_x f8 1 6
+trace_f f8 6
+trace_iv i4 81 6
+trace_v f8 144 6
+par f8 1
+objective f8 1

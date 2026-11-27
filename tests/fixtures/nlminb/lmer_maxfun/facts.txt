@@ -1,0 +1,19 @@
+src	acc_intercept
+formula	Reaction ~ Days + (Days | Subject)
+REML	FALSE
+ctrl	optimizer="nlminbwrap"	optCtrl=list(maxfun = 10)
+start
+nreduc_uninitialised_calls
+cmp_names	ldL2	ldRX2	wrss	ussq	pwrss	drsum	REML	dev	sigmaML	sigmaREML
+dims	180	180	2	178	36	3	1	1	0	0	0	0	3
+dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM	npar
+optimizer	nlminbwrap
+feval	NA
+conv_opt	1
+message	function evaluation limit reached without convergence (9)
+control	maxfun=10
+optwarnings
+lme4conv_null	FALSE
+lme4conv_messages	Model failed to converge with max|grad| = 0.633337 (tol = 0.002, component 1)\n  See ?lme4::convergence and ?lme4::troubleshooting.
+lme4conv_code	-1
+conditions	warning: convergence code 1 from nlminbwrap: function evaluation limit reached without convergence (9)	warning: Model failed to converge with max|grad| = 0.633337 (tol = 0.002, component 1)\n  See ?lme4::convergence and ?lme4::troubleshooting.

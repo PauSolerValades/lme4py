@@ -1,0 +1,8 @@
+call	-1.6100000000000001	-1.6899999999999999	-0.23999999999999999	-1.26	|	-Inf	0.5	-2	0	|	0.90000000000000002	0.50000009999999995	2	1
+control	x.tol=0.0001
+nreduc_uninitialised_calls
+convergence	1
+iterations	1
+evaluations	2	5
+message	gr cannot be computed at initial par (65)
+warnings

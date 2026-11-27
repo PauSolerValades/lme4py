@@ -1,0 +1,8 @@
+call	3	3	|	-5	-5	|	5	5
+control	foo=1	rel=0.001	eval=3
+nreduc_uninitialised_calls
+convergence	1
+iterations	2
+evaluations	3	4
+message	function evaluation limit reached without convergence (9)
+warnings	unrecognized control elements named ‘foo’ ignored

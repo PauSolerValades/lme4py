@@ -1,0 +1,19 @@
+src	acc_intercept
+formula	Reaction ~ Days + (Days | Subject)
+REML	FALSE
+ctrl	optimizer="nlminbwrap"	optCtrl=list(xtol_rel = 1e-06)
+start
+nreduc_uninitialised_calls
+cmp_names	ldL2	ldRX2	wrss	ussq	pwrss	drsum	REML	dev	sigmaML	sigmaREML
+dims	180	180	2	178	36	3	1	1	0	0	0	0	3
+dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM	npar
+optimizer	nlminbwrap
+feval	NA
+conv_opt	0
+message	relative convergence (4)
+control	xtol_rel=9.9999999999999995e-07
+optwarnings	unrecognized control element named ‘xtol_rel’ ignored
+lme4conv_null	FALSE
+lme4conv_messages
+lme4conv_code	NULL
+conditions	warning: unrecognized control element named ‘xtol_rel’ ignored
