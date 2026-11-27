@@ -1,0 +1,28 @@
+# minqa::bobyqa on test problems; lme4 2.0-6, R 4.5.3; tools/gen_fixture_compare.R
+rosen3_trace f8 4 776
+rosen3_par f8 3
+rosen3_fval f8 1
+boxed4_trace f8 5 51
+boxed4_par f8 4
+boxed4_fval f8 1
+quart6_trace f8 7 1196
+quart6_par f8 6
+quart6_fval f8 1
+maxfun_trace f8 4 32
+maxfun_par f8 3
+maxfun_fval f8 1
+one_dim_trace f8 2 16
+one_dim_par f8 1
+one_dim_fval f8 1
+on_bound_trace f8 4 47
+on_bound_par f8 3
+on_bound_fval f8 1
+npt7_trace f8 4 393
+npt7_par f8 3
+npt7_fval f8 1
+npt10_trace f8 4 214
+npt10_par f8 3
+npt10_fval f8 1
+tight5_trace f8 6 39
+tight5_par f8 5
+tight5_fval f8 1

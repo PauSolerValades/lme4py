@@ -179,3 +179,46 @@ run_anova("anova_reml_norefit", list(r1 = r1, r2 = r2), quote(anova(r1, r2, refi
           "REML fits, refit = FALSE (no refit)")
 run_anova("anova_mixed_norefit", list(r1 = r1, fm2 = fm2), quote(anova(r1, fm2, refit = FALSE)),
           "REML + ML, refit = FALSE: warning")
+
+## ==== minqa::bobyqa (refitML's optimizer; lme4python/minqa.py) on test problems ======
+## each case: every fn call (x, f) incl. R's check call and rval's final call, the
+## result list and the warnings. Objectives use only + - * and exp/log/sqrt (same
+## libm in Python); x^2 is written x*x (R computes x^2 as x*x, Python's ** is pow()).
+BOBY <- list(
+    rosen3 = list(par = c(-1.2, 1, 3), lower = c(-2, -Inf, 0), upper = c(Inf, 2, Inf), control = list(),
+                  fn = function(x) { a <- x[2] - x[1] * x[1]; b <- 1 - x[1]; 100 * (a * a) + b * b + exp(x[3] - 0.5) - x[3] }),
+    boxed4 = list(par = c(0.5, 0.5, 0.5, 0.5), lower = rep(0, 4), upper = rep(1, 4), control = list(),
+                  fn = function(x) { c0 <- c(1.3, -0.2, 0.4, 0.9); s <- 0; for (i in 1:4) { d <- x[i] - c0[i]; s <- s + i * d * d }; s + x[1] * x[2] }),
+    quart6 = list(par = c(1, 2, 3, -1, 0.5, 2), lower = rep(-Inf, 6), upper = rep(Inf, 6), control = list(),
+                  fn = function(x) { s <- 0; for (i in 1:6) { d <- x[i] - i / 3; s <- s + d * d * d * d + 0.1 * d * d } ; s + x[1] * x[6] * 0.05 }),
+    maxfun = list(par = c(-1.2, 1, 3), lower = c(-2, -Inf, 0), upper = c(Inf, 2, Inf), control = list(maxfun = 30),
+                  fn = function(x) { a <- x[2] - x[1] * x[1]; b <- 1 - x[1]; 100 * (a * a) + b * b + exp(x[3] - 0.5) - x[3] }),
+    one_dim = list(par = 2, lower = 0, upper = Inf, control = list(),
+                   fn = function(x) (x - 0.3) * (x - 0.3) + log(1 + x)),
+    on_bound = list(par = c(0, 1, 2), lower = c(0, 0, 0), upper = rep(Inf, 3), control = list(rhobeg = 0.2, rhoend = 1e-9),
+                    fn = function(x) { s <- (x[1] + 0.5) * (x[1] + 0.5) + (x[2] - 1) * (x[2] - 1) + (x[3] - 1) * (x[3] - 1); s + x[1] * x[2] * x[3] }),
+    ## npt beyond lme4's default: 2n+1 (several zmat columns: updatebobyqa's rotations)
+    ## and (n+1)(n+2)/2 (prelim's off-diagonal points; R warns)
+    npt7 = list(par = c(-1.2, 1, 3), lower = c(-2, -Inf, 0), upper = c(Inf, 2, Inf), control = list(npt = 7),
+                fn = function(x) { a <- x[2] - x[1] * x[1]; b <- 1 - x[1]; 100 * (a * a) + b * b + exp(x[3] - 0.5) - x[3] }),
+    npt10 = list(par = c(-1.2, 1, 3), lower = c(-2, -Inf, 0), upper = c(Inf, 2, Inf), control = list(npt = 10),
+                 fn = function(x) { a <- x[2] - x[1] * x[1]; b <- 1 - x[1]; 100 * (a * a) + b * b + exp(x[3] - 0.5) - x[3] }),
+    ## optimum outside a tight box, coupled coordinates (trsbox's bound-hitting paths)
+    tight5 = list(par = rep(0.15, 5), lower = rep(0, 5), upper = rep(0.3, 5), control = list(npt = 11),
+                  fn = function(x) { c0 <- c(1, -1, 0.2, 2, -0.5); s <- 0; for (i in 1:5) { d <- x[i] - c0[i]; s <- s + d * d }
+                                     s + 3 * x[1] * x[2] - 2 * x[3] * x[4] + x[5] * x[1] })
+)
+open_case("bobyqa")
+for (nm in names(BOBY)) {
+    b <- BOBY[[nm]]; tr <- list()
+    f <- function(x) { v <- b$fn(x); tr[[length(tr) + 1L]] <<- c(x, v); v }
+    w <- character()
+    r <- withCallingHandlers(minqa::bobyqa(b$par, f, b$lower, b$upper, b$control),
+                             warning = function(c) { w <<- c(w, conditionMessage(c)); invokeRestart("muffleWarning") })
+    m <- do.call(rbind, tr)
+    put(paste0(nm, "_trace"), t(m), c(ncol(m), nrow(m)))
+    put(paste0(nm, "_par"), r$par); put(paste0(nm, "_fval"), r$fval)
+    fact(paste0(nm, "_feval"), r$feval); fact(paste0(nm, "_ierr"), r$ierr)
+    fact(paste0(nm, "_msg"), r$msg); fact(paste0(nm, "_warnings"), w)
+}
+close_case("minqa::bobyqa on test problems")
