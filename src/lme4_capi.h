@@ -32,7 +32,9 @@
 extern "C" {
 #endif
 
-#define LME4_CAPI_VERSION 5   /* 5: + merPredDcondVar, merPredDL (Track N)
+#define LME4_CAPI_VERSION 6   /* 6: merge of N and P (both bumped to 5 in parallel)
+                                 5P: + NelderMead_* (Track P)
+                                 5N: + merPredDcondVar, merPredDL (Track N)
                                  4: + merPredDRX, merPredDunsc (Track H)
                                  3: + setTheta, updateXwts, updateDecomp, lm_updateMu
                                  2: first .Call mirror; 1: withdrawn lme4_fit_lmer_ml() */
@@ -147,6 +149,31 @@ int lme4_lm_updateMu(lme4_lmerResp *resp, const double *gamma, int n, double *ou
 /* Sets theta, updates both objects, writes the (ML or REML) deviance. */
 int lme4_lmer_Deviance(lme4_merPredD *pp, lme4_lmerResp *resp,
                        const double *theta, int n_theta, double *out);
+
+/* --- v5: lme4's Nelder-Mead optimizer (R: NelderMead reference class,
+ * AllClass.R; external.cpp NelderMead_*; src/core/optimizer.{h,cpp}) --- */
+typedef struct lme4_NelderMead lme4_NelderMead;  /* R: NelderMead external pointer */
+
+/* R: NelderMead_Create(lb, ub, xstep0, x, xtol); all of length n (checked here;
+ * R checks in NelderMead$initialize). The core copies them (R: as<MVec> into
+ * VectorXd), so the caller's buffers need not outlive the handle. */
+int lme4_NelderMead_Create(lme4_dvec lb, lme4_dvec ub, lme4_dvec xstep0, lme4_dvec x,
+                           lme4_dvec xtol, lme4_NelderMead **out);
+void lme4_NelderMead_free(lme4_NelderMead *nm);  /* R: XPtr finalizer */
+/* R: NelderMead_newf(ptr, f): `status` = R's integer result
+ * (-4 evals, -3 forced, -2 nofeasible, -1 x0notfeasible, 0 active,
+ *   1 minf_max, 2 fcvg, 3 xcvg). May print to stdout (verbose; R: Rcout). */
+int lme4_NelderMead_newf(lme4_NelderMead *nm, double f, int *status);
+int lme4_NelderMead_setForce_stop(lme4_NelderMead *nm, int stp);
+/* NB: as upstream, NelderMead_setFtol_abs sets ftol_REL (external.cpp). */
+int lme4_NelderMead_setFtol_abs(lme4_NelderMead *nm, double fta);
+int lme4_NelderMead_setFtol_rel(lme4_NelderMead *nm, double ftr);
+int lme4_NelderMead_setIprint(lme4_NelderMead *nm, int ip);
+int lme4_NelderMead_setMaxeval(lme4_NelderMead *nm, int mm);
+int lme4_NelderMead_setMinf_max(lme4_NelderMead *nm, double mm);
+int lme4_NelderMead_value(lme4_NelderMead *nm, double *out);
+int lme4_NelderMead_xeval(lme4_NelderMead *nm, double *out);   /* `out` sized n */
+int lme4_NelderMead_xpos(lme4_NelderMead *nm, double *out);    /* `out` sized n */
 
 #ifdef __cplusplus
 }

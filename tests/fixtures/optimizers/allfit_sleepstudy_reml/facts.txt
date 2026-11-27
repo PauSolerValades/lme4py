@@ -1,0 +1,29 @@
+src	acc_intercept
+formula	Reaction ~ Days + (Days | Subject)
+REML	TRUE
+ctrl	NULL
+fit_names	bobyqa	Nelder_Mead	nlminbwrap	nloptwrap.NLOPT_LN_NELDERMEAD	nloptwrap.NLOPT_LN_BOBYQA
+fit1_optCtrl	maxfun=100000
+fit1_optinfo	bobyqa	31	0	Normal exit from bobyqa
+fit1_control	maxfun=100000	iprint=0
+fit1_lme4conv_messages
+fit2_optCtrl	maxfun=100000
+fit2_optinfo	Nelder_Mead	117	0	parameter values converged to within tolerance
+fit2_control	maxfun=100000	verbose=0
+fit2_lme4conv_messages
+fit3_optCtrl	eval.max=100000
+fit3_optinfo	nlminbwrap	NA	0	relative convergence (4)
+fit3_control	eval.max=100000
+fit3_lme4conv_messages
+fit4_optCtrl	maxeval=100000	algorithm=NLOPT_LN_NELDERMEAD
+fit4_optinfo	nloptwrap	92	0	NLOPT_XTOL_REACHED: Optimization stopped because xtol_rel or xtol_abs (above) was reached.
+fit4_control	maxeval=100000	algorithm=NLOPT_LN_NELDERMEAD	print_level=0
+fit4_lme4conv_messages
+fit5_optCtrl	maxeval=100000	algorithm=NLOPT_LN_BOBYQA
+fit5_optinfo	nloptwrap	24	0	NLOPT_XTOL_REACHED: Optimization stopped because xtol_rel or xtol_abs (above) was reached.
+fit5_control	maxeval=100000	algorithm=NLOPT_LN_BOBYQA	print_level=0
+fit5_lme4conv_messages
+which_OK	TRUE	TRUE	TRUE	TRUE	TRUE
+fixef_colnames	(Intercept)	Days
+sdcor_names	Subject.(Intercept)	Subject.Days	Subject.Days.(Intercept)	sigma
+theta_colnames	Subject.(Intercept)	Subject.Days.(Intercept)	Subject.Days

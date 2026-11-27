@@ -1,0 +1,18 @@
+src	acc_intercept
+formula	Reaction ~ Days + (Days | Subject)
+REML	TRUE
+ctrl	optimizer="Nelder_Mead"	optCtrl=list(maxfun = 40)
+cmp_names	ldL2	ldRX2	wrss	ussq	pwrss	drsum	REML	dev	sigmaML	sigmaREML
+dims	180	180	2	178	36	3	1	1	0	2	0	0	3
+dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM	npar
+optimizer	Nelder_Mead
+feval	41
+conv_opt	4
+message	failure to converge in 40 evaluations
+control	maxfun=40	verbose=0
+control_types	double	integer
+optwarnings	failure to converge in 40 evaluations
+lme4conv_null	FALSE
+lme4conv_messages	Model failed to converge with max|grad| = 6.87097 (tol = 0.002, component 1)\n  See ?lme4::convergence and ?lme4::troubleshooting.
+lme4conv_code	-1
+conditions	warning: failure to converge in 40 evaluations	warning: convergence code 4 from Nelder_Mead: failure to converge in 40 evaluations	warning: Model failed to converge with max|grad| = 6.87097 (tol = 0.002, component 1)\n  See ?lme4::convergence and ?lme4::troubleshooting.

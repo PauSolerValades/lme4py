@@ -1,0 +1,106 @@
+iteration: 1
+	f(x) = 1784.642296
+iteration: 2
+	f(x) = 1790.125637
+iteration: 3
+	f(x) = 1798.999624
+iteration: 4
+	f(x) = 1803.853200
+iteration: 5
+	f(x) = 1800.613981
+iteration: 6
+	f(x) = 1798.604631
+iteration: 7
+	f(x) = 1752.260737
+iteration: 8
+	f(x) = 1797.587692
+iteration: 9
+	f(x) = 1754.954110
+iteration: 10
+	f(x) = 1753.695682
+iteration: 11
+	f(x) = 1754.816999
+iteration: 12
+	f(x) = 1753.106734
+iteration: 13
+	f(x) = 1752.939377
+iteration: 14
+	f(x) = 1752.256879
+iteration: 15
+	f(x) = 1752.057448
+iteration: 16
+	f(x) = 1752.022389
+iteration: 17
+	f(x) = 1752.022728
+iteration: 18
+	f(x) = 1751.971687
+iteration: 19
+	f(x) = 1751.952603
+iteration: 20
+	f(x) = 1751.948524
+iteration: 21
+	f(x) = 1751.987176
+iteration: 22
+	f(x) = 1751.983213
+iteration: 23
+	f(x) = 1751.951971
+iteration: 24
+	f(x) = 1751.946276
+iteration: 25
+	f(x) = 1751.946698
+iteration: 26
+	f(x) = 1751.947568
+iteration: 27
+	f(x) = 1751.945312
+iteration: 28
+	f(x) = 1751.944180
+iteration: 29
+	f(x) = 1751.943533
+iteration: 30
+	f(x) = 1751.942441
+iteration: 31
+	f(x) = 1751.942170
+iteration: 32
+	f(x) = 1751.942370
+iteration: 33
+	f(x) = 1751.942278
+iteration: 34
+	f(x) = 1751.942204
+iteration: 35
+	f(x) = 1751.941309
+iteration: 36
+	f(x) = 1751.940931
+iteration: 37
+	f(x) = 1751.940567
+iteration: 38
+	f(x) = 1751.940179
+iteration: 39
+	f(x) = 1751.940082
+iteration: 40
+	f(x) = 1751.940270
+iteration: 41
+	f(x) = 1751.941501
+iteration: 42
+	f(x) = 1751.939489
+iteration: 43
+	f(x) = 1751.939392
+iteration: 44
+	f(x) = 1751.939398
+iteration: 45
+	f(x) = 1751.939425
+iteration: 46
+	f(x) = 1751.939355
+iteration: 47
+	f(x) = 1751.939490
+iteration: 48
+	f(x) = 1751.939363
+iteration: 49
+	f(x) = 1751.939345
+iteration: 50
+	f(x) = 1751.939344
+iteration: 51
+	f(x) = 1751.939345
+iteration: 52
+	f(x) = 1751.939348
+iteration: 53
+	f(x) = 1751.939344

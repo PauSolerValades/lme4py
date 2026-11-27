@@ -1,0 +1,10 @@
+# lmer(Reaction ~ Days + (Days | Subject) + (1 | Days), REML = FALSE, Nelder_Mead); lme4 2.0-6, R 4.5.3; tools/gen_fixture_optimizers.R
+trace_phase i4 545
+trace_theta f8 4 545
+trace_deviance f8 545
+fixef f8 2
+theta f8 4
+sigma f8 1
+logLik f8 1
+cmp f8 10
+optinfo_val f8 4

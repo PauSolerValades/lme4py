@@ -20,7 +20,7 @@ import numpy as np
 
 from .modular import CSC, LmerResp, MerPredD
 
-CAPI_VERSION = 5
+CAPI_VERSION = 6
 
 _P = C.POINTER(C.c_double)
 _PI = C.POINTER(C.c_int)
@@ -115,10 +115,18 @@ def _load() -> C.CDLL:
         sig[f"lme4_merPredD{name}"] = [C.c_void_p, C.c_double, _P]
     for name in ("RX", "unsc"):                    # v4 (Track H): p x p
         sig[f"lme4_merPredD{name}"] = [C.c_void_p, _P]
+    # v5 (Track P): NelderMead_*
+    sig["lme4_NelderMead_Create"] = [_dvec] * 5 + [C.POINTER(C.c_void_p)]
+    sig["lme4_NelderMead_newf"] = [C.c_void_p, C.c_double, _PI]
+    for name, t in (("setForce_stop", C.c_int), ("setFtol_abs", C.c_double),
+                    ("setFtol_rel", C.c_double), ("setIprint", C.c_int),
+                    ("setMaxeval", C.c_int), ("setMinf_max", C.c_double),
+                    ("value", _P), ("xeval", _P), ("xpos", _P)):
+        sig[f"lme4_NelderMead_{name}"] = [C.c_void_p, t]
     for name, args in sig.items():
         f = getattr(lib, name)
         f.argtypes, f.restype = args, C.c_int
-    for name in ("lme4_merPredD_free", "lme4_lmerResp_free"):
+    for name in ("lme4_merPredD_free", "lme4_lmerResp_free", "lme4_NelderMead_free"):
         getattr(lib, name).argtypes, getattr(lib, name).restype = [C.c_void_p], None
     return lib
 
@@ -300,3 +308,68 @@ def lmer_Deviance(pp: merPredDPtr, resp: lmerRespPtr, theta) -> float:
     out = C.c_double()
     _check(_lib.lme4_lmer_Deviance(pp.h, resp.h, p, n, C.byref(out)))
     return out.value
+
+
+class NelderMead:
+    """R: the ``NelderMead`` reference class (AllClass.R) over lme4's C++
+    Nelder_Mead (src/core/optimizer.cpp; C API v5, Track P). R's methods, R's names."""
+
+    def __init__(self, lower, upper, xst, x0, xt):
+        lower, upper, xst, x0, xt = (np.array(v, dtype="<f8").ravel()
+                                     for v in (lower, upper, xst, x0, xt))
+        n = lower.size
+        for ok, what in ((n > 0, "(n <- length(lower <- as.numeric(lower))) > 0L"),
+                         (upper.size == n, "length(upper <- as.numeric(upper)) == n"),
+                         (np.all(lower < upper), "all(lower < upper)"),
+                         (xst.size == n, "length(xst <- as.numeric(xst)) == n"),
+                         (np.all(xst != 0), "all(xst != 0)"),
+                         (x0.size == n, "length(x0 <- as.numeric(x0)) == n"),
+                         (np.all(x0 >= lower), "all(x0 >= lower)"),
+                         (np.all(x0 <= upper), "all(x0 <= upper)"),
+                         (np.all(np.isfinite(x0)), "all(is.finite(x0))"),
+                         (xt.size == n, "length(xt <- as.numeric(xt)) == n"),
+                         (np.all(xt > 0), "all(xt > 0)")):
+            if not ok:                                  # R stopifnot()
+                raise ValueError(f"{what} is not TRUE")
+        self._n = n
+        h = C.c_void_p()
+        dv = [_dvec(a.ctypes.data_as(_P), a.size) for a in (lower, upper, xst, x0, xt)]
+        _check(_lib.lme4_NelderMead_Create(*dv, C.byref(h)))   # the core copies them
+        self.h = h.value
+        weakref.finalize(self, _lib.lme4_NelderMead_free, self.h)
+
+    def newf(self, value: float) -> int:
+        st = C.c_int()
+        _check(_lib.lme4_NelderMead_newf(self.h, float(value), C.byref(st)))
+        return st.value
+
+    def setForceStop(self, stp: bool = True) -> None:
+        _check(_lib.lme4_NelderMead_setForce_stop(self.h, int(bool(stp))))
+
+    def setFtolAbs(self, fta: float) -> None:
+        _check(_lib.lme4_NelderMead_setFtol_abs(self.h, float(fta)))
+
+    def setFtolRel(self, ftr: float) -> None:
+        _check(_lib.lme4_NelderMead_setFtol_rel(self.h, float(ftr)))
+
+    def setMaxeval(self, mxev: int) -> None:
+        _check(_lib.lme4_NelderMead_setMaxeval(self.h, int(mxev)))    # Rf_asInteger
+
+    def setMinfMax(self, minf: float) -> None:
+        _check(_lib.lme4_NelderMead_setMinf_max(self.h, float(minf)))
+
+    def setIprint(self, iprint: int) -> None:
+        _check(_lib.lme4_NelderMead_setIprint(self.h, int(iprint)))   # Rf_asInteger
+
+    def value(self) -> float:
+        out = C.c_double()
+        _check(_lib.lme4_NelderMead_value(self.h, C.byref(out)))
+        return out.value
+
+    def _vec(self, name: str) -> np.ndarray:
+        out = np.empty(self._n)
+        _check(getattr(_lib, f"lme4_NelderMead_{name}")(self.h, out.ctypes.data_as(_P)))
+        return out
+
+    def xeval(self) -> np.ndarray: return self._vec("xeval")
+    def xpos(self) -> np.ndarray: return self._vec("xpos")

@@ -16,6 +16,7 @@ behaviour there is undefined; reaching it raises NotImplementedError.
 from __future__ import annotations
 
 import math
+import sys
 from typing import Callable
 
 import numpy as np
@@ -655,7 +656,22 @@ def _update(n, npt, bmat, zmat, vlag, beta, denom, knew, w):
                 bmat[jp][i - npt] = bmat[i][j]
 
 
-def _bobyqb(n, npt, x, xl, xu, rhobeg, rhoend, maxfun, calfun, sl, su):
+def _minqit(iprint, rho, nf, fopt, n, xbase, xopt) -> None:
+    """minqa.cpp minqit: iteration output when rho changes and iprint >= 2 (Rprintf)."""
+    if iprint >= 2:
+        sys.stdout.write("rho: %#8.2g eval: %3d fn: %#12g par:" % (rho, nf, fopt)
+                         + "".join("%#8g " % (xbase[i] + xopt[i]) for i in range(1, n + 1))
+                         + "\n")
+
+
+def _minqir(iprint, f, nf, n, x) -> None:
+    """minqa.cpp minqir: output at return when iprint > 0 (Rprintf)."""
+    if iprint > 0:
+        sys.stdout.write("At return\neval: %3d fn: %#14.8g par:" % (nf, f)
+                         + "".join(" %#8g" % x[i] for i in range(1, n + 1)) + "\n")
+
+
+def _bobyqb(n, npt, x, xl, xu, rhobeg, rhoend, maxfun, calfun, sl, su, iprint=0):
     """BOBYQB. Returns ierr (0, 320, 390, 430); x holds the result."""
     half, one, ten, tenth, two, zero = 0.5, 1.0, 10.0, 0.1, 2.0, 0.0
     np_ = n + 1
@@ -1116,6 +1132,7 @@ def _bobyqb(n, npt, x, xl, xu, rhobeg, rhoend, maxfun, calfun, sl, su):
                 else:
                     rho = tenth * rho
                 delta = _max(delta, rho)
+                _minqit(iprint, rho, nf, fval[kopt], n, xbase, xopt)
                 ntrits = 0
                 nfsav = nf
                 label = 60
@@ -1133,10 +1150,11 @@ def _bobyqb(n, npt, x, xl, xu, rhobeg, rhoend, maxfun, calfun, sl, su):
                     if xopt[i] == su[i]:
                         x[i] = xu[i]
                 f = fval[kopt]
+            _minqir(iprint, f, nf, n, x)
             return ierr
 
 
-def _bobyqa_f(n, npt, x, xl, xu, rhobeg, rhoend, maxfun, calfun) -> int:
+def _bobyqa_f(n, npt, x, xl, xu, rhobeg, rhoend, maxfun, calfun, iprint=0) -> int:
     """bobyqa.f BOBYQA: bound handling of the start point, then BOBYQB."""
     np_ = n + 1
     if npt < n + 2 or npt > ((n + 2) * np_) // 2:
@@ -1167,7 +1185,7 @@ def _bobyqa_f(n, npt, x, xl, xu, rhobeg, rhoend, maxfun, calfun) -> int:
                 x[j] = xu[j] - rhobeg
                 sl[j] = _min(xl[j] - x[j], -rhobeg)
                 su[j] = rhobeg
-    return _bobyqb(n, npt, x, xl, xu, rhobeg, rhoend, maxfun, calfun, sl, su)
+    return _bobyqb(n, npt, x, xl, xu, rhobeg, rhoend, maxfun, calfun, sl, su, iprint)
 
 
 _IERR = {10: (2, "bobyqa -- NPT is not in the required interval"),
@@ -1209,9 +1227,13 @@ def bobyqa(par, fn: Callable, lower=-math.inf, upper=math.inf, control: dict | N
         raise ValueError("0 < ctrl$rhoend, ctrl$rhoend <= ctrl$rhobeg are not all TRUE")
     if maxfun < 10 * n ** 2:
         warnings.warn("maxfun < 10 * length(par)^2 is not recommended.")
-    if iprint > 0:
-        raise NotImplementedError("bobyqa iprint > 0 (printing) not implemented")
     feval = [0]
+    from .rformat import cat_num            # R cat() of a double (Track P: iprint)
+
+    def cat(*items) -> None:
+        sys.stdout.write(" ".join(cat_num(v) if isinstance(v, float) else
+                                  str(v).upper() if isinstance(v, bool) else str(v)
+                                  for v in items))
 
     def fn1(x):
         return float(fn(list(x)))
@@ -1231,9 +1253,18 @@ def bobyqa(par, fn: Callable, lower=-math.inf, upper=math.inf, control: dict | N
     if any(r < 2 * rhobeg for r in rng):
         warnings.warn("All upper - lower must be >= 2*rhobeg. Changing rhobeg")
         rhobeg = 0.2 * min(rng)
-    if all(math.isfinite(v) for v in up + lo) and not force_start:
-        if any(r < rhobeg for r in rng):
+    verb = 1 < iprint                       # ctrl$iprint <- as.integer(ctrl$iprint)
+    if (all(math.isfinite(v) for v in up + lo)
+            and all(a <= p <= b for p, a, b in zip(par, lo, up))):
+        if verb:
+            cat("ctrl$force.start = ", bool(force_start), "\n")
+        if not force_start and any(r < rhobeg for r in rng):
             raise NotImplementedError("bobyqa start adjustment (rng < rhobeg)")
+    if verb:
+        cat("npt =", npt, ", n = ", n, "\n")
+        cat("rhobeg = ", float(rhobeg), ", rhoend = ", float(rhoend), "\n")
+    if iprint > 0:
+        cat("start par. = ", *[float(v) for v in par], "fn = ", check, "\n")
 
     def calfun(x1) -> float:               # minqa.cpp calfun (x1: 1-based list)
         feval[0] += 1
@@ -1241,10 +1272,15 @@ def bobyqa(par, fn: Callable, lower=-math.inf, upper=math.inf, control: dict | N
         if not all(math.isfinite(v) for v in xs):
             raise ValueError("non-finite x values not allowed in calfun")
         f = fn1(xs)
-        return f if math.isfinite(f) else _DBL_MAX
+        if not math.isfinite(f):
+            f = _DBL_MAX
+        if iprint == 3 or (iprint > 3 and feval[0] % iprint == 0):   # verbose eval info
+            sys.stdout.write("%3d:%#14.8g:" % (feval[0], f) + "".join(" %#8g" % v for v in xs) + "\n")
+        return f
 
     x = [0.0] + par
-    ierr = _bobyqa_f(n, npt, x, [0.0] + lo, [0.0] + up, rhobeg, rhoend, int(maxfun), calfun)
+    ierr = _bobyqa_f(n, npt, x, [0.0] + lo, [0.0] + up, rhobeg, rhoend, int(maxfun), calfun,
+                     iprint)
     xs = x[1:]
     fval = fn1(xs)                         # rval(): one more fn(par) for fval
     res = {"par": np.array(xs), "fval": fval, "feval": feval[0], "ierr": ierr}
