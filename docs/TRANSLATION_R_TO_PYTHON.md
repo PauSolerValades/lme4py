@@ -628,3 +628,33 @@ there. Port which object is read, not what it should be.
 
 numpy warns on 0/0 where R returns NaN silently; code that records warnings
 (bootMer's factory) then reports a warning R never gave. Silence at the source.
+
+## 94. A setter can update a field and leave its sibling
+
+`lmResp::setWeights` sets weights, sqrtrwt and ldW but not sqrtXwt; R's fixed-effect
+profile of a weighted fit therefore runs with unit X weights.
+**Check:** list every field the C++ setter writes; a control with the "natural"
+value must fail.
+
+## 95. An NA in a logical subset inserts a row
+
+`d[c(TRUE, NA), ]` has an all-NA row named "NA" ("NA.1", ...); na.omit drops it but
+records it in na.action, so na.exclude pads an extra NA and refit's `newresp[-na.act]`
+counts it.
+**Check:** `names(attr(model.frame(..., subset = x > 0), "na.action"))` with NA x.
+
+## 96. An attribute of a list travels with its first element
+
+`refit(m, simulate(m))` copies the data.frame's na.action onto the response; a padded
+(na.exclude) simulation is then not re-dropped and R stops; `simulate(m)[[1]]` works.
+**Check:** call the function with the object the idiom passes, not its column.
+
+## 97. Warning suppression is per call site
+
+R's cs getTheta wraps its sqrt in suppressWarnings, ar1's does not ("NaNs produced"):
+silencing numpy everywhere hides an R warning, not silencing it adds one.
+**Check:** compare the warnings of each cell with R's, in order.
+
+## 98. An R summary method can stop where the fit works
+
+summary(allFit) of a diag() fit fails in R (dimnames length); the port must raise too.

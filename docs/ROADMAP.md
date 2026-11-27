@@ -17,7 +17,7 @@ holds one context. Status: ✅ done · 🔄 in progress (track) · ⛔ blocked (
 | WP-RE | 2 | random-effects breadth + multi-term accessors + covariance structures | ✅ items 1–5 (ngrps in WP-INF) |
 | WP-PRED | 3 | predict / simulate (incl. R's RNG) | ✅ items 1–3 (L), newdata NA/levels (Q) · se.fit open |
 | WP-CMP | 3 | model comparison (anova, update, refit, refitML, drop1) | ✅ items 1–3 (M) |
-| WP-CI | 4 | confidence intervals (Wald, profile, bootstrap) | ✅ Wald, profile (+varianceProf/logProf), bootMer + boot CIs (O) · weighted fits: refitML raises (follow-up T) |
+| WP-CI | 4 | confidence intervals (Wald, profile, bootstrap) | ✅ Wald, profile (+varianceProf/logProf), bootMer + boot CIs (O); weighted/NA/subset fits (T) |
 | WP-DIAG | 5 | diagnostics (hatvalues, cooks, influence, rstudent, condVar, rePCA) | ✅ items 1–2, rePCA (N), influence/dfbeta(s) (Q) · plots 👤 (dependency) |
 | WP-OPT | 5 | other optimizers (bobyqa/minqa, Nelder_Mead, nlminbwrap, allFit) | ✅ bobyqa, Nelder_Mead, None, start=, verbose=, allFit (P), nlminbwrap (S) · optimx out of scope |
 | WP-HARD | 6 | engine hardening (CHOLMOD error handler, runtime-error path, METIS RNG, scale) | ✅ large models incl. METIS + supernodal bitwise, runtime-error path, timing (R) · CHOLMOD error-handler parity open |
@@ -128,3 +128,4 @@ nAGQ/AGQ, `glmerControl`), `glmer.nb`, `nlmer`, `lmList`, `allFit` for glmer.
 | 2 | K, L, M (+N started) | WP-DATA, WP-PRED, WP-CMP | merged (1028 tests); rate-limit outage survived (supervisor now unbounded); 2 merge-only fixes (`_column`, update() keeping K's args) + integration test vs R; E2, E3 escalated |
 | 3 | N, O, P, Q, R | WP-DIAG, WP-CI, WP-OPT, follow-ups, WP-HARD | N, P, Q merged (1234 tests); ~4.5 h rate-limit window survived by the unbounded supervisor; C API v6 (N and P both bumped to 5); P's getStart kept over Q's duplicate; O, R running |
 | 3b | O, R, S (+allFit nlminbwrap) | WP-CI, WP-HARD, WP-OPT | merged (1393 tests); D4 METIS claim corrected by R; found: refitML/profile on weighted fits raises -> Track T |
+| 4 | T | combination matrix (19 fit configs x 18 post-fit functions) | merged (1700 tests + 32 slow); 322/322 cells equal R, 80 failed before T's fixes |

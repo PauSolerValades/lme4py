@@ -1,4 +1,7 @@
 Tests: `/tmp/lme4venv/bin/python -m pytest -q tests/test_matrix.py` (326: 303 cells + 4 controls pass, 19 profile cells skipped, ~5 s); slow cells: `/tmp/lme4venv/bin/python -m pytest -q -m slow tests/test_matrix.py` (19, ~80 s)
+
+> Integrated into DESIGN, pitfalls and ROADMAP after merge;
+> DESIGN entries are authoritative.
 Repro: `PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_matrix.R` (~5 min; re-run 3 times, identical bytes: `git status` of `tests/fixtures/matrix` empty after each)
 
 # Track T notes — combination matrix: post-fit functions x fit options

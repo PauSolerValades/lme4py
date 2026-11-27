@@ -698,3 +698,25 @@ varianceProf/logProf, 40 bootstrap replicates + seed + message tables, boot CIs
 - **O7** not implemented: varcov scales, signames=FALSE, cs/ar1 in profile/boot,
   prior weights in fixed-effect profiles (needs lm_setWeights), parallel, verbose,
   semiparametric bootstrap. **O8** NotImplementedError inside bootMer propagates.
+
+## D24 — `DESIGN` Combination matrix (Track T) `DECIDED`
+
+`tests/test_matrix.py` + `tools/gen_fixture_matrix.R`: 19 fit configurations
+(weights, offset, subset, na.exclude/na.omit with NAs, NA in subset, REML/ML,
+bobyqa/Nelder_Mead/nlminbwrap, diag/cs/ar1, factor fixed effects, crossed, nested) x
+19 post-fit cells (summary/print text, vcov, confint Wald/profile/boot, update, anova,
+refitML, refit, predict (+newdata, re.form = NA), simulate, ranef(condVar), influence,
+allFit + summary + print) = 322 cells, all equal to genuine R (values bitwise, text
+byte-exact minus H6 lines, R's error messages, R's warnings and messages in order).
+80 failed before; fixes are ports (Track T notes).
+- **T1** one fixture directory per configuration (`tests/fixtures/matrix/<config>/`).
+- **T2** cell = values + text + error + conditions (warnings, logger messages).
+- **T3** `simulate(na_action=)` strings ("na.exclude", "na.omit", "na.pass",
+  "na.fail"), None = R's missing; `SimFrame.na_action` (attr "na.action").
+- **T4** `refit(m, simulate(m))` honours the SimFrame's na_action (R's idiom; fails
+  on na.exclude fits in R too); a dict is a list without attributes.
+- **T5** NA comparisons only at the top of `subset=` (all-NA rows `NA`, `NA.1`, ...).
+- **T6** profile cells skipped unless `-m slow`.
+- **T7** `simulate(newdata=)` of an na.exclude fit: NotImplementedError.
+Finding: R's fixed-effect profile of a weighted fit uses unit X weights
+(`setWeights` leaves sqrtXwt); ported.
