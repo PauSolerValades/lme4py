@@ -60,3 +60,12 @@ def test_update_keeps_data_and_controls() -> None:
     anova(m, u)                                   # same data object: no error
     with pytest.raises(TypeError):
         update(m, nonsense=1)                     # R: unused argument
+
+
+def test_update_control() -> None:
+    """Control: the checks tell the updated fit from the original one (REML kept)."""
+    d = FX / "update_reml"
+    T, R = facts(d), read_fixture(d)
+    m = lmer(T["formula"][0], load(T["src"][0]), REML=True)
+    with pytest.raises(AssertionError):
+        check_mod(m, R, T)
