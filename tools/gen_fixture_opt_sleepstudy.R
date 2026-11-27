@@ -85,7 +85,8 @@ th <- do.call(cbind, tr$theta)            # 3 x ncalls, column = call
 print(table(names(PHASES)[tr$ph]))
 cat("calls:", length(tr$dev), "\n")
 
-unlink(out, recursive = TRUE); dir.create(out, recursive = TRUE)
+dir.create(out, showWarnings = FALSE, recursive = TRUE)   # keeps README.md
+unlink(list.files(out, pattern = "[.](f8|i4|txt)$", full.names = TRUE))
 manifest <- character()
 put <- function(name, v, dtype, dims = length(v)) {
     f <- file.path(out, paste0(name, ".", dtype))
