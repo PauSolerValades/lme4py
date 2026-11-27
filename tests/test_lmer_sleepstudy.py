@@ -132,10 +132,11 @@ def test_lmermod_bitwise_vs_R_fit(case) -> None:
     assert bits(m.deviance) == bits(R["deviance"][0])
 
 
-def test_REML_default_not_ported() -> None:
-    with pytest.raises(NotImplementedError) as e:
-        lmer(FORMULA, load_sleepstudy())
-    assert str(e.value) == "REML not yet ported; pass REML=False"
+def test_REML_default_is_REML() -> None:
+    """R's default REML=TRUE (Track D; fit vs R in tests/test_lmer_reml.py)."""
+    m = lmer(FORMULA, load_sleepstudy())
+    assert m.REML is True
+    assert bits(m.theta) == bits(lmer(FORMULA, load_sleepstudy(), REML=True).theta)
 
 
 def test_nlopt_options_as_R() -> None:

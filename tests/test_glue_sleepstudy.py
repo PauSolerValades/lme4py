@@ -121,8 +121,6 @@ def test_unsupported_inputs_raise() -> None:
         lFormula("Reaction ~ Days", data)
     with pytest.raises(NotImplementedError, match="factor contrasts"):
         lFormula("Reaction ~ Subject + (Subject|Days)", data)
-    with pytest.raises(NotImplementedError, match="REML"):
-        mkLmerConstruction(lFormula(FORMULA, data))     # R's default REML=TRUE
     data["Days"] = data["Days"].copy()
     data["Days"][3] = np.nan
     with pytest.raises(NotImplementedError, match="missing values"):

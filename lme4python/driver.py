@@ -137,16 +137,39 @@ class OptInfo:
 
 
 @dataclass
+class Devcomp:
+    """R ``m@devcomp``: named vectors ``cmp`` (double; R ``NA`` -> nan) and
+    ``dims`` (integer) as dicts with R's names and order."""
+    cmp: dict[str, float]
+    dims: dict[str, int]
+
+
+_DEVIANCE_REML_WARNING = ("deviance() is deprecated for REML fits; use REMLcrit for the REML "
+                          "criterion or deviance(.,REML=FALSE) for deviance calculated at the REML fit")
+
+
+@dataclass
 class LmerMod:
     """R ``lmerMod`` (subset): ``fixef(m)``, ``getME(m, "theta")``, ``sigma(m)``,
-    ``logLik(m)``, ``deviance(m)``, ``m@optinfo``."""
+    ``logLik(m)``, ``deviance(m)`` (property), ``m@devcomp``, ``m@optinfo``,
+    ``isREML(m)`` (``REML``). Other REML/ML criteria: ``REMLcrit``, ``devCrit``."""
     fixef: dict[str, float]
     theta: np.ndarray
     sigma: float
     logLik: float
-    deviance: float
+    devcomp: Devcomp
     optinfo: OptInfo
     REML: bool = False
+
+    @property
+    def deviance(self) -> float:
+        """R ``deviance.merMod(m)`` (lmer.R:697): for a REML fit it warns, as R
+        does, and returns the REML criterion; ``devCrit(m, REML=False)`` gives
+        the ML deviance at the REML estimates."""
+        if self.REML:
+            warnings.warn(_DEVIANCE_REML_WARNING)
+            return devCrit(self, REML=True)
+        return devCrit(self, REML=False)
 
 
 # ---- mkLmerDevfun (modular.R:652-708) ----------------------------------------
@@ -620,31 +643,67 @@ def checkConv(derivs: Derivs | None, coefs, ctrl: LmerControl, lbound, ubound,
 
 # ---- mkMerMod (utilities.R:479-574), lmer (lmer.R:5-86) ------------------------
 
+def devCrit(object: LmerMod, REML: bool | None = None) -> float:
+    """lmer.R:760 ``devCrit``: R's ``deviance(m, REML=)``; ``logLik(m, REML=)``
+    is ``-devCrit(m, REML)/2``."""
+    cmp, dims = object.devcomp.cmp, object.devcomp.dims
+    if REML is None:
+        REML = object.REML
+    # shortcut: prior weights are all 1 (mkRespMod has no weights), so
+    # ldW = sum(log(weights)) = 0; read the weights once weights are ported.
+    ldW = 0.0
+    if REML:
+        if object.REML:
+            return cmp["REML"]
+        lnum = math.log(2 * math.pi * cmp["pwrss"])      # adjust ML results to REML
+        n = dims["n"]
+        nmp = n - len(object.fixef)
+        return -ldW + cmp["ldL2"] + cmp["ldRX2"] + nmp * (1 + lnum - math.log(nmp))
+    if not object.REML:
+        return cmp["dev"]
+    n = dims["n"]                                          # adjust REML results to ML
+    lnum = math.log(2 * math.pi * cmp["pwrss"])
+    return -ldW + cmp["ldL2"] + n * (1 + lnum - math.log(n))
+
+
+def REMLcrit(object: LmerMod) -> float:
+    """lmer.R:745."""
+    return devCrit(object, REML=True)
+
+
 def mkMerMod(rho: Rho, opt: dict, lf: LFormula, lme4conv) -> LmerMod:
     """The parts of mkMerMod + accessor methods (fixef, sigma.merMod, logLik /
-    devCrit) that LmerMod carries, for an lmerResp ML fit."""
+    devCrit) that LmerMod carries, for an lmerResp fit (ML or REML)."""
     pp, resp = rho.ppPtr, rho.respPtr
-    n = rho.pp.V.shape[0]
+    n, p = rho.pp.V.shape
+    reml = int(rho.resp.REML[0])       # resp$REML: p for REML, 0 for ML
+    dims = {"N": rho.pp.X.shape[0], "n": n, "p": p, "nmp": n - p, "q": rho.pp.Zt.shape[0],
+            "nth": len(rho.pp.theta), "useSc": 1, "reTrms": len(lf.reTrms.cnms), "spFe": 0,
+            "REML": reml, "GLMM": 0, "NLMM": 0, "npar": len(lf.reTrms.lower)}
     sqrLenU = pp.sqrL(1.0)
     wrss = resp.wrss()
     pwrss = wrss + sqrLenU
     beta = pp.beta(1.0)
     sigmaML = pwrss / n
-    dev = opt["fval"]                  # cmp[["dev"]] (ML)
+    nan = math.nan                     # R NA_real_ (Track D notes, TD2)
+    cmp = {"ldL2": pp.ldL2(), "ldRX2": pp.ldRX2(), "wrss": wrss, "ussq": sqrLenU,
+           "pwrss": pwrss, "drsum": nan, "REML": opt["fval"] if reml != 0 else nan,
+           "dev": nan if reml != 0 else opt["fval"], "sigmaML": math.sqrt(sigmaML),
+           "sigmaREML": math.sqrt(sigmaML * (dims["n"] / dims["nmp"]))}
     optinfo = OptInfo(optimizer=opt["optimizer"], control=opt["control"], derivs=opt["derivs"],
                       conv=OptConv(opt=getConv(opt), lme4=lme4conv),
                       feval=opt.get("feval"), message=getMsg(opt), warnings=opt["warnings"],
                       val=opt["par"])
-    return LmerMod(fixef=dict(zip(lf.X_colnames, beta.tolist())), theta=rho.pp.theta.copy(),
-                   sigma=math.sqrt(sigmaML), logLik=-dev / 2, deviance=dev, optinfo=optinfo,
-                   REML=False)
+    m = LmerMod(fixef=dict(zip(lf.X_colnames, beta.tolist())), theta=rho.pp.theta.copy(),
+                sigma=cmp["sigmaREML" if reml else "sigmaML"],   # sigma.merMod
+                logLik=nan, devcomp=Devcomp(cmp, dims), optinfo=optinfo, REML=bool(reml))
+    m.logLik = -devCrit(m) / 2         # logLik.merMod, REML = isREML(m)
+    return m
 
 
 def lmer(formula: str, data: Mapping[str, Any], REML: bool = True,
          control: LmerControl | None = None, start=None, verbose: int = 0) -> LmerMod:
-    """R ``lmer(formula, data, REML, control, start, verbose)``; ML only (D10)."""
-    if REML:
-        raise NotImplementedError("REML not yet ported; pass REML=False")
+    """R ``lmer(formula, data, REML, control, start, verbose)`` (D10)."""
     control = control or lmerControl()
     if control.optimizer is None or control.optimizer == "none":
         raise NotImplementedError("optimizer=None (no optimisation) not implemented")

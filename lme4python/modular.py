@@ -318,10 +318,10 @@ def mkRespMod(y: np.ndarray, REML: int) -> LmerResp:
 def mkLmerConstruction(lf: LFormula) -> tuple[MerPredD, LmerResp]:
     """The ``pp`` and ``resp`` that R's ``mkLmerDevfun`` builds, before the core
     is created. (R then evaluates devfun once; that is the core's job.)"""
-    if lf.REML:
-        raise NotImplementedError("REML not implemented (current slice: REML=FALSE)")
     rt = lf.reTrms
     pp = merPredD(lf.X, rt.Zt, rt.Lambdat, rt.Lind, rt.theta, n=lf.X.shape[0])
-    # REMLpass <- if (REML) p else 0L. The "all (Intercept)" start-value branch of
-    # mkLmerDevfun is never taken here: cnms always includes x.
-    return pp, mkRespMod(lf.y, REML=0)
+    # The "all (Intercept)" start-value branch of mkLmerDevfun is never taken
+    # here: cnms always includes x.
+    # REMLpass <- if (REML) p else 0L: REML doubles as the rank of X (nmp = n - p)
+    p = lf.X.shape[1]
+    return pp, mkRespMod(lf.y, REML=p if lf.REML else 0)
