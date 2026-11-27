@@ -1,0 +1,5 @@
+bobyqa : [OK]
+Nelder_Mead : [OK]
+nlminbwrap : [OK]
+nloptwrap.NLOPT_LN_NELDERMEAD : [OK]
+nloptwrap.NLOPT_LN_BOBYQA : [OK]

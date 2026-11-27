@@ -1,0 +1,6 @@
+original model:
+diameter ~ 1 + (1 | plate) + (1 | sample) 
+data:  dat 
+optimizers (5): bobyqa, Nelder_Mead, nlminbwrap, nloptwrap.NLOPT_LN_NELDERMEAD,nloptwrap.NLO...
+differences in negative log-likelihoods:
+max= 6.37e-12 ; std dev= 2.85e-12 

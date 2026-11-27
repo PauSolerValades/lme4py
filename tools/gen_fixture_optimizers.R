@@ -261,3 +261,55 @@ for (nm in names(ERR)) {
     fact(nm, e)
 }
 close_case("lmer(start = <bad>) errors")
+
+## ---- item 5: allFit(m) ---------------------------------------------------------------
+## Per fit (R's order, names): status, fixef, theta, logLik, feval, optinfo, the optCtrl
+## allFit passed; summary(allFit) names; console output (verbose = TRUE) in verbose.txt;
+## print(allFit) text in print.txt. Data must be global: update() inside allFit
+## evaluates the fit's call (data = dat) from allFit's frames.
+ALLFIT <- list(
+    list(case = "allfit_sleepstudy_reml", src = "acc_intercept", form = SLEEP, REML = TRUE, ctrl = NULL),
+    list(case = "allfit_penicillin_ml", src = "acc_penicillin", REML = FALSE,
+         form = diameter ~ 1 + (1 | plate) + (1 | sample), ctrl = NULL),
+    ## a fit with a control: allFit keeps its other settings, replaces optimizer and
+    ## optCtrl (sanitized per optimizer: xtol_rel kept only for nloptwrap)
+    list(case = "allfit_control_ml", src = "acc_intercept", form = SLEEP, REML = FALSE,
+         ctrl = quote(lmerControl(optimizer = "bobyqa", calc.derivs = FALSE,
+                                  optCtrl = list(xtol_rel = 1e-6, maxfun = 500))))
+)
+for (cs in ALLFIT) {
+    dat <<- loadData(cs$src)
+    m <- if (is.null(cs$ctrl)) eval(bquote(lmer(.(cs$form), dat, REML = .(cs$REML))))
+         else eval(bquote(lmer(.(cs$form), dat, REML = .(cs$REML), control = .(cs$ctrl))))
+    out <- capture.output(af <- allFit(m))
+    open_case(cs$case)
+    fact("src", cs$src); fact("formula", deparse1(cs$form)); fact("REML", cs$REML)
+    fact("ctrl", if (is.null(cs$ctrl)) "NULL" else deparse1(cs$ctrl))
+    fact("fit_names", names(af))
+    for (i in seq_along(af)) {
+        f <- af[[i]]; k <- paste0("fit", i, "_")
+        fact(paste0(k, "optCtrl"), paste0(names(attr(f, "optCtrl")), "=",
+                                          vapply(attr(f, "optCtrl"), function(v) paste(fmt(v), collapse = ","), "")))
+        if (inherits(f, "error")) { fact(paste0(k, "error"), conditionMessage(f)); next }
+        put(paste0(k, "fixef"), fixef(f)); put(paste0(k, "theta"), getME(f, "theta"))
+        put(paste0(k, "logLik"), logLik(f)); put(paste0(k, "sigma"), sigma(f))
+        oi <- f@optinfo
+        fact(paste0(k, "optinfo"), c(oi$optimizer, fmt(oi$feval), oi$conv$opt, oi$message))
+        fact(paste0(k, "control"), paste0(names(oi$control), "=", vapply(oi$control, function(v)
+            paste(fmt(v), collapse = ","), "")))
+        fact(paste0(k, "lme4conv_messages"), unlist(oi$conv$lme4$messages))
+        put(paste0(k, "sdcor"), as.data.frame(VarCorr(f))[["sdcor"]])
+    }
+    s <- summary(af)
+    fact("which_OK", s$which.OK); fact("fixef_colnames", colnames(s$fixef))
+    fact("sdcor_names", names(s$sdcor)); fact("theta_colnames", colnames(s$theta))
+    put("llik", s$llik); put("feval", s$feval)
+    put("sdcor", as.matrix(s$sdcor), dim(s$sdcor)); put("theta", s$theta, dim(s$theta))
+    put("fixef", s$fixef, dim(s$fixef))
+    writeLines(out, file.path(W$out, "verbose.txt"))
+    writeLines(capture.output(print(af)), file.path(W$out, "print.txt"))
+    ## print.allFit of R's own fits without nlminbwrap (the optimizers we have)
+    af4 <- structure(af[names(af) != "nlminbwrap"], class = "allFit", fit = m)
+    writeLines(capture.output(print(af4)), file.path(W$out, "print_without_nlminbwrap.txt"))
+    close_case(paste0("allFit(lmer(", deparse1(cs$form), "))"))
+}

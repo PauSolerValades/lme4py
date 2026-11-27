@@ -193,7 +193,8 @@ def cached(case: str):
 
 
 def test_cases_cover_fixtures() -> None:
-    assert sorted([*CASES, "start_errors"]) == sorted(p.name for p in FX.iterdir() if p.is_dir())
+    assert sorted([*CASES, "start_errors"]) == sorted(
+        p.name for p in FX.iterdir() if p.is_dir() and not p.name.startswith("allfit_"))
 
 
 @pytest.mark.parametrize("name", START_ERRORS)

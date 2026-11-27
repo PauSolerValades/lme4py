@@ -14,6 +14,8 @@ from .prediction import (SimFrame, isRE, mkDataTemplate, mkNewReTrms, mkParsTemp
 from . import rrng                                                       # Track L: R's RNG
 from .compare import (AnovaTable, anova, drop1, print_anova, refit, refitML, update,
                       update_formula)
+from .optimizer import Nelder_Mead                                       # Track P (WP-OPT)
+from .allfit import AllFit, SummaryAllFit, allFit, print_allFit, summary_allFit  # Track P
 
 __all__ = ["CSC", "LFormula", "LmerResp", "MerPredD", "ReTrms", "lFormula", "merPredD",
            "mkLmerConstruction", "mkReTrms", "mkRespMod", "parse_formula",
@@ -31,4 +33,6 @@ __all__ = ["CSC", "LFormula", "LmerResp", "MerPredD", "ReTrms", "lFormula", "mer
            "simulate", "simulate_formula", "rrng",
            # Track M (WP-CMP)
            "AnovaTable", "anova", "drop1", "print_anova", "refit", "refitML", "update",
-           "update_formula"]
+           "update_formula",
+           # Track P (WP-OPT)
+           "Nelder_Mead", "AllFit", "SummaryAllFit", "allFit", "print_allFit", "summary_allFit"]
