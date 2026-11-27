@@ -1,0 +1,5 @@
+note	maxeval = 40 with check.conv.grad = "stop": lmer() errors
+control	lmerControl(check.conv.grad = "stop", optCtrl = list(maxeval = 40))
+error	Model failed to converge with max|grad| = 0.0254564 (tol = 0.002, component 1)\n  See ?lme4::convergence and ?lme4::troubleshooting.
+conditions_count	1
+condition_1	warning	convergence code 5 from nloptwrap: NLOPT_MAXEVAL_REACHED: Optimization stopped because maxeval (above) was reached.

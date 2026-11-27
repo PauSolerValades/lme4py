@@ -1,0 +1,8 @@
+note	theta[3] ends exactly at 0 with negative boundary gradient: optimizeLmer restarts optwrap from opt$par (second nloptr), ends interior
+control	lmerControl()
+optinfo_message	NLOPT_FTOL_REACHED: Optimization stopped because ftol_rel or ftol_abs (above) was reached.
+optinfo_warnings_count	0
+lme4conv	list
+lme4conv_code	NULL
+lme4conv_messages_count	0
+conditions_count	0

@@ -1,0 +1,13 @@
+note	sleepstudy, maxeval = 5: convergence code 5, gradient warning, Hessian with a negative eigenvalue -> checkHess code -3
+control	lmerControl(optCtrl = list(maxeval = 5))
+optinfo_message	NLOPT_MAXEVAL_REACHED: Optimization stopped because maxeval (above) was reached.
+optinfo_warnings_count	0
+lme4conv	list
+lme4conv_code	-3
+lme4conv_messages_count	2
+lme4conv_message_1	unable to evaluate scaled gradient
+lme4conv_message_2	Model failed to converge: degenerate  Hessian with 1 negative eigenvalues\n  See ?lme4::convergence and ?lme4::troubleshooting.
+conditions_count	3
+condition_1	warning	convergence code 5 from nloptwrap: NLOPT_MAXEVAL_REACHED: Optimization stopped because maxeval (above) was reached.
+condition_2	warning	unable to evaluate scaled gradient
+condition_3	warning	Model failed to converge: degenerate  Hessian with 1 negative eigenvalues\n  See ?lme4::convergence and ?lme4::troubleshooting.

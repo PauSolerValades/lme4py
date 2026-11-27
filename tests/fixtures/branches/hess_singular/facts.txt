@@ -1,0 +1,10 @@
+note	sleepstudy; hess tol 100 -> checkHess code -4
+control	lmerControl(check.conv.hess = .makeCC("warning", tol = 100))
+optinfo_message	NLOPT_SUCCESS: Generic success return value.
+optinfo_warnings_count	0
+lme4conv	list
+lme4conv_code	-4
+lme4conv_messages_count	1
+lme4conv_message_1	 Hessian is numerically singular: parameters are not uniquely determined
+conditions_count	1
+condition_1	warning	 Hessian is numerically singular: parameters are not uniquely determined
