@@ -354,6 +354,18 @@ def _dummy_columns(text: str, cols: Mapping[str, np.ndarray]):
     return mats, [text] if len(keep) == 1 else [text + k for k in keep]
 
 
+def _column(data: Mapping[str, Any], name: str) -> np.ndarray:
+    """Raw 1-D data column (used by prediction.py, Track L). Track K removed it as
+    unused in parallel; restored at merge. ROADMAP follow-up: move prediction's
+    newdata handling to rformula.data_column (categorical levels, NA)."""
+    if name not in data:
+        raise KeyError(f"object '{name}' not found")   # R's model.frame message
+    a = np.asarray(data[name])
+    if a.ndim != 1:
+        raise ValueError(f"column '{name}' must be 1-D, got shape {a.shape}")
+    return a
+
+
 def _all_vars(text: str) -> list[str]:
     """R all.vars() of a random-term variable (a name or a parsed call)."""
     if re.fullmatch(_NAME, text):

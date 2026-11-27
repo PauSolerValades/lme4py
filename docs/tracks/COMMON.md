@@ -74,7 +74,9 @@ track used), and no text conflict showed it. So:
   `ReTrms`, `LFormula`, `LmerMod`, `rformula` functions...), list each change in
   your notes under `## Shared-structure changes` (what, why, who reads it).
 - Before finishing: `/tmp/lme4venv/bin/python -m pyflakes lme4python/` must report
-  no undefined names.
+  no undefined names, and every module must import:
+  `/tmp/lme4venv/bin/python -c "import importlib,pkgutil,lme4python as L; [importlib.import_module('lme4python.'+m.name) for m in pkgutil.iter_modules(L.__path__)]"`
+  (pyflakes cannot see a name missing from a `from x import y`; wave 2 hit one).
 
 ## Notes and finishing
 
