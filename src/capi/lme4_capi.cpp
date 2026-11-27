@@ -190,6 +190,39 @@ GETTER_MAT(merPredDRX, RX)
 GETTER_MAT(merPredDunsc, unsc)
 #undef GETTER_MAT
 
+// v5 (Track N): external.cpp merPredDcondVar(ptr, rho); rho's fields as arrays
+// (Rcpp::Environment -> arguments), the returned list concatenated into `out`.
+// Added (A2): checks that every column condVar reads lies inside Lambdat.
+int lme4_merPredDcondVar(lme4_merPredD *pp, int nf, const int *nlevs, const int *nctot,
+                         const int *terms_p, const int *terms,
+                         const int *offsets, int n_offsets, double *out) {
+    return guard([&] {
+        need_ptr(pp); need_ptr(out);
+        need(nf >= 0 && (nf == 0 || (nlevs && nctot && terms_p && terms_p[0] == 0)),
+             "condVar: bad factor arrays");
+        need(n_offsets >= 0 && (offsets || n_offsets == 0), "condVar: bad offsets");
+        const long q = pp->Lambdat().cols();
+        std::vector<Eigen::VectorXi> trmlst(nf);
+        for (int i = 0; i < nf; ++i) {
+            const int nt = terms_p[i + 1] - terms_p[i];
+            need(nt >= 0 && (terms || nt == 0), "condVar: bad terms");
+            need(nlevs[i] >= 0 && nctot[i] >= 0, "condVar: bad nlevs/nctot");
+            trmlst[i] = Eigen::Map<const Eigen::VectorXi>(terms + terms_p[i], nt);
+            if (nt == 1) {
+                const int t = terms[terms_p[i]];
+                need(t >= 1 && t <= n_offsets && offsets[t - 1] >= 0 &&
+                     offsets[t - 1] + (long) nlevs[i] * nctot[i] <= q,
+                     "condVar: term outside Lambdat");
+            }
+        }
+        std::vector<Eigen::VectorXd> ans(pp->condVar(
+            trmlst, Eigen::Map<const Eigen::VectorXi>(nlevs, nf),
+            Eigen::Map<const Eigen::VectorXi>(nctot, nf),
+            Eigen::Map<const Eigen::VectorXi>(offsets, n_offsets)));
+        for (const Eigen::VectorXd& a : ans) out = std::copy(a.data(), a.data() + a.size(), out);
+    });
+}
+
 // v3: R's initializePtr methods (external.cpp merPredDsetTheta, ...UpdateXwts,
 // ...UpdateDecomp, lm_updateMu). The core checks sizes (as in R); the boundary
 // only checks pointers and, for xPenalty, its shape (A2).

@@ -14,7 +14,11 @@
 //     and its initializer list copies the Maps (views, no data copied).
 //   - Rcpp::Rcout -> std::cout; Rcpp::stop(msg) -> throw std::runtime_error(msg);
 //     ::Rf_warning(msg) -> message on std::cerr (no R warning channel).
-//   - condVar() removed (Rcpp::List/Environment; not in this slice).
+//   - condVar(): ported back by Track N (verbatim body). Rcpp::Environment rho ->
+//     its fields as arguments (terms, nlevs, nctot, offsets; flist only gave the
+//     count and names: nf = terms.size(), names stay in the caller);
+//     Rcpp::List of 3-d arrays -> std::vector of column-major buffers (each
+//     ncti * ncti * nli, R's dim c(ncti, ncti, nli)).
 //   - Norm_Rand, Random_Normal, MCMC_beta_u removed (R's RNG; not in this slice).
 
 #include "predModule.h"
@@ -106,6 +110,42 @@ namespace lme4 {
 
     VectorXd merPredD::linPred(const double& f) const {
         return d_X * beta(f) + d_Zt.adjoint() * b(f);
+    }
+
+    std::vector<VectorXd> merPredD::condVar(const std::vector<VectorXi>& trmlst,
+                                            const VectorXi& nl, const VectorXi& nct,
+                                            const VectorXi& off) const {
+        const int nf(trmlst.size());
+        // trmlst : terms : list with one element per factor, indicating corresponding term
+        // nf : : number of unique factors
+        // nl : nlevs : number of levels for each unique factor
+        // nct : nctot : total number of components per factor
+        // off : offsets : points to where each term starts
+        std::vector<VectorXd> ans(nf);
+        const SpMatrixd d_Lambda(d_Lambdat.adjoint());
+        for (int i = 0; i < nf; i++) {
+            int         ncti(nct[i]), nli(nl[i]);
+            VectorXd ansi(ncti * ncti * nli);
+            const VectorXi& trms(trmlst[i]);
+            // ncti : total number of components in factor i
+            // nli : number of levels in factor i
+            // ansi : array in which to store condVar's for factor i
+            // trms : pointers to terms corresponding to factor i
+            if (trms.size() == 1) { // simple case
+                int offset = off[trms[0] - 1];
+                for (int j = 0; j < nli; ++j) {
+                    MatrixXd LvT(d_Lambdat.innerVectors(offset + j * ncti, ncti));
+                    MatrixXd Lv(LvT.adjoint());
+                    d_L.solveInPlace(LvT, CHOLMOD_A);
+                    MatrixXd rr(Lv * LvT);
+                    std::copy(rr.data(), rr.data() + rr.size(), &ansi[j * ncti * ncti]);
+                }
+            } else {
+                throw std::runtime_error("multiple terms per factor not yet written");
+            }
+            ans[i] = ansi;
+        }
+        return ans;
     }
 
     VectorXd merPredD::u(const double& f) const {return d_u0 + f * d_delu;}

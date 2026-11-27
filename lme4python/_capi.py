@@ -19,7 +19,7 @@ import numpy as np
 
 from .modular import CSC, LmerResp, MerPredD
 
-CAPI_VERSION = 4
+CAPI_VERSION = 5
 
 _P = C.POINTER(C.c_double)
 _PI = C.POINTER(C.c_int)
@@ -72,6 +72,7 @@ def _load() -> C.CDLL:
         "lme4_merPredDldL2": [C.c_void_p, _P],
         "lme4_merPredDldRX2": [C.c_void_p, _P],
         "lme4_merPredDsqrL": [C.c_void_p, C.c_double, _P],
+        "lme4_merPredDcondVar": [C.c_void_p, C.c_int, _PI, _PI, _PI, _PI, _PI, C.c_int, _P],
     }
     for name in ("beta", "u", "b", "linPred"):
         sig[f"lme4_merPredD{name}"] = [C.c_void_p, C.c_double, _P]
@@ -187,6 +188,23 @@ class merPredDPtr:
 
     def RX(self) -> np.ndarray: return self._mat("RX")
     def unsc(self) -> np.ndarray: return self._mat("unsc")
+
+    def condVar(self, terms: list, nlevs, nctot, offsets) -> list[np.ndarray]:
+        """v5 (Track N): R ``.Call(merPredDcondVar, ptr, rePos$new(m))``, rePos's
+        fields as arguments (``terms``: per factor, its 1-based term numbers).
+        Returns per factor an nctot x nctot x nlevs array (unscaled)."""
+        ia = lambda v: np.ascontiguousarray(v, dtype="<i4")
+        tp = ia(np.cumsum([0] + [len(t) for t in terms]))
+        tt, nl, nc, off = ia([k for t in terms for k in t]), ia(nlevs), ia(nctot), ia(offsets)
+        out = np.empty(int(np.sum(nc.astype(np.int64) ** 2 * nl)))
+        p = lambda a: a.ctypes.data_as(_PI)
+        _check(_lib.lme4_merPredDcondVar(self.h, len(terms), p(nl), p(nc), p(tp), p(tt),
+                                         p(off), off.size, out.ctypes.data_as(_P)))
+        res, k = [], 0
+        for c, n in zip(nc.tolist(), nl.tolist()):
+            res.append(out[k:k + c * c * n].reshape((c, c, n), order="F"))
+            k += c * c * n
+        return res
 
 
 class lmerRespPtr:
