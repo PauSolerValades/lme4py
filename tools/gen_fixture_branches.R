@@ -194,3 +194,19 @@ cases <- list(
         ctl("lmerControl(optCtrl = list(xtol_rel = 0, ftol_abs = 0, xtol_abs = 0))"))
 )
 for (nm in names(cases)) with(cases[[nm]], run(nm, y, control, ctrl_src, note))
+
+## ---- nloptr alone: an error raised inside eval_f during NLopt's run ----------
+## R's error unwinds out of .Call(NLoptR_Optimize): nloptr returns nothing, no
+## status. (lmer's devfun can error the same way, e.g. a C++ runtime error.)
+n_eval <- 0
+f_err <- function(x) { n_eval <<- n_eval + 1; if (n_eval > 10) stop("boom"); sum(x^2) }
+e <- tryCatch(nloptr::nloptr(c(1, 2), f_err, opts = list(algorithm = "NLOPT_LN_BOBYQA", xtol_rel = 1e-8)),
+              error = conditionMessage)
+stopifnot(identical(e, "boom"))
+out <- file.path(OUT, "nloptr_error")
+dir.create(out, showWarnings = FALSE)
+writeLines(c(paste("note\tnloptr(c(1, 2), f, algorithm = NLOPT_LN_BOBYQA, xtol_rel = 1e-8), f = sum(x^2)",
+                   "that stop()s at its 11th call (2 nloptr probes + 9 NLopt calls)"),
+             paste0("error\t", e), paste0("eval_count\t", n_eval)),
+           file.path(out, "facts.txt"))
+cat("nloptr_error: error '", e, "' after ", n_eval, " calls\n", sep = "")

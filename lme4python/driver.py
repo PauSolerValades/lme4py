@@ -291,7 +291,9 @@ def NLoptR_Optimize(x0, eval_f, lb, ub, opts) -> dict:
         # shortcut: x = first evaluated point with the lowest f (NLopt's best point
         # for BOBYQA); verify against R when a model ends with status < 0.
         status = o.last_optimize_result()
-        if status >= 0:
+        # FORCED_STOP: PyPI nlopt's status when the objective raised (nloptr never
+        # force-stops); R's error unwinds out of nloptr, so propagate (Track G)
+        if status >= 0 or status == nlopt.FORCED_STOP:
             raise
         x = best[1]
     return {"status": status, "message": _STATUS_MESSAGE.get(status, "Return status not recognized."),
@@ -509,8 +511,10 @@ def _checkCtrlLevels(cstr: str, val) -> None:
                          "{'message','warning','stop','ignore'}")
 
 
-def _signal(level: str, msg: str, cstr: str) -> None:
-    if level == "message":
+def _signal(level: str, msg: str, cstr: str, message_ok: bool = False) -> None:
+    # R's switch() has a "message" arm only for check.conv.singular; for grad/hess
+    # "message" falls to stop("unknown check level") (verified in R, Track G)
+    if level == "message" and message_ok:
         log.info(msg)                        # R message() (C4)
     elif level == "warning":
         warnings.warn(msg)
@@ -568,7 +572,7 @@ def checkConv(derivs: Derivs | None, coefs, ctrl: LmerControl, lbound, ubound,
     if _doCheck(cc) and is_singular:
         wstr = "boundary (singular) fit: see help('isSingular')"
         res.messages.append(wstr)
-        _signal(cc, wstr, "check.conv.singular")
+        _signal(cc, wstr, "check.conv.singular", message_ok=True)
     if is_singular:
         return res
     if (derivs is None or (nobs is not None and nobs > ctrl.check_conv_nobsmax)
