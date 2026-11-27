@@ -289,7 +289,8 @@ def NLoptR_Optimize(x0, eval_f, lb, ub, opts) -> dict:
     except (nlopt.RoundoffLimited, ValueError, MemoryError, RuntimeError) as e:
         # Python's nlopt raises for status < 0 and drops x. R returns NLopt's x.
         # shortcut: x = first evaluated point with the lowest f (NLopt's best point
-        # for BOBYQA); verify against R when a model ends with status < 0.
+        # for BOBYQA; == R's x on two ROUNDOFF_LIMITED fits, TRACK_G_NOTES); re-check
+        # for other NLopt algorithms.
         status = o.last_optimize_result()
         # FORCED_STOP: PyPI nlopt's status when the objective raised (nloptr never
         # force-stops); R's error unwinds out of nloptr, so propagate (Track G)
