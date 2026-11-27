@@ -134,8 +134,10 @@ class LogLik(float):
         self.df, self.nobs, self.nall = df, nobs, nobs
         return self
 
-    def __repr__(self) -> str:
-        return f"'log Lik.' {float(self)!r} (df={self.df})"
+    def __repr__(self) -> str:                    # stats print.logLik (digits 7)
+        return f"'log Lik.' {rformat.format_num([float(self)])[0]} (df={self.df})"
+
+    __str__ = __repr__
 
 
 def logLik(m: LmerMod, REML: bool | None = None) -> LogLik:

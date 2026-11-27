@@ -21,6 +21,7 @@ df_residual	176
 logLik_df	4
 logLik_nobs	180
 logLik_nall	180
+logLik_print	'log Lik.' -897.0393 (df=4)
 llikAIC_AICtab_names	AIC	BIC	logLik	-2*log(L)	df.resid
 isSingular	FALSE
 isREML	FALSE

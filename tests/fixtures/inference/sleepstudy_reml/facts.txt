@@ -21,6 +21,7 @@ df_residual	174
 logLik_df	6
 logLik_nobs	180
 logLik_nall	180
+logLik_print	'log Lik.' -871.8141 (df=6)
 llikAIC_AICtab_names	REML
 isSingular	FALSE
 isREML	TRUE

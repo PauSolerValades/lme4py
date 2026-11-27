@@ -92,6 +92,7 @@ def test_coef_counts_loglik_aic(name) -> None:
     ll = inf.logLik(m)
     assert bits(float(ll)) == bits(R["logLik"]) and isinstance(ll, float)
     assert (ll.df, ll.nobs, ll.nall) == tuple(int(T[k][0]) for k in ("logLik_df", "logLik_nobs", "logLik_nall"))
+    assert repr(ll) == str(ll) == T["logLik_print"][0]
     assert bits(inf.AIC(m)) == bits(R["AIC"]) and bits(inf.BIC(m)) == bits(R["BIC"])
     if m.REML:
         with pytest.raises(NotImplementedError, match="refitML"):
@@ -311,3 +312,14 @@ def test_abbreviate_vs_R() -> None:
     T = {l.split("\t")[0]: l.split("\t")[1:] for l in (RF / "facts.txt").read_text().splitlines()}
     for ml in (1, 3, 4, 6, 8, 11):
         assert inf.rformat.abbreviate(T["abbreviate_input"], ml) == T[f"abbreviate_{ml}"], ml
+
+
+@pytest.mark.parametrize("name", CASES)
+def test_summary_variants_text_equals_R(name) -> None:
+    """print(summary(m, correlation = FALSE)); print(s, ranef.comp = "Std.Dev.", digits = 3)."""
+    m, _, _ = case(name)
+    s = inf.summary(m, correlation=False)
+    assert s.corrSet is False and s.vcov_correlation is None
+    assert str(s) == r_text(name, "summary_nocor")
+    assert inf.print_summary(inf.summary(m), digits=3, ranef_comp="Std.Dev.") == \
+        r_text(name, "summary_sd_digits3")

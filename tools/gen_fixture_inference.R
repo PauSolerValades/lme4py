@@ -89,6 +89,10 @@ run <- function(case, call) {
     ## 2/3. printed text
     writeLines(capture.output(print(s)), file.path(W$out, "summary.txt"))
     writeLines(capture.output(print(m)), file.path(W$out, "print.txt"))
+    writeLines(capture.output(print(summary(m, correlation = FALSE))),
+               file.path(W$out, "summary_nocor.txt"))
+    writeLines(capture.output(print(s, ranef.comp = "Std.Dev.", digits = 3)),
+               file.path(W$out, "summary_sd_digits3.txt"))
 
     ## 4. coef, nobs, ngrps, df.residual, logLik, AIC, BIC, extractAIC, llikAIC
     cf <- coef(m)
@@ -105,6 +109,7 @@ run <- function(case, call) {
     ll <- logLik(m)
     put("logLik", ll); fact("logLik_df", attr(ll, "df")); fact("logLik_nobs", attr(ll, "nobs"))
     fact("logLik_nall", attr(ll, "nall"))
+    fact("logLik_print", capture.output(print(ll)))
     put("AIC", AIC(m)); put("BIC", BIC(m))
     if (!isREML(m)) put("extractAIC", extractAIC(m))
     la <- llikAIC(m)
