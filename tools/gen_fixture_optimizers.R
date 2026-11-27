@@ -313,3 +313,27 @@ for (cs in ALLFIT) {
     writeLines(capture.output(print(af4)), file.path(W$out, "print_without_nlminbwrap.txt"))
     close_case(paste0("allFit(lmer(", deparse1(cs$form), "))"))
 }
+
+## ---- optwrap(adj = TRUE): the bobyqa / Nelder_Mead control tweaks (nlmer/glmer's
+## second round; never reached by lmer) on a genuine lmer devfun (devFunOnly = TRUE).
+## Every fn call of optwrap is recorded (theta after the call, deviance).
+for (opt_name in c("bobyqa", "Nelder_Mead")) {
+    dat <- loadData("acc_intercept")
+    devfun <- lmer(SLEEP, dat, REML = FALSE, devFunOnly = TRUE)
+    rho <- environment(devfun)
+    rec <- new.env(); rec$th <- list(); rec$dev <- numeric()
+    rho$.orig <- devfun; rho$.rec <- rec
+    fn <- function(par) { d <- .orig(par); .rec$th[[length(.rec$th) + 1L]] <- pp$theta + 0
+                          .rec$dev <- c(.rec$dev, d); d }
+    environment(fn) <- rho
+    opt <- lme4:::optwrap(opt_name, fn, rho$pp$theta + 0, lower = rho$lower, upper = rho$upper,
+                          adj = TRUE)
+    open_case(paste0("adj_", opt_name))
+    put("trace_theta", do.call(cbind, rec$th), c(3L, length(rec$dev)))
+    put("trace_deviance", rec$dev)
+    put("par", opt$par); put("fval", opt$fval)
+    ctl <- attr(opt, "control")
+    fact("control", paste0(names(ctl), "=", vapply(ctl, function(v) paste(fmt(v), collapse = ","), "")))
+    fact("feval", opt$feval)
+    close_case(paste0("optwrap(\"", opt_name, "\", devfun, adj = TRUE)"))
+}

@@ -623,6 +623,21 @@ def optwrap(optimizer, fn, par, lower=-np.inf, upper=np.inf, control: Mapping = 
     lower = np.resize(np.asarray(lower, dtype=np.float64), par.size)   # rep_len
     upper = np.resize(np.asarray(upper, dtype=np.float64), par.size)
     control = dict(control)
+    if adj:      # control tweaks for nlmer/glmer's second round (Track P; lmer: adj=False)
+        isnum = lambda v: isinstance(v, (int, float, np.number, np.ndarray)) and not isinstance(v, bool)
+        if optimizer == "bobyqa":
+            if not isnum(control.get("rhobeg")):
+                control["rhobeg"] = 0.0002
+            if not isnum(control.get("rhoend")):
+                control["rhoend"] = 2e-7
+        elif optimizer == "Nelder_Mead":
+            if control.get("xst") is None:
+                betaSD = np.sqrt(np.diag(fn.rho.ppPtr.unsc()))
+                xst0 = np.full(par.size - betaSD.size, 0.1)
+                xst1 = np.minimum(betaSD, 10)
+                control["xst"] = 0.2 * np.r_[xst0, xst1]
+            if control.get("xt") is None:
+                control["xt"] = np.asarray(control["xst"]) * 5e-4
     if optimizer == "bobyqa":
         if np.all(par == 0):
             par[:] = 0.001                           # "minor kludge"

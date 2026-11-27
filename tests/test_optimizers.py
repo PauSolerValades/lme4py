@@ -194,7 +194,7 @@ def cached(case: str):
 
 def test_cases_cover_fixtures() -> None:
     assert sorted([*CASES, "start_errors"]) == sorted(
-        p.name for p in FX.iterdir() if p.is_dir() and not p.name.startswith("allfit_"))
+        p.name for p in FX.iterdir() if p.is_dir() and not p.name.startswith(("allfit_", "adj_")))
 
 
 @pytest.mark.parametrize("name", START_ERRORS)
@@ -298,3 +298,32 @@ def test_control_start_skips_intercept_start_values(monkeypatch) -> None:
     monkeypatch.setattr(driver, "mkLmerDevfun", lambda lf, start=None: orig(lf))
     bad = mismatches("start_penicillin", *run("start_penicillin"))
     assert bad and bad[0].startswith("trace: first differing devfun call #0")
+
+
+@pytest.mark.parametrize("opt_name", ["bobyqa", "Nelder_Mead"])
+def test_optwrap_adj_as_R(opt_name) -> None:
+    """optwrap(adj = TRUE) (nlmer/glmer's control tweaks: bobyqa rhobeg/rhoend,
+    Nelder_Mead xst/xt from pp$unsc()) vs a genuine R optwrap call on an lmer devfun;
+    control: adj = FALSE gives another first step."""
+    from lme4python.modular import lFormula
+    d = FX / f"adj_{opt_name}"
+    T, R = facts(d), read_fixture(d)
+    for adj in (True, False):
+        devfun = driver.mkLmerDevfun(lFormula("Reaction ~ Days + (Days | Subject)",
+                                              load("acc_intercept"), REML=False))
+        rho = devfun.rho
+        driver.TRACE = []
+        try:
+            opt = driver.optwrap(opt_name, devfun, rho.pp.theta.copy(), lower=rho.lower,
+                                 upper=rho.upper, adj=adj)
+            trace = driver.TRACE
+        finally:
+            driver.TRACE = None
+        same = (bits([t for _, t, _ in trace]) == bits(R["trace_theta"].T)
+                and bits([v for _, _, v in trace]) == bits(R["trace_deviance"]))
+        if not adj:
+            assert not same
+            continue
+        assert same and bits(opt["par"]) == bits(R["par"]) and bits(opt["fval"]) == bits(R["fval"])
+        assert [f"{k}={_fmt(v)}" for k, v in opt["control"].items()] == T["control"]
+        assert str(opt["feval"]) == T["feval"][0]
