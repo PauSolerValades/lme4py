@@ -1,0 +1,40 @@
+# cs_hom: angle ~ temp + cs(0 + recipe | replicate, hom = TRUE) on cake, ML, lme4 2.0-6, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_random.R
+X f8 270 2
+y f8 270
+Zt.x f8 270
+Zt.i i4 270
+Zt.p i4 271
+Zt csc 45 270
+Lambdat.x f8 90
+Lambdat.i i4 90
+Lambdat.p i4 46
+Lambdat csc 45 45
+Lind i4 90
+theta0 f8 5
+par0 f8 2
+lower f8 2
+upper f8 2
+trace_theta f8 5 64
+trace_deviance f8 64
+trace_phase i4 64
+optinfo_feval i4 1
+optinfo_conv_opt i4 1
+optinfo_val f8 2
+optinfo_derivs_gradient f8 2
+optinfo_derivs_Hessian f8 2 2
+fixef f8 2
+theta f8 5
+sigma f8 1
+logLik f8 1
+deviance f8 1
+ranef_1 f8 15 3
+VarCorr_sc f8 1
+VarCorr_1_cov f8 3 3
+VarCorr_1_stddev f8 3
+VarCorr_1_correlation f8 3 3
+vcdf_cov_last_vcov f8 7
+vcdf_cov_last_sdcor f8 7
+vcdf_lower_tri_vcov f8 7
+vcdf_lower_tri_sdcor f8 7
+fitted f8 270
+residuals f8 270

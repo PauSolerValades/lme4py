@@ -220,9 +220,10 @@ def test_control_double_bar() -> None:
 # ---- shapes still not supported ---------------------------------------------------
 
 @pytest.mark.parametrize("formula, feature", [
-    ("Reaction ~ Days + diag(Days|Subject)", "covariance-structure specials"),
+    # diag(Days|Subject): ported by Track J; || inside a special is not
+    ("Reaction ~ Days + diag(Days||Subject)", r"`\|\|` inside diag\(\)"),
     ("Reaction ~ Days + (Days|Subject*Days)", "grouping-factor expression"),
-    ("Reaction ~ Days + (Subject|Days)", "non-numeric covariate 'Subject' in a random-effects term"),
+    # (Subject|Days): factors in random terms ported by Track J (tests/test_random_terms.py)
     ("Reaction ~ Days + (Days:Days|Subject)", "interaction / nesting operators in random-effects term"),
     # Track I: -1, 0 +, Days:Subject, log(Reaction), offset() are supported now
     # (tests/test_fixed_formula.py) and left this list.

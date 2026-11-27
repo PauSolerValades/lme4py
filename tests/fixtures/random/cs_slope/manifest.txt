@@ -1,0 +1,40 @@
+# cs_slope: Reaction ~ Days + cs(Days | Subject) on sleepstudy, ML, lme4 2.0-6, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_random.R
+X f8 180 2
+y f8 180
+Zt.x f8 342
+Zt.i i4 342
+Zt.p i4 181
+Zt csc 36 180
+Lambdat.x f8 54
+Lambdat.i i4 54
+Lambdat.p i4 37
+Lambdat csc 36 36
+Lind i4 54
+theta0 f8 3
+par0 f8 3
+lower f8 3
+upper f8 3
+trace_theta f8 3 115
+trace_deviance f8 115
+trace_phase i4 115
+optinfo_feval i4 1
+optinfo_conv_opt i4 1
+optinfo_val f8 3
+optinfo_derivs_gradient f8 3
+optinfo_derivs_Hessian f8 3 3
+fixef f8 2
+theta f8 3
+sigma f8 1
+logLik f8 1
+deviance f8 1
+ranef_1 f8 18 2
+VarCorr_sc f8 1
+VarCorr_1_cov f8 2 2
+VarCorr_1_stddev f8 2
+VarCorr_1_correlation f8 2 2
+vcdf_cov_last_vcov f8 4
+vcdf_cov_last_sdcor f8 4
+vcdf_lower_tri_vcov f8 4
+vcdf_lower_tri_sdcor f8 4
+fitted f8 180
+residuals f8 180

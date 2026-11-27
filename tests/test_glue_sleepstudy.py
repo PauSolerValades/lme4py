@@ -108,7 +108,8 @@ def test_control_perturbed_input_fails(col, k, value, expect) -> None:
 # Track I: Days*Subject, 0 + Days and log(Days) left it (fixed-part formulas,
 # tests/test_fixed_formula.py); log(Days) has -Inf, R stops in qr() (below).
 @pytest.mark.parametrize("formula", [
-    "~ Days + (Days|Subject)", "Reaction ~ Days + diag(Days|Subject)",
+    "~ Days + (Days|Subject)",
+    "Reaction ~ Days + diag(Days||Subject)",   # diag(Days|Subject) ported by Track J
 ])
 def test_wrong_shapes_raise(formula) -> None:
     with pytest.raises(NotImplementedError, match="not implemented"):
@@ -121,7 +122,8 @@ def test_unsupported_inputs_raise() -> None:
         lFormula("Reaction ~ log(Days) + (Days|Subject)", data)   # R's message (checked by hand)
     with pytest.raises(ValueError, match="No random effects terms"):   # R stop()s too
         lFormula("Reaction ~ Days", data)
-    with pytest.raises(NotImplementedError, match="factor contrasts"):
+    # factors in random terms are ported (Track J); this one is R's own error
+    with pytest.raises(ValueError, match=r"number of observations \(=180\) <= number of random effects \(=180\)"):
         lFormula("Reaction ~ Subject + (Subject|Days)", data)
     data["Days"] = data["Days"].copy()
     data["Days"][3] = np.nan

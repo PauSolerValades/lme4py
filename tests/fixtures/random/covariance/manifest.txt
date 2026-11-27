@@ -1,0 +1,281 @@
+# Covariance methods on random par (set.seed(3)); keys: <kind>[_het|_hom]_nc<nc>; tools/gen_fixture_random.R
+us_nc1_par0 f8 1
+us_nc1_lower f8 1
+us_nc1_upper f8 1
+us_nc1_thetaIndex i4 1
+us_nc1_dp i4 1
+us_nc1_i i4 1
+us_nc1_par f8 1 40
+us_nc1_theta f8 1 40
+us_nc1_parback f8 1 40
+us_nc1_Lambda f8 1 40
+us_nc2_par0 f8 3
+us_nc2_lower f8 3
+us_nc2_upper f8 3
+us_nc2_thetaIndex i4 3
+us_nc2_dp i4 2
+us_nc2_i i4 3
+us_nc2_par f8 3 40
+us_nc2_theta f8 3 40
+us_nc2_parback f8 3 40
+us_nc2_Lambda f8 4 40
+us_nc3_par0 f8 6
+us_nc3_lower f8 6
+us_nc3_upper f8 6
+us_nc3_thetaIndex i4 6
+us_nc3_dp i4 3
+us_nc3_i i4 6
+us_nc3_par f8 6 40
+us_nc3_theta f8 6 40
+us_nc3_parback f8 6 40
+us_nc3_Lambda f8 9 40
+us_nc4_par0 f8 10
+us_nc4_lower f8 10
+us_nc4_upper f8 10
+us_nc4_thetaIndex i4 10
+us_nc4_dp i4 4
+us_nc4_i i4 10
+us_nc4_par f8 10 40
+us_nc4_theta f8 10 40
+us_nc4_parback f8 10 40
+us_nc4_Lambda f8 16 40
+diag_het_nc1_par0 f8 1
+diag_het_nc1_lower f8 1
+diag_het_nc1_upper f8 1
+diag_het_nc1_thetaIndex i4 1
+diag_het_nc1_dp i4 1
+diag_het_nc1_i i4 1
+diag_het_nc1_par f8 1 40
+diag_het_nc1_theta f8 1 40
+diag_het_nc1_parback f8 1 40
+diag_het_nc1_Lambda f8 1 40
+diag_het_nc2_par0 f8 2
+diag_het_nc2_lower f8 2
+diag_het_nc2_upper f8 2
+diag_het_nc2_thetaIndex i4 2
+diag_het_nc2_dp i4 2
+diag_het_nc2_i i4 2
+diag_het_nc2_par f8 2 40
+diag_het_nc2_theta f8 2 40
+diag_het_nc2_parback f8 2 40
+diag_het_nc2_Lambda f8 4 40
+diag_het_nc3_par0 f8 3
+diag_het_nc3_lower f8 3
+diag_het_nc3_upper f8 3
+diag_het_nc3_thetaIndex i4 3
+diag_het_nc3_dp i4 3
+diag_het_nc3_i i4 3
+diag_het_nc3_par f8 3 40
+diag_het_nc3_theta f8 3 40
+diag_het_nc3_parback f8 3 40
+diag_het_nc3_Lambda f8 9 40
+diag_het_nc4_par0 f8 4
+diag_het_nc4_lower f8 4
+diag_het_nc4_upper f8 4
+diag_het_nc4_thetaIndex i4 4
+diag_het_nc4_dp i4 4
+diag_het_nc4_i i4 4
+diag_het_nc4_par f8 4 40
+diag_het_nc4_theta f8 4 40
+diag_het_nc4_parback f8 4 40
+diag_het_nc4_Lambda f8 16 40
+diag_hom_nc1_par0 f8 1
+diag_hom_nc1_lower f8 1
+diag_hom_nc1_upper f8 1
+diag_hom_nc1_thetaIndex i4 1
+diag_hom_nc1_dp i4 1
+diag_hom_nc1_i i4 1
+diag_hom_nc1_par f8 1 40
+diag_hom_nc1_theta f8 1 40
+diag_hom_nc1_parback f8 1 40
+diag_hom_nc1_Lambda f8 1 40
+diag_hom_nc2_par0 f8 1
+diag_hom_nc2_lower f8 1
+diag_hom_nc2_upper f8 1
+diag_hom_nc2_thetaIndex i4 2
+diag_hom_nc2_dp i4 2
+diag_hom_nc2_i i4 2
+diag_hom_nc2_par f8 1 40
+diag_hom_nc2_theta f8 1 40
+diag_hom_nc2_parback f8 1 40
+diag_hom_nc2_Lambda f8 4 40
+diag_hom_nc3_par0 f8 1
+diag_hom_nc3_lower f8 1
+diag_hom_nc3_upper f8 1
+diag_hom_nc3_thetaIndex i4 3
+diag_hom_nc3_dp i4 3
+diag_hom_nc3_i i4 3
+diag_hom_nc3_par f8 1 40
+diag_hom_nc3_theta f8 1 40
+diag_hom_nc3_parback f8 1 40
+diag_hom_nc3_Lambda f8 9 40
+diag_hom_nc4_par0 f8 1
+diag_hom_nc4_lower f8 1
+diag_hom_nc4_upper f8 1
+diag_hom_nc4_thetaIndex i4 4
+diag_hom_nc4_dp i4 4
+diag_hom_nc4_i i4 4
+diag_hom_nc4_par f8 1 40
+diag_hom_nc4_theta f8 1 40
+diag_hom_nc4_parback f8 1 40
+diag_hom_nc4_Lambda f8 16 40
+cs_het_nc1_par0 f8 1
+cs_het_nc1_lower f8 1
+cs_het_nc1_upper f8 1
+cs_het_nc1_thetaIndex i4 1
+cs_het_nc1_dp i4 1
+cs_het_nc1_i i4 1
+cs_het_nc1_par f8 1 40
+cs_het_nc1_theta f8 1 40
+cs_het_nc1_parback f8 1 40
+cs_het_nc1_Lambda f8 1 40
+cs_het_nc2_par0 f8 3
+cs_het_nc2_lower f8 3
+cs_het_nc2_upper f8 3
+cs_het_nc2_thetaIndex i4 3
+cs_het_nc2_dp i4 2
+cs_het_nc2_i i4 3
+cs_het_nc2_par f8 3 40
+cs_het_nc2_theta f8 3 40
+cs_het_nc2_parback f8 3 40
+cs_het_nc2_Lambda f8 4 40
+cs_het_nc3_par0 f8 4
+cs_het_nc3_lower f8 4
+cs_het_nc3_upper f8 4
+cs_het_nc3_thetaIndex i4 6
+cs_het_nc3_dp i4 3
+cs_het_nc3_i i4 6
+cs_het_nc3_par f8 4 40
+cs_het_nc3_theta f8 6 40
+cs_het_nc3_parback f8 4 40
+cs_het_nc3_Lambda f8 9 40
+cs_het_nc4_par0 f8 5
+cs_het_nc4_lower f8 5
+cs_het_nc4_upper f8 5
+cs_het_nc4_thetaIndex i4 10
+cs_het_nc4_dp i4 4
+cs_het_nc4_i i4 10
+cs_het_nc4_par f8 5 40
+cs_het_nc4_theta f8 10 40
+cs_het_nc4_parback f8 5 40
+cs_het_nc4_Lambda f8 16 40
+cs_hom_nc1_par0 f8 1
+cs_hom_nc1_lower f8 1
+cs_hom_nc1_upper f8 1
+cs_hom_nc1_thetaIndex i4 1
+cs_hom_nc1_dp i4 1
+cs_hom_nc1_i i4 1
+cs_hom_nc1_par f8 1 40
+cs_hom_nc1_theta f8 1 40
+cs_hom_nc1_parback f8 1 40
+cs_hom_nc1_Lambda f8 1 40
+cs_hom_nc2_par0 f8 2
+cs_hom_nc2_lower f8 2
+cs_hom_nc2_upper f8 2
+cs_hom_nc2_thetaIndex i4 3
+cs_hom_nc2_dp i4 2
+cs_hom_nc2_i i4 3
+cs_hom_nc2_par f8 2 40
+cs_hom_nc2_theta f8 3 40
+cs_hom_nc2_parback f8 2 40
+cs_hom_nc2_Lambda f8 4 40
+cs_hom_nc3_par0 f8 2
+cs_hom_nc3_lower f8 2
+cs_hom_nc3_upper f8 2
+cs_hom_nc3_thetaIndex i4 6
+cs_hom_nc3_dp i4 3
+cs_hom_nc3_i i4 6
+cs_hom_nc3_par f8 2 40
+cs_hom_nc3_theta f8 5 40
+cs_hom_nc3_parback f8 2 40
+cs_hom_nc3_Lambda f8 9 40
+cs_hom_nc4_par0 f8 2
+cs_hom_nc4_lower f8 2
+cs_hom_nc4_upper f8 2
+cs_hom_nc4_thetaIndex i4 10
+cs_hom_nc4_dp i4 4
+cs_hom_nc4_i i4 10
+cs_hom_nc4_par f8 2 40
+cs_hom_nc4_theta f8 7 40
+cs_hom_nc4_parback f8 2 40
+cs_hom_nc4_Lambda f8 16 40
+ar1_het_nc1_par0 f8 1
+ar1_het_nc1_lower f8 1
+ar1_het_nc1_upper f8 1
+ar1_het_nc1_thetaIndex i4 1
+ar1_het_nc1_dp i4 1
+ar1_het_nc1_i i4 1
+ar1_het_nc1_par f8 1 40
+ar1_het_nc1_theta f8 1 40
+ar1_het_nc1_parback f8 1 40
+ar1_het_nc1_Lambda f8 1 40
+ar1_het_nc2_par0 f8 3
+ar1_het_nc2_lower f8 3
+ar1_het_nc2_upper f8 3
+ar1_het_nc2_thetaIndex i4 3
+ar1_het_nc2_dp i4 2
+ar1_het_nc2_i i4 3
+ar1_het_nc2_par f8 3 40
+ar1_het_nc2_theta f8 3 40
+ar1_het_nc2_parback f8 3 40
+ar1_het_nc2_Lambda f8 4 40
+ar1_het_nc3_par0 f8 4
+ar1_het_nc3_lower f8 4
+ar1_het_nc3_upper f8 4
+ar1_het_nc3_thetaIndex i4 6
+ar1_het_nc3_dp i4 3
+ar1_het_nc3_i i4 6
+ar1_het_nc3_par f8 4 40
+ar1_het_nc3_theta f8 6 40
+ar1_het_nc3_parback f8 4 40
+ar1_het_nc3_Lambda f8 9 40
+ar1_het_nc4_par0 f8 5
+ar1_het_nc4_lower f8 5
+ar1_het_nc4_upper f8 5
+ar1_het_nc4_thetaIndex i4 10
+ar1_het_nc4_dp i4 4
+ar1_het_nc4_i i4 10
+ar1_het_nc4_par f8 5 40
+ar1_het_nc4_theta f8 10 40
+ar1_het_nc4_parback f8 5 40
+ar1_het_nc4_Lambda f8 16 40
+ar1_hom_nc1_par0 f8 1
+ar1_hom_nc1_lower f8 1
+ar1_hom_nc1_upper f8 1
+ar1_hom_nc1_thetaIndex i4 1
+ar1_hom_nc1_dp i4 1
+ar1_hom_nc1_i i4 1
+ar1_hom_nc1_par f8 1 40
+ar1_hom_nc1_theta f8 1 40
+ar1_hom_nc1_parback f8 1 40
+ar1_hom_nc1_Lambda f8 1 40
+ar1_hom_nc2_par0 f8 2
+ar1_hom_nc2_lower f8 2
+ar1_hom_nc2_upper f8 2
+ar1_hom_nc2_thetaIndex i4 3
+ar1_hom_nc2_dp i4 2
+ar1_hom_nc2_i i4 3
+ar1_hom_nc2_par f8 2 40
+ar1_hom_nc2_theta f8 3 40
+ar1_hom_nc2_parback f8 2 40
+ar1_hom_nc2_Lambda f8 4 40
+ar1_hom_nc3_par0 f8 2
+ar1_hom_nc3_lower f8 2
+ar1_hom_nc3_upper f8 2
+ar1_hom_nc3_thetaIndex i4 6
+ar1_hom_nc3_dp i4 3
+ar1_hom_nc3_i i4 6
+ar1_hom_nc3_par f8 2 40
+ar1_hom_nc3_theta f8 5 40
+ar1_hom_nc3_parback f8 2 40
+ar1_hom_nc3_Lambda f8 9 40
+ar1_hom_nc4_par0 f8 2
+ar1_hom_nc4_lower f8 2
+ar1_hom_nc4_upper f8 2
+ar1_hom_nc4_thetaIndex i4 10
+ar1_hom_nc4_dp i4 4
+ar1_hom_nc4_i i4 10
+ar1_hom_nc4_par f8 2 40
+ar1_hom_nc4_theta f8 7 40
+ar1_hom_nc4_parback f8 2 40
+ar1_hom_nc4_Lambda f8 16 40

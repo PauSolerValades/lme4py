@@ -809,6 +809,12 @@ class _Eval:
             return self.poly(e, pos, named)
         if fn == "scale" and len(pos) == 1 and not named:
             return _scale(_numeric(self(pos[0]), "scale"))
+        if fn == "dummy":
+            # lme4 dummy(f, levelsToKeep): model.frame evaluates it like any variable
+            # (merge of Tracks I+J: reuse J's port, modular._dummy_columns)
+            from .modular import _dummy_columns
+            mats, names = _dummy_columns(deparse(e), self.data)
+            return RMatrix(np.column_stack(mats), names)
         raise NotImplementedError(f"`{deparse(e)}`: function or operator `{fn}` in formulas "
                                   "not implemented")
 

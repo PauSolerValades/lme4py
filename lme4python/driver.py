@@ -31,7 +31,7 @@ import nlopt
 import numpy as np
 
 from ._capi import lmer_Deviance, lmerRespPtr, merPredDPtr
-from .modular import LFormula, lFormula, mkLmerConstruction
+from .modular import LFormula, lFormula, mkLmerConstruction, mkMkPar, mkMkTheta, upReCovs
 
 # ---- devfun-call trace (test instrumentation; mirrors the trace() points of
 # tools/gen_fixture_opt_sleepstudy.R). None = off. Entries: (phase, theta, deviance).
@@ -177,6 +177,7 @@ class LmerMod:
     b: np.ndarray = None       # pp$b(1)  (ranef)
     y: np.ndarray = None       # resp$y   (residuals)
     mu: np.ndarray = None      # resp$mu  (fitted, residuals)
+    reCovs: list = None        # attr(m, "reCovs") (VarCorr; Track J)
     # ---- end Track E
     # ---- Track H: what inference.py reads (vcov, summary, print, getME, ...).
     # R's merMod holds the live pp/resp reference objects; so do we (not snapshots).
@@ -283,8 +284,8 @@ def mkLmerDevfun(lf: LFormula) -> Callable:
     # R initialises both lazily on the first pp$ptr()/resp$ptr(), in this order
     ppPtr.initializePtr()
     respPtr.initializePtr()
-    identity = lambda v: v                   # mkMkPar/mkMkTheta: all Covariance.us
-    rho = Rho(pp, resp, ppPtr, respPtr, identity, identity)
+    reCovs = lf.reTrms.reCovs                # mkMkPar/mkMkTheta (identity if all us)
+    rho = Rho(pp, resp, ppPtr, respPtr, mkMkPar(reCovs), mkMkTheta(reCovs))
 
     def devfun(par) -> float:
         theta = rho.mkTheta(np.array(par, dtype=np.float64))     # as.double(par)
@@ -805,7 +806,8 @@ def mkMerMod(rho: Rho, opt: dict, lf: LFormula, lme4conv) -> LmerMod:
                 # Track E (accessors)
                 cnms=lf.reTrms.cnms, flist=lf.reTrms.flist, b=pp.b(1.0),
                 y=rho.resp.y.copy(), mu=rho.resp.mu.copy(),
-                pp=pp, resp=resp, lf=lf)           # Track H
+                pp=pp, resp=resp, lf=lf,           # Track H
+                reCovs=upReCovs(lf.reTrms.reCovs, rho.pp.theta))   # Track J
     m.logLik = -devCrit(m) / 2         # logLik.merMod, REML = isREML(m)
     return m
 

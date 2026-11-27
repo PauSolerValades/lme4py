@@ -4,8 +4,9 @@ Builds what R's ``lFormula()`` returns and the arrays R's ``mkLmerDevfun()``
 hands to the C++ core (``merPredD$new`` / ``lmerResp$new``). Formula subset
 (DESIGN D2; docs/tracks/TRACK_F_NOTES.md): ``<lhs> ~ <fixed terms> + (lhs | g) + ...``;
 the response and fixed part follow R's terms/model.matrix (rformula.py, Track I);
-random terms ``(lhs | g)`` and
-``(lhs || g)`` where lhs is ``1``, ``0`` and numeric names joined by ``+``, and
+random terms ``(lhs | g)`` and covariance specials ``diag()``/``cs()``/``ar1()``/``us()``,
+``(lhs || g)`` where lhs is ``1``, ``0`` and numeric or factor names or numeric
+transforms (``log(x + 1)``, ``I(x^2)``, Track J) joined by ``+``, and
 g is a name, ``g1:g2...`` or ``g1/g2...``. Everything else raises
 ``NotImplementedError`` naming the feature.
 
@@ -22,6 +23,7 @@ Notes, findings and DESIGN choices: docs/tracks/TRACK_B_NOTES.md, TRACK_F_NOTES.
 """
 from __future__ import annotations
 
+import math
 import re
 import warnings
 from dataclasses import dataclass
@@ -63,6 +65,10 @@ class ReTrms:
     flist: dict[str, Factor]    # grouping factors, repeated ones once (R's flist)
     nl: list[int]               # levels per term
     term_names: list[str]       # names(Ztlist), e.g. "Days | Subject" (checkZdims)
+    # lme4 2.x (Track J): par (optimised; = theta when all terms are us) and the
+    # per-term Covariance objects (R reTrms$par, reTrms$reCovs)
+    par: np.ndarray = None
+    reCovs: list = None
 
 
 @dataclass
@@ -118,7 +124,7 @@ class LmerResp:
 
 _NAME = r"[A-Za-z.][A-Za-z0-9._]*"
 _SUPPORTED = ("supported: `y ~ [1 +] a + f + ... + (lhs | g) + (lhs || g) + ...` with plain "
-              "column names, lhs of 1/0/names joined by +, g a name, g1:g2 or g1/g2")
+              "column names, lhs of 1/0/names/numeric transforms joined by +, g a name, g1:g2 or g1/g2")
 
 
 @dataclass
@@ -127,6 +133,8 @@ class Bar:
     intercept: bool
     vars: list[str]
     group: list[str]        # > 1 name: interaction g1:g2:... (reformulas %i%)
+    special: str = "us"     # covariance structure: us (default), diag, cs, ar1 (Track J)
+    hom: bool | None = None  # the special's hom= argument; None = the class default
 
     @property
     def gname(self) -> str:               # reformulas barnames(): deparse(x[[3]])
@@ -176,6 +184,255 @@ def _feature(term: str) -> str:
     return "this formula term"
 
 
+# ---- numeric transforms in random-effects terms (Track J) ----------------------
+# A random-term variable may be a call such as log(Days + 1) or I(Days^2): R's
+# model.frame evaluates it and names the column deparse(call). Supported: names,
+# numbers, + - * / ^, unary -/+, parentheses, and the calls below (elementwise,
+# libm through Python's math, as R calls libm). Stateful transforms (poly, scale,
+# ns: R's predvars) are not.
+_FUNS = {"I": None, "log": math.log, "exp": math.exp, "sqrt": math.sqrt, "abs": abs,
+         "log10": math.log10, "log2": math.log2, "log1p": math.log1p, "expm1": math.expm1}
+_TOKEN = re.compile(r"\s*(?:(?P<num>(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?L?)"
+                    rf"|(?P<name>{_NAME})|(?P<op>[-+*/^(),]))")
+
+
+def _parse_expr(text: str, formula: str = ""):
+    """R expression -> AST: ("num", v, is_int) | ("name", s) | ("call", f, [args])
+    | ("op", o, l, r) | ("neg", o, x) | ("paren", x). R precedence: ^ (right,
+    exponent may be unary) > unary -/+ > * / > + -."""
+    toks, pos = [], 0
+    while pos < len(text.rstrip()):
+        m = _TOKEN.match(text, pos)
+        if not m:
+            raise NotImplementedError(f"expression `{text}` in a random-effects term not "
+                                      f"implemented (at {text[pos:]!r}); got {formula!r}")
+        toks.append((m.lastgroup, m.group(m.lastgroup)))
+        pos = m.end()
+    k = [0]
+
+    def peek():
+        return toks[k[0]] if k[0] < len(toks) else (None, None)
+
+    def take(v=None):
+        t = peek()
+        if t[0] is None or (v is not None and t[1] != v):
+            raise ValueError(f"cannot parse `{text}` in {formula!r}")
+        k[0] += 1
+        return t
+
+    def expr():
+        x = term()
+        while peek()[1] in ("+", "-"):
+            x = ("op", take()[1], x, term())
+        return x
+
+    def term():
+        x = unary()
+        while peek()[1] in ("*", "/"):
+            x = ("op", take()[1], x, unary())
+        return x
+
+    def unary():
+        if peek()[1] in ("-", "+"):
+            return ("neg", take()[1], unary())
+        return power()
+
+    def power():
+        x = atom()
+        if peek()[1] == "^":
+            take()
+            x = ("op", "^", x, unary())
+        return x
+
+    def atom():
+        kind, v = take()
+        if kind == "num":
+            return ("num", float(v.rstrip("L")), v.endswith("L"))
+        if kind == "name":
+            if peek()[1] != "(":
+                return ("name", v)
+            if v not in _FUNS:
+                raise NotImplementedError(f"function `{v}()` in a random-effects term not "
+                                          f"implemented (supported: {', '.join(_FUNS)}); got {formula!r}")
+            take("(")
+            args = [expr()]
+            while peek()[1] == ",":
+                take()
+                args.append(expr())
+            take(")")
+            if len(args) != 1:
+                raise NotImplementedError(f"`{v}()` with {len(args)} arguments not implemented; "
+                                          f"got {formula!r}")
+            return ("call", v, args)
+        if v == "(":
+            x = expr()
+            take(")")
+            return ("paren", x)
+        raise ValueError(f"cannot parse `{text}` in {formula!r}")
+
+    out = expr()
+    if k[0] != len(toks):
+        raise ValueError(f"cannot parse `{text}` in {formula!r}")
+    return out
+
+
+def _r_num(v: float, is_int: bool = False) -> str:
+    """deparse() of a numeric constant: 15 significant digits, fixed notation
+    unless scientific is narrower (R formatReal, scipen = 0)."""
+    if is_int:
+        return f"{int(v)}L"
+    if v == 0:
+        return "0"
+    mant, e = f"{abs(v):.14e}".split("e")
+    nsig, kp = len(mant.replace(".", "").rstrip("0")), int(e)
+    neg = v < 0
+    rgt = max(0, nsig - kp - 1)
+    fixed = neg + (kp + 1 if kp >= 0 else 1) + (rgt + 1 if rgt else 0)
+    sci = neg + (nsig + 1 if nsig > 1 else 1) + (5 if abs(kp) >= 100 else 4)
+    if fixed <= sci:
+        return f"{v:.{rgt}f}"
+    return f"{v:.{nsig - 1}e}".replace("e+0", "e+").replace("e-0", "e-") if abs(kp) >= 100 \
+        else f"{v:.{nsig - 1}e}"
+
+
+def _deparse(a) -> str:
+    """R deparse(): spaces around + - *, none around / ^ (R 4.5.3, checked)."""
+    t = a[0]
+    if t == "num":
+        return _r_num(a[1], a[2])
+    if t == "name":
+        return a[1]
+    if t == "call":
+        return f"{a[1]}({', '.join(_deparse(x) for x in a[2])})"
+    if t == "paren":
+        return f"({_deparse(a[1])})"
+    if t == "neg":
+        return a[1] + _deparse(a[2])
+    sep = a[1] if a[1] in "/^" else f" {a[1]} "
+    return _deparse(a[2]) + sep + _deparse(a[3])
+
+
+_STR = r"""(?:"[^"\\]*"|'[^'\\]*')"""
+
+
+def _dummy_parse(text: str, formula: str = ""):
+    """``dummy(f)``, ``dummy(f, "B")``, ``dummy(f, c("B", "C"))`` -> (R's deparse,
+    factor name, levelsToKeep or None). Strings without escapes only."""
+    m = re.fullmatch(rf"""dummy\s*\(\s*({_NAME})\s*(?:,\s*({_STR}|c\s*\(\s*{_STR}(?:\s*,\s*{_STR})*\s*\))\s*)?\)""",
+                     text.strip())
+    if not m:
+        raise NotImplementedError(f"`{text}`: only dummy(f), dummy(f, \"level\") and dummy(f, "
+                                  f"c(\"l1\", ...)) implemented; got {formula!r}")
+    if m[2] is None:
+        return f"dummy({m[1]})", m[1], None
+    keep = [x[1:-1] for x in re.findall(_STR, m[2])]
+    q = ", ".join(f'"{x}"' for x in keep)
+    return f"dummy({m[1]}, {q if not m[2].startswith('c') else f'c({q})'})", m[1], keep
+
+
+def _dummy_columns(text: str, cols: Mapping[str, np.ndarray]):
+    """lme4 ``dummy(f, levelsToKeep)`` (lmer.R): indicator columns of as.factor(f)
+    for levelsToKeep (default: all but the first level), in that order. Column
+    names as model.matrix gives a matrix variable: the call alone for one column,
+    else the call + level."""
+    _, name, keep = _dummy_parse(text)
+    f = makeFac(cols[name])
+    levels = list(f.levels)
+    if keep is None:
+        keep = levels[1:]
+    if not any(lv in keep for lv in levels):
+        raise ValueError("at least some of the levels in f must also be present in levelsToKeep")
+    if not all(k in levels for k in keep):
+        raise ValueError("all of the levelsToKeep must be levels of f")
+    mats = [(f.codes == levels.index(k)).astype(np.float64) for k in keep]
+    return mats, [text] if len(keep) == 1 else [text + k for k in keep]
+
+
+def _all_vars(text: str) -> list[str]:
+    """R all.vars() of a random-term variable (a name or a parsed call)."""
+    if re.fullmatch(_NAME, text):
+        return [text]
+    if text.startswith("dummy("):
+        return [_dummy_parse(text)[1]]
+    out: list[str] = []
+
+    def walk(a):
+        if a[0] == "name" and a[1] not in out:
+            out.append(a[1])
+        for x in a[2:] if a[0] in ("op", "neg") else a[1:] if a[0] == "paren" else \
+                a[2] if a[0] == "call" else ():
+            if isinstance(x, tuple):
+                walk(x)
+    walk(_parse_expr(text))
+    return out
+
+
+def _r_pow(x: float, y: float) -> float:
+    """R_POW (arithmetic.c): x^2 is x*x; 1^y and x^0 are 1; else libm pow."""
+    if x == 1.0 or y == 0.0:
+        return 1.0
+    if math.isnan(x) or math.isnan(y):
+        return x + y
+    if y == 2.0:
+        return x * x
+    try:
+        return math.pow(x, y)
+    except (ValueError, OverflowError):
+        with np.errstate(all="ignore"):
+            return float(np.power(x, y))      # NaN / Inf as R
+
+
+def _eval_expr(a, cols: Mapping[str, np.ndarray]) -> np.ndarray:
+    t = a[0]
+    if t == "num":
+        return np.float64(a[1])
+    if t == "name":
+        v = cols[a[1]]
+        if _is_factor(v):
+            raise NotImplementedError(f"non-numeric '{a[1]}' inside a transformed random-effects variable")
+        return v.astype(np.float64)
+    if t == "paren":
+        return _eval_expr(a[1], cols)
+    if t == "neg":
+        x = _eval_expr(a[2], cols)
+        return -x if a[1] == "-" else x
+    if t == "call":
+        x = _eval_expr(a[2][0], cols)
+        f = _FUNS[a[1]]
+        if f is None:
+            return x
+        def one(v):
+            try:
+                return float(f(v))
+            except (ValueError, OverflowError):     # R: -Inf / NaN / Inf, not an error
+                with np.errstate(all="ignore"):
+                    return float(getattr(np, a[1])(v))
+        return np.array([one(v) for v in np.broadcast_to(x, np.shape(x)).ravel()]).reshape(np.shape(x))
+    l, r = _eval_expr(a[2], cols), _eval_expr(a[3], cols)
+    with np.errstate(all="ignore"):           # IEEE as R: x/0 = Inf
+        if a[1] == "+":
+            return l + r
+        if a[1] == "-":
+            return l - r
+        if a[1] == "*":
+            return l * r
+        if a[1] == "/":
+            return l / r
+    lb, rb = np.broadcast_arrays(l, r)
+    return np.array([_r_pow(float(u), float(v)) for u, v in zip(lb.ravel(), rb.ravel())]).reshape(lb.shape)
+
+
+def _re_column(text: str, cols: Mapping[str, np.ndarray], n: int) -> np.ndarray:
+    """Model-frame column of a random-term variable: the data column, or the
+    evaluated transform (float64, length n)."""
+    if re.fullmatch(_NAME, text):
+        return cols[text]
+    v = np.broadcast_to(_eval_expr(_parse_expr(text), cols), (n,)).astype(np.float64)
+    if np.isnan(v).any():
+        raise NotImplementedError(f"missing values from `{text}` (R's na.action) not implemented")
+    return v
+
+
 def _bars(inner: str, formula: str) -> list[Bar]:
     """``x | g`` / ``x || g`` (text inside the parentheses) -> expanded bars
     (reformulas expandDoubleVerts, then findbars_x + expandGrpVar)."""
@@ -192,7 +449,11 @@ def _bars(inner: str, formula: str) -> list[Bar]:
     for t in pieces:
         if t in ("0", "1"):
             continue
-        if not re.fullmatch(_NAME, t):
+        if re.match(r"dummy\s*\(", t):                  # lme4 dummy(f, levelsToKeep)
+            t = _dummy_parse(t, formula)[0]
+        elif re.fullmatch(rf"{_NAME}\s*\(.*\)", t, re.S):   # numeric transform, e.g. log(x + 1)
+            t = _deparse(_parse_expr(t, formula))
+        elif not re.fullmatch(_NAME, t):
             raise NotImplementedError(f"{_feature(t)} in random-effects term `{inner.strip()}` "
                                       f"not implemented; {_SUPPORTED}; got {formula!r}")
         if t not in vars_:
@@ -214,6 +475,31 @@ def _bars(inner: str, formula: str) -> list[Bar]:
     return [Bar(i, v, grp) for i, v in lhss for grp in groups]
 
 
+def _special_bars(special: str, inner: str, formula: str) -> list[Bar]:
+    """lme4 2.x ``special(lhs | g[, hom = TRUE/FALSE])`` (findbars_x with
+    lme4_specials, upReTrms getHom): the bar(s), each tagged with the special."""
+    args = _split_top(inner, ",")
+    hom = None
+    for a in args[1:]:
+        k, eq, v = (x.strip() for x in a.partition("="))
+        if eq and k == "hom":
+            if v not in ("TRUE", "FALSE"):
+                raise ValueError("'hom' is not TRUE or FALSE in special call")
+            hom = v == "TRUE"
+        else:
+            # R: upReTrms reads only spCall$hom; other arguments are silently ignored
+            warnings.warn(f"argument `{a.strip()}` of {special}() ignored (as R does)")
+    if "||" in args[0]:
+        # R (split mode) expands the || first and loses the special: diag(x||g) is
+        # fitted as us terms. Refuse rather than copy that surprise (Track J notes).
+        raise NotImplementedError(f"`||` inside {special}() not implemented (R silently "
+                                  f"drops the {special}() there); got {formula!r}")
+    out = _bars(args[0], formula)
+    for b in out:
+        b.special, b.hom = special, hom
+    return out
+
+
 def parse_formula(formula: str) -> Formula:
     """``"y ~ x + (z | g)"`` -> :class:`Formula`. The response and the fixed-effects
     chunks are kept as text; ``rformula.fixed_part`` parses them (Track I)."""
@@ -228,6 +514,9 @@ def parse_formula(formula: str) -> Formula:
             raise ValueError(f"invalid formula {formula!r}")
         if t.startswith("(") and t.endswith(")") and _balanced(t[1:-1]) and "|" in t:
             bars += _bars(t[1:-1], formula)
+        elif (sp := re.fullmatch(r"(us|diag|cs|ar1)\s*\((.*)\)", t, re.S)) and \
+                _balanced(sp[2]) and "|" in sp[2]:
+            bars += _special_bars(sp[1], sp[2], formula)      # Track J
         elif re.search(r"\b(us|diag|cs|ar1|hom)\s*\(.*\|", t):
             raise NotImplementedError(f"{_feature(t)} (term `{t}`) not implemented; "
                                       f"{_SUPPORTED}; got {formula!r}")
@@ -299,14 +588,240 @@ def _interaction(f1: Factor, f2: Factor) -> Factor:
 
 # ---- random-effects terms (reformulas mkReTrms/mkBlist, lme4 upReTrms) -------
 
-def _us_theta_index(nc: int) -> np.ndarray:
-    """getThetaIndex.us (covariance.R): 1-based theta index of each stored
-    entry of the nc x nc upper-triangular Lambdat block, column-major."""
-    snc = np.arange(1, nc + 1)
-    a = np.repeat(np.arange(1 - nc, 1), snc)
-    cs = np.cumsum(np.arange(nc, 0, -1))
-    b = cs[np.concatenate([np.arange(m) for m in snc])]
-    return (a + b).astype(np.int32)
+_LD = np.longdouble     # R's rowSums()/sum() accumulate in long double (pitfall 28)
+
+
+def _seq(from_, nvec) -> np.ndarray:
+    """R ``sequence.default(from = from_, nvec = nvec)`` (by = 1), 1-based values."""
+    from_ = np.broadcast_to(from_, np.shape(nvec))
+    return np.concatenate([np.arange(f, f + k) for f, k in zip(from_, nvec)] + [np.zeros(0, int)])
+
+
+def _sign(x: float) -> float:
+    return math.nan if math.isnan(x) else float(int(x > 0) - int(x < 0))
+
+
+@dataclass
+class Covariance:
+    """lme4 2.0-6 ``Covariance.us`` / ``.diag`` / ``.cs`` / ``.ar1`` (R/covariance.R):
+    an nc x nc relative covariance parameterised by ``par``; ``theta`` holds the
+    distinct nonzero entries of its Cholesky factor (``getTheta``), and
+    ``getThetaIndex`` maps them onto Lambdat's stored entries (column-major).
+    ``hom``: homogeneous variances (R defaults: diag/cs FALSE, ar1 TRUE)."""
+    kind: str
+    nc: int
+    hom: bool | None = None          # None: the class default
+    par: np.ndarray = None
+
+    def __post_init__(self) -> None:
+        if self.kind not in ("us", "diag", "cs", "ar1"):
+            raise NotImplementedError(f"covariance structure {self.kind}() not implemented")
+        if self.hom is None:
+            self.hom = self.kind == "ar1"
+        nc = self.nc
+        if self.par is None:                       # initialize methods
+            if self.kind == "us":
+                self.par = np.zeros(nc * (nc + 1) // 2)
+                self.par[_us_diag(nc)] = 1.0
+            else:
+                p = np.ones(int(nc > 0) if self.hom else nc)
+                self.par = np.r_[p, 0.0] if self.kind != "diag" and nc > 1 else p
+
+    def _theta_length(self) -> int:
+        nc = self.nc
+        if self.kind in ("us", "diag"):
+            return len(self.par)
+        return 2 * nc - (nc > 0) if self.hom else nc * (nc - 1) // 2 + nc
+
+    def getTheta(self) -> np.ndarray:
+        nc, par = self.nc, self.par
+        if self.kind in ("us", "diag") or nc <= 1:
+            return par.copy()
+        rho = par[-1]
+        rho2 = rho * rho                                         # rho^2 (R_pow: x*x)
+        if self.kind == "cs":
+            a = np.empty(nc)
+            a_ = 0.0
+            for j in range(nc):
+                a[j] = a_
+                a_ = a_ + ((1 - rho * a_) * (1 - rho * a_)) / (1 - rho2 * a_)
+            with np.errstate(invalid="ignore", divide="ignore"):   # R: suppressWarnings
+                v_ = np.sqrt(1 - rho2 * a)
+                w = (rho - rho2 * a) / v_
+            v = np.column_stack([v_, w]).ravel()                # rbind(v., w), column-major
+            if self.hom:
+                return par[0] * v[:2 * nc - 1]
+            reps = np.column_stack([np.ones(nc, int), np.arange(nc - 1, -1, -1)]).ravel()
+            return par[_seq(np.arange(1, nc + 1), np.arange(nc, 0, -1)) - 1] * np.repeat(v, reps)
+        # ar1: rho^(0:(nc-1)), integer exponents through R_pow
+        v1 = np.array([_r_pow(rho, float(k)) for k in range(nc)])
+        with np.errstate(invalid="ignore"):
+            v2 = np.array([_r_pow(rho, float(k)) for k in range(nc - 1)]) * np.sqrt(1 - rho2)
+        if self.hom:
+            return par[0] * np.r_[v1, v2]
+        return par[_seq(np.arange(1, nc + 1), np.arange(nc, 0, -1)) - 1] * \
+            np.r_[v1, v2[_seq(1, np.arange(nc - 1, 0, -1)) - 1]]
+
+    def getThetaIndex(self) -> np.ndarray:
+        nc, snc = self.nc, np.arange(1, self.nc + 1)
+        if self.kind == "diag":
+            return np.ones(nc, int) if self.hom else snc
+        if self.kind == "us" or not self.hom:                   # getThetaIndex.us
+            a = np.repeat(np.arange(1 - nc, 1), snc)
+            cs = np.cumsum(np.arange(nc, 0, -1))
+            return a + cs[_seq(1, snc) - 1]
+        if self.kind == "cs":
+            out = 2 * _seq(1, snc)                               # from = 2, by = 2
+            out[np.cumsum(snc) - 1] = np.arange(1, 2 * nc, 2)
+            return out
+        out = np.concatenate([np.arange(nc + k, nc, -1) for k in snc])   # ar1, by = -1
+        out[np.cumsum(np.arange(nc))] = snc                     # 1 + cumsum(0:(nc-1))
+        return out
+
+    def getLambdat_dp(self) -> np.ndarray:
+        return np.ones(self.nc, int) if self.kind == "diag" else np.arange(1, self.nc + 1)
+
+    def getLambdat_i(self) -> np.ndarray:
+        if self.kind == "diag":
+            return np.arange(self.nc)
+        return _seq(0, np.arange(1, self.nc + 1))
+
+    def getLower(self) -> np.ndarray:
+        nc = self.nc
+        if self.kind == "us":
+            lo = np.full(len(self.par), -np.inf)
+            lo[_us_diag(nc)] = 0.0
+            return lo
+        if self.kind == "diag":
+            return np.zeros(len(self.par))
+        z = np.zeros(int(nc > 0) if self.hom else nc)
+        return np.r_[z, -1 / (nc - 1) if self.kind == "cs" else -1.0] if nc > 1 else z
+
+    def getUpper(self) -> np.ndarray:
+        nc = self.nc
+        if self.kind in ("us", "diag"):
+            return np.full(len(self.par), np.inf)
+        u = np.full(int(nc > 0) if self.hom else nc, np.inf)
+        return np.r_[u, 1.0] if nc > 1 else u
+
+    def setPar(self, value: np.ndarray) -> "Covariance":
+        return Covariance(self.kind, self.nc, self.hom, np.array(value, np.float64))
+
+    def setTheta(self, value: np.ndarray) -> "Covariance":
+        """theta -> par (R setTheta methods; us/diag: par = theta)."""
+        value = np.array(value, np.float64)
+        nc, hom = self.nc, self.hom
+        if self.kind in ("us", "diag"):
+            return self.setPar(value)
+        if nc <= 1:
+            return self.setPar(value[:1])
+        l21 = value[1]
+        l22 = value[2 if (hom and self.kind == "cs") else nc]   # R: value[pos + 1 + (2 | nc)]
+        if l21 != 0 or l22 != 0:
+            with np.errstate(divide="ignore", invalid="ignore"):
+                q = np.float64(l22) / np.float64(l21)
+                rho = float(_sign(l21) * 1.0 / np.sqrt(1 + q * q))
+        else:                     # fall back to the Cholesky factor
+            i = _seq(np.arange(1, nc * nc + 1, nc + 1), np.arange(nc, 0, -1)) - 1
+            if not hom:
+                j = np.arange(len(value))
+            elif self.kind == "cs":
+                j = np.repeat(np.arange(2 * nc - 1),
+                              np.column_stack([np.ones(nc, int), np.arange(nc - 1, -1, -1)]).ravel()[:2 * nc - 1])
+            else:
+                j = _seq(np.repeat(1 + np.array([0, nc]), [1, nc - 1]), np.arange(nc, 0, -1)) - 1
+            L = np.zeros(nc * nc)
+            L[i] = value[j]
+            L = L.reshape(nc, nc, order="F")
+            d = np.array([math.sqrt(float(sum((_LD(x) * x for x in row), _LD(0)))) for row in L])
+            h = np.argsort(-d, kind="stable")[:2]                # order(d, decreasing = TRUE)
+            d12 = d[h[0]] * d[h[1]]
+            if d12 == 0:
+                raise ValueError("'rho' is not identifiable as there is no pair of nonzero "
+                                 "standard deviations")
+            rho = float(sum((_LD(x) for x in L[h[0]] * L[h[1]]), _LD(0))) / d12
+            if self.kind == "ar1":
+                rho = _r_pow(rho, 1 / abs(int(h[0]) - int(h[1])))
+        if hom:
+            sigma = value[:1]
+        elif math.isnan(rho):     # R: if (rho == 0) on NA (e.g. ar1 fallback, rho < 0)
+            raise ValueError("missing value where TRUE/FALSE needed")
+        elif rho == 0:
+            sigma = value[np.cumsum(np.r_[0, np.arange(nc, 1, -1)])]
+        elif self.kind == "cs":
+            sigma = value[:nc] / np.r_[1.0, np.full(nc - 1, rho)]
+        else:                     # avoid underflow of powers of abs(rho)
+            with np.errstate(divide="ignore"):
+                sigma = np.array([math.exp(x) for x in
+                                  np.array([_r_log(abs(v)) for v in value[:nc]])
+                                  - np.arange(nc) * _r_log(abs(rho))])
+        return self.setPar(np.r_[sigma, rho])
+
+    def getLambda(self) -> np.ndarray:
+        """The nc x nc lower-triangular relative factor (VarCorr's Li)."""
+        nc = self.nc
+        if self.kind == "diag":
+            return np.diag(np.broadcast_to(self.par, (nc,)).astype(np.float64))
+        th = self.getTheta()
+        if self.kind == "cs" and self.hom:
+            reps = np.column_stack([np.ones(nc, int), np.arange(nc - 1, -1, -1)]).ravel()[:2 * nc - 1]
+            th = np.repeat(th, reps)
+        elif self.kind == "ar1" and self.hom:
+            th = th[_seq(np.repeat([1, nc + 1], [1, nc - 1]), np.arange(nc, 0, -1)) - 1]
+        L = np.zeros((nc, nc))
+        r, c = np.triu_indices(nc)
+        L[c, r] = th                                            # lower.tri, column-major
+        return L
+
+    @property
+    def vcmat_type(self) -> str:                                # mkVarCorr typ1
+        if self.kind == "cs" and self.hom:
+            return "homcs"
+        if self.kind == "ar1" and not self.hom:
+            return "hetar1"
+        return self.kind
+
+
+def _r_log(x: float) -> float:
+    return math.log(x) if x > 0 else (-math.inf if x == 0 else math.nan)
+
+
+def _all_us(reCovs) -> bool:
+    return all(r.kind == "us" for r in reCovs)
+
+
+def mkMkPar(reCovs: list[Covariance]):
+    """covariance.R mkMkPar: theta -> par (identity when all terms are us)."""
+    if _all_us(reCovs):
+        return lambda theta: theta
+    nt = [r._theta_length() for r in reCovs]
+    jt = np.cumsum([0] + nt)
+
+    def mkPar(theta):
+        return np.concatenate([r.setTheta(theta[jt[i]:jt[i + 1]]).par for i, r in enumerate(reCovs)])
+    return mkPar
+
+
+def mkMkTheta(reCovs: list[Covariance]):
+    """covariance.R mkMkTheta: par -> theta (identity when all terms are us)."""
+    if _all_us(reCovs):
+        return lambda par: par
+    npar = [len(r.par) for r in reCovs]
+    jp = np.cumsum([0] + npar)
+
+    def mkTheta(par):
+        return np.concatenate([r.setPar(par[jp[i]:jp[i + 1]]).getTheta() for i, r in enumerate(reCovs)])
+    return mkTheta
+
+
+def upReCovs(reCovs: list[Covariance], theta: np.ndarray) -> list[Covariance]:
+    """covariance.R upReCovs: each term's par from its slice of theta."""
+    out, pos = [], 0
+    for r in reCovs:
+        nt = r._theta_length()
+        out.append(r.setTheta(theta[pos:pos + nt]))
+        pos += nt
+    return out
 
 
 def _us_diag(nc: int) -> np.ndarray:
@@ -323,19 +838,30 @@ def mkBlist(bar: Bar, cols: Mapping[str, np.ndarray], n: int) -> dict:
     mmcols, cnms = [], []
     if bar.intercept:
         mmcols.append(np.ones(n)); cnms.append("(Intercept)")
+    full = not bar.intercept       # model.matrix(~ 0 + ...): the first factor gets every level
     for v in bar.vars:                                  # model.matrix(~ lhs, fr)
-        if _is_factor(cols[v]):
-            raise NotImplementedError(f"non-numeric covariate '{v}' in a random-effects term "
-                                      "(factor contrasts) not implemented")
-        mmcols.append(cols[v].astype(np.float64)); cnms.append(v)
+        if v.startswith("dummy("):                      # a matrix variable (lme4 dummy())
+            m_, c_ = _dummy_columns(v, cols)
+            mmcols += m_; cnms += c_
+            continue
+        a = _re_column(v, cols, n)
+        if _is_factor(a):                               # contr.treatment, names f<level>
+            f = makeFac(a)
+            if len(f.levels) < 2:
+                raise ValueError("contrasts can be applied only to factors with 2 or more levels")
+            for k in range(0 if full else 1, len(f.levels)):
+                mmcols.append((f.codes == k).astype(np.float64)); cnms.append(f"{v}{f.levels[k]}")
+            full = False
+        else:
+            mmcols.append(a.astype(np.float64)); cnms.append(v)
     if not mmcols:
         raise ValueError(f"random-effects term ({bar.name}) has no columns")
     return {"ff": ff, "mm": np.column_stack(mmcols), "nl": len(ff.levels), "cnms": cnms}
 
 
 def mkReTrms(bars: list[Bar], cols: Mapping[str, np.ndarray], n: int) -> ReTrms:
-    """reformulas::mkReTrms(calc.lambdat=FALSE) + lme4 upReTrms, all terms
-    Covariance.us (the default special)."""
+    """reformulas::mkReTrms(calc.lambdat=FALSE) + lme4 upReTrms (covariance
+    structure per term: bar.special)."""
     blist = [mkBlist(b, cols, n) for b in bars]
     nl = [b["nl"] for b in blist]
     ord_ = list(range(len(blist)))
@@ -357,34 +883,31 @@ def mkReTrms(bars: list[Bar], cols: Mapping[str, np.ndarray], n: int) -> ReTrms:
     keep = x != 0
     Zt = CSC(x[keep].astype(np.float64), r[keep].astype(np.int32),
              np.r_[0, np.cumsum(keep.sum(1))].astype(np.int32), (off, n))
-    # upReTrms: Covariance.us(nc) per term
-    R_dp, R_i, R_x, theta, lower = [], [], [], [], []
+    # upReTrms: one Covariance per term (its special; hom = the class default
+    # unless given), Lambdat pattern and Lind from getLambdat.dp/.i, getThetaIndex
+    reCovs = [Covariance(bar.special, len(b["cnms"]), bar.hom) for bar, b in zip(bars, blist)]
+    R_dp, R_i, R_x = [], [], []
     roff = thoff = 0
-    for b, nli in zip(blist, nl):
-        nc = len(b["cnms"])
-        thIdx = _us_theta_index(nc)
-        th = np.zeros(nc * (nc + 1) // 2)
-        th[_us_diag(nc)] = 1.0
-        lo = np.full(th.size, -np.inf)
-        lo[_us_diag(nc)] = 0.0
-        Li = np.concatenate([np.arange(m) for m in range(1, nc + 1)])   # getLambdat.i
+    for rc, nli in zip(reCovs, nl):
+        nc, thIdx = rc.nc, rc.getThetaIndex()
         for lev in range(nli):
-            R_dp.append(np.arange(1, nc + 1))                            # getLambdat.dp
-            R_i.append(roff + lev * nc + Li)
+            R_dp.append(rc.getLambdat_dp())
+            R_i.append(roff + lev * nc + rc.getLambdat_i())
             R_x.append(thoff + thIdx)
         roff += nli * nc
-        thoff += th.size
-        theta.append(th); lower.append(lo)
+        thoff += len(rc.getTheta())
     Lind = np.concatenate(R_x).astype(np.int32)
     Lambdat = CSC(Lind.astype(np.float64), np.concatenate(R_i).astype(np.int32),
                   np.r_[0, np.cumsum(np.concatenate(R_dp))].astype(np.int32), (roff, roff))
     flist: dict[str, Factor] = {}
     for bar, b in zip(bars, blist):
         flist.setdefault(bar.gname, b["ff"])            # repeated factors once
-    theta, lower = np.concatenate(theta), np.concatenate(lower)
-    return ReTrms(Zt, Lambdat, Lind, theta, lower, np.full(theta.size, np.inf),
+    theta = np.concatenate([rc.getTheta() for rc in reCovs])
+    return ReTrms(Zt, Lambdat, Lind, theta, np.concatenate([rc.getLower() for rc in reCovs]),
+                  np.concatenate([rc.getUpper() for rc in reCovs]),
                   [(bar.gname, b["cnms"]) for bar, b in zip(bars, blist)], flist, nl,
-                  [bar.name for bar in bars])
+                  [bar.name for bar in bars],
+                  par=np.concatenate([rc.par for rc in reCovs]), reCovs=reCovs)
 
 
 # ---- rank of X: R's LINPACK dqrdc2 (chkRank.drop.cols: qr(X, tol=1e-7, LAPACK=FALSE))
@@ -408,7 +931,9 @@ def lFormula(formula: str, data: Mapping[str, Any], REML: bool = True,
     fx = fixed_part(formula, data, contrasts)
     f = parse_formula(formula)
     n = fx.n
-    names = list(dict.fromkeys(v for b in f.bars for v in b.vars + b.group))
+    # random-term variables only (the fixed part is evaluated by rformula, Track I);
+    # all.vars of transformed covariates such as log(x + 1) (Track J)
+    names = list(dict.fromkeys(v for b in f.bars for t in b.vars + b.group for v in _all_vars(t)))
     cols = {k: _column(data, k) for k in names}
     if bad := [k for k, v in cols.items() if len(v) != n]:
         raise ValueError(f"variable lengths differ (found for '{bad[0]}')")
@@ -425,8 +950,11 @@ def lFormula(formula: str, data: Mapping[str, Any], REML: bool = True,
     if bad := [k for k, v in nlev.items() if v >= n]:
         raise ValueError("number of levels of each grouping factor must be < number of "
                          f"observations (problems: {', '.join(bad)})")
-    # checkZdims (check.nobs.vs.nRE = "stop", allow.n = FALSE), per term
+    # checkZdims (check.nobs.vs.nRE = "stop", allow.n = FALSE), per term; R sets
+    # it to "ignore" when any term has a covariance structure (.anyStructured)
     for name, (_, cn), nli in zip(reTrms.term_names, reTrms.cnms, reTrms.nl):
+        if not _all_us(reTrms.reCovs):
+            break
         q = nli * len(cn)
         if n <= q:
             raise ValueError(f"number of observations (={n}) <= number of random effects (={q}) "

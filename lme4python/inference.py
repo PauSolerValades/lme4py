@@ -17,7 +17,6 @@ import numpy as np
 
 from .driver import LmerMod
 from . import rformat
-from .modular import parse_formula
 
 
 def _model_frame(formula: str, data: Mapping[str, Any]) -> dict[str, np.ndarray]:

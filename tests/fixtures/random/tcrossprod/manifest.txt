@@ -1,0 +1,5 @@
+# column k: theta = Li[lower.tri(Li, diag = TRUE)], tcrossprod = c(tcrossprod(Li)); set.seed(2), rnorm; tools/gen_fixture_random.R
+theta_nc3 f8 6 3000
+tcrossprod_nc3 f8 9 3000
+theta_nc4 f8 10 3000
+tcrossprod_nc4 f8 16 3000
