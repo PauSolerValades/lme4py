@@ -73,3 +73,53 @@ def test_vcov_options() -> None:
         inf.vcov(m, use_hessian=True)       # R: stop(), lmer's Hessian has theta only
     with pytest.raises(NotImplementedError):
         inf.vcov(m, full=True)
+
+
+# ---- 4. coef, nobs, ngrps, df.residual, logLik, AIC, BIC, extractAIC, llikAIC --
+
+@pytest.mark.parametrize("name", CASES)
+def test_coef_counts_loglik_aic(name) -> None:
+    m, R, T = case(name)
+    cf = inf.coef(m)
+    assert list(cf) == T["coef_names"]
+    for g, f in cf.items():
+        assert f.row_names == T[f"coef_{g}_rownames"] and list(f.columns) == T[f"coef_{g}_colnames"]
+        assert bits(np.column_stack(list(f.columns.values()))) == bits(R[f"coef_{g}"])
+    assert inf.nobs(m) == int(T["nobs"][0])
+    assert list(inf.ngrps(m)) == T["ngrps_names"]
+    assert [str(v) for v in inf.ngrps(m).values()] == T["ngrps"]
+    assert inf.df_residual(m) == int(T["df_residual"][0])
+    ll = inf.logLik(m)
+    assert bits(float(ll)) == bits(R["logLik"]) and isinstance(ll, float)
+    assert (ll.df, ll.nobs, ll.nall) == tuple(int(T[k][0]) for k in ("logLik_df", "logLik_nobs", "logLik_nall"))
+    assert bits(inf.AIC(m)) == bits(R["AIC"]) and bits(inf.BIC(m)) == bits(R["BIC"])
+    if m.REML:
+        with pytest.raises(NotImplementedError, match="refitML"):
+            inf.extractAIC(m)
+    else:
+        assert bits(inf.extractAIC(m)) == bits(R["extractAIC"])
+    la = inf.llikAIC(m)
+    assert list(la["AICtab"]) == T["llikAIC_AICtab_names"]
+    assert bits(list(la["AICtab"].values())) == bits(R["llikAIC_AICtab"])
+    assert bits(float(la["logLik"])) == bits(R["logLik"])
+
+
+def test_coef_control_and_multiterm() -> None:
+    m, R, _ = case("sleepstudy_ml")
+    f = inf.coef(m)["Subject"]
+    assert bits(np.column_stack(list(f.columns.values()))[::-1]) != bits(R["coef_Subject"])
+    pen = lmer("diameter ~ 1 + (1|plate) + (1|sample)", load_shape("penicillin"), REML=False)
+    with pytest.raises(NotImplementedError, match="WP-RE"):
+        inf.coef(pen)
+    assert inf.ngrps(pen) == {"plate": 24, "sample": 6}   # R: ngrps(fm) (Penicillin)
+
+
+# ---- 5. predicates -------------------------------------------------------------
+
+@pytest.mark.parametrize("name", CASES)
+def test_predicates(name) -> None:
+    m, _, T = case(name)
+    got = {"isSingular": inf.isSingular(m), "isREML": inf.isREML(m), "isLMM": inf.isLMM(m),
+           "isGLMM": inf.isGLMM(m), "isNLMM": inf.isNLMM(m),
+           "isSingular_tol0.5": inf.isSingular(m, tol=0.5)}
+    assert {k: str(v).upper() for k, v in got.items()} == {k: T[k][0] for k in got}
