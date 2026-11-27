@@ -601,3 +601,30 @@ convergence code. Reproduce the class R shows, record it, never fixture its bits
 ## 88. `x + 0` in a recorder turns -0 into +0
 
 Record copies by subsetting (`x[seq_along(x)]`), not arithmetic (see 40).
+
+## 89. A profile's step size is a quantile
+
+profile() steps by sqrt(qchisq(1 - alphamax, nptot))/8; every profile point
+depends on qchisq's last bit. Port nmath's qgamma, not an approximation.
+
+## 90. unique() on a numeric matrix compares 15-digit strings
+
+duplicated.matrix pastes rows with as.character (15 significant digits); rows
+equal to 15 digits are duplicates even if their bits differ.
+
+## 91. A fallback branch can be on the main path
+
+lme4's semichol (chol, else eigen + LINPACK qr) looks like an edge case, but
+BOBYQA evaluates correlations at their bound +/-1, so every (x|g) profile uses it.
+**Check:** count how often a "rare" branch runs on a real fit before skipping it.
+
+## 92. A field read in a closure may be a stale copy
+
+profile's variance rows report `pp$beta(1)` of devfun2's outer pp copy, never
+updated (each deviance call copies pp afresh): the fixed effects are constant
+there. Port which object is read, not what it should be.
+
+## 93. Warnings your numerics raise are not R's
+
+numpy warns on 0/0 where R returns NaN silently; code that records warnings
+(bootMer's factory) then reports a warning R never gave. Silence at the source.

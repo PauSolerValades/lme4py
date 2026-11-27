@@ -676,3 +676,25 @@ compiled stats.so (debug check).
 - **S4** no finite bound (DRMNF) or gradient/hessian: NotImplementedError.
 - **S5** `nlminb` returns a dict with R's names; control names R's, pmatch'ed.
 - **S6** `nlminbwrap` exported (lme4 exports it).
+
+## D23x — `DESIGN` Confidence intervals (Track O, WP-CI) `DECIDED`
+
+`lme4python/confint.py` (confint, Wald, confint.thpr), `profiling.py` (profile.merMod,
+devfun2, getVC/setVC/semichol, getProfPar/convParToProfPar, varianceProf, logProf),
+`bootmer.py` (bootMer + error factory, boot 1.3-32 boot.ci perc/norm/basic,
+confint.bootMer), `splines.py` (R's splines: interpSpline, backSpline, predict),
+`qgamma.py` (nmath qchisq), `rlapack.py` (R's solve/chol/eigen via OpenBLAS LAPACK).
+Bitwise vs genuine R on 6 fits (sleepstudy ML/REML, Dyestuff, Penicillin crossed,
+Dyestuff2 singular, diag()): Wald, the whole profile table and splines, profile CIs,
+varianceProf/logProf, 40 bootstrap replicates + seed + message tables, boot CIs
+(tests/test_confint.py, fixtures confint/).
+- **O1** `ConfInt(values, rownames, colnames)` (R matrix with dimnames).
+- **O2** parm/which: names, "theta_", "beta_"; integers raise (as E2).
+- **O3** `Profile(columns, par, forward, backward, lower, upper)`; `.par` as strings.
+- **O4** `BootMer(t0, t, R, names, seed, mle, statistic, bootFail, boot_fail_msgs,
+  boot_all_msgs)`; FUN returns dict or 1-d array.
+- **O5** confint messages via the lme4python logger (C4). **O6** modules
+  profiling.py/bootmer.py (pitfall 22).
+- **O7** not implemented: varcov scales, signames=FALSE, cs/ar1 in profile/boot,
+  prior weights in fixed-effect profiles (needs lm_setWeights), parallel, verbose,
+  semiparametric bootstrap. **O8** NotImplementedError inside bootMer propagates.

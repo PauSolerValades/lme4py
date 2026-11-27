@@ -1,4 +1,7 @@
 Tests: `/tmp/lme4venv/bin/python -m pytest -q tests/test_confint.py` (80 tests, ~18 s)
+
+> Integrated into DESIGN, pitfalls and ROADMAP after merge;
+> DESIGN entries are authoritative.
 Repro: `PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_confint.R` (~2 min; identical bytes on re-run, checked with md5sum 4 times)
 
 # Track O notes — WP-CI: confidence intervals
