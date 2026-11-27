@@ -59,3 +59,8 @@ facts). Subdirectory `singular/`: a model ending on a bound (covers
 driver branches D10 lists, conditions recorded in order (`facts.txt`, newlines
 escaped as `\n`); generator `tools/gen_fixture_branches.R`. Details in each README.
 
+## data/<case> (Track K)
+
+38 genuine `lmer()`/`lFormula()` calls with `subset`, `weights`, `na.action`,
+`offset`, explicit factor levels and `lmerControl` check options; generator
+`tools/gen_fixture_data.R`; details in `data/README.md`.

@@ -394,3 +394,15 @@ def test_control_rankZ_as_q_fails(monkeypatch) -> None:
     with pytest.raises(ValueError, match=r"rank\(Z\) \(=20\)"):
         lFormula(one(F, "formula"), load("rankZ_ok"), **kwargs("rankZ_ok"))
 
+
+
+def test_categorical_with_missing_code_is_NA(fits) -> None:
+    """A Categorical's code -1 (pandas' missing) is R's NA: the na_omit R fit again."""
+    d = load("na_omit")
+    s = d["Subject"]
+    cats = sorted({v for v in s if v is not None})
+    d["Subject"] = Categorical([v if v is not None else cats[0] for v in s], cats)
+    d["Subject"].codes[[i for i, v in enumerate(s) if v is None]] = -1
+    assert lformula_mismatches("na_omit", data=d) == []
+    _, trace = fit("na_omit", data=d)
+    assert first_trace_diff(trace, read_fixture(FX / "na_omit")) is None
