@@ -453,3 +453,12 @@ def test_control_mkPar_setTheta(monkeypatch) -> None:
                         lambda self, v: self.setPar(orig(self, v).par * (1 + 2.0 ** -52)))
     _, trace = fit("cs_slope")
     assert first_trace_diff(trace, read_fixture(FX / "cs_slope")) == 0
+
+
+def test_ar1_setTheta_fallback_error_as_R() -> None:
+    """R (generator): setTheta fallback for ar1 with rho < 0 over two lags gives
+    NaN^(1/2), then `if (rho == 0)` stops on NA."""
+    from lme4python.modular import Covariance
+    c = Covariance("ar1", 4, False)
+    with pytest.raises(ValueError, match="^missing value where TRUE/FALSE needed$"):
+        c.setTheta(c.setPar(np.array([1.0, 0, 1, 2, -0.5])).getTheta())

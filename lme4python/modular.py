@@ -745,6 +745,8 @@ class Covariance:
                 rho = _r_pow(rho, 1 / abs(int(h[0]) - int(h[1])))
         if hom:
             sigma = value[:1]
+        elif math.isnan(rho):     # R: if (rho == 0) on NA (e.g. ar1 fallback, rho < 0)
+            raise ValueError("missing value where TRUE/FALSE needed")
         elif rho == 0:
             sigma = value[np.cumsum(np.r_[0, np.arange(nc, 1, -1)])]
         elif self.kind == "cs":

@@ -345,6 +345,11 @@ stopifnot(nrow(lf$reTrms$Zt) == nrow(ss_x))
 err <- tryCatch(lFormula(Reaction ~ Days + (0 + fDays|Subject), ss_x), error = conditionMessage)
 stopifnot(startsWith(err, "number of observations (=180) <= number of random effects (=180) for term (0 + fDays | Subject)"))
 
+## ar1 setTheta fallback with rho < 0 (rows 1 and 3 kept, NaN^(1/2)): R errors
+o2 <- new("Covariance.ar1", nc = 4L, hom = FALSE)
+err <- tryCatch(L$setTheta(o2, L$getTheta(L$setPar(o2, c(1, 0, 1, 2, -0.5))))@par, error = conditionMessage)
+stopifnot(identical(err, "missing value where TRUE/FALSE needed"))
+
 ## deparse() of calls in random terms (the column names R gives transforms)
 ex <- c("log(x+1)", "I(x^2)", "exp(x/2)", "sqrt( x )", "I(x*2-1)", "I(-x)", "I(x - (1+x))",
         "I(1e5*x)", "I(123456*x)", "I(0.0001*x)", "I(x^-1)", "I(2^x)", "abs(x - 2.50)", "I(1L+x)",
