@@ -5,7 +5,7 @@
 # Data: tests/data/<file>.csv with the column classes recorded by Track J in
 #      tests/fixtures/random/<src>/facts.txt; Dyestuff2 (lme4's data set, singular
 #      fit) is written to tests/fixtures/confint/Dyestuff2.csv.
-suppressMessages(library(lme4))
+suppressMessages(library(lme4)); library(splines)
 stopifnot(packageVersion("lme4") == "2.0.6", packageVersion("reformulas") == "0.4.4",
           packageVersion("Matrix") == "1.7.5", packageVersion("nloptr") == "2.2.1",
           packageVersion("minqa") == "1.2.8", packageVersion("boot") == "1.3.32",
@@ -114,3 +114,30 @@ df <- c(sample(1:20, n / 2, TRUE), runif(n / 4, 0.01, 50), runif(n / 4, 0.001, 0
         1:10, 1, 3, 2, 4)
 put("p", p); put("df", df); put("q", qchisq(p, df))
 close_case("qchisq(p, df) on random input")
+
+## ---- splines: interpSpline / backSpline / predict (lme4python/splines.py) ---------
+## monotone increasing and decreasing data (backSpline revKnots), 4..40 points,
+## unsorted input; predictions inside and outside the knots (NA / extrapolation)
+open_case("splines")
+set.seed(20260102)
+K <- 40L
+fact("n", K)
+for (k in seq_len(K)) {
+    n <- if (k <= 4L) 3L + k else sample(5:40, 1)
+    x <- cumsum(runif(n, 0.01, 3)) - 5
+    y <- cumsum(rexp(n) * sample(c(1, 0.01), n, TRUE, prob = c(0.9, 0.1)) + 1e-3) - 2
+    if (k %% 2 == 0) y <- -y
+    o <- sample(n)
+    x <- x[o]; y <- y[o]
+    put(paste0("x", k), x); put(paste0("y", k), y)
+    f <- interpSpline(x, y)
+    put(paste0("fk", k), f$knots); put(paste0("fc", k), coef(f), dim(coef(f)))
+    b <- backSpline(f)
+    put(paste0("bk", k), b$knots); put(paste0("bc", k), coef(b), dim(coef(b)))
+    xp <- c(min(x) - 1, sort(runif(20, min(x) - 0.5, max(x) + 0.5)), x[1:2], max(x) + 1)
+    yp <- c(range(y) + c(-0.5, 0.5), sort(runif(20, min(y), max(y))), y[1:2], qnorm(c(0.025, 0.975)))
+    put(paste0("xp", k), xp); put(paste0("fp", k), predict(f, xp)$y)
+    put(paste0("fd", k), predict(f, xp, deriv = 1)$y)
+    put(paste0("yp", k), yp); put(paste0("bp", k), predict(b, yp)$y)
+}
+close_case("interpSpline/backSpline/predict on random monotone data")

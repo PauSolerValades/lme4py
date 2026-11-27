@@ -100,3 +100,31 @@ def test_qchisq_control(monkeypatch):
     import lme4python.qgamma as qg
     monkeypatch.setattr(qg, "lgammafn", math.lgamma)
     assert _qchisq_diffs(qg.qchisq) > 0
+
+
+def _spline_mismatches(solve=None) -> list:
+    import lme4python.splines as S
+    R = read_fixture(FX / "splines")
+    bad = []
+    for k in range(1, 41):
+        f = S.interpSpline(R[f"x{k}"], R[f"y{k}"])
+        b = S.backSpline(f)
+        got = {"fk": f.knots, "fc": f.coefficients, "bk": b.knots, "bc": b.coefficients,
+               "fp": S.predict(f, R[f"xp{k}"]), "fd": S.predict(f, R[f"xp{k}"], deriv=1),
+               "bp": S.predict(b, R[f"yp{k}"])}
+        bad += [(k, nm) for nm, v in got.items()
+                if nan_bits(np.ravel(v, order="F")) != nan_bits(R[f"{nm}{k}"].ravel(order="F"))]
+    return bad
+
+
+def test_splines():
+    """interpSpline/backSpline/predict (forward/reversed knots, both backSpline
+    end adjustments, NA and linear extrapolation outside the knots) vs R."""
+    assert _spline_mismatches() == []
+
+
+def test_splines_control(monkeypatch):
+    """Control: solving the spline systems by an explicit inverse changes bits."""
+    import lme4python.splines as S
+    monkeypatch.setattr(S, "solve", lambda a, b: np.linalg.inv(np.asarray(a)) @ np.asarray(b))
+    assert len(_spline_mismatches()) > 0
