@@ -21,7 +21,8 @@ OUT <- "tests/fixtures/random"
 DATA <- "tests/data"
 
 ss <- sleepstudy
-ss_half <- transform(sleepstudy, Half = ifelse(Days < 5, "a", "b"))
+## sleepstudy + a character factor and a second covariate (exact in a CSV)
+ss_x <- transform(sleepstudy, Half = ifelse(Days < 5, "a", "b"), x2 = (Days - 4.5)^2 / 10)
 asInt <- function(f) { stopifnot(identical(levels(f), as.character(seq_along(levels(f)))))
                        as.integer(as.character(f)) }
 CASES <- list(
@@ -35,8 +36,21 @@ CASES <- list(
          conv = list(replicate = asInt), full = FALSE),
     ## item 1: several terms, mixed sizes; repeated factor names (make.names)
     list(case = "crossed_slope",  data = "sleepstudy", form = Reaction ~ Days + (Days|Subject) + (1|Days)),
-    list(case = "repeated_names", data = "sleepstudy_half", ds = ss_half,
-         form = Reaction ~ Days + (Days||Subject) + (1|Subject:Half))
+    list(case = "repeated_names", data = "sleepstudy_x", ds = ss_x,
+         form = Reaction ~ Days + (Days||Subject) + (1|Subject:Half)),
+    ## item 2: no intercept, three columns, numeric transforms
+    list(case = "zero_slope",     data = "sleepstudy", form = Reaction ~ Days + (0 + Days|Subject)),
+    list(case = "three_cols",     data = "sleepstudy_x", ds = ss_x, form = Reaction ~ Days + (Days + x2|Subject)),
+    list(case = "transform_log",  data = "sleepstudy", form = Reaction ~ Days + (log(Days+1)|Subject)),
+    list(case = "transform_dbl",  data = "sleepstudy", form = Reaction ~ Days + (I(Days^2/10) + sqrt(Days)||Subject)),
+    ## item 3: factors inside random terms
+    list(case = "factor_slope",   data = "cake", form = angle ~ temp + (recipe|replicate),
+         conv = list(replicate = asInt)),
+    list(case = "factor_full",    data = "cake", form = angle ~ temp + (0 + recipe|replicate),
+         conv = list(replicate = asInt)),
+    list(case = "factor_double",  data = "cake", form = angle ~ temp + (recipe||replicate),
+         conv = list(replicate = asInt)),
+    list(case = "factor_numeric", data = "sleepstudy_x", ds = ss_x, form = Reaction ~ Days + (0 + Days + Half|Subject))
 )
 
 ## ---- tracing (copied from tools/gen_fixture_shapes.R) -----------------------
@@ -161,10 +175,11 @@ run <- function(cs) {
     if (is.null(cs$ds)) {                                  # an lme4 dataset: CSV exists
         stopifnot(file.exists(csv))
         if (cs$data == "sleepstudy") d <- ds
-    } else write.csv(d, csv, row.names = FALSE)
+    } else { d <- ds; write.csv(d, csv, row.names = FALSE) }
     allc <- vapply(d, rclass, "")
     back <- read.csv(csv, colClasses = ifelse(allc == "factor", "character", allc))
-    stopifnot(identical(names(back), names(d)))
+    stopifnot(all(names(d) %in% names(back)))
+    back <- back[names(d)]
     for (nm in names(d))
         stopifnot(identical(back[[nm]], if (is.factor(d[[nm]])) as.character(d[[nm]]) else d[[nm]]))
     ## 2. fits: untraced, on the read-back data, traced
@@ -239,4 +254,30 @@ run <- function(cs) {
 }
 
 for (cs in CASES) run(cs)
+
+## deparse() of calls in random terms (the column names R gives transforms)
+ex <- c("log(x+1)", "I(x^2)", "exp(x/2)", "sqrt( x )", "I(x*2-1)", "I(-x)", "I(x - (1+x))",
+        "I(1e5*x)", "I(123456*x)", "I(0.0001*x)", "I(x^-1)", "I(2^x)", "abs(x - 2.50)", "I(1L+x)",
+        "I(.5+x)", "I(1e-15+x)", "I(100+x)", "I(1234567890123456+x)", "I(0.1+x)", "I(1/3+x)",
+        "I(1e200*x)", "I(-2^x)", "I(+x)", "log10(x*-1)", "I(2.5e-7 + x)", "I(1234.5678*x)")
+writeLines(paste0(ex, "\t", vapply(ex, function(e) deparse(str2lang(e)), "")),
+           file.path(OUT, "deparse.txt"))
+
+## tcrossprod(Li) as mkVarCorr computes it, for nc = 3, 4 (Track E checked nc = 2,
+## tests/fixtures/sleepstudy_accessors/tcrossprod): 3000 random lower-triangular Li each.
+out <- file.path(OUT, "tcrossprod")
+dir.create(out, showWarnings = FALSE, recursive = TRUE)
+unlink(list.files(out, pattern = "[.](f8|i4|txt)$", full.names = TRUE))
+w <- mkPut(out)
+set.seed(2)
+for (nc in 3:4) {
+    nt <- nc * (nc + 1) / 2
+    th <- matrix(rnorm(nt * 3000), nt)
+    tc <- apply(th, 2, function(t) { L <- matrix(0, nc, nc); L[lower.tri(L, diag = TRUE)] <- t
+                                      c(tcrossprod(L)) })
+    w$put(paste0("theta_nc", nc), th, "f8", dim(th))
+    w$put(paste0("tcrossprod_nc", nc), tc, "f8", dim(tc))
+}
+writeLines(c("# column k: theta = Li[lower.tri(Li, diag = TRUE)], tcrossprod = c(tcrossprod(Li)); set.seed(2), rnorm; tools/gen_fixture_random.R",
+             w$manifest()), file.path(out, "manifest.txt"))
 cat("done\n")

@@ -119,7 +119,8 @@ def test_unsupported_inputs_raise() -> None:
     data = load_sleepstudy()
     with pytest.raises(ValueError, match="No random effects terms"):   # R stop()s too
         lFormula("Reaction ~ Days", data)
-    with pytest.raises(NotImplementedError, match="factor contrasts"):
+    # factors in random terms are ported (Track J); this one is R's own error
+    with pytest.raises(ValueError, match=r"number of observations \(=180\) <= number of random effects \(=180\)"):
         lFormula("Reaction ~ Subject + (Subject|Days)", data)
     data["Days"] = data["Days"].copy()
     data["Days"][3] = np.nan

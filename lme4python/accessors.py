@@ -196,7 +196,8 @@ def VarCorr(m: LmerMod) -> VarCorrMerMod:
         Li[c, r] = m.theta[st]                        # ans[lower.tri(ans, diag=TRUE)] <- par
         Si = sc * sc * _tcrossprod(Li)                # (sc * sc) * tcrossprod(Li)
         sd = np.sqrt(np.diag(Si))
-        cor = Si / sd[:, None] / sd[None, :]          # Si/Si.sd/rep(Si.sd, each = nc)
+        with np.errstate(invalid="ignore", divide="ignore"):   # sd 0: NaN, silently as R
+            cor = Si / sd[:, None] / sd[None, :]      # Si/Si.sd/rep(Si.sd, each = nc)
         np.fill_diagonal(cor, 1.0)
         groups[nm] = VcMat(Si, dict(zip(cn, sd.tolist())), cor, list(cn))
     return VarCorrMerMod(groups, sc, True)

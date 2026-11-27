@@ -226,3 +226,73 @@ def test_make_names_as_R() -> None:
         "Subject.Half.1", "Subject", "Subject.1", "TRUE.", "...", "..1", "é.x", "X"]
     assert make_unique(["a", "a", "a.1", "a", "b", "b.1", "b"]) == \
         ["a", "a.2", "a.1", "a.3", "b", "b.1", "b.2"]
+
+
+def test_deparse_as_R() -> None:
+    """Column names of transformed random-term variables = R's deparse()
+    (R facts: tests/fixtures/random/deparse.txt)."""
+    from lme4python.modular import _deparse, _parse_expr
+    lines = (FX / "deparse.txt").read_text().splitlines()
+    assert len(lines) > 20
+    for line in lines:
+        src, r = line.split("\t")
+        assert _deparse(_parse_expr(src)) == r, src
+
+
+def test_tcrossprod_nc3_nc4_as_R_openblas() -> None:
+    """mkVarCorr's tcrossprod(Li) for nc = 3, 4 (3000 random Li each): ours bitwise
+    (Track E verified nc = 2 only). Control: the chain without FMA differs."""
+    from lme4python.accessors import _tcrossprod
+    R = read_fixture(FX / "tcrossprod")
+    for nc in (3, 4):
+        th, tc = R[f"theta_nc{nc}"], R[f"tcrossprod_nc{nc}"]
+        r, c = np.triu_indices(nc)
+        ours, plain = [], []
+        for t in th.T:
+            L = np.zeros((nc, nc))
+            L[c, r] = t
+            ours.append(_tcrossprod(L).ravel(order="F"))
+            P = np.empty((nc, nc))
+            for i in range(nc):
+                for j in range(nc):
+                    acc = L[i, 0] * L[j, 0]
+                    for k in range(1, nc):
+                        acc = acc + L[j, k] * L[i, k]
+                    P[i, j] = acc
+            plain.append(P.ravel(order="F"))
+        assert bits(np.column_stack(ours)) == bits(tc)
+        n_plain = sum(not np.array_equal(p, t) for p, t in zip(plain, tc.T))
+        print(f"nc={nc}: plain-sum mismatches {n_plain} / {th.shape[1]}")
+        assert n_plain > 0
+
+
+@pytest.mark.parametrize("case, formula, expect", [
+    # (0 + x | g) vs (x | g)
+    ("zero_slope", "Reaction ~ Days + (Days|Subject)",
+     ["Lambdat", "Lind", "Zt", "cnms_1", "lower", "par0", "term_names", "theta0", "upper"]),
+    # no intercept: the first factor gets every level; with one, treatment contrasts
+    ("factor_full", "angle ~ temp + (recipe|replicate)", ["Zt", "cnms_1", "term_names"]),
+    # model.matrix column order follows the formula
+    ("factor_numeric", "Reaction ~ Days + (0 + Half + Days|Subject)", ["Zt", "cnms_1", "term_names"]),
+    # || with a factor: (1|g) + (0 + f|g), f with every level
+    ("factor_double", "angle ~ temp + (recipe|replicate)",
+     ["Lambdat", "Lind", "Zt", "cnms_1", "cnms_names", "flist_assign", "lower", "nl", "par0",
+      "term_names", "theta0", "upper"]),
+])
+def test_control_random_lhs(case, formula, expect) -> None:
+    assert lformula_mismatches(case, formula) == expect
+
+
+def test_control_transform_values_one_ulp(monkeypatch) -> None:
+    """log(Days + 1) one ulp off (libm log * (1 + 2^-52)): Zt and the trace differ."""
+    import math
+    import lme4python.modular as modular
+    monkeypatch.setitem(modular._FUNS, "log", lambda v: math.log(v) * (1 + 2.0 ** -52))
+    assert lformula_mismatches("transform_log") == ["Zt"]
+    _, trace = fit("transform_log")
+    assert first_trace_diff(trace, read_fixture(FX / "transform_log")) is not None
+
+
+def test_transform_spelling_irrelevant_as_R() -> None:
+    """R deparses the call: log(Days+1) and log( Days + 1 ) are the same column."""
+    assert lformula_mismatches("transform_log", "Reaction ~ Days + (log( Days+1 ) | Subject)") == []

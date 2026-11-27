@@ -4,7 +4,8 @@ Builds what R's ``lFormula()`` returns and the arrays R's ``mkLmerDevfun()``
 hands to the C++ core (``merPredD$new`` / ``lmerResp$new``). Formula subset
 (DESIGN D2; docs/tracks/TRACK_F_NOTES.md): ``y ~ [1 +] a + f + ... + (lhs | g) + ...``
 with numeric or factor (character) fixed terms; random terms ``(lhs | g)`` and
-``(lhs || g)`` where lhs is ``1``, ``0`` and numeric names joined by ``+``, and
+``(lhs || g)`` where lhs is ``1``, ``0`` and numeric or factor names or numeric
+transforms (``log(x + 1)``, ``I(x^2)``, Track J) joined by ``+``, and
 g is a name, ``g1:g2...`` or ``g1/g2...``. Everything else raises
 ``NotImplementedError`` naming the feature.
 
@@ -115,7 +116,7 @@ class LmerResp:
 
 _NAME = r"[A-Za-z.][A-Za-z0-9._]*"
 _SUPPORTED = ("supported: `y ~ [1 +] a + f + ... + (lhs | g) + (lhs || g) + ...` with plain "
-              "column names, lhs of 1/0/names joined by +, g a name, g1:g2 or g1/g2")
+              "column names, lhs of 1/0/names/numeric transforms joined by +, g a name, g1:g2 or g1/g2")
 
 
 @dataclass
@@ -173,6 +174,217 @@ def _feature(term: str) -> str:
     return "this formula term"
 
 
+# ---- numeric transforms in random-effects terms (Track J) ----------------------
+# A random-term variable may be a call such as log(Days + 1) or I(Days^2): R's
+# model.frame evaluates it and names the column deparse(call). Supported: names,
+# numbers, + - * / ^, unary -/+, parentheses, and the calls below (elementwise,
+# libm through Python's math, as R calls libm). Stateful transforms (poly, scale,
+# ns: R's predvars) are not.
+_FUNS = {"I": None, "log": math.log, "exp": math.exp, "sqrt": math.sqrt, "abs": abs,
+         "log10": math.log10, "log2": math.log2, "log1p": math.log1p, "expm1": math.expm1}
+_TOKEN = re.compile(r"\s*(?:(?P<num>(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?L?)"
+                    rf"|(?P<name>{_NAME})|(?P<op>[-+*/^(),]))")
+
+
+def _parse_expr(text: str, formula: str = ""):
+    """R expression -> AST: ("num", v, is_int) | ("name", s) | ("call", f, [args])
+    | ("op", o, l, r) | ("neg", o, x) | ("paren", x). R precedence: ^ (right,
+    exponent may be unary) > unary -/+ > * / > + -."""
+    toks, pos = [], 0
+    while pos < len(text.rstrip()):
+        m = _TOKEN.match(text, pos)
+        if not m:
+            raise NotImplementedError(f"expression `{text}` in a random-effects term not "
+                                      f"implemented (at {text[pos:]!r}); got {formula!r}")
+        toks.append((m.lastgroup, m.group(m.lastgroup)))
+        pos = m.end()
+    k = [0]
+
+    def peek():
+        return toks[k[0]] if k[0] < len(toks) else (None, None)
+
+    def take(v=None):
+        t = peek()
+        if t[0] is None or (v is not None and t[1] != v):
+            raise ValueError(f"cannot parse `{text}` in {formula!r}")
+        k[0] += 1
+        return t
+
+    def expr():
+        x = term()
+        while peek()[1] in ("+", "-"):
+            x = ("op", take()[1], x, term())
+        return x
+
+    def term():
+        x = unary()
+        while peek()[1] in ("*", "/"):
+            x = ("op", take()[1], x, unary())
+        return x
+
+    def unary():
+        if peek()[1] in ("-", "+"):
+            return ("neg", take()[1], unary())
+        return power()
+
+    def power():
+        x = atom()
+        if peek()[1] == "^":
+            take()
+            x = ("op", "^", x, unary())
+        return x
+
+    def atom():
+        kind, v = take()
+        if kind == "num":
+            return ("num", float(v.rstrip("L")), v.endswith("L"))
+        if kind == "name":
+            if peek()[1] != "(":
+                return ("name", v)
+            if v not in _FUNS:
+                raise NotImplementedError(f"function `{v}()` in a random-effects term not "
+                                          f"implemented (supported: {', '.join(_FUNS)}); got {formula!r}")
+            take("(")
+            args = [expr()]
+            while peek()[1] == ",":
+                take()
+                args.append(expr())
+            take(")")
+            if len(args) != 1:
+                raise NotImplementedError(f"`{v}()` with {len(args)} arguments not implemented; "
+                                          f"got {formula!r}")
+            return ("call", v, args)
+        if v == "(":
+            x = expr()
+            take(")")
+            return ("paren", x)
+        raise ValueError(f"cannot parse `{text}` in {formula!r}")
+
+    out = expr()
+    if k[0] != len(toks):
+        raise ValueError(f"cannot parse `{text}` in {formula!r}")
+    return out
+
+
+def _r_num(v: float, is_int: bool = False) -> str:
+    """deparse() of a numeric constant: 15 significant digits, fixed notation
+    unless scientific is narrower (R formatReal, scipen = 0)."""
+    if is_int:
+        return f"{int(v)}L"
+    if v == 0:
+        return "0"
+    mant, e = f"{abs(v):.14e}".split("e")
+    nsig, kp = len(mant.replace(".", "").rstrip("0")), int(e)
+    neg = v < 0
+    rgt = max(0, nsig - kp - 1)
+    fixed = neg + (kp + 1 if kp >= 0 else 1) + (rgt + 1 if rgt else 0)
+    sci = neg + (nsig + 1 if nsig > 1 else 1) + (5 if abs(kp) >= 100 else 4)
+    if fixed <= sci:
+        return f"{v:.{rgt}f}"
+    return f"{v:.{nsig - 1}e}".replace("e+0", "e+").replace("e-0", "e-") if abs(kp) >= 100 \
+        else f"{v:.{nsig - 1}e}"
+
+
+def _deparse(a) -> str:
+    """R deparse(): spaces around + - *, none around / ^ (R 4.5.3, checked)."""
+    t = a[0]
+    if t == "num":
+        return _r_num(a[1], a[2])
+    if t == "name":
+        return a[1]
+    if t == "call":
+        return f"{a[1]}({', '.join(_deparse(x) for x in a[2])})"
+    if t == "paren":
+        return f"({_deparse(a[1])})"
+    if t == "neg":
+        return a[1] + _deparse(a[2])
+    sep = a[1] if a[1] in "/^" else f" {a[1]} "
+    return _deparse(a[2]) + sep + _deparse(a[3])
+
+
+def _all_vars(text: str) -> list[str]:
+    """R all.vars() of a random-term variable (a name or a parsed call)."""
+    if re.fullmatch(_NAME, text):
+        return [text]
+    out: list[str] = []
+
+    def walk(a):
+        if a[0] == "name" and a[1] not in out:
+            out.append(a[1])
+        for x in a[2:] if a[0] in ("op", "neg") else a[1:] if a[0] == "paren" else \
+                a[2] if a[0] == "call" else ():
+            if isinstance(x, tuple):
+                walk(x)
+    walk(_parse_expr(text))
+    return out
+
+
+def _r_pow(x: float, y: float) -> float:
+    """R_POW (arithmetic.c): x^2 is x*x; 1^y and x^0 are 1; else libm pow."""
+    if x == 1.0 or y == 0.0:
+        return 1.0
+    if math.isnan(x) or math.isnan(y):
+        return x + y
+    if y == 2.0:
+        return x * x
+    try:
+        return math.pow(x, y)
+    except (ValueError, OverflowError):
+        with np.errstate(all="ignore"):
+            return float(np.power(x, y))      # NaN / Inf as R
+
+
+def _eval_expr(a, cols: Mapping[str, np.ndarray]) -> np.ndarray:
+    t = a[0]
+    if t == "num":
+        return np.float64(a[1])
+    if t == "name":
+        v = cols[a[1]]
+        if _is_factor(v):
+            raise NotImplementedError(f"non-numeric '{a[1]}' inside a transformed random-effects variable")
+        return v.astype(np.float64)
+    if t == "paren":
+        return _eval_expr(a[1], cols)
+    if t == "neg":
+        x = _eval_expr(a[2], cols)
+        return -x if a[1] == "-" else x
+    if t == "call":
+        x = _eval_expr(a[2][0], cols)
+        f = _FUNS[a[1]]
+        if f is None:
+            return x
+        def one(v):
+            try:
+                return float(f(v))
+            except (ValueError, OverflowError):     # R: -Inf / NaN / Inf, not an error
+                with np.errstate(all="ignore"):
+                    return float(getattr(np, a[1])(v))
+        return np.array([one(v) for v in np.broadcast_to(x, np.shape(x)).ravel()]).reshape(np.shape(x))
+    l, r = _eval_expr(a[2], cols), _eval_expr(a[3], cols)
+    with np.errstate(all="ignore"):           # IEEE as R: x/0 = Inf
+        if a[1] == "+":
+            return l + r
+        if a[1] == "-":
+            return l - r
+        if a[1] == "*":
+            return l * r
+        if a[1] == "/":
+            return l / r
+    lb, rb = np.broadcast_arrays(l, r)
+    return np.array([_r_pow(float(u), float(v)) for u, v in zip(lb.ravel(), rb.ravel())]).reshape(lb.shape)
+
+
+def _re_column(text: str, cols: Mapping[str, np.ndarray], n: int) -> np.ndarray:
+    """Model-frame column of a random-term variable: the data column, or the
+    evaluated transform (float64, length n)."""
+    if re.fullmatch(_NAME, text):
+        return cols[text]
+    v = np.broadcast_to(_eval_expr(_parse_expr(text), cols), (n,)).astype(np.float64)
+    if np.isnan(v).any():
+        raise NotImplementedError(f"missing values from `{text}` (R's na.action) not implemented")
+    return v
+
+
 def _bars(inner: str, formula: str) -> list[Bar]:
     """``x | g`` / ``x || g`` (text inside the parentheses) -> expanded bars
     (reformulas expandDoubleVerts, then findbars_x + expandGrpVar)."""
@@ -189,7 +401,9 @@ def _bars(inner: str, formula: str) -> list[Bar]:
     for t in pieces:
         if t in ("0", "1"):
             continue
-        if not re.fullmatch(_NAME, t):
+        if re.fullmatch(rf"{_NAME}\s*\(.*\)", t, re.S):     # numeric transform, e.g. log(x + 1)
+            t = _deparse(_parse_expr(t, formula))
+        elif not re.fullmatch(_NAME, t):
             raise NotImplementedError(f"{_feature(t)} in random-effects term `{inner.strip()}` "
                                       f"not implemented; {_SUPPORTED}; got {formula!r}")
         if t not in vars_:
@@ -325,11 +539,18 @@ def mkBlist(bar: Bar, cols: Mapping[str, np.ndarray], n: int) -> dict:
     mmcols, cnms = [], []
     if bar.intercept:
         mmcols.append(np.ones(n)); cnms.append("(Intercept)")
+    full = not bar.intercept       # model.matrix(~ 0 + ...): the first factor gets every level
     for v in bar.vars:                                  # model.matrix(~ lhs, fr)
-        if _is_factor(cols[v]):
-            raise NotImplementedError(f"non-numeric covariate '{v}' in a random-effects term "
-                                      "(factor contrasts) not implemented")
-        mmcols.append(cols[v].astype(np.float64)); cnms.append(v)
+        a = _re_column(v, cols, n)
+        if _is_factor(a):                               # contr.treatment, names f<level>
+            f = makeFac(a)
+            if len(f.levels) < 2:
+                raise ValueError("contrasts can be applied only to factors with 2 or more levels")
+            for k in range(0 if full else 1, len(f.levels)):
+                mmcols.append((f.codes == k).astype(np.float64)); cnms.append(f"{v}{f.levels[k]}")
+            full = False
+        else:
+            mmcols.append(a.astype(np.float64)); cnms.append(v)
     if not mmcols:
         raise ValueError(f"random-effects term ({bar.name}) has no columns")
     return {"ff": ff, "mm": np.column_stack(mmcols), "nl": len(ff.levels), "cnms": cnms}
@@ -455,7 +676,7 @@ def lFormula(formula: str, data: Mapping[str, Any], REML: bool = True) -> LFormu
     subset/weights/offset/na.action/contrasts."""
     f = parse_formula(formula)
     names = list(dict.fromkeys([f.response] + f.fixed
-                               + [v for b in f.bars for v in b.vars + b.group]))
+                               + [v for b in f.bars for t in b.vars + b.group for v in _all_vars(t)]))
     cols = {k: _column(data, k) for k in names}
     lengths = {k: len(v) for k, v in cols.items()}
     if len(set(lengths.values())) != 1:
