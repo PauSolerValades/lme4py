@@ -308,10 +308,48 @@ def _deparse(a) -> str:
     return _deparse(a[2]) + sep + _deparse(a[3])
 
 
+_STR = r"""(?:"[^"\\]*"|'[^'\\]*')"""
+
+
+def _dummy_parse(text: str, formula: str = ""):
+    """``dummy(f)``, ``dummy(f, "B")``, ``dummy(f, c("B", "C"))`` -> (R's deparse,
+    factor name, levelsToKeep or None). Strings without escapes only."""
+    m = re.fullmatch(rf"""dummy\s*\(\s*({_NAME})\s*(?:,\s*({_STR}|c\s*\(\s*{_STR}(?:\s*,\s*{_STR})*\s*\))\s*)?\)""",
+                     text.strip())
+    if not m:
+        raise NotImplementedError(f"`{text}`: only dummy(f), dummy(f, \"level\") and dummy(f, "
+                                  f"c(\"l1\", ...)) implemented; got {formula!r}")
+    if m[2] is None:
+        return f"dummy({m[1]})", m[1], None
+    keep = [x[1:-1] for x in re.findall(_STR, m[2])]
+    q = ", ".join(f'"{x}"' for x in keep)
+    return f"dummy({m[1]}, {q if not m[2].startswith('c') else f'c({q})'})", m[1], keep
+
+
+def _dummy_columns(text: str, cols: Mapping[str, np.ndarray]):
+    """lme4 ``dummy(f, levelsToKeep)`` (lmer.R): indicator columns of as.factor(f)
+    for levelsToKeep (default: all but the first level), in that order. Column
+    names as model.matrix gives a matrix variable: the call alone for one column,
+    else the call + level."""
+    _, name, keep = _dummy_parse(text)
+    f = makeFac(cols[name])
+    levels = list(f.levels)
+    if keep is None:
+        keep = levels[1:]
+    if not any(lv in keep for lv in levels):
+        raise ValueError("at least some of the levels in f must also be present in levelsToKeep")
+    if not all(k in levels for k in keep):
+        raise ValueError("all of the levelsToKeep must be levels of f")
+    mats = [(f.codes == levels.index(k)).astype(np.float64) for k in keep]
+    return mats, [text] if len(keep) == 1 else [text + k for k in keep]
+
+
 def _all_vars(text: str) -> list[str]:
     """R all.vars() of a random-term variable (a name or a parsed call)."""
     if re.fullmatch(_NAME, text):
         return [text]
+    if text.startswith("dummy("):
+        return [_dummy_parse(text)[1]]
     out: list[str] = []
 
     def walk(a):
@@ -407,7 +445,9 @@ def _bars(inner: str, formula: str) -> list[Bar]:
     for t in pieces:
         if t in ("0", "1"):
             continue
-        if re.fullmatch(rf"{_NAME}\s*\(.*\)", t, re.S):     # numeric transform, e.g. log(x + 1)
+        if re.match(r"dummy\s*\(", t):                  # lme4 dummy(f, levelsToKeep)
+            t = _dummy_parse(t, formula)[0]
+        elif re.fullmatch(rf"{_NAME}\s*\(.*\)", t, re.S):   # numeric transform, e.g. log(x + 1)
             t = _deparse(_parse_expr(t, formula))
         elif not re.fullmatch(_NAME, t):
             raise NotImplementedError(f"{_feature(t)} in random-effects term `{inner.strip()}` "
@@ -799,6 +839,10 @@ def mkBlist(bar: Bar, cols: Mapping[str, np.ndarray], n: int) -> dict:
         mmcols.append(np.ones(n)); cnms.append("(Intercept)")
     full = not bar.intercept       # model.matrix(~ 0 + ...): the first factor gets every level
     for v in bar.vars:                                  # model.matrix(~ lhs, fr)
+        if v.startswith("dummy("):                      # a matrix variable (lme4 dummy())
+            m_, c_ = _dummy_columns(v, cols)
+            mmcols += m_; cnms += c_
+            continue
         a = _re_column(v, cols, n)
         if _is_factor(a):                               # contr.treatment, names f<level>
             f = makeFac(a)

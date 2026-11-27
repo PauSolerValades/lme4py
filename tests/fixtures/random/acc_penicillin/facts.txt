@@ -8,6 +8,11 @@ ranef_1_rownames	a	b	c	d	e	f	g	h	i	j	k	l	m	n	o	p	q	r	s	t	u	v	w	x
 ranef_1_colnames	(Intercept)
 ranef_2_rownames	A	B	C	D	E	F
 ranef_2_colnames	(Intercept)
+ranefdrop_1_kind	numeric
+ranefdrop_1_names	a	b	c	d	e	f	g	h	i	j	k	l	m	n	o	p	q	r	s	t	u	v	w	x
+ranefdrop_2_kind	numeric
+ranefdrop_2_names	A	B	C	D	E	F
+ranef_whichel_last	sample
 VarCorr_names	plate	sample
 VarCorr_useSc	TRUE
 VarCorr_1_class	vcmat_us	matrix	array

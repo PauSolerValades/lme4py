@@ -5,6 +5,9 @@ col_class_Batch	factor
 ranef_names	Batch
 ranef_1_rownames	A	B	C	D	E	F
 ranef_1_colnames	(Intercept)
+ranefdrop_1_kind	numeric
+ranefdrop_1_names	A	B	C	D	E	F
+ranef_whichel_last	Batch
 VarCorr_names	Batch
 VarCorr_useSc	TRUE
 VarCorr_1_class	vcmat_us	matrix	array

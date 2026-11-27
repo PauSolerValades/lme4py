@@ -20,6 +20,8 @@ optinfo_warnings_count	0
 ranef_names	replicate
 ranef_1_rownames	1	2	3	4	5	6	7	8	9	10	11	12	13	14	15
 ranef_1_colnames	(Intercept)	recipeA	recipeB	recipeC
+ranefdrop_1_kind	data.frame
+ranef_whichel_last	replicate
 VarCorr_names	replicate	replicate.1
 VarCorr_useSc	TRUE
 VarCorr_1_class	vcmat_us	matrix	array

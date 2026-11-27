@@ -22,6 +22,8 @@ optinfo_warnings_count	0
 ranef_names	Subject
 ranef_1_rownames	308	309	310	330	331	332	333	334	335	337	349	350	351	352	369	370	371	372
 ranef_1_colnames	Phasep0	Phasep1	Phasep2	Phasep3
+ranefdrop_1_kind	data.frame
+ranef_whichel_last	Subject
 VarCorr_names	Subject
 VarCorr_useSc	TRUE
 VarCorr_1_class	vcmat_ar1	matrix	array

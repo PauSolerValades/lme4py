@@ -156,12 +156,20 @@ def _terms(m: LmerMod):
         ib += nc * nl
 
 
-def ranef(m: LmerMod, condVar: bool = False) -> dict[str, RanefFrame]:
-    """R ``ranef(m, condVar = FALSE)``: grouping factor -> frame (levels x terms);
-    terms on the same factor are columns of one frame, in term order (R: cbind
-    of the terms with ``attr(flist, "assign") == i``)."""
+def ranef(m: LmerMod, condVar: bool = False, drop: bool = False,
+          whichel: list[str] | None = None) -> dict[str, RanefFrame | dict[str, float]]:
+    """R ``ranef(m, condVar = FALSE, drop, whichel)``: grouping factor -> frame
+    (levels x terms); terms on the same factor are columns of one frame, in term
+    order (R: cbind of the terms with ``attr(flist, "assign") == i``).
+    ``whichel``: factor names to keep (R order kept). ``drop=True``: a one-column
+    frame becomes R's named vector, here ``dict[level -> value]`` (as ``fixef``)."""
     if condVar:
         raise NotImplementedError("ranef(condVar=True) (conditional variances) not implemented")
+    if whichel is not None and (isinstance(whichel, str) or not all(isinstance(w, str) for w in whichel)):
+        # R: stopifnot(is(whichel, "character")); a bare string is a length-1 vector there
+        if not isinstance(whichel, str):
+            raise TypeError("whichel must be a list of factor names (str)")
+        whichel = [whichel]
     out = {g: RanefFrame({}, _as_character(f.levels)) for g, f in m.flist.items()}
     for g, cn, sb, _ in _terms(m):
         mat = m.b[sb].reshape(-1, len(cn))            # matrix(.., ncol = nc, byrow = TRUE)
@@ -171,6 +179,11 @@ def ranef(m: LmerMod, condVar: bool = False) -> dict[str, RanefFrame]:
                 # R's data.frame(check.names = FALSE) keeps both; a dict cannot
                 raise NotImplementedError(f"ranef: column {c!r} repeated for factor {g!r}")
             cols[c] = mat[:, k].copy()
+    if whichel is not None:
+        out = {g: f for g, f in out.items() if g in whichel}
+    if drop:
+        out = {g: (dict(zip(f.row_names, next(iter(f.columns.values())).tolist()))
+                   if len(f.columns) == 1 else f) for g, f in out.items()}
     return out
 
 

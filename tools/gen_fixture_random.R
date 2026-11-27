@@ -52,6 +52,13 @@ CASES <- list(
     list(case = "factor_double",  data = "cake", form = angle ~ temp + (recipe||replicate),
          conv = list(replicate = asInt)),
     list(case = "factor_numeric", data = "sleepstudy_x", ds = ss_x, form = Reaction ~ Days + (0 + Days + Half|Subject)),
+    ## WP-RE item 5: dummy() in random terms
+    list(case = "dummy_one",      data = "cake", form = angle ~ temp + (1|replicate) + (0 + dummy(recipe, "B")|replicate),
+         conv = list(replicate = asInt)),
+    list(case = "dummy_default",  data = "cake", form = angle ~ temp + (dummy(recipe)|replicate),
+         conv = list(replicate = asInt)),
+    list(case = "dummy_two",      data = "cake", form = angle ~ temp + (0 + dummy(recipe, c("C", "A"))|replicate),
+         conv = list(replicate = asInt)),
     ## item 4: covariance structures (lme4 2.x specials)
     list(case = "diag_slope",     data = "sleepstudy", form = Reaction ~ Days + diag(Days|Subject)),
     list(case = "diag_hom",       data = "sleepstudy", form = Reaction ~ Days + diag(Days|Subject, hom = TRUE)),
@@ -149,6 +156,18 @@ accessors <- function(m, put) {
         fact(paste0("ranef_", i, "_rownames"), rownames(df))
         fact(paste0("ranef_", i, "_colnames"), colnames(df))
     }
+    ## ranef(drop = TRUE): one-column frames become named vectors; whichel subsets
+    rd <- ranef(m, condVar = FALSE, drop = TRUE)
+    for (i in seq_along(rd)) {
+        el <- rd[[i]]
+        fact(paste0("ranefdrop_", i, "_kind"), if (is.data.frame(el)) "data.frame" else class(el))
+        if (!is.data.frame(el)) {
+            stopifnot(identical(unname(el), re[[i]][[1]]))
+            fact(paste0("ranefdrop_", i, "_names"), names(el))
+        }
+    }
+    wh <- rev(names(re))[1]
+    fact("ranef_whichel_last", names(ranef(m, condVar = FALSE, whichel = wh)))
     fact("VarCorr_names", names(vc))
     fact("VarCorr_useSc", attr(vc, "useSc"))
     put("VarCorr_sc", attr(vc, "sc"))

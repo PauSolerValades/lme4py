@@ -8,6 +8,11 @@ ranef_1_rownames	a:A	a:B	a:C	a:D	a:E	a:F	a:G	a:H	a:I	a:J	b:A	b:B	b:C	b:D	b:E	b:F
 ranef_1_colnames	(Intercept)
 ranef_2_rownames	A	B	C	D	E	F	G	H	I	J
 ranef_2_colnames	(Intercept)
+ranefdrop_1_kind	numeric
+ranefdrop_1_names	a:A	a:B	a:C	a:D	a:E	a:F	a:G	a:H	a:I	a:J	b:A	b:B	b:C	b:D	b:E	b:F	b:G	b:H	b:I	b:J	c:A	c:B	c:C	c:D	c:E	c:F	c:G	c:H	c:I	c:J
+ranefdrop_2_kind	numeric
+ranefdrop_2_names	A	B	C	D	E	F	G	H	I	J
+ranef_whichel_last	batch
 VarCorr_names	cask:batch	batch
 VarCorr_useSc	TRUE
 VarCorr_1_class	vcmat_us	matrix	array

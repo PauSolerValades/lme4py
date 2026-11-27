@@ -6,6 +6,8 @@ col_class_Subject	factor
 ranef_names	Subject
 ranef_1_rownames	308	309	310	330	331	332	333	334	335	337	349	350	351	352	369	370	371	372
 ranef_1_colnames	(Intercept)	Days
+ranefdrop_1_kind	data.frame
+ranef_whichel_last	Subject
 VarCorr_names	Subject	Subject.1
 VarCorr_useSc	TRUE
 VarCorr_1_class	vcmat_us	matrix	array

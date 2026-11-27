@@ -98,6 +98,16 @@ def accessor_diffs(m, R, F) -> list[str]:
         same(f"ranef_{i}_rownames", f.row_names == F[f"ranef_{i}_rownames"])
         same(f"ranef_{i}_colnames", list(f.columns) == F[f"ranef_{i}_colnames"])
         same(f"ranef_{i}", bits(np.column_stack(list(f.columns.values()))) == bits(R[f"ranef_{i}"]))
+    rd = ranef(m, drop=True)
+    for i, (g, el) in enumerate(rd.items(), 1):
+        kind = F[f"ranefdrop_{i}_kind"]
+        if isinstance(el, dict):        # R named numeric vector
+            ok = kind == ["numeric"] and list(el) == F[f"ranefdrop_{i}_names"] and \
+                bits(list(el.values())) == bits(next(iter(re[g].columns.values())))  # R: identical()
+        else:
+            ok = kind == ["data.frame"] and el.row_names == re[g].row_names
+        same(f"ranefdrop_{i}", ok)
+    same("ranef_whichel_last", list(ranef(m, whichel=[list(re)[-1]])) == F["ranef_whichel_last"])
     vc = VarCorr(m)
     same("VarCorr_names", list(vc.groups) == F["VarCorr_names"])
     same("VarCorr_useSc", vc.useSc == (F["VarCorr_useSc"] == ["TRUE"]))
@@ -404,3 +414,31 @@ def test_special_arguments() -> None:
         lFormula("Reaction ~ Days + diag(Days|Subject, foo = 1)", data)
     with pytest.raises(NotImplementedError, match=r"`\|\|` inside cs\(\)"):
         lFormula("Reaction ~ Days + cs(Days||Subject)", data)
+
+
+def test_control_ranef_drop(fits) -> None:
+    """drop=True: penicillin's one-column frames are vectors in R; claiming a
+    frame (or a vector for a two-column frame) is caught."""
+    m, _ = fits("acc_penicillin")
+    F = facts("acc_penicillin")
+    F["ranefdrop_1_kind"] = ["data.frame"]
+    assert accessor_diffs(m, read_fixture(FX / "acc_penicillin"), F) == ["ranefdrop_1"]
+    m, _ = fits("crossed_slope")
+    F = facts("crossed_slope")
+    F["ranefdrop_1_kind"] = ["numeric"]
+    assert accessor_diffs(m, read_fixture(FX / "crossed_slope"), F) == ["ranefdrop_1"]
+
+
+def test_dummy_arguments_as_R() -> None:
+    from lme4python.modular import _dummy_parse
+    assert _dummy_parse("dummy( recipe ,'B')")[0] == 'dummy(recipe, "B")'
+    assert _dummy_parse('dummy(recipe, c("C","A"))')[0] == 'dummy(recipe, c("C", "A"))'
+    data = load("dummy_one")
+    with pytest.raises(ValueError, match="all of the levelsToKeep must be levels of f"):
+        lFormula('angle ~ temp + (0 + dummy(recipe, c("B", "Z"))|replicate)', data)
+
+
+def test_control_dummy_level_order() -> None:
+    """dummy(f, c("C", "A")): columns in levelsToKeep order, not level order."""
+    assert lformula_mismatches("dummy_two", 'angle ~ temp + (0 + dummy(recipe, c("A", "C"))|replicate)') \
+        == ["Zt", "cnms_1", "term_names"]
