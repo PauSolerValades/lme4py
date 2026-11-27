@@ -177,6 +177,10 @@ run_anova("anova_df0", list(fm1 = fm1, fmd = fmd), quote(anova(fm1, fmd)),
 run_anova("anova_penicillin", list(p1 = p1, p2 = p2), quote(anova(p2, p1)), "crossed terms")
 run_anova("anova_reml_norefit", list(r1 = r1, r2 = r2), quote(anova(r1, r2, refit = FALSE)),
           "REML fits, refit = FALSE (no refit)")
+run_anova("anova_reml_refit", list(r1 = r1, r2 = r2), quote(anova(r1, r2)),
+          "REML fits refitted with ML (refitML, minqa bobyqa) + message")
+run_anova("anova_mixed_refit", list(r2 = r2, fm1 = fm1, fm0 = fm0), quote(anova(r2, fm1, fm0)),
+          "REML + ML fits: only the REML one is refitted")
 run_anova("anova_mixed_norefit", list(r1 = r1, fm2 = fm2), quote(anova(r1, fm2, refit = FALSE)),
           "REML + ML, refit = FALSE: warning")
 

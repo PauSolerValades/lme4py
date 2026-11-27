@@ -3,7 +3,6 @@ traced (every devfun call bitwise, as tests/test_lmer_sleepstudy.py), the fit,
 devcomp, optinfo and printed text (tests/fixtures/compare/refitml_*/)."""
 from __future__ import annotations
 
-import math
 import warnings
 from functools import lru_cache
 from pathlib import Path

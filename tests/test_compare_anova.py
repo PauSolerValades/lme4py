@@ -40,6 +40,8 @@ CASES = {
     "anova_penicillin": (["p2", "p1"], {}, True),
     "anova_reml_norefit": (["r1", "r2"], {"refit": False}, True),
     "anova_mixed_norefit": (["r1", "fm2"], {"refit": False}, True),
+    "anova_reml_refit": (["r1", "r2"], {}, True),
+    "anova_mixed_refit": (["r2", "fm1", "fm0"], {}, True),
 }
 
 
