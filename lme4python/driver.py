@@ -300,7 +300,7 @@ def _r_sum(x) -> float:
     return float(s)
 
 
-def mkLmerDevfun(lf: LFormula) -> Callable:
+def mkLmerDevfun(lf: LFormula, start=None) -> Callable:
     pp, resp = mkLmerConstruction(lf)        # merPredD$new, mkRespMod
     ppPtr, respPtr = merPredDPtr(pp), lmerRespPtr(resp)
     # R initialises both lazily on the first pp$ptr()/resp$ptr(), in this order
@@ -317,10 +317,9 @@ def mkLmerDevfun(lf: LFormula) -> Callable:
         return d
 
     devfun.rho = rho                          # R: environment(devfun)
-    # start values when all terms are (1|f) (modular.R:690-701). R's `start` is
-    # always NULL here: lmer() rejects start != None (getStart) before it matters.
+    # start values when all terms are (1|f) and no `start` given (modular.R:690-701)
     rt = lf.reTrms
-    if (all(c == ["(Intercept)"] for _, c in rt.cnms) and len(rt.flist) == len(rt.lower)
+    if (start is None and all(c == ["(Intercept)"] for _, c in rt.cnms) and len(rt.flist) == len(rt.lower)
             and lf.y is not None):
         v = np.array([_r_var(_r_ave(lf.y, f.codes)) for f in rt.flist.values()])
         v_e = _r_var(lf.y) - _r_sum(v)
@@ -338,9 +337,27 @@ def mkLmerDevfun(lf: LFormula) -> Callable:
 
 
 def getStart(start, rho: Rho) -> np.ndarray:
-    if start is not None:
-        raise NotImplementedError("start values not implemented (start=None only)")
-    return rho.mkPar(rho.pp.theta.copy())
+    """lme4 2.0-6 getStart(start, rho, nAGQ = 0) (modular.R:551-605): None, a numeric
+    vector (par), or a dict with "par"/"theta" (Track Q, for influence())."""
+    par = par0 = rho.mkPar(rho.pp.theta.copy())
+    if start is None:
+        return par
+    if isinstance(start, Mapping):
+        invalid = [k for k in start if k not in ("par", "theta")]
+        if invalid:
+            raise ValueError("'start' has invalid names " + (
+                f'"{invalid[0]}"' if len(invalid) == 1 else
+                "c(" + ", ".join(f'"{k}"' for k in invalid) + ")"))
+        if "par" in start and "theta" in start:
+            log.info("ignoring start$theta")
+        if "par" in start or "theta" in start:
+            par = start["par"] if "par" in start else start["theta"]
+    else:
+        par = start
+    par = np.atleast_1d(np.asarray(par, dtype=np.float64))
+    if par.size != par0.size:
+        raise ValueError(f"starting value of 'par' has length not equal to {par0.size}")
+    return par
 
 
 # ---- nloptr 2.2.1 ---------------------------------------------------------------
@@ -573,7 +590,10 @@ def optwrap(optimizer, fn, par, lower=-np.inf, upper=np.inf, control: Mapping = 
             opt["convergence"] = opt["ierr"]
         else:
             opt = nloptwrap(par, fn, lower, upper, control)
-    curWarnings = [str(w.message) for w in caught]
+    # the C3 warning is ours, not R's: keep it out of optinfo$warnings (Track Q:
+    # influence()'s converged = no optinfo warnings, R's maxfun option for nloptwrap)
+    curWarnings = [str(w.message) for w in caught
+                   if not str(w.message).startswith("optCtrl: unknown NLopt option(s)")]
     for w in caught:
         warnings.warn_explicit(w.message, w.category, w.filename, w.lineno)
     if (optconv := getConv(opt)) != 0:
@@ -870,7 +890,7 @@ def lmer(formula: str, data: Mapping[str, Any], REML: bool = True,
         raise NotImplementedError("optimizer=None (no optimisation) not implemented")
     lmod = lFormula(formula, data, REML=REML, contrasts=contrasts, subset=subset,
                     weights=weights, na_action=na_action, offset=offset, control=control)
-    devfun = mkLmerDevfun(lmod)
+    devfun = mkLmerDevfun(lmod, start=start)
     rho: Rho = devfun.rho
     nobs = lmod.X.shape[0]               # nrow(lmod$fr)
     npar = len(rho.lower)
@@ -898,7 +918,7 @@ def lmer(formula: str, data: Mapping[str, Any], REML: bool = True,
     # data arguments included at the K+M merge, so update() keeps them.
     m.call.update({k: v for k, v in (("control", control), ("contrasts", contrasts),
                                      ("subset", subset), ("weights", weights),
-                                     ("offset", offset)) if v is not None})
+                                     ("offset", offset), ("start", start)) if v is not None})
     if na_action != "na.omit":
         m.call["na_action"] = na_action
     return m
