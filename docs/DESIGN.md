@@ -720,3 +720,23 @@ byte-exact minus H6 lines, R's error messages, R's warnings and messages in orde
 - **T7** `simulate(newdata=)` of an na.exclude fit: NotImplementedError.
 Finding: R's fixed-effect profile of a weighted fit uses unit X weights
 (`setWeights` leaves sqrtXwt); ported.
+
+## D25 — `DESIGN` Leftovers sweep (Track U) `DECIDED`
+
+`predict(se_fit=True)`, `vcov(full=True)`, `terms`, model.matrix attributes, the
+remaining `getME` names, a per-context trace hook; bitwise / byte-exact vs genuine
+R on 14 fits (`tests/test_leftovers*.py`, fixtures `leftovers/`): 48 se.fit calls
+(incl. R's 4 errors and its partial-re.form quirks), vcov_full, terms x 3, model.matrix
+assign/contrasts, getME L/ST/Tlist/Ztlist/mmList/devfun/devarg/ALL.
+- **U1** `predict(se_fit=True)` -> `PredictSE(fit, se_fit)`.
+- **U2** `model_matrix(m)` -> `ModelMatrix` (ndarray subclass: `colnames`, `assign`,
+  `contrasts`; derived arrays carry None); `type="random"`/`"randomListRaw"`. Supersedes H8.
+- **U3** `terms(m, fixed_only=None, random_only=False)` -> `rformula.Terms` (no predvars).
+- **U4** `vcov(full=True)` -> ndarray; `vcov_full(m)` -> (ndarray, R's names).
+- **U5** getME: L -> CHMfactor, ST/Tlist -> dict, Ztlist -> dict of CSC, mmList -> dict
+  of ModelMatrix, devfun -> callable on the fit's live C objects (as R's pp$ptr()),
+  devarg -> dict, glmer.nb.theta -> nan, ALL -> dict. Supersedes H3's list.
+- **U6** `driver.TRACE`/`_phase`: ContextVars behind module properties (D10 C5).
+- se.fit order: vcov_full via dgesv, cholmod_spsolve, dgemm, sdmult, aat; quad.tdiag
+  via ssmult (sdmult once Cmat is padded) and Matrix rowSums; dense arrays (shortcut).
+- CHOLMOD error handler: D6 "Open" analysed, ESCALATION_U (R warns, we are silent).

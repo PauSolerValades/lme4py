@@ -1,5 +1,8 @@
 # Track U notes — leftovers sweep
 
+> Integrated into DESIGN, pitfalls and ROADMAP after merge;
+> DESIGN entries are authoritative.
+
 Tests: `/tmp/lme4venv/bin/python -m pytest -q tests/test_leftovers.py tests/test_leftovers_trace.py`
 Repro: `OPENBLAS_NUM_THREADS=1 PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_leftovers.R`
 

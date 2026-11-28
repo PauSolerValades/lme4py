@@ -658,3 +658,32 @@ silencing numpy everywhere hides an R warning, not silencing it adds one.
 ## 98. An R summary method can stop where the fit works
 
 summary(allFit) of a diag() fit fails in R (dimnames length); the port must raise too.
+
+## 99. Sparse kernels sum in index order; a dense loop can copy them
+
+cholmod_ssmult/sdmult/aat and Matrix rowSums add one product at a time in ascending
+index order from 0; adding the unstored (exact zero) products too keeps the bits, so a
+dense loop in that order equals R — numpy's `@` (BLAS blocking) does not.
+**Check:** a numpy `@` control must fail somewhere (se.fit: 9 of 10 fits).
+
+## 100. A stored pattern decides only where NaN goes
+
+`0 * NaN` is NaN in a dense product but absent in a sparse one (`*` of two dgCMatrix
+keeps the common entries). Port the patterns where newdata can carry NA.
+
+## 101. An R object can change class mid-function
+
+predict's se.fit: Cmat is a dsCMatrix until `pad_Cmat` makes it a base matrix; then
+tcrossprod takes another kernel and `*` returns a dense matrix.
+**Check:** `class()` of every intermediate in each branch (trace() the helper).
+
+## 102. A getter that looks live may read a slot
+
+`getME(m, "u")` is `m@u` (frozen) while `getME(m, "b")` uses the live `pp$Lambdat`;
+calling `getME(m, "devfun")` moves only the live half.
+
+## 103. Library error handlers are part of the behaviour
+
+R's Matrix installs a CHOLMOD error handler for lme4 (warnings/errors become R
+conditions); a plain `cholmod_start` is silent and returns NULL on failure.
+**Check:** a degenerate theta (sleepstudy (0, 1e20, 1e20)) in R: two warnings per call.

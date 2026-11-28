@@ -51,3 +51,15 @@ and the orchestrator's recommendation. Nothing here blocks other work unless not
   differing from R. Changes build behaviour; bits today unchanged.
 - Orchestrator: optional; `make test-metis-rng` already catches an ordering change.
 
+## E5 — CHOLMOD error handler (R installs one; we don't) `OPEN`
+
+- From: Track U, full text `docs/tracks/ESCALATION_U.md`.
+- Numbers are identical either way. Differences: (1) at numerically degenerate
+  theta R emits `CHOLMOD warning 'not positive definite' ...` twice per devfun
+  call, we are silent (test kept as strict xfail); (2) on CHOLMOD out-of-memory R
+  raises an R error, our core would **segfault** the Python process (not reproduced).
+- Options: (A) leave and document; (B) install a handler in the core + a C API
+  warning channel (`lme4_last_warning()`, version bump) so warnings reach Python
+  with R's text and errors become exceptions.
+- Worker and orchestrator: (B). It is a C core / C API change, hence yours.
+
