@@ -1,4 +1,4 @@
-"""ctypes binding to build/liblme4core.so (src/lme4_capi.h, DESIGN D6/D10).
+"""ctypes binding to liblme4core.so (src/lme4_capi.h, DESIGN D6/D10).
 
 Mirrors R's reference classes ``merPredD`` / ``lmerResp`` (lme4 2.0-6
 R/AllClass.R): ``initializePtr`` and the methods the lmer path calls, with R's
@@ -80,22 +80,40 @@ class _csc(C.Structure):
 
 
 def _find_library() -> Path:
-    # shortcut: zig build dir or $LME4PYTHON_LIB; replace when packaging (pip build backend).
+    # $LME4PYTHON_LIB wins; then the installed wheel's _lib/ (hatch_build.py, Track X
+    # DESIGN); then the dev build (zig-out/, old build/).
     env = os.environ.get("LME4PYTHON_LIB")
     if env:
         path = Path(env)
     else:
-        root = Path(__file__).resolve().parent.parent
-        path = root / "zig-out" / "lib" / "liblme4core.so"
+        here = Path(__file__).resolve().parent
+        path = here / "_lib" / "liblme4core.so"
         if not path.is_file():
-            path = root / "build" / "liblme4core.so"
+            path = here.parent / "zig-out" / "lib" / "liblme4core.so"
+        if not path.is_file():
+            path = here.parent / "build" / "liblme4core.so"
     if not path.is_file():
         raise ImportError(f"lme4 core library not found at {path}; run `zig build`")
     return path
 
 
+class _CoreLib(C.CDLL):
+    """The core library. BLAS/LAPACK names (``dgemm_``, ``openblas_set_num_threads``)
+    resolve through its dependencies (dlsym); the wheel's scipy-openblas32 prefixes
+    every symbol with ``scipy_``, so fall back to that name (Track X)."""
+
+    def __getitem__(self, name):
+        try:
+            return super().__getitem__(name)
+        except AttributeError as e:
+            try:
+                return super().__getitem__("scipy_" + name)
+            except AttributeError:
+                raise e from None
+
+
 def _load() -> C.CDLL:
-    lib = C.CDLL(str(_find_library()))
+    lib = _CoreLib(str(_find_library()))
     lib.lme4_capi_version.restype = C.c_int
     lib.lme4_last_error.restype = C.c_char_p
     if lib.lme4_capi_version() != CAPI_VERSION:
@@ -141,6 +159,18 @@ def _load() -> C.CDLL:
 
 
 _lib = _load()
+
+
+def blas_kind() -> str:
+    """Which BLAS the loaded core uses: ``"system"`` (dev build, conda OpenBLAS) or
+    ``"scipy-openblas"`` (installed wheel: scipy-openblas32, names prefixed
+    ``scipy_``). Tests use this to keep the dev build bitwise vs R and switch to the
+    documented tolerances for installed wheels (DESIGN E6 option A)."""
+    try:
+        _lib["scipy_dgemm_"]        # only scipy-openblas32 exports the scipy_ names
+    except AttributeError:
+        return "system"
+    return "scipy-openblas"
 
 
 def _check(status: int) -> None:
