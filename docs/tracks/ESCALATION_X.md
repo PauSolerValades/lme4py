@@ -1,4 +1,10 @@
-# ESCALATION X — BLAS in wheels (refines E6 in docs/ESCALATIONS.md)
+# ESCALATION X — BLAS in wheels (refines E6) `DECIDED: option (A)`
+
+**Owner decision (2026-11-28): option (A)** — ship scipy-openblas32 0.3.33.0.0 and use
+`tests/blas_tolerance.py` for the measured `ddot` cases on installed wheels; the dev
+build stays bitwise. Implemented (`lme4python._capi.blas_kind()`,
+`tests/blas_tolerance.py`, `tools/blas_tolerance_control.py`); installed wheel/sdist now
+pass all tests, dev suite unchanged (1861 passed, 22 skipped).
 
 **Question.** Wheels ship scipy-openblas32; on this machine its `ddot` differs in the
 last bits from the conda-forge OpenBLAS R uses. Which BLAS policy for wheels (E6 A/B/C)?
@@ -28,4 +34,6 @@ binary; (C) a Zig-built reference BLAS.
 
 **Recommendation.** (A) with 0.3.33.0.0 pinned: the CHOLMOD/core path is already bitwise.
 
-**State.** Packaging done with 0.3.33.0.0; the 24 tests fail on installed wheels as listed.
+**State.** DECIDED (A) and implemented; packaging uses 0.3.33.0.0. On installed wheels the
+24 tests now pass within the `blas_tolerance.py` tolerances; the dev build (conda) is
+unchanged and bitwise.

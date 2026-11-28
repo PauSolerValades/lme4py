@@ -9,7 +9,12 @@ import pytest
 
 import lme4python.nlminb as N
 import test_optimizers as TO
+from blas_tolerance import IS_SCIPY, eq
+from fixtures_io import read_fixture
 from lme4python import lmerControl
+
+# measured to differ in the devfun trace/final point on installed wheels
+SCIPY_TOL_CASES = {"lmer_crossed_slope_ml"}
 
 FXL = Path(__file__).parent / "fixtures" / "nlminb"
 NB = "nlminbwrap"
@@ -44,6 +49,18 @@ def test_cases_cover_fixtures() -> None:
 def test_lmer_nlminbwrap_equals_R(case, here) -> None:
     m, trace, conds = TO.run(case)
     print(f"{case}: calls ours {len(trace)}")
+    if IS_SCIPY and case in SCIPY_TOL_CASES:
+        # a 1-ulp devfun difference moves the nlminb step: the devfun trace cannot
+        # match (DESIGN E6 option A); compare the final optimum (theta = par,
+        # logLik = objective) instead.
+        d = FXL / case
+        T, R = TO.facts(d), read_fixture(d)
+        assert eq(m.theta, R["theta"], "theta", True)
+        assert eq(m.logLik, R["logLik"], "logLik", True)
+        assert m.optinfo.conv.opt == int(T["conv_opt"][0])
+        assert m.optinfo.message == T["message"][0]
+        assert conds == T["conditions"]
+        return
     assert TO.mismatches(case, m, trace, conds) == []
 
 

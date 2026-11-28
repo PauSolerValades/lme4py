@@ -161,6 +161,18 @@ def _load() -> C.CDLL:
 _lib = _load()
 
 
+def blas_kind() -> str:
+    """Which BLAS the loaded core uses: ``"system"`` (dev build, conda OpenBLAS) or
+    ``"scipy-openblas"`` (installed wheel: scipy-openblas32, names prefixed
+    ``scipy_``). Tests use this to keep the dev build bitwise vs R and switch to the
+    documented tolerances for installed wheels (DESIGN E6 option A)."""
+    try:
+        _lib["scipy_dgemm_"]        # only scipy-openblas32 exports the scipy_ names
+    except AttributeError:
+        return "system"
+    return "scipy-openblas"
+
+
 def _check(status: int) -> None:
     # v7: the call's warnings first (R: Rf_warning before a later Rf_error), as R's text (C4)
     for k in range(_lib.lme4_last_warning_count()):

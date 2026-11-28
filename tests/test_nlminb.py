@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 import lme4python.nlminb as N
+from blas_tolerance import IS_SCIPY, eq
 from fixtures_io import read_fixture
 from test_optimizers import capture_stdout, facts
 
@@ -196,10 +197,21 @@ def test_cases_cover_fixtures() -> None:
                                    if p.is_dir() and not p.name.startswith("lmer_"))
 
 
+# measured to differ in the trace/final point on installed wheels (blas_tolerance.py)
+SCIPY_TOL_CASES = {"boxed4", "flip_upper", "quart6", "trace3"}
+
+
 @pytest.mark.parametrize("case", sorted(CASES))
 def test_nlminb_equals_R(case) -> None:
     rec, st = run(case)
     print(case, "calls", len(rec["f"]))
+    if IS_SCIPY and case in SCIPY_TOL_CASES:
+        # a 1-ulp objective moves PORT's step, so the trace, evaluation count and
+        # message cannot match (DESIGN E6 option A): compare the final optimum.
+        R = read_fixture(FX / case)
+        assert eq(st["r"]["par"], R["par"], "par", True)
+        assert eq(st["r"]["objective"], R["objective"], "objective", True)
+        return
     assert mismatches(case, rec, st) == []
 
 

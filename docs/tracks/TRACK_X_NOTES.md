@@ -5,8 +5,12 @@ wheel/sdist; dev: `zig build && zig build test && /tmp/lme4venv/bin/python -m py
 Repro: `python -m build --outdir <dir> .` (venv with `build`; pulls hatchling 1.33.0,
 ziglang 0.17.1, scipy-openblas32 0.3.33.0.0); no new R fixture (the R oracle is unchanged).
 
-**Escalated first:** BLAS bits in wheels -> `docs/tracks/ESCALATION_X.md` (refines E6).
-24 tests differ on installed wheels, all through BLAS `ddot` (table below). No test changed.
+**E6 decided (option A):** the owner chose scipy-openblas32 + documented tolerances for
+the installed-wheel tests. Implemented (2026-11-28): `lme4python._capi.blas_kind()`,
+`tests/blas_tolerance.py` (one rtol/atol table with the measured maxima and >=10x margins),
+and the 24 measured tests compare with `assert_allclose` only when
+`blas_kind() == "scipy-openblas"`; the dev build stays bitwise. Full options/evidence in
+`docs/tracks/ESCALATION_X.md`.
 
 ## What was built
 
@@ -26,7 +30,11 @@ ziglang 0.17.1, scipy-openblas32 0.3.33.0.0); no new R fixture (the R oracle is 
 - `lme4python/_capi.py`: lookup `$LME4PYTHON_LIB` > `lme4python/_lib/` > `zig-out/lib/` >
   `build/`; `_CoreLib(CDLL)` falls back to `scipy_<name>` for BLAS/LAPACK names
   (`linpack`, `rlapack`, `diagnostics`, `test_large`'s `openblas_set_num_threads` work
-  unchanged).
+  unchanged); `blas_kind()` -> `"system"` (dev) / `"scipy-openblas"` (wheel) by probing
+  for the `scipy_`-prefixed BLAS symbol.
+- `tests/blas_tolerance.py` (E6 option A): the single rtol+atol table, `eq()` (bitwise on
+  dev, `allclose` on a wheel) and a comment with the measured maxima/margins;
+  `tools/blas_tolerance_control.py`: tolerances /100 must fail on a wheel, no-op on dev.
 - `tests/test_packaging.py` (installed mode with `LME4PYTHON_TEST_INSTALLED=1`): imported
   copy is in site-packages, core and BLAS mapped from `<pkg>/_lib`, nothing from conda;
   0 FMA in the core (objdump); sleepstudy ML fit `==` the yaml fixture.
@@ -51,10 +59,10 @@ ziglang 0.17.1, scipy-openblas32 0.3.33.0.0); no new R fixture (the R oracle is 
    mapped core/BLAS all in `site-packages/lme4python/_lib/`; `ldd` of the core: 0 lines
    with conda or /home; sleepstudy ML: fixef/theta/sigma/logLik `==` yaml (fixef
    251.40510484848565, 10.467285959595767; logLik -875.9696722444954).
-   Full suite: `24 failed, 1839 passed, 20 skipped`; `-m slow`: `33 passed`.
+   Full suite: `1863 passed, 20 skipped`; `-m slow`: `33 passed`.
 3. sdist, fresh `env -i` venv: `pip install lme4python-0.1.0.dev0.tar.gz` builds with
    ziglang from PyPI in 1m55s; same checks: 3 packaging tests pass, `ldd` clean, suite
-   `24 failed, 1839 passed, 20 skipped`, `-m slow` `33 passed`.
+   `1863 passed, 20 skipped`, `-m slow` `33 passed`.
 4. Dev: `zig build` (same `.so` bytes), `zig build test` `19/19 steps succeeded`,
    repo pytest `1861 passed, 22 skipped`; pyflakes: no undefined names; all modules import.
 5. Controls: (a) build without the name mapping (`if (false)` on the `addCMacro` line):
@@ -62,9 +70,12 @@ ziglang 0.17.1, scipy-openblas32 0.3.33.0.0); no new R fixture (the R oracle is 
    1019 FMA instructions (`test_wheel_core_has_no_fma` asserts 0); (c) the pytest.ini
    trap: `LME4PYTHON_TEST_INSTALLED=1` pytest in the repo fails
    `'site-packages' in '/home/.../lme4python-trackX/lme4python/__init__.py'`.
-   Minimum Python measured: 3.10.20 (uv) installed wheel: same `24 failed, 1839 passed`,
+   Minimum Python measured: 3.10.20 (uv) installed wheel: same `1863 passed, 20 skipped`,
    `-m slow` 33 passed; 3.9: `No matching distribution found for nlopt==2.11.0`
-   (nlopt 2.11.0 wheels are cp310+; hatchling 1.33 needs >=3.10).
+   (nlopt 2.11.0 wheels are cp310+; hatchling 1.33 needs >=3.10). (d) E6 option A control:
+   `tools/blas_tolerance_control.py` with the tolerances /100 on the installed wheel:
+   `FAILED tests/test_fixed_formula.py::test_fit_bitwise_equal_to_R[ordered_col]`; on the dev
+   build it prints "blas_kind()==system: tests stay bitwise, nothing to tighten".
 
 ## BLAS findings (input to the escalation)
 
@@ -127,7 +138,7 @@ Per-test differences on the installed wheel (first failing comparison; `pytest_u
   soname is loaded first in the process, the loader reuses it (auditwheel would rename;
   not done).
 - X4 BLAS build: **scipy-openblas32 0.3.33.0.0** (the release build; later 0.3.33.N are
-  snapshots with more differences). Pending ESCALATION_X / E6.
+  snapshots with more differences). Decided E6 option A; see ESCALATION_X.
 - X5 symbol names: `-D` macros on libsuitesparse (build) + `scipy_` fallback in `_CoreLib`
   (Python) / C shim / objcopy -> **macros + fallback** (no C source change).
 - X6 sdist: sources + vendor + build files, **no tests** (fixtures 42 MB; tests run from
@@ -154,7 +165,7 @@ Per-test differences on the installed wheel (first failing comparison; `pytest_u
 ## DESIGN entry
 
 ```
-## D29 — `DESIGN` Packaging: wheel + sdist (Track X) `DECIDED (BLAS: E6 open)`
+## D29 — `DESIGN` Packaging: wheel + sdist (Track X) `DECIDED (BLAS: E6 = A openblas+tolerance)`
 
 hatchling backend + `hatch_build.py`: `python -m ziglang build` (ziglang==0.17.1)
 `-Dtarget=x86_64-linux-gnu.2.28 -Dcpu=baseline -Dblas=scipy-openblas -Drpath=$ORIGIN`;
@@ -165,8 +176,12 @@ deps numpy, nlopt==2.11.0; Python >= 3.10 (measured: nlopt 2.11.0 wheels are cp3
 CHOLMOD's BLAS names are mapped by macros (`dgemm_` -> `scipy_dgemm_`, build option
 `-Dblas=scipy-openblas`); Python's ctypes BLAS calls fall back to `scipy_<name>`.
 The dev build (conda OpenBLAS) is unchanged and stays the bitwise reference. Installed
-wheels are bitwise vs R except the BLAS `ddot` paths (24 tests; ESCALATION_X / E6).
-sdist: sources + vendor, no tests. Test installed copies with `tools/test_installed.sh`.
+wheels are bitwise vs R except the BLAS `ddot` paths; for the 24 measured cases only,
+`tests/blas_tolerance.py` compares with rtol+atol when `_capi.blas_kind() ==
+"scipy-openblas"` (E6 option A): poly/contr.poly X and the fits built on them, and the
+`nlminb` final optimum (`par`/objective, no trace) instead of bits. All other tests and
+the whole dev build stay exact. sdist: sources + vendor, no tests. Test installed copies
+with `tools/test_installed.sh`.
 ```
 
 ## Pitfalls
@@ -196,6 +211,6 @@ config and assert `__file__` and the mapped `.so` paths.
 ```
 WP-PKG: Linux x86_64 wheel + sdist done (Track X): pyproject/hatchling + Zig hook,
 manylinux_2_28, vendored scipy-openblas32 0.3.33.0.0, clean env -i installs (wheel and
-sdist) pass everything except 24 ddot-dependent bitwise tests (E6 / ESCALATION_X, owner).
-Open: BLAS policy (E6), other platforms, PyPI upload (owner).
+sdist) pass all tests (`1863 passed, 20 skipped`; `-m slow` 33) under E6 option A.
+Open: other platforms, PyPI upload (owner).
 ```
