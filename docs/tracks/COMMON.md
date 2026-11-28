@@ -15,6 +15,16 @@ implementations already in the repo:
   trace comparison, `first_trace_diff`).
 Reuse their patterns; do not duplicate helpers you can import.
 
+## Machine hygiene
+
+- Never search the whole filesystem (`find /`, `locate`): this is a large shared machine and
+  such a search ran for 37 minutes (Track Y1). Known locations: R at
+  `/home/psoler/.local/miniconda3/lib/R` (headers in `include/`, packages in `library/`),
+  conda libs in `/home/psoler/.local/miniconda3/lib`, upstream sources in your own
+  `/tmp/track<X>_src`.
+- Give long-running commands a timeout (`timeout 600 ...`).
+- `/tmp` is shared with other users: use `mktemp -d`, never fixed `/tmp/<name>` paths.
+
 ## Pinned upstream
 
 lme4 **2.0-6**: `curl -fsSL -o /tmp/lme4_2.0-6.tar.gz
