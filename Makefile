@@ -61,9 +61,12 @@ $(LIB): $(OBJ)
 	$(RANLIB) $@
 	@echo "built $@ ($(words $(OBJ)) objects)"
 
-$(BUILD)/%.o: $(VENDOR)/%.c
+# __FILE__ as R's Matrix build sees it (compiled from inside CHOLMOD/): CHOLMOD's
+# error handler reports e.g. 'Cholesky/t_cholmod_rowfac_worker.c' (Track V, E5).
+# Only string constants change. Objects depend on this Makefile so flags apply.
+$(BUILD)/%.o: $(VENDOR)/%.c Makefile
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) $(CPPFLAGS_COMMON) $(CHOLMOD_INC) -c $< -o $@
+	$(CC) $(CFLAGS) $(CPPFLAGS_COMMON) -fmacro-prefix-map=$(VENDOR)/CHOLMOD/= $(CHOLMOD_INC) -c $< -o $@
 
 $(BUILD)/src/compat/%.o: src/compat/%.c
 	@mkdir -p $(@D)
@@ -133,7 +136,8 @@ CORE_OBJ := $(patsubst %.cpp,$(BUILD)/%.o,$(CORE_SRC))
 CORE_LIB := $(BUILD)/liblme4core.a
 
 # Explicit targets: a recipe-less *pattern* rule does not add prerequisites in GNU
-# make, so header edits never triggered a rebuild (found at E1, 2026-11-28).
+# make, so header edits never triggered a rebuild (found at E1 and,
+# independently, by Track V).
 $(CORE_OBJ): $(CORE_HDR)
 $(BUILD)/src/%.o: src/%.cpp
 	@mkdir -p $(@D)
@@ -176,3 +180,13 @@ test-metis-rng: $(LIB)
 
 .PHONY: test-metis-rng
 test: test-metis-rng
+
+# Track V (E5): CHOLMOD error handler through the C API: R's warnings (count, text) at a
+# degenerate theta; CHOLMOD allocation failures -> LME4_ERR_RUNTIME with R's text, no crash.
+test-cholmod-handler: $(CORE_LIB) $(LIB)
+	@mkdir -p $(BUILD)/tests
+	$(CXX) $(CXXFLAGS_LME4) -Isrc -I$(TESTS_DIR) $(EIGEN_INC) $(TESTS_DIR)/test_cholmod_handler.cpp $(CORE_LIB) $(LIB) $(BLAS_LIBS) -lm -o $(BUILD)/tests/test_cholmod_handler
+	@$(BUILD)/tests/test_cholmod_handler tests/fixtures/sleepstudy_ml tests/fixtures/leftovers/cholmod_notposdef
+
+.PHONY: test-cholmod-handler
+test: test-cholmod-handler

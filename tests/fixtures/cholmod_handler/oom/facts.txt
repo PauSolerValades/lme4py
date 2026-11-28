@@ -1,0 +1,7 @@
+formula	y ~ 1 + ( x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8 + x9 | g)
+n	500000
+groups	1000
+nnz_LamtUt	5000000
+error	CHOLMOD error 'out of memory' at file 'Utility/t_cholmod_realloc.c', line 80
+errors_seen	CHOLMOD error 'out of memory' at file 'Utility/t_cholmod_realloc.c', line 80
+recovered	TRUE

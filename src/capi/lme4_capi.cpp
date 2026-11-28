@@ -14,6 +14,9 @@
 //   - v5 (Track P): NelderMead_* entries of the CALLDEF table, verbatim switch /
 //     setter calls (incl. upstream's NelderMead_setFtol_abs -> setFtol_rel);
 //     Rf_asReal/asInteger/asLogical done by the caller.
+//   - v7 (Track V, DESIGN E5): R's CHOLMOD error handler (lme4CholmodDecomposition.h).
+//     guard() resets its messages per call; a CHOLMOD error becomes LME4_ERR_RUNTIME
+//     with R's text (R: Rf_error), warnings stay readable via lme4_last_warning().
 #include "lme4_capi.h"
 #include "optimizer.h"
 #include "predModule.h"
@@ -41,8 +44,10 @@ namespace {
 
     // BEGIN_RCPP / END_RCPP
     template <typename F> int guard(F f) {
+        lme4::chm_pending() = lme4::chm_messages();
         try {
             f();
+            lme4::chm_check();   // an unchecked CHOLMOD error: R would have stopped
             last_error.clear();
             return LME4_OK;
         } catch (const std::invalid_argument &e) {
@@ -119,6 +124,11 @@ extern "C" {
 
 const char *lme4_last_error(void) { return last_error.c_str(); }
 int lme4_capi_version(void) { return LME4_CAPI_VERSION; }
+int lme4_last_warning_count(void) { return (int) lme4::chm_pending().warnings.size(); }
+const char *lme4_last_warning(int i) {
+    const std::vector<std::string>& w = lme4::chm_pending().warnings;
+    return i >= 0 && i < (int) w.size() ? w[i].c_str() : nullptr;
+}
 
 int lme4_merPredDCreate(lme4_dmat X, lme4_csc Lambdat, lme4_csc LamtUt,
                         lme4_ivec Lind, lme4_dmat RZX, lme4_csc Ut,
