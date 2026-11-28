@@ -89,7 +89,9 @@ pub fn build(b: *std.Build) void {
     appendGlobbed(b, &ss_files, "vendor/suitesparse/CAMD/Source");
     appendGlobbed(b, &ss_files, "vendor/suitesparse/CCOLAMD/Source");
     appendGlobbed(b, &ss_files, "vendor/suitesparse/SuiteSparse_config");
-    ss_mod.addCSourceFiles(.{ .files = ss_files.items, .flags = &c_flags });
+    // addCSourceFile per file, not addCSourceFiles: Zig 0.17.1's dep tracking
+    // for the multi-source form misses headers (see TRACK_W_NOTES Pitfall 108).
+    for (ss_files.items) |f| ss_mod.addCSourceFile(.{ .file = b.path(f), .flags = &c_flags });
     ss_mod.addCSourceFile(.{ .file = b.path("src/compat/lme4_rmath_support.c"), .flags = &c_flags });
     const ss_lib = b.addLibrary(.{ .name = "suitesparse", .linkage = .static, .root_module = ss_mod });
     b.installArtifact(ss_lib);
@@ -110,7 +112,7 @@ pub fn build(b: *std.Build) void {
     });
     addIncludes(b, core_lib_mod, &core_inc);
     addIncludes(b, core_lib_mod, &eigen_inc);
-    core_lib_mod.addCSourceFiles(.{ .files = &core_sources, .flags = &cxx_flags });
+    for (core_sources) |f| core_lib_mod.addCSourceFile(.{ .file = b.path(f), .flags = &cxx_flags });
     const core_lib = b.addLibrary(.{ .name = "lme4core", .linkage = .static, .root_module = core_lib_mod });
     b.installArtifact(core_lib);
 
@@ -223,7 +225,7 @@ fn coreModule(
     });
     addIncludes(b, m, inc);
     addIncludes(b, m, eigen);
-    m.addCSourceFiles(.{ .files = sources, .flags = &cxx_flags });
+    for (sources) |f| m.addCSourceFile(.{ .file = b.path(f), .flags = &cxx_flags });
     return m;
 }
 

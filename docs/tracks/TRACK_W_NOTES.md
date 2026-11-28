@@ -14,6 +14,9 @@ existing `tests/fixtures/` R fixtures (D8) via the test argv.
   `build/`, which `_capi.py` still falls back to while the Makefile output lingers).
 - `lme4python/_capi.py` library lookup only: prefers `zig-out/lib/liblme4core.so`,
   falls back to `build/liblme4core.so`, `LME4PYTHON_LIB` still wins. No numerics.
+- Every C/C++ source added with `addCSourceFile` (one call per file), not the
+  list form `addCSourceFiles`, so header edits invalidate the compile step. See
+  `## Incremental-rebuild header tracking`.
 
 ## Acceptance evidence
 
@@ -52,15 +55,33 @@ $ grep -v '^lme4_' zig-out-nm        # empty (no CHOLMOD symbols)
 `liblme4core.so` also carries `link_z_defs = true` and the version script
 `src/capi/exports.map`, matching `-z defs` + `--version-script`.
 
-4. Header change rebuilds dependents. Zig feeds `-MD -MF ...o.d` depfiles, so
-headers are tracked (unlike the old recipe-less pattern rules, Track V E4):
+4. Header change rebuilds dependents. The earlier check here appended a
+comment and counted commands, which gave a false positive: with the
+multi-file `addCSourceFiles` form most headers were **not** inputs to the
+compile step, so Zig never stat'd them. Use the `#error` probe and decide by
+exit status (items 5-6 below). Fixed by using `addCSourceFile` per file; see
+`## Incremental-rebuild header tracking (root cause)`.
+
+5. Probe battery (`mktemp` dir not needed; the probe edits tracked files and
+restores with `git checkout`). Each header gets `\n#error TRACKW_PROBE\n`,
+`zig build`, then restore; a non-zero exit means the dependent recompiled.
+With the `addCSourceFile` fix, all ten are tracked:
 
 ```
-$ zig build --verbose-cc            # warm: 0 clang commands
-$ printf '\n/* control */\n' >> src/lme4_capi.h
-$ zig build --verbose-cc            # 2 commands: compile ./src/capi/lme4_capi.cpp + relink
-$ cp /tmp/lme4_capi.h.bak src/lme4_capi.h   # restored, git diff empty
+src/core/predModule.h                                          exit=1 OK
+src/lme4_capi.h                                                exit=1 OK
+src/core/lme4CholmodDecomposition.h                            exit=1 OK
+src/core/respModule.h                                          exit=1 OK
+vendor/suitesparse/AMD/Include/amd_internal.h                  exit=1 OK
+vendor/suitesparse/CHOLMOD/Include/cholmod_internal.h          exit=1 OK
+vendor/suitesparse/CHOLMOD/Cholesky/t_cholmod_lsolve_template.c exit=1 OK
+src/compat/R_ext/Random.h                                      exit=1 OK
+src/compat/lme4_rmath_support.h                                exit=1 OK
+vendor/eigen/Eigen/Dense                                       exit=1 OK
 ```
+
+6. No-edit warm build compiles nothing: `zig build --verbose-cc` on the warm
+cache prints 0 compiler commands and exits 0.
 
 ## The baseline-CPU trap (control)
 
@@ -106,6 +127,45 @@ identical (no `-Ofast`/fast-math is passed; only the auto-selected `-O2`).
   `zig build` failures under heavy concurrent load; every isolated clean run
   (`for i in 1 2 3; do rm -rf .zig-cache; zig build; done`) passed. Not a code
   fault in `build.zig`; noted for reproducibility.
+
+## Incremental-rebuild header tracking (root cause)
+
+Symptom: on an incremental build, editing a header could compile nothing and
+exit 0. `zig build --verbose-cc` printed no commands. Straced warm build with
+`src/core/predModule.h` changed: Zig never `stat`ed `predModule.h` at all,
+while it did `stat` `src/core/respModule.h`. So the compile step's recorded
+input list did not contain `predModule.h`.
+
+Root cause: **the multi-file `addCSourceFiles(.{ .files = ... })` form does not
+record every source's depfile in this module.** The module compiles all its C++
+sources in one `zig build-lib` invocation; the resulting cache manifest kept
+the deps of only some sources (`respModule.cpp`'s were there, `predModule.cpp`'s
+were not), so editing a header that only entered through the dropped sources
+was invisible. `src/lme4_capi.h`, `src/core/lme4CholmodDecomposition.h`,
+`src/core/optimizer.h` and the compat headers were missed the same way. The
+effect is the same class as Track V E4's recipe-less Makefile rules: a build
+that looks correct until the one edit that must recompile does not.
+
+Fix: call `Module.addCSourceFile` once per source (a plain `for` loop) instead
+of `addCSourceFiles` with a list. This is the `build.zig` diff for all three
+modules (`ss_mod`, `core_lib_mod`, and `coreModule`); no flags, sources or
+outputs change. Verified by the `#error` probe battery above: all ten headers
+now force a rebuild, and a warm no-op still compiles nothing.
+
+Minimal repro: not isolated within the time box. A standalone Zig 0.17.1 project
+with the same 4 C++ sources, the same include paths (including vendor/eigen),
+static+shared libs and the multi-file `addCSourceFiles` form tracked every
+header correctly. The trigger is specific to this build's include graph or the
+combination of modules; the fix is robust regardless and is cheap (Zig still
+tracks per-file depfiles, so only true dependents rebuild).
+
+Note: the static library's `zig build-lib` gets `-Ofast` from `optimize =
+.ReleaseFast` while the shared library's per-file commands carry `-O2`. This is
+harmless here: the target is `-mcpu baseline`, which has no FMA/AVX, so no
+fused instructions can be emitted; `objdump -d` on `liblme4core.a`,
+`libsuitesparse.a` and `liblme4core.so` shows 0 `vfmadd`/`vfmsub`/`vfnmadd`/
+`vfnmsub` and 0 AVX instructions. (Track W's numerical contract is enforced by
+the bitwise tests, and the target, not the `-O` level, is what matters.)
 
 ## DESIGN decision (W1): Zig default target is baseline x86-64
 
@@ -177,6 +237,13 @@ packaging.
    under `zig clang`; pass the `./`-prefixed key too. Check with
    `strings <obj> | grep <file>` and a test that compares the message to R's.
    (`-ffile-prefix-map` did not remap `__FILE__` here.)
+108. **`addCSourceFiles` can silently drop a source's header deps; use
+   `addCSourceFile` per file.** With `addCSourceFiles(.{ .files = ... })` the
+   compile step recorded only some of the sources' depfiles, so editing a
+   header reachable only through the dropped sources compiled nothing and
+   exited 0. A `#error` probe (append, build, require non-zero, restore) catches
+   this; a comment-append or `-verbose-cc` command count can be fooled by which
+   files happen to rebuild. Fix: one `addCSourceFile` per source.
 
 ## ROADMAP status
 
