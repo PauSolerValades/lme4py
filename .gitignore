@@ -2,6 +2,8 @@ __pycache__/
 *.pyc
 .venv/
 build/
+zig-out/
+.zig-cache/
 dist/
 *.egg-info/
 .pytest_cache/

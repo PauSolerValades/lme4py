@@ -1,0 +1,7 @@
+.{
+    .name = .lme4python,
+    .version = "0.1.0",
+    .fingerprint = 0x544cdcfe0fb08295,
+    .minimum_zig_version = "0.17.1",
+    .paths = .{""},
+}

@@ -1,0 +1,306 @@
+// Build for lme4python. Replaces the Makefile; mirrors its sources, flags and
+// outputs exactly. See docs/tracks/TRACK_W_NOTES.md.
+//
+// The one numerical trap: Zig/clang defaults to the native CPU, and this
+// machine has FMA, so clang may fuse multiply-adds. R's lme4/Matrix were built
+// by gcc for generic x86-64. So the default target here is baseline x86-64
+// (-Dcpu=native is the opt-in override). See TRACK_W_NOTES.md for the control.
+
+const std = @import("std");
+
+const ss_inc = [_][]const u8{
+    "src/compat",
+    "vendor/suitesparse/SuiteSparse_config",
+    "vendor/suitesparse/AMD/Include",
+    "vendor/suitesparse/COLAMD/Include",
+    "vendor/suitesparse/CAMD/Include",
+    "vendor/suitesparse/CCOLAMD/Include",
+    "vendor/suitesparse/CHOLMOD/Include",
+    "vendor/suitesparse/CHOLMOD",
+    "vendor/suitesparse/CHOLMOD/SuiteSparse_metis/include",
+    "vendor/suitesparse/CHOLMOD/SuiteSparse_metis/GKlib",
+    "vendor/suitesparse/CHOLMOD/SuiteSparse_metis/libmetis",
+};
+
+const cholmod_test_inc = [_][]const u8{
+    "src/compat",
+    "vendor/suitesparse/CHOLMOD/Include",
+    "vendor/suitesparse/SuiteSparse_config",
+};
+
+const eigen_inc = [_][]const u8{
+    "vendor/eigen",
+    "src/compat",
+    "vendor/suitesparse/CHOLMOD/Include",
+    "vendor/suitesparse/SuiteSparse_config",
+};
+
+const core_inc = [_][]const u8{ "src", "src/core" };
+
+const c_flags = [_][]const u8{
+    "-O2",
+    "-std=c11",
+    "-DNDEBUG",
+    "-DNPRINT",
+    "-DNTIMER",
+    // R's Matrix builds CHOLMOD from inside CHOLMOD/, so its error handler
+    // reports e.g. 'Cholesky/t_cholmod_rowfac_worker.c' (Track V, E5).
+    // Both spellings: zig's clang sees the include as './vendor/...', gcc as
+    // 'vendor/...'.
+    "-fmacro-prefix-map=./vendor/suitesparse/CHOLMOD/=",
+    "-fmacro-prefix-map=vendor/suitesparse/CHOLMOD/=",
+};
+
+const cxx_flags = [_][]const u8{
+    "-std=c++17",
+    "-O2",
+    "-DNDEBUG",
+    // lme4's Makevars: vectorization changes floating-point summation order.
+    "-DEIGEN_DONT_VECTORIZE",
+};
+
+pub fn build(b: *std.Build) void {
+    const target = b.standardTargetOptions(.{
+        // Baseline x86-64, as gcc's generic default that R's build used.
+        .default_target = .{ .cpu_arch = .x86_64, .cpu_model = .baseline },
+    });
+    const optimize: std.builtin.Optimize = .ReleaseFast;
+
+    const blas_dir = b.option(
+        []const u8,
+        "blas-dir",
+        "Directory holding liblapack/libblas (default: this machine's conda)",
+    ) orelse "/home/psoler/.local/miniconda3/lib";
+    const blas_path = b.graph.cwdRelativePath(blas_dir);
+
+    // --- libsuitesparse.a: vendored SuiteSparse subset -----------------------
+    const ss_mod = b.createModule(.{
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
+        .link_libc = true,
+    });
+    addIncludes(b, ss_mod, &ss_inc);
+    var ss_files: std.ArrayList([]const u8) = .empty;
+    defer ss_files.deinit(b.allocator);
+    appendSourceList(b, &ss_files, "src/cholmod_sources.txt", "vendor/suitesparse/CHOLMOD");
+    appendGlobbed(b, &ss_files, "vendor/suitesparse/AMD/Source");
+    appendGlobbed(b, &ss_files, "vendor/suitesparse/COLAMD/Source");
+    appendGlobbed(b, &ss_files, "vendor/suitesparse/CAMD/Source");
+    appendGlobbed(b, &ss_files, "vendor/suitesparse/CCOLAMD/Source");
+    appendGlobbed(b, &ss_files, "vendor/suitesparse/SuiteSparse_config");
+    ss_mod.addCSourceFiles(.{ .files = ss_files.items, .flags = &c_flags });
+    ss_mod.addCSourceFile(.{ .file = b.path("src/compat/lme4_rmath_support.c"), .flags = &c_flags });
+    const ss_lib = b.addLibrary(.{ .name = "suitesparse", .linkage = .static, .root_module = ss_mod });
+    b.installArtifact(ss_lib);
+
+    // --- liblme4core.a: ported lme4 C++ core + C interface -------------------
+    const core_sources = [_][]const u8{
+        "src/core/predModule.cpp",
+        "src/core/respModule.cpp",
+        "src/capi/lme4_capi.cpp",
+        "src/core/optimizer.cpp",
+    };
+    const core_lib_mod = b.createModule(.{
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
+        .link_libc = true,
+        .link_libcpp = true,
+    });
+    addIncludes(b, core_lib_mod, &core_inc);
+    addIncludes(b, core_lib_mod, &eigen_inc);
+    core_lib_mod.addCSourceFiles(.{ .files = &core_sources, .flags = &cxx_flags });
+    const core_lib = b.addLibrary(.{ .name = "lme4core", .linkage = .static, .root_module = core_lib_mod });
+    b.installArtifact(core_lib);
+
+    // --- liblme4core.so: core + static SuiteSparse, BLAS dynamic (as R) ------
+    const so_mod = coreModule(b, target, optimize, &core_sources, &core_inc, &eigen_inc);
+    so_mod.linkLibrary(ss_lib);
+    addBlas(so_mod, blas_path);
+    const core_so = b.addLibrary(.{ .name = "lme4core", .linkage = .dynamic, .root_module = so_mod });
+    core_so.link_z_defs = true;
+    core_so.setVersionScript(b.path("src/capi/exports.map"));
+    b.installArtifact(core_so);
+
+    // --- C/C++ tests ---------------------------------------------------------
+    const test_step = b.step("test", "Run all C/C++ tests");
+
+    // test-cholmod: exact CHOLMOD call sequence lme4 uses.
+    runTest(b, test_step, "test-cholmod", testExec(b, target, optimize, .{
+        .name = "test_cholmod",
+        .file = "tests/c/test_cholmod.c",
+        .flags = &c_flags,
+        .inc = &cholmod_test_inc,
+        .libs = &.{ss_lib},
+        .blas = blas_path,
+    }));
+
+    // test-eigen: vendored Eigen's CHOLMOD wrapper with lme4's flags.
+    runTest(b, test_step, "test-eigen", testExec(b, target, optimize, .{
+        .name = "test_eigen",
+        .file = "tests/c/test_eigen.cpp",
+        .flags = &cxx_flags,
+        .inc = &eigen_inc,
+        .libs = &.{ss_lib},
+        .blas = blas_path,
+    }));
+
+    // test-lme4-cholmod: ported lme4CholmodDecomposition in merPredD's sequence.
+    runTest(b, test_step, "test-lme4-cholmod", testExec(b, target, optimize, .{
+        .name = "test_lme4_cholmod",
+        .file = "tests/c/test_lme4_cholmod.cpp",
+        .flags = &cxx_flags,
+        .inc = &eigen_inc,
+        .extra_inc = &.{"src/core"},
+        .libs = &.{ss_lib},
+        .blas = blas_path,
+    }));
+
+    // test-sleepstudy-cholmod: R's real LamtUt through the ported path.
+    runTest(b, test_step, "test-sleepstudy-cholmod", testExec(b, target, optimize, .{
+        .name = "test_sleepstudy_cholmod",
+        .file = "tests/c/test_sleepstudy_cholmod.cpp",
+        .flags = &cxx_flags,
+        .inc = &eigen_inc,
+        .extra_inc = &.{ "src/core", "tests/c" },
+        .libs = &.{ss_lib},
+        .blas = blas_path,
+    }));
+
+    // test-sleepstudy-deviance: R's arrays through the C interface only.
+    runTest(b, test_step, "test-sleepstudy-deviance", testExec(b, target, optimize, .{
+        .name = "test_sleepstudy_deviance",
+        .file = "tests/c/test_sleepstudy_deviance.cpp",
+        .flags = &cxx_flags,
+        .inc = &eigen_inc,
+        .extra_inc = &.{ "src", "tests/c" },
+        .libs = &.{ core_lib, ss_lib },
+        .blas = blas_path,
+    }));
+
+    // test-metis-rng: METIS ordering is independent of the R RNG shim.
+    runTest(b, test_step, "test-metis-rng", testExec(b, target, optimize, .{
+        .name = "test_metis_rng",
+        .file = "tests/c/test_metis_rng.c",
+        .flags = &c_flags,
+        .inc = &cholmod_test_inc,
+        .extra_inc = &.{"vendor/suitesparse/CHOLMOD/SuiteSparse_metis/include"},
+        .libs = &.{ss_lib},
+        .blas = blas_path,
+    }));
+
+    // test-cholmod-handler: R's warning text and runtime errors (Track V).
+    runTest(b, test_step, "test-cholmod-handler", testExec(b, target, optimize, .{
+        .name = "test_cholmod_handler",
+        .file = "tests/c/test_cholmod_handler.cpp",
+        .flags = &cxx_flags,
+        .inc = &eigen_inc,
+        .extra_inc = &.{ "src", "tests/c" },
+        .libs = &.{ core_lib, ss_lib },
+        .blas = blas_path,
+    }));
+}
+
+fn addIncludes(b: *std.Build, m: *std.Build.Module, dirs: []const []const u8) void {
+    for (dirs) |d| m.addIncludePath(b.path(d));
+}
+
+fn coreModule(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.Optimize,
+    sources: []const []const u8,
+    inc: []const []const u8,
+    eigen: []const []const u8,
+) *std.Build.Module {
+    const m = b.createModule(.{
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
+        .link_libc = true,
+        .link_libcpp = true,
+    });
+    addIncludes(b, m, inc);
+    addIncludes(b, m, eigen);
+    m.addCSourceFiles(.{ .files = sources, .flags = &cxx_flags });
+    return m;
+}
+
+fn addBlas(m: *std.Build.Module, blas_path: std.Build.LazyPath) void {
+    m.addLibraryPath(blas_path);
+    m.addRPath(blas_path);
+    m.linkSystemLibrary("lapack", .{ .use_pkg_config = .no, .preferred_link_mode = .dynamic });
+    m.linkSystemLibrary("blas", .{ .use_pkg_config = .no, .preferred_link_mode = .dynamic });
+    m.linkSystemLibrary("m", .{ .use_pkg_config = .no });
+}
+
+const TestSpec = struct {
+    name: []const u8,
+    file: []const u8,
+    flags: []const []const u8,
+    inc: []const []const u8,
+    extra_inc: []const []const u8 = &.{},
+    libs: []const *std.Build.Step.Compile,
+    blas: std.Build.LazyPath,
+};
+
+fn testExec(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.Optimize, spec: TestSpec) *std.Build.Step.Compile {
+    const m = b.createModule(.{
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
+        .link_libc = true,
+        .link_libcpp = true,
+    });
+    addIncludes(b, m, spec.inc);
+    addIncludes(b, m, spec.extra_inc);
+    m.addCSourceFile(.{ .file = b.path(spec.file), .flags = spec.flags });
+    for (spec.libs) |lib| m.linkLibrary(lib);
+    addBlas(m, spec.blas);
+    return b.addExecutable(.{ .name = spec.name, .root_module = m });
+}
+
+fn runTest(
+    b: *std.Build,
+    test_step: *std.Build.Step,
+    name: []const u8,
+    exe: *std.Build.Step.Compile,
+) void {
+    const run = b.addRunArtifact(exe);
+    run.setCwd(b.path("."));
+    for (testArgs(name)) |a| run.addArg(a);
+    const s = b.step(name, name);
+    s.dependOn(&run.step);
+    test_step.dependOn(&run.step);
+}
+
+fn testArgs(name: []const u8) []const []const u8 {
+    // Only these two take fixture paths (see Makefile).
+    if (std.mem.eql(u8, name, "test-sleepstudy-cholmod")) return &.{"tests/fixtures/sleepstudy_ml"};
+    if (std.mem.eql(u8, name, "test-sleepstudy-deviance")) return &.{"tests/fixtures/sleepstudy_ml"};
+    if (std.mem.eql(u8, name, "test-cholmod-handler"))
+        return &.{ "tests/fixtures/sleepstudy_ml", "tests/fixtures/leftovers/cholmod_notposdef" };
+    return &.{};
+}
+
+fn appendSourceList(b: *std.Build, list: *std.ArrayList([]const u8), list_path: []const u8, prefix: []const u8) void {
+    const data = b.root.root_dir.handle.readFileAlloc(b.graph.io, list_path, b.allocator, .limited(1 << 20)) catch |e| std.debug.panic("cannot read {s}: {t}", .{ list_path, e });
+    defer b.allocator.free(data);
+    var it = std.mem.tokenizeAny(u8, data, "\r\n");
+    while (it.next()) |line| {
+        if (line.len == 0) continue;
+        list.append(b.allocator, b.pathJoin(&.{ prefix, line })) catch @panic("OOM");
+    }
+}
+
+fn appendGlobbed(b: *std.Build, list: *std.ArrayList([]const u8), dir: []const u8) void {
+    const d = b.root.root_dir.handle.openDir(b.graph.io, dir, .{ .iterate = true }) catch |e| std.debug.panic("cannot open {s}: {t}", .{ dir, e });
+    defer d.close(b.graph.io);
+    var it = d.iterate();
+    while (it.next(b.graph.io) catch @panic("iterate")) |entry| {
+        if (entry.kind != .file) continue;
+        if (!std.mem.endsWith(u8, entry.name, ".c")) continue;
+        list.append(b.allocator, b.pathJoin(&.{ dir, entry.name })) catch @panic("OOM");
+    }
+}

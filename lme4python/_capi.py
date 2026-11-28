@@ -80,11 +80,17 @@ class _csc(C.Structure):
 
 
 def _find_library() -> Path:
-    # shortcut: repo build dir or $LME4PYTHON_LIB; replace when packaging (pip build backend).
+    # shortcut: zig build dir or $LME4PYTHON_LIB; replace when packaging (pip build backend).
     env = os.environ.get("LME4PYTHON_LIB")
-    path = Path(env) if env else Path(__file__).resolve().parent.parent / "build" / "liblme4core.so"
+    if env:
+        path = Path(env)
+    else:
+        root = Path(__file__).resolve().parent.parent
+        path = root / "zig-out" / "lib" / "liblme4core.so"
+        if not path.is_file():
+            path = root / "build" / "liblme4core.so"
     if not path.is_file():
-        raise ImportError(f"lme4 core library not found at {path}; run `make shared`")
+        raise ImportError(f"lme4 core library not found at {path}; run `zig build`")
     return path
 
 
