@@ -299,8 +299,10 @@ def test_bool_mask_subset_and_array_extras_same_fit(fits) -> None:
 
 def test_unsupported_data_arguments_raise() -> None:
     d = load("na_omit")
-    with pytest.raises(NotImplementedError, match="ESCALATION_K"):
-        lFormula("Reaction ~ Days + (Days|Subject)", d, subset=np.arange(10))
+    # integer subset: owner decision E2 (Python 0-based), tests/test_subset_indices.py;
+    # an R expression giving numbers (R's 1-based) is still refused
+    with pytest.raises(NotImplementedError, match="must be logical"):
+        lFormula("Reaction ~ Days + (Days|Subject)", d, subset="Days + 1")
     # NA in a subset= expression: ported by Track T (was NotImplementedError here); R 4.5.3
     # lFormula(..., subset = Days > 2)$fr: 115 rows, na.action names below (an all-NA row "NA")
     fr = lFormula("Reaction ~ Days + (Days|Subject)", d, subset="Days > 2")

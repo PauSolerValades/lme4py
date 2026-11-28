@@ -740,3 +740,12 @@ assign/contrasts, getME L/ST/Tlist/Ztlist/mmList/devfun/devarg/ALL.
 - se.fit order: vcov_full via dgesv, cholmod_spsolve, dgemm, sdmult, aat; quad.tdiag
   via ssmult (sdmult once Cmat is padded) and Matrix rowSums; dense arrays (shortcut).
 - CHOLMOD error handler: D6 "Open" analysed, ESCALATION_U (R warns, we are silent).
+
+## D25 — Owner decisions on escalations E2, E3, E5 `DECIDED`
+
+- **E2** `subset=` integer arrays are Python 0-based indices with numpy semantics
+  (deviation from R's 1-based, chosen by the owner); index k behaves as R's row k + 1.
+- **E3** `fitted()`/`residuals()` stay plain `ndarray`; R's names live on the model.
+- **E5** the C core installs a CHOLMOD error handler (R's text) and the C API gets a
+  warning channel; CHOLMOD failures become exceptions, not crashes (Track V).
+

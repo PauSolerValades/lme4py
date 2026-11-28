@@ -1193,15 +1193,30 @@ def _extra(value, data: Mapping[str, Any], what: str) -> np.ndarray:
 def _subset_rows(subset, data: Mapping[str, Any], N: int) -> np.ndarray:
     """R model.frame ``subset``: a logical vector (an R expression evaluated in data,
     or a bool array) selects rows; an NA selects an all-NA row (row -1 here; R's
-    ``[.data.frame``). Index vectors: escalated (ESCALATION_K, item 1)."""
+    ``[.data.frame``). Integer arrays are **Python 0-based indices with numpy
+    semantics** (owner decision E2, DESIGN D15): order and repeats kept, negative
+    = from the end; row k then behaves as R's row k + 1 (names, repeats 1.1, ...)."""
+    if not isinstance(subset, str):
+        a = np.asarray(subset)
+        if a.dtype.kind in "iu":
+            if a.ndim != 1:
+                raise ValueError(f"subset indices must be 1-D, got shape {a.shape}")
+            bad = a[(a < -N) | (a >= N)]
+            if bad.size:
+                raise IndexError(f"subset index {int(bad[0])} is out of bounds for {N} rows")
+            return np.where(a < 0, a + N, a).astype(np.int64)
+        if a.dtype.kind == "f":
+            raise TypeError("subset indices must be integers (Python 0-based) or a "
+                            "boolean mask, not floats")
     v = _Eval(data, na_logical=True)(parse(subset)) if isinstance(subset, str) else np.asarray(subset)
     na = None
     if isinstance(v, _NALogical):
         v, na = v.values, v.na
     if not (isinstance(v, np.ndarray) and v.dtype.kind == "b"):
-        raise NotImplementedError("subset= other than a logical vector (row indices) not "
-                                  "implemented: 1- vs 0-based indices await the owner "
-                                  "(docs/tracks/ESCALATION_K.md)")
+        # an R expression giving numbers would be R's 1-based indices (it is R code);
+        # shortcut: not supported, pass a Python index array or a logical expression
+        raise NotImplementedError("subset= as an R expression must be logical; for row "
+                                  "indices pass a Python (0-based) integer array")
     if v.shape != (N,):
         # shortcut: R recycles a shorter logical subset; length N only
         raise NotImplementedError(f"a logical subset of length {v.size} != {N} rows (R recycles) "
@@ -1300,6 +1315,9 @@ def fixed_part(formula: str, data: Mapping[str, Any],
     k = np.cumsum(na_sub) - 1
     row_names = [(f"NA.{k[j]}" if k[j] else "NA") if r < 0 else str(r + 1)
                  for j, r in enumerate(rows)]
+    if len(set(row_names)) != len(row_names):       # [.data.frame: repeated rows (E2)
+        from .accessors import make_unique
+        row_names = make_unique(row_names)
     omit = na_sub.copy()
     for v in vals.values():
         omit |= _na_rows(v)

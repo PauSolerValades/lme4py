@@ -4,7 +4,14 @@ Workers stop on items that need a human (docs/tracks/COMMON.md, "Escalation") an
 file them here via the orchestrator. Each entry: status, the worker's full file,
 and the orchestrator's recommendation. Nothing here blocks other work unless noted.
 
-## E1 — p = 0 models (`y ~ 0 + (1|g)`): uninitialized `ldRX2` in R's own lme4 `OPEN`
+## E1 — p = 0 models (`y ~ 0 + (1|g)`): uninitialized `ldRX2` in R's own lme4 `OPEN (confirmed)`
+
+- **Confirmed by the orchestrator** (owner asked): `d_ldRX2` (predModule.h:39) is never
+  initialized; its only assignment (predModule.cpp:322) is inside `if (d_p > 0)` (:308).
+  Reading it is undefined behaviour. Five fits of `lmer(Reaction ~ 0 + (1|Subject),
+  sleepstudy, REML=FALSE)` in one R session gave ldRX2 = 4.6e-246, 3.4e-313, 6.98e+300,
+  2.5e-265, 4.2e-309 (deviance identical): heap leftovers. Fresh processes repeat
+  4.6e-246 (same heap layout).
 
 - From: Track I (WP-FIX), full text `docs/tracks/ESCALATION_I.md`.
 - Finding: lme4 2.0-6 never initializes `merPredD::d_ldRX2` when there are no fixed
@@ -19,7 +26,12 @@ and the orchestrator's recommendation. Nothing here blocks other work unless not
   (log det of a 0x0 matrix) and equals R whenever R's garbage is negligible, as
   observed. Needs your OK because it changes the C core.
 
-## E2 — `subset=` with integer indices: R (1-based) or Python (0-based)? `OPEN`
+## E2 — `subset=` with integer indices: R (1-based) or Python (0-based)? `DECIDED: Python 0-based`
+
+- **Owner: Python 0-based, numpy semantics** (order and repeats kept, negative = from
+  the end; index k behaves as R's row k + 1, names `1.1` for repeats). Implemented,
+  `tests/test_subset_indices.py` (bitwise vs R's equivalent 1-based calls + control).
+  R expression strings giving numbers stay unsupported (they would be R's 1-based).
 
 - From: Track K (WP-DATA), full text `docs/tracks/ESCALATION_K.md` §1.
 - Either convention silently fits different rows for someone (R scripts ported
@@ -30,7 +42,9 @@ and the orchestrator's recommendation. Nothing here blocks other work unless not
 - Worker and orchestrator: keep (C); add (A) later only if users ask, documented
   as a deviation from R.
 
-## E3 — names on `fitted()`/`residuals()` (would reverse D11 E2) `OPEN`
+## E3 — names on `fitted()`/`residuals()` (would reverse D11 E2) `DECIDED: keep ndarray`
+
+- **Owner: keep (A)**: plain `ndarray`, names on the model (`m.row_names`, `na_action(m)`).
 
 - From: Track K, `docs/tracks/ESCALATION_K.md` §2.
 - R returns named vectors (frame row names; with `na.exclude`, omitted rows
@@ -51,7 +65,7 @@ and the orchestrator's recommendation. Nothing here blocks other work unless not
   differing from R. Changes build behaviour; bits today unchanged.
 - Orchestrator: optional; `make test-metis-rng` already catches an ordering change.
 
-## E5 — CHOLMOD error handler (R installs one; we don't) `OPEN`
+## E5 — CHOLMOD error handler (R installs one; we don't) `DECIDED: option B (Track V)`
 
 - From: Track U, full text `docs/tracks/ESCALATION_U.md`.
 - Numbers are identical either way. Differences: (1) at numerically degenerate
