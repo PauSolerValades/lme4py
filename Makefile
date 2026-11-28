@@ -57,9 +57,12 @@ $(LIB): $(OBJ)
 	$(RANLIB) $@
 	@echo "built $@ ($(words $(OBJ)) objects)"
 
-$(BUILD)/%.o: $(VENDOR)/%.c
+# __FILE__ as R's Matrix build sees it (compiled from inside CHOLMOD/): CHOLMOD's
+# error handler reports e.g. 'Cholesky/t_cholmod_rowfac_worker.c' (Track V, E5).
+# Only string constants change. Objects depend on this Makefile so flags apply.
+$(BUILD)/%.o: $(VENDOR)/%.c Makefile
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) $(CPPFLAGS_COMMON) $(CHOLMOD_INC) -c $< -o $@
+	$(CC) $(CFLAGS) $(CPPFLAGS_COMMON) -fmacro-prefix-map=$(VENDOR)/CHOLMOD/= $(CHOLMOD_INC) -c $< -o $@
 
 $(BUILD)/src/compat/%.o: src/compat/%.c
 	@mkdir -p $(@D)
@@ -128,7 +131,8 @@ CORE_HDR := src/lme4_capi.h $(wildcard src/core/*.h) src/compat/lme4_rmath_suppo
 CORE_OBJ := $(patsubst %.cpp,$(BUILD)/%.o,$(CORE_SRC))
 CORE_LIB := $(BUILD)/liblme4core.a
 
-$(BUILD)/src/core/%.o $(BUILD)/src/capi/%.o: $(CORE_HDR)
+# Explicit (a recipe-less pattern rule would add no prerequisites): headers rebuild all.
+$(CORE_OBJ): $(CORE_HDR)
 $(BUILD)/src/%.o: src/%.cpp
 	@mkdir -p $(@D)
 	$(CXX) $(CXXFLAGS_LME4) $(CORE_INC) -c $< -o $@

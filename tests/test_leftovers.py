@@ -292,7 +292,7 @@ def test_control_devfun_live_u_and_sorted_mmList_fail() -> None:
     assert same(st, read_fixture(FX / "sleepstudy")["ST_1"]) and m_ > 0
 
 
-# ---- CHOLMOD error-handler parity (DESIGN D6 open; docs/tracks/ESCALATION_U.md) ------------
+# ---- CHOLMOD error-handler parity (ESCALATION_U, owner decision E5, Track V) ----------------
 
 CH = FX / "cholmod_notposdef"
 
@@ -325,8 +325,7 @@ def test_cholmod_not_posdef_values_as_R() -> None:
         assert got[1] == want[1] if got[0] == "error" else same(got[1], want[1])
 
 
-@pytest.mark.xfail(strict=True, reason="ESCALATION_U: R's Matrix installs a CHOLMOD error "
-                   "handler (warnings 'CHOLMOD warning ...'); the core's cholmod_start has none")
 def test_cholmod_warnings_as_R() -> None:
+    """R's Matrix CHOLMOD handler text, count and order per devfun call (Track V)."""
     for _, _, w, rw in _cholmod_calls():
         assert w == (rw.split("\t") if rw else [])

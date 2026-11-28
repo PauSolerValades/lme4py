@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import ctypes as C
 import os
+import warnings
 import weakref
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,7 +21,7 @@ import numpy as np
 
 from .modular import CSC, LmerResp, MerPredD
 
-CAPI_VERSION = 6
+CAPI_VERSION = 7
 
 _P = C.POINTER(C.c_double)
 _PI = C.POINTER(C.c_int)
@@ -93,6 +94,8 @@ def _load() -> C.CDLL:
     lib.lme4_last_error.restype = C.c_char_p
     if lib.lme4_capi_version() != CAPI_VERSION:
         raise ImportError(f"lme4 core C API v{lib.lme4_capi_version()}, need v{CAPI_VERSION}")
+    lib.lme4_last_warning_count.restype = C.c_int                  # v7 (Track V)
+    lib.lme4_last_warning.argtypes, lib.lme4_last_warning.restype = [C.c_int], C.c_char_p
     sig = {
         "lme4_merPredDCreate": [_dmat, _csc, _csc, _ivec, _dmat, _csc, _dvec, _dmat, _dmat,
                                 _dvec, _dvec, _csc, _dvec, _dvec, _dvec, _dvec, _dvec,
@@ -135,6 +138,9 @@ _lib = _load()
 
 
 def _check(status: int) -> None:
+    # v7: the call's warnings first (R: Rf_warning before a later Rf_error), as R's text (C4)
+    for k in range(_lib.lme4_last_warning_count()):
+        warnings.warn(_lib.lme4_last_warning(k).decode(), stacklevel=3)
     if status == 0:
         return
     msg = (_lib.lme4_last_error() or b"").decode()

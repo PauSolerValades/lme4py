@@ -32,7 +32,9 @@
 extern "C" {
 #endif
 
-#define LME4_CAPI_VERSION 6   /* 6: merge of N and P (both bumped to 5 in parallel)
+#define LME4_CAPI_VERSION 7   /* 7: + lme4_last_warning_count, lme4_last_warning;
+                                    CHOLMOD errors -> LME4_ERR_RUNTIME (Track V)
+                                 6: merge of N and P (both bumped to 5 in parallel)
                                  5P: + NelderMead_* (Track P)
                                  5N: + merPredDcondVar, merPredDL (Track N)
                                  4: + merPredDRX, merPredDunsc (Track H)
@@ -66,6 +68,16 @@ typedef struct lme4_lmerResp lme4_lmerResp;  /* R: lmerResp external pointer */
 /* Message of the last failed call in this thread ("" if none). */
 const char *lme4_last_error(void);
 int lme4_capi_version(void);
+
+/* v7: warnings raised by the last call in this thread (R: Rf_warning), in the
+ * order R emits them; reset at the start of each call that returns a status.
+ * Only source so far: CHOLMOD's error handler, R's text
+ * "CHOLMOD warning '<msg>' at file '<file>', line <n>" (Matrix stubs.c). A CHOLMOD
+ * error makes the call fail with LME4_ERR_RUNTIME and lme4_last_error() =
+ * "CHOLMOD error '<msg>' at file '<file>', line <n>" (R: Rf_error).
+ * lme4_last_warning(i) is valid until the next call; NULL if i is out of range. */
+int lme4_last_warning_count(void);
+const char *lme4_last_warning(int i);
 
 /* --- merPredD (R: merPredD reference class, AllClass.R) --- */
 
