@@ -3,7 +3,7 @@ tools/gen_fixture_large.R from genuine lmer(REML=FALSE) calls; data in
 tests/data/<dataset>.csv.gz). Each case is one fit (module-scoped), checked for
 the lFormula arrays (md5 of R's bytes), every devfun call, the fit, and the
 CHOLMOD factor R ended with (ordering, supernodal structure, values).
-Needs `make shared` and PyPI nlopt==2.11.0.
+Needs `zig build` and PyPI nlopt==2.11.0.
 
 OpenBLAS threads: the factors are supernodal (BLAS), and OpenBLAS's bits depend on
 its thread count, in R as here (R and we agree at 1, 4 and 128 threads; across

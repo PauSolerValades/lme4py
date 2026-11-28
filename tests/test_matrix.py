@@ -5,7 +5,7 @@ value is bitwise equal to R's and every text byte-exact (minus R's ``Data:`` /
 warnings and messages R signalled are ours, in order.
 Profile cells are ``slow`` (~5 s each) and skipped unless selected:
 ``pytest -m slow tests/test_matrix.py``.
-Needs ``make shared``."""
+Needs ``zig build``."""
 from __future__ import annotations
 
 import csv

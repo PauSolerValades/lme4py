@@ -1,7 +1,7 @@
 """Track Q: follow-ups vs genuine R (tests/fixtures/followups/<case>, written by
 tools/gen_fixture_followups.R). influence() and what builds on it (dfbeta,
 dfbetas, cooks.distance of the influence object): every value bitwise.
-Needs `make shared`."""
+Needs `zig build`."""
 from __future__ import annotations
 
 import csv

@@ -1,4 +1,4 @@
-"""Python -> ctypes -> C core, from the raw CSV (needs `make shared`).
+"""Python -> ctypes -> C core, from the raw CSV (needs `zig build`).
 
 Replays R's mkLmerDevfun C-side sequence exactly (lme4 2.0-6 R/AllClass.R
 initializePtr, R/modular.R:704 one devfun(theta0)) and requires EVERY

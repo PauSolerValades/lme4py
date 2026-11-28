@@ -1,7 +1,7 @@
 """Track M (WP-CMP item 1): anova(m1, m2, ...) vs genuine R (tables bitwise,
 printed text byte-exact minus R's "Data:" line, conditions in order), fixtures
 tests/fixtures/compare/anova_*/ from tools/gen_fixture_compare.R.
-Needs `make shared` and PyPI nlopt==2.11.0.
+Needs `zig build` and PyPI nlopt==2.11.0.
 """
 from __future__ import annotations
 

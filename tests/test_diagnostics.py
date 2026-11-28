@@ -1,6 +1,6 @@
 """Track N (WP-DIAG): diagnostics vs R (tests/fixtures/diagnostics/<case>, written
 by tools/gen_fixture_diagnostics.R from genuine lmer() fits on tests/data CSVs).
-Every quantity bitwise (NaN = R's NA, compared as NaN). Needs `make shared`.
+Every quantity bitwise (NaN = R's NA, compared as NaN). Needs `zig build`.
 """
 from __future__ import annotations
 

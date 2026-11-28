@@ -94,12 +94,10 @@ it, so a later agent can find and revisit the choice.
 ## Build and test
 
 ```bash
-make                 # build/libsuitesparse.a from vendor/ (static)
-make core            # build/liblme4core.a: ported lme4 C++ + C API (D6)
-make shared          # build/liblme4core.so for Python (ctypes, D10); pytest needs it
-make test-cholmod    # C acceptance test of the vendored CHOLMOD
-make test-eigen      # vendored Eigen + CHOLMOD wrapper, lme4's compile flags
-make test            # all C/C++ tests (test-* targets)
+zig build             # Zig 0.17.1 (anyzig reads build.zig.zon): zig-out/lib/{libsuitesparse.a,
+                      #   liblme4core.a, liblme4core.so}; pytest loads the .so (D10)
+zig build test        # all 7 C/C++ tests; single ones: zig build test-cholmod, ... (zig build -l)
+zig build -Dblas-dir=/path/to/lib   # BLAS/LAPACK location (default: this machine's conda)
 python3 -m venv /tmp/lme4venv && /tmp/lme4venv/bin/pip install pytest numpy nlopt==2.11.0  # once (D10)
 /tmp/lme4venv/bin/python -m pytest -q   # config: pytest.ini
 tools/vendor_suitesparse.sh            # re-vendor SuiteSparse (needs network)
@@ -109,3 +107,7 @@ PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_
 ```
 
 System python is externally managed (PEP 668); use a venv.
+The build targets **baseline x86-64** on purpose (no FMA: R's gcc build has none; a
+native build changes last bits, DESIGN D28). Header changes are tracked (one
+`addCSourceFile` per source: Zig 0.17.1's batched `addCSourceFiles` dropped
+dependency info here). `/tmp` is shared with other users: use `mktemp -d`.

@@ -1,7 +1,7 @@
 """Track F: more model shapes vs R (tests/fixtures/shapes/<case>, written by
 tools/gen_fixture_shapes.R from genuine lFormula()/lmer(REML=FALSE) calls).
 Data: tests/data/<dataset>.csv, typed per R's column classes (facts.txt).
-Needs `make shared` and PyPI nlopt==2.11.0.
+Needs `zig build` and PyPI nlopt==2.11.0.
 """
 from __future__ import annotations
 

@@ -22,7 +22,7 @@ https://cran.r-project.org/src/contrib/Archive/lme4/lme4_2.0-6.tar.gz`. Never
 GitHub master. Extract into your own `/tmp/track<X>_src` (other agents run in
 parallel). R: `/home/psoler/.local/miniconda3/lib/R/bin` (not on PATH).
 Python: `/tmp/lme4venv` (numpy, pytest, nlopt 2.11.0). Build first:
-`make -j8 && make shared`.
+`zig build` (and `zig build test` for the C/C++ tests).
 
 ## Evidence
 
@@ -41,7 +41,7 @@ brief lets you own. In shared files (`lme4python/driver.py`,
 `lme4python/modular.py`, `lme4python/__init__.py`) keep diffs small and local
 to the regions your brief names; do not reformat or reorganise. Existing tests
 must keep passing (change one only if your brief says so, and log why).
-Read-only for everyone: `src/`, `vendor/`, `Makefile`, `docs/DESIGN.md`,
+Read-only for everyone: `src/`, `vendor/`, `build.zig`, `docs/DESIGN.md`,
 `AGENTS.md`, `docs/TRANSLATION_R_TO_PYTHON.md`, existing fixtures. A needed
 C-side change: stop and record it.
 

@@ -5,7 +5,7 @@ R's size, so CHOLMOD's own allocation fails; R: Rf_error from Matrix's handler).
 Here the same model, the same limits (RLIMIT_AS), the same scan: Python must raise
 RuntimeError with R's text, never crash, and the devfun must work again afterwards
 (R's did: recovered TRUE). Warnings: tests/test_leftovers.py::test_cholmod_warnings_as_R;
-C level: tests/c/test_cholmod_handler.cpp (make test-cholmod-handler).
+C level: tests/c/test_cholmod_handler.cpp (zig build test-cholmod-handler).
 
 Slow (~30 s, ~2 GB): runs only when selected: pytest -m slow tests/test_cholmod_handler.py
 """

@@ -7,7 +7,7 @@
  * Matrix and in our build (Track R: source, binary relocations, bitwise METIS fits
  * vs R). If a future vendored SuiteSparse ever calls these, we cannot reproduce R
  * (R would draw from the user's session .Random.seed), so stop loudly instead of
- * silently differing from R. `make test-metis-rng` checks the tripwire fires.
+ * silently differing from R. `zig build test-metis-rng` checks the tripwire fires.
  */
 #ifndef LME4_R_EXT_RANDOM_SHIM_H
 #define LME4_R_EXT_RANDOM_SHIM_H

@@ -1,5 +1,8 @@
 # Track W — Makefile -> build.zig (Zig 0.17.1)
 
+> Integrated into DESIGN, pitfalls and ROADMAP after merge;
+> DESIGN entries are authoritative.
+
 Tests: `rm -rf zig-out .zig-cache build && zig build && zig build test` (7/7 PASS);
 `/tmp/lme4venv/bin/python -m pytest -q` (1860 passed, 20 skipped) and
 `-m slow` (33 passed).

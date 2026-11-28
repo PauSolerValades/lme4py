@@ -781,3 +781,21 @@ Evidence: warnings byte-equal to R's per devfun call (test_leftovers); a genuine
 CHOLMOD out-of-memory in R and Python gives the same text (fixture cholmod_handler/oom,
 test_cholmod_handler.py); C test: 34 + 10 forced CHOLMOD allocation failures -> R's
 text, no crash (old core: segfault). Makefile: header deps fixed (`$(CORE_OBJ): $(CORE_HDR)`).
+
+## D28 — `DESIGN` Track W `DECIDED`
+
+### D12 — Build system: Zig 0.17.1 replaces the Makefile (2025-11-28)
+
+Options: (a) keep GNU make; (b) a Zig `build.zig`. Choice: **(b)**, installed as
+a dev-only tool via anyzig (`.minimum_zig_version = "0.17.1"`); the shipped
+package has no Zig runtime dependency. Artifacts keep the Makefile's names
+(`libsuitesparse.a`, `liblme4core.a`, `liblme4core.so`) and flags; the default
+target is baseline x86-64 to match R's gcc build (FMA control in TRACK_W_NOTES).
+The `.so` installs to `zig-out/lib/`; `lme4python/_capi.py` looks there first,
+then `build/`, with `LME4PYTHON_LIB` still winning. BLAS/LAPACK are a build
+option `-Dblas-dir=` (dev default: this machine's conda) to be replaced by
+packaging.
+Build-system note (orchestrator, at the Track W merge): the Makefile is gone. Older
+DESIGN entries that cite `make`, `make core`, `make shared`, `make test` or
+`make test-*` refer to `zig build` / `zig build test` / `zig build test-*` now.
+

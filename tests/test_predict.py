@@ -1,7 +1,7 @@
 """Track L (WP-PRED): predict / simulate and R's RNG vs genuine R (lme4 2.0-6, R 4.5.3),
 bit for bit. Fixtures: tests/fixtures/predict/<case>/ from tools/gen_fixture_predict.R.
 Each case's predict()/simulate() call is recorded as text (facts.txt) and replayed here.
-Needs `make shared` and PyPI nlopt==2.11.0.
+Needs `zig build` and PyPI nlopt==2.11.0.
 """
 from __future__ import annotations
 

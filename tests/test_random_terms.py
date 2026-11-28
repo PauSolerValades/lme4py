@@ -1,7 +1,7 @@
 """Track J (WP-RE): random-effects breadth vs R (tests/fixtures/random/<case>,
 written by tools/gen_fixture_random.R from genuine lFormula()/lmer(REML=FALSE)
 calls and the accessors of that fit). Data: tests/data/<dataset>.csv typed per
-R's column classes (facts.txt). Needs `make shared` and PyPI nlopt==2.11.0.
+R's column classes (facts.txt). Needs `zig build` and PyPI nlopt==2.11.0.
 """
 from __future__ import annotations
 

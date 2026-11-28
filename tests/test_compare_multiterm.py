@@ -2,7 +2,7 @@
 and the per-term getME entries for models with several random-effects terms or a
 structured covariance, vs genuine R (tests/fixtures/compare/multi_<case>/,
 tools/gen_fixture_compare.R). Data: Track J's CSVs and column classes.
-Needs `make shared` and PyPI nlopt==2.11.0.
+Needs `zig build` and PyPI nlopt==2.11.0.
 """
 from __future__ import annotations
 

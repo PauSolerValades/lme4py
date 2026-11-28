@@ -709,3 +709,22 @@ happen; C++ destructors are skipped). Port: record the first error in the callba
 let the library return, then throw from C++; ignore later callbacks of that call.
 **Check:** force a failure in the library's allocator (SuiteSparse_config hooks) at
 every allocation index: each call must fail with R's first message, none may crash.
+
+## 107. `-fmacro-prefix-map` matches the exact spelling, including a leading `./`
+
+Zig's build driver compiles a CHOLMOD source as `./vendor/suitesparse/CHOLMOD/...`,
+so the `__FILE__` embedded in error messages is `./vendor/...`. A prefix map
+keyed on `vendor/suitesparse/CHOLMOD/` (the gcc spelling) silently does nothing
+under `zig clang`; pass the `./`-prefixed key too. Check with
+`strings <obj> | grep <file>` and a test that compares the message to R's.
+(`-ffile-prefix-map` did not remap `__FILE__` here.)
+
+## 108. `addCSourceFiles` can silently drop a source's header deps; use
+   `addCSourceFile` per file
+
+With `addCSourceFiles(.{ .files = ... })` the
+compile step recorded only some of the sources' depfiles, so editing a
+header reachable only through the dropped sources compiled nothing and
+exited 0. A `#error` probe (append, build, require non-zero, restore) catches
+this; a comment-append or `-verbose-cc` command count can be fooled by which
+files happen to rebuild. Fix: one `addCSourceFile` per source.

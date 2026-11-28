@@ -1,5 +1,5 @@
 """lmer() end to end vs a genuine R lmer() (tests/fixtures/sleepstudy_ml_opt,
-written by tools/gen_fixture_opt_sleepstudy.R). Needs `make shared` and
+written by tools/gen_fixture_opt_sleepstudy.R). Needs `zig build` and
 PyPI nlopt==2.11.0.
 """
 import math

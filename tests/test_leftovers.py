@@ -1,6 +1,6 @@
 """Track U (leftovers sweep) vs genuine R (lme4 2.0-6, Matrix 1.7-5, R 4.5.3), bit for bit:
 predict(se.fit = TRUE) and vcov(full = TRUE). Fixtures: tests/fixtures/leftovers/<case>/
-from tools/gen_fixture_leftovers.R. Needs `make shared` and PyPI nlopt==2.11.0.
+from tools/gen_fixture_leftovers.R. Needs `zig build` and PyPI nlopt==2.11.0.
 """
 from __future__ import annotations
 

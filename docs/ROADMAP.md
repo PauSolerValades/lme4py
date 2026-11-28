@@ -131,3 +131,4 @@ nAGQ/AGQ, `glmerControl`), `glmer.nb`, `nlmer`, `lmList`, `allFit` for glmer.
 | 4 | T | combination matrix (19 fit configs x 18 post-fit functions) | merged (1700 tests + 32 slow); 322/322 cells equal R, 80 failed before T's fixes |
 | 5 | U | leftovers (se.fit, WP-INF rest, trace hook, CHOLMOD handler analysis) | merged; E5 escalated; autonomous backlog drained |
 | 6 | V + owner decisions | E1–E5 | merged (1860 tests, 7 C); E1 core fix + upstream issue, E2 0-based subset, E3 keep, E4 tripwire, E5 handler; Makefile header-dependency bug fixed |
+| 7 | W (DeepSeek-V4.1-Flash, idealab) | build: Makefile -> build.zig (Zig 0.17.1) | merged; baseline-CPU (native fails bitwise: control); header tracking bug in Zig's batched addCSourceFiles found by strace, fixed per file; 0 FMA/AVX, 38 exports, 1860 + 7 C |

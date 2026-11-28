@@ -1,6 +1,6 @@
 """Track H (WP-INF): inference & summary vs genuine R calls, bitwise
 (fixtures tests/fixtures/inference/<case>/, tools/gen_fixture_inference.R).
-Needs `make shared` and PyPI nlopt==2.11.0.
+Needs `zig build` and PyPI nlopt==2.11.0.
 """
 from __future__ import annotations
 

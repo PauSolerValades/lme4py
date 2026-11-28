@@ -1,7 +1,7 @@
 """Track I (WP-FIX): fixed-effects formula breadth vs R (tests/fixtures/fixed/,
 written by tools/gen_fixture_fixed.R from genuine lFormula()/lmer(REML=FALSE)).
 Data: tests/data/{sleepstudy,fixed_cake,fixed_arabidopsis}.csv typed per R's
-column classes (facts.txt). Needs `make shared` and PyPI nlopt==2.11.0.
+column classes (facts.txt). Needs `zig build` and PyPI nlopt==2.11.0.
 """
 from __future__ import annotations
 

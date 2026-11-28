@@ -1,6 +1,6 @@
 """lmer() with R's default REML=True vs a genuine R REML lmer()
 (tests/fixtures/sleepstudy_reml, written by tools/gen_fixture_reml.R).
-Needs `make shared` and PyPI nlopt==2.11.0. Notes: docs/tracks/TRACK_D_NOTES.md.
+Needs `zig build` and PyPI nlopt==2.11.0. Notes: docs/tracks/TRACK_D_NOTES.md.
 """
 import math
 import warnings

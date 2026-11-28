@@ -2,7 +2,7 @@
 (tests/fixtures/data/<case>, written by tools/gen_fixture_data.R from genuine
 lFormula()/lmer() calls with those arguments as R expressions). Data:
 tests/data/<dataset>.csv (R's NA written as NA) typed per R's column classes.
-Needs `make shared` and PyPI nlopt==2.11.0.
+Needs `zig build` and PyPI nlopt==2.11.0.
 """
 from __future__ import annotations
 

@@ -1,6 +1,6 @@
 """ranef / VarCorr / fitted / residuals vs a genuine R fit, bitwise, with names
 (fixture tests/fixtures/sleepstudy_accessors, tools/gen_fixture_accessors.R).
-Needs `make shared` and PyPI nlopt==2.11.0.
+Needs `zig build` and PyPI nlopt==2.11.0.
 """
 import copy
 from pathlib import Path
