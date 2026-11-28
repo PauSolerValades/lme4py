@@ -21,7 +21,7 @@ holds one context. Status: ✅ done · 🔄 in progress (track) · ⛔ blocked (
 | WP-DIAG | 5 | diagnostics (hatvalues, cooks, influence, rstudent, condVar, rePCA) | ✅ items 1–2, rePCA (N), influence/dfbeta(s) (Q) · plots 👤 (dependency) |
 | WP-OPT | 5 | other optimizers (bobyqa/minqa, Nelder_Mead, nlminbwrap, allFit) | ✅ bobyqa, Nelder_Mead, None, start=, verbose=, allFit (P), nlminbwrap (S) · optimx out of scope |
 | WP-HARD | 6 | engine hardening (CHOLMOD error handler, runtime-error path, METIS RNG, scale) | ✅ large models, METIS/supernodal, runtime-error path (R), trace thread-safety (U), CHOLMOD error handler (V), E1 ldRX2 fix, E4 tripwire |
-| WP-PKG | 6 | packaging / distribution | 👤 owner deferred |
+| WP-PKG | 6 | packaging / distribution | ✅ Linux x86_64 wheel (py3-none-manylinux_2_28) + sdist, ziglang build, scipy-openblas32 bundled, clean-install suite 1863 + 33 slow (X) · macOS/Windows, PyPI upload 👤 |
 | WP-GLMM | 7 | glmer (families, PIRLS, nAGQ), glmer.nb | 👤 phase 2 |
 | WP-NLMM | 8 | nlmer, lmList, misc | 👤 phase 2 |
 
@@ -132,3 +132,4 @@ nAGQ/AGQ, `glmerControl`), `glmer.nb`, `nlmer`, `lmList`, `allFit` for glmer.
 | 5 | U | leftovers (se.fit, WP-INF rest, trace hook, CHOLMOD handler analysis) | merged; E5 escalated; autonomous backlog drained |
 | 6 | V + owner decisions | E1–E5 | merged (1860 tests, 7 C); E1 core fix + upstream issue, E2 0-based subset, E3 keep, E4 tripwire, E5 handler; Makefile header-dependency bug fixed |
 | 7 | W (DeepSeek-V4.1-Flash, idealab) | build: Makefile -> build.zig (Zig 0.17.1) | merged; baseline-CPU (native fails bitwise: control); header tracking bug in Zig's batched addCSourceFiles found by strace, fixed per file; 0 FMA/AVX, 38 exports, 1860 + 7 C |
+| 8 | X (Opus -> DeepSeek handoff) | WP-PKG | merged; wheel + sdist pass full suite installed (orchestrator re-ran in scrubbed env); E6 option A (measured tolerances, BLAS-dependent tests only) |

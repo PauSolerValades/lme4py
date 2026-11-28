@@ -799,3 +799,20 @@ Build-system note (orchestrator, at the Track W merge): the Makefile is gone. Ol
 DESIGN entries that cite `make`, `make core`, `make shared`, `make test` or
 `make test-*` refer to `zig build` / `zig build test` / `zig build test-*` now.
 
+## D29 — `DESIGN` Packaging: wheel + sdist (Track X) `DECIDED (BLAS: E6 = A openblas+tolerance)`
+
+hatchling backend + `hatch_build.py`: `python -m ziglang build` (ziglang==0.17.1)
+`-Dtarget=x86_64-linux-gnu.2.28 -Dcpu=baseline -Dblas=scipy-openblas -Drpath=$ORIGIN`;
+`liblme4core.so` + scipy-openblas32 0.3.33.0.0 (`libscipy_openblas.so`, libgfortran,
+libquadmath, their LICENSE.txt) vendored into `lme4python/_lib/`; tag
+`py3-none-manylinux_2_28_x86_64` (auditwheel: consistent with manylinux_2_27). Runtime
+deps numpy, nlopt==2.11.0; Python >= 3.10 (measured: nlopt 2.11.0 wheels are cp310+).
+CHOLMOD's BLAS names are mapped by macros (`dgemm_` -> `scipy_dgemm_`, build option
+`-Dblas=scipy-openblas`); Python's ctypes BLAS calls fall back to `scipy_<name>`.
+The dev build (conda OpenBLAS) is unchanged and stays the bitwise reference. Installed
+wheels are bitwise vs R except the BLAS `ddot` paths; for the 24 measured cases only,
+`tests/blas_tolerance.py` compares with rtol+atol when `_capi.blas_kind() ==
+"scipy-openblas"` (E6 option A): poly/contr.poly X and the fits built on them, and the
+`nlminb` final optimum (`par`/objective, no trace) instead of bits. All other tests and
+the whole dev build stay exact. sdist: sources + vendor, no tests. Test installed copies
+with `tools/test_installed.sh`.

@@ -104,9 +104,14 @@ tools/vendor_suitesparse.sh            # re-vendor SuiteSparse (needs network)
 tools/vendor_eigen.sh                  # re-vendor Eigen (needs network)
 tools/gen_fixture_lmer_sleepstudy.sh   # print R oracle scalars (needs R)
 PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_arrays_sleepstudy.R  # binary arrays
+pip wheel --no-deps -w dist .        # wheel: builds with PyPI ziglang, bundles scipy-openblas32 0.3.33
+tools/test_installed.sh <venv-python> -q   # full suite against an INSTALLED copy (not the repo)
 ```
 
 System python is externally managed (PEP 668); use a venv.
+Wheel BLAS (scipy-openblas32) differs from dev BLAS (conda OpenBLAS) in last bits for poly/
+contr.poly and nlminb paths only: those tests use `tests/blas_tolerance.py` on wheels and stay
+bitwise on dev (DESIGN E6, option A). `lme4python._capi.blas_kind()` tells which is loaded.
 The build targets **baseline x86-64** on purpose (no FMA: R's gcc build has none; a
 native build changes last bits, DESIGN D28). Header changes are tracked (one
 `addCSourceFile` per source: Zig 0.17.1's batched `addCSourceFiles` dropped

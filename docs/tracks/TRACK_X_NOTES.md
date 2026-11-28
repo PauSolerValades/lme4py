@@ -1,5 +1,8 @@
 # Track X — packaging: pip-installable wheel + sdist (Linux x86_64)
 
+> Integrated into DESIGN, pitfalls and ROADMAP after merge;
+> DESIGN entries are authoritative.
+
 Tests: `tools/test_installed.sh <venv>/bin/python -q` (and `-m slow`) against an installed
 wheel/sdist; dev: `zig build && zig build test && /tmp/lme4venv/bin/python -m pytest -q`.
 Repro: `python -m build --outdir <dir> .` (venv with `build`; pulls hatchling 1.33.0,

@@ -728,3 +728,21 @@ header reachable only through the dropped sources compiled nothing and
 exited 0. A `#error` probe (append, build, require non-zero, restore) catches
 this; a comment-append or `-verbose-cc` command count can be fooled by which
 files happen to rebuild. Fix: one `addCSourceFile` per source.
+
+## 109. Same OpenBLAS version, different build, different bits
+
+conda-forge's and scipy-openblas32's OpenBLAS 0.3.33 run the same SkylakeX kernels but
+compile the scalar tail of `ddot` differently (FMA vs not): last bits differ.
+Version pins are not enough; compare kernels bitwise on fixed inputs.
+**Check:** ddot for n = 1..129 from both libraries, raw bytes.
+
+## 110. A post-release build number is a snapshot
+
+scipy-openblas32 `0.3.33.201.0` is 0.3.33 plus 201 commits, and changes dgemm/dsyrk/
+dpotrf bits that `0.3.33.0.0` keeps. Pin the release build (`X.Y.Z.0.0`).
+
+## 111. pytest's `pythonpath = .` hides the installed package
+
+From the repo root, `import lme4python` finds `./lme4python`, not site-packages; a
+"test of the wheel" there tests the source tree. Run tests from a copy with their own
+config and assert `__file__` and the mapped `.so` paths.
