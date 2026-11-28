@@ -14,6 +14,11 @@
 //   - condVar(const Rcpp::Environment&) -> condVar(terms, nlevs, nctot, offsets)
 //     returning std::vector<VectorXd> (Track N; see predModule.cpp).
 //   - MCMC_beta_u removed (uses R's RNG norm_rand; not in this slice).
+//   - Bug fix (deviation): d_CcNumer, d_ldL2, d_ldRX2 get default member
+//     initializers (= 0.). Upstream leaves them indeterminate; d_ldRX2 is only
+//     assigned inside updateDecomp's `if (d_p > 0)`, so with no fixed effects it is
+//     read uninitialized (undefined behaviour; R returns heap garbage). 0 is the
+//     log-determinant of the empty RX. Upstream report: docs/upstream/lme4-issue-ldRX2-uninitialized.md
 
 #ifndef LME4_PREDMODULE_H
 #define LME4_PREDMODULE_H
@@ -45,7 +50,7 @@ namespace lme4 {
         MVec          d_theta, d_Vtr, d_Utr, d_Xwts, d_beta0, d_delb, d_delu, d_u0;
         MiVec         d_Lind;
         Index         d_N, d_p, d_q;
-        Scalar        d_CcNumer, d_ldL2, d_ldRX2;
+        Scalar        d_CcNumer = 0., d_ldL2 = 0., d_ldRX2 = 0.;   // initialized: see change log
         ChmDecomp     d_L;
         LLT<MatrixXd> d_RX;
     public:

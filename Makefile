@@ -51,6 +51,10 @@ LIB := $(BUILD)/libsuitesparse.a
 .PHONY: all clean
 all: $(LIB)
 
+# Our shims are #included by vendored sources (e.g. R_ext/Random.h by METIS):
+# rebuild SuiteSparse when they change (explicit targets; found at E4).
+$(OBJ): $(wildcard src/compat/*.h src/compat/R_ext/*.h)
+
 $(LIB): $(OBJ)
 	@mkdir -p $(@D)
 	@$(AR) -cr $@ $(OBJ)
@@ -128,7 +132,9 @@ CORE_HDR := src/lme4_capi.h $(wildcard src/core/*.h) src/compat/lme4_rmath_suppo
 CORE_OBJ := $(patsubst %.cpp,$(BUILD)/%.o,$(CORE_SRC))
 CORE_LIB := $(BUILD)/liblme4core.a
 
-$(BUILD)/src/core/%.o $(BUILD)/src/capi/%.o: $(CORE_HDR)
+# Explicit targets: a recipe-less *pattern* rule does not add prerequisites in GNU
+# make, so header edits never triggered a rebuild (found at E1, 2026-11-28).
+$(CORE_OBJ): $(CORE_HDR)
 $(BUILD)/src/%.o: src/%.cpp
 	@mkdir -p $(@D)
 	$(CXX) $(CXXFLAGS_LME4) $(CORE_INC) -c $< -o $@

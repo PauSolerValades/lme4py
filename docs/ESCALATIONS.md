@@ -4,7 +4,12 @@ Workers stop on items that need a human (docs/tracks/COMMON.md, "Escalation") an
 file them here via the orchestrator. Each entry: status, the worker's full file,
 and the orchestrator's recommendation. Nothing here blocks other work unless noted.
 
-## E1 — p = 0 models (`y ~ 0 + (1|g)`): uninitialized `ldRX2` in R's own lme4 `OPEN (confirmed)`
+## E1 — p = 0 models (`y ~ 0 + (1|g)`): uninitialized `ldRX2` in R's own lme4 `DECIDED: fixed + report upstream`
+
+- **Owner: fix in our core and report upstream.** `predModule.h`: default member
+  initializers `d_CcNumer = 0., d_ldL2 = 0., d_ldRX2 = 0.` (change log entry); p = 0 models
+  now fit (trace/fit bitwise R; ldRX2 = 0, REMLcrit = ML deviance). Issue ready to file:
+  `docs/upstream/lme4-issue-ldRX2-uninitialized.md` (R repro: REMLcrit = -8.4e+298).
 
 - **Confirmed by the orchestrator** (owner asked): `d_ldRX2` (predModule.h:39) is never
   initialized; its only assignment (predModule.cpp:322) is inside `if (d_p > 0)` (:308).
@@ -55,7 +60,11 @@ and the orchestrator's recommendation. Nothing here blocks other work unless not
 - Worker and orchestrator: (A), optionally a `rownames(m)` helper. Only choose (B)
   if you want R's named vectors everywhere (then all accessors in one wave).
 
-## E4 — make the unused R-RNG shim abort if ever called? `OPEN` (optional)
+## E4 — make the unused R-RNG shim abort if ever called? `DECIDED: tripwire`
+
+- **Owner: error out** (a Python RNG would match neither R nor anything else). The shim
+  now aborts with a message; `make test-metis-rng` checks it fires (child process) and
+  fails if it does not (control run).
 
 - From: Track R, `docs/tracks/ESCALATION_R.md`. Its main question is **resolved**:
   the premise (R's METIS reads R's RNG) was false; METIS uses GKlib's own seeded

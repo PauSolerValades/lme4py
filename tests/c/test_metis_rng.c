@@ -18,6 +18,10 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <string.h>
+#include <signal.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
 #include "cholmod.h"
 #include "metis.h"
 
@@ -61,13 +65,23 @@ int main(void) {
 
     static int p1[N], p2[N], tmp[1000];
     int ok = cholmod_metis(A, NULL, 0, 0, p1, &c);
-    SuiteSparse_metis_gk_RandomPermute(1000, tmp, 1);  /* draws from the shim (unif_rand) */
-    int moved = 0;
-    for (int k = 0; k < 1000; k++) moved += tmp[k] != k;
+    /* E4 tripwire: the only R-RNG user must abort loudly if ever called (child process) */
+    fflush(stdout);
+    pid_t pid = fork();
+    if (pid == 0) {
+        if (!freopen("/dev/null", "w", stderr)) _exit(2);
+        SuiteSparse_metis_gk_RandomPermute(1000, tmp, 1);
+        _exit(0);                                       /* not reached if the tripwire works */
+    }
+    int st = 0;
+    waitpid(pid, &st, 0);
+    int tripped = WIFSIGNALED(st) && WTERMSIG(st) == SIGABRT;
+    printf("gk_RandomPermute (R RNG user) in a child: %s\n",
+           tripped ? "aborted by the tripwire" : "DID NOT ABORT");
+    ok &= tripped;
     ok &= cholmod_metis(A, NULL, 0, 0, p2, &c);
     int same = memcmp(p1, p2, sizeof p1) == 0;
-    printf("cholmod_metis twice, shim RNG advanced in between (%d of 1000 moved): %s\n",
-           moved, same ? "same ordering" : "DIFFERENT ordering");
+    printf("cholmod_metis twice: %s\n", same ? "same ordering" : "DIFFERENT ordering");
 
     /* control: METIS_NodeND on the same graph (CSR, no diagonal) with explicit seeds */
     static idx_t xadj[N + 1], adjncy[2 * N * DEG], perm[N], iperm[N];
@@ -90,7 +104,7 @@ int main(void) {
     }
     cholmod_free_sparse(&A, &c);
     cholmod_finish(&c);
-    int pass = ok && moved > 0 && same && eq[0] && !eq[1];
+    int pass = ok && tripped && same && eq[0] && !eq[1];
     printf("%s\n", pass ? "PASS" : "FAIL");
     return pass ? 0 : 1;
 }

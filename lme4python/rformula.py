@@ -1115,11 +1115,9 @@ def model_matrix(t: Terms, values: list, contrasts_arg: Mapping[str, Any] | None
     if assign_out is not None:
         assign_out.extend(assign)
     if not cols:
-        # R gives an n x 0 X and fits it, but lme4's C++ then leaves ldRX2
-        # uninitialized (devcomp, REMLcrit read garbage): escalated
-        raise NotImplementedError("a fixed-effects model matrix with no columns (y ~ 0 + ...) not "
-                                  "implemented: lme4 leaves ldRX2 uninitialized when p = 0 "
-                                  "(docs/tracks/ESCALATION_I.md)")
+        # R gives an n x 0 X and fits it. lme4's C++ leaves ldRX2 uninitialized then;
+        # our core initializes it to 0 (owner decision E1, predModule.h change log).
+        return np.zeros((_nrow(values[0]), 0), order="F"), names
     return np.asfortranarray(np.column_stack(cols)), names
 
 

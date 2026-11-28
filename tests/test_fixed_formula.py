@@ -19,8 +19,8 @@ from test_lmer_sleepstudy import bits, describe, first_trace_diff
 
 HERE = Path(__file__).parent
 FX = HERE / "fixtures" / "fixed"
-# no_fixed (y ~ 0 + (1|g), p = 0) is escalated (docs/tracks/ESCALATION_I.md): own tests below
-CASES = sorted(p.name for p in FX.iterdir() if (p / "facts.txt").is_file() and p.name != "no_fixed")
+# no_fixed (y ~ 0 + (1|g), p = 0): supported since E1 (our core initializes ldRX2)
+CASES = sorted(p.name for p in FX.iterdir() if (p / "facts.txt").is_file())
 SEP = "\x1f"
 
 
@@ -135,7 +135,12 @@ def test_reml_fit_bitwise_equal_to_R(case) -> None:
     assert bits(list(m.fixef.values())) == bits(R["reml_fixef"])
     assert bits(m.theta) == bits(R["reml_theta"])
     assert bits(m.sigma) == bits(R["reml_sigma"][0])
-    assert bits(driver.REMLcrit(m)) == bits(R["reml_REMLcrit"][0])
+    if case == "no_fixed":
+        # E1: R's REMLcrit reads lme4's uninitialized ldRX2 (heap garbage, undefined);
+        # with p = 0 REML is ML (REMLpass = p = 0) and ldRX2 = 0, so it is the ML deviance.
+        assert bits(driver.REMLcrit(m)) == bits(driver.devCrit(m, REML=False))
+    else:
+        assert bits(driver.REMLcrit(m)) == bits(R["reml_REMLcrit"][0])
 
 
 @pytest.mark.parametrize("case", CASES)
@@ -324,21 +329,15 @@ def test_categorical_series_duck_typing() -> None:
     assert x_mismatches("ordered_col", data=data) == []
 
 
-def test_no_fixed_effects_raises() -> None:
-    with pytest.raises(NotImplementedError, match="no columns .* ldRX2 uninitialized"):
-        lFormula("Reaction ~ 0 + (1|Subject)", load("no_fixed"))
-
-
-def test_no_fixed_effects_ml_fit_matches_R_when_allowed(monkeypatch) -> None:
-    """Escalation evidence: with an n x 0 X (as R's) the ML trace and fit are R's
-    bit for bit; only ldRX2 (never used by the ML deviance) is uninitialized."""
-    monkeypatch.setattr(rformula, "model_matrix",
-                        lambda t, values, ctr=None: (np.zeros((len(values[0]), 0), order="F"), []))
-    R = read_fixture(FX / "no_fixed")
+def test_no_fixed_effects_ldRX2_is_zero() -> None:
+    """E1: with p = 0 lme4 reads an uninitialized ldRX2 (R: heap garbage, different on
+    every fit). Ours is the log-determinant of the empty RX, exactly 0; the trace and
+    fit equal R's (generic cases above include no_fixed)."""
+    import lme4python as L
     m, trace = fit_traced("no_fixed")
-    assert first_trace_diff(trace, R) is None
-    assert bits(m.theta) == bits(R["theta"]) and bits(m.sigma) == bits(R["sigma"][0])
-    assert bits(m.logLik) == bits(R["logLik"][0])
+    assert m.devcomp.cmp["ldRX2"] == 0.0 and m.pp.ldRX2() == 0.0
+    assert L.REMLcrit(m) == L.devCrit(m, REML=True)
+    assert first_trace_diff(trace, read_fixture(FX / "no_fixed")) is None
 
 
 # ---- still not supported --------------------------------------------------------------------

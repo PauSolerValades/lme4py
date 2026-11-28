@@ -749,3 +749,15 @@ assign/contrasts, getME L/ST/Tlist/Ztlist/mmList/devfun/devarg/ALL.
 - **E5** the C core installs a CHOLMOD error handler (R's text) and the C API gets a
   warning channel; CHOLMOD failures become exceptions, not crashes (Track V).
 
+## D26 — Owner decisions E1, E4 + build fix `DECIDED`
+
+- **E1** lme4 bug (also on master 2.1-1): `merPredD::d_ldRX2` is read uninitialized
+  when p = 0. Our core gives the three scalar members default initializers (= 0.);
+  p = 0 models are supported. Upstream issue: `docs/upstream/lme4-issue-ldRX2-uninitialized.md`.
+- **E4** `src/compat/R_ext/Random.h` is a tripwire: R's RNG is not available in C, its
+  only user (`gk_RandomPermute`) is never called; if it ever is, abort with a message.
+- **Build fix** (found at E1/E4): recipe-less *pattern* rules do not add prerequisites
+  in GNU make, so header edits never rebuilt the core, and shim edits never rebuilt
+  SuiteSparse. Now explicit: `$(CORE_OBJ): $(CORE_HDR)`, `$(OBJ): <compat headers>`.
+  Fresh-clone validations always built from scratch, so reported results stand.
+

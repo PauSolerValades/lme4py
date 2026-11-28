@@ -1,31 +1,28 @@
 /*
- * R_ext/Random.h — minimal standalone shim.
+ * R_ext/Random.h — standalone shim: a tripwire (owner decision E4, DESIGN D26).
  *
- * Vendored CHOLMOD's METIS glue uses R's RNG (GetRNGstate/PutRNGstate and
- * unif_rand via RandomInRange) only inside gk_RandomPermute, which randomises
- * METIS graph coarsening.
- *
- * Never called: gk_RandomPermute (its only user) has no call sites in the vendored
- * METIS/GKlib; METIS uses GKlib's own MT19937-64 seeded 4321 per call, as in R's
- * Matrix (verified by Track R: source, binary relocations, `make test-metis-rng`,
- * bitwise METIS fits vs R). Kept only so the vendored sources compile. DESIGN D4.
+ * R's patched METIS/GKlib has one function using R's RNG, gk_RandomPermute
+ * (GetRNGstate / unif_rand / PutRNGstate). It has no call sites: METIS uses GKlib's
+ * own MT19937-64, reseeded with 4321 on every METIS_NodeND call, identical in R's
+ * Matrix and in our build (Track R: source, binary relocations, bitwise METIS fits
+ * vs R). If a future vendored SuiteSparse ever calls these, we cannot reproduce R
+ * (R would draw from the user's session .Random.seed), so stop loudly instead of
+ * silently differing from R. `make test-metis-rng` checks the tripwire fires.
  */
 #ifndef LME4_R_EXT_RANDOM_SHIM_H
 #define LME4_R_EXT_RANDOM_SHIM_H
 
-#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
-static uint64_t lme4_rng_state = 0x9E3779B97F4A7C15ULL;
-
-static inline void GetRNGstate(void) { /* deterministic; nothing to seed */ }
-static inline void PutRNGstate(void) { /* deterministic; nothing to store */ }
-
-static inline double unif_rand(void) {
-    /* xorshift64*; in (0,1) */
-    uint64_t x = lme4_rng_state;
-    x ^= x >> 12; x ^= x << 25; x ^= x >> 27;
-    lme4_rng_state = x;
-    return (double)((x * 0x2545F4914F6CDD1DULL) >> 11) / 9007199254740992.0;
+static inline void lme4_r_rng_tripwire(const char *fn) {
+    fprintf(stderr, "lme4python: internal error: vendored METIS called R's RNG (%s), "
+            "which lme4python does not provide; results would differ from R. "
+            "Please report this (DESIGN D26).\n", fn);
+    abort();
 }
+static inline void GetRNGstate(void) { lme4_r_rng_tripwire("GetRNGstate"); }
+static inline void PutRNGstate(void) { lme4_r_rng_tripwire("PutRNGstate"); }
+static inline double unif_rand(void) { lme4_r_rng_tripwire("unif_rand"); return 0.0; }
 
 #endif /* LME4_R_EXT_RANDOM_SHIM_H */
