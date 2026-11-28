@@ -174,3 +174,13 @@ test-metis-rng: $(LIB)
 
 .PHONY: test-metis-rng
 test: test-metis-rng
+
+# Track V (E5): CHOLMOD error handler through the C API: R's warnings (count, text) at a
+# degenerate theta; CHOLMOD allocation failures -> LME4_ERR_RUNTIME with R's text, no crash.
+test-cholmod-handler: $(CORE_LIB) $(LIB)
+	@mkdir -p $(BUILD)/tests
+	$(CXX) $(CXXFLAGS_LME4) -Isrc -I$(TESTS_DIR) $(EIGEN_INC) $(TESTS_DIR)/test_cholmod_handler.cpp $(CORE_LIB) $(LIB) $(BLAS_LIBS) -lm -o $(BUILD)/tests/test_cholmod_handler
+	@$(BUILD)/tests/test_cholmod_handler tests/fixtures/sleepstudy_ml tests/fixtures/leftovers/cholmod_notposdef
+
+.PHONY: test-cholmod-handler
+test: test-cholmod-handler
