@@ -74,7 +74,11 @@ and the orchestrator's recommendation. Nothing here blocks other work unless not
   differing from R. Changes build behaviour; bits today unchanged.
 - Orchestrator: optional; `make test-metis-rng` already catches an ordering change.
 
-## E5 — CHOLMOD error handler (R installs one; we don't) `DECIDED: option B (Track V)`
+## E5 — CHOLMOD error handler (R installs one; we don't) `DONE (Track V)`
+
+- Implemented: handler with R's text (`CHOLMOD warning '...' at file 'Cholesky/...', line n`),
+  C API v7 warning channel -> `warnings.warn`, CHOLMOD failures -> `LME4_ERR_RUNTIME`
+  (exception, no crash); `make test-cholmod-handler`; strict-xfail parity test now passes.
 
 - From: Track U, full text `docs/tracks/ESCALATION_U.md`.
 - Numbers are identical either way. Differences: (1) at numerically degenerate

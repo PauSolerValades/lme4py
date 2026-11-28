@@ -1,5 +1,8 @@
 # Track V notes — E5: CHOLMOD error handler + C API warning channel
 
+> Integrated into DESIGN, pitfalls and ROADMAP after merge;
+> DESIGN entries are authoritative.
+
 Tests: `make -j8 && make shared && make test && /tmp/lme4venv/bin/python -m pytest -q && /tmp/lme4venv/bin/python -m pytest -q -m slow`
 Repro: `PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_cholmod_oom.R` (needs util-linux `prlimit`; ~30 s)
 

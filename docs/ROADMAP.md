@@ -12,7 +12,7 @@ holds one context. Status: ✅ done · 🔄 in progress (track) · ⛔ blocked (
 | WP | rank | area | status |
 |---|---|---|---|
 | WP-INF | 1 | inference & summary (vcov, summary, coef, AIC/BIC...) | ✅ items 1–7 incl. multi-term (H, M) |
-| WP-FIX | 1 | fixed-effects formula breadth (interactions, `0+`, `I()`, transforms, poly, ordered factors) | ✅ items 1–7 · p = 0 ⛔ E1 |
+| WP-FIX | 1 | fixed-effects formula breadth (interactions, `0+`, `I()`, transforms, poly, ordered factors) | ✅ items 1–7, p = 0 models (E1 fix) |
 | WP-DATA | 2 | data handling (NA, subset, weights, offset, contrasts, explicit levels) | ✅ items 1–8 (K; contrasts by I) · integer `subset` ⛔ E2 · fitted names ⛔ E3 |
 | WP-RE | 2 | random-effects breadth + multi-term accessors + covariance structures | ✅ items 1–5 (ngrps in WP-INF) |
 | WP-PRED | 3 | predict / simulate (incl. R's RNG) | ✅ items 1–3 (L), newdata NA/levels (Q), se.fit (U) |
@@ -20,7 +20,7 @@ holds one context. Status: ✅ done · 🔄 in progress (track) · ⛔ blocked (
 | WP-CI | 4 | confidence intervals (Wald, profile, bootstrap) | ✅ Wald, profile (+varianceProf/logProf), bootMer + boot CIs (O); weighted/NA/subset fits (T) |
 | WP-DIAG | 5 | diagnostics (hatvalues, cooks, influence, rstudent, condVar, rePCA) | ✅ items 1–2, rePCA (N), influence/dfbeta(s) (Q) · plots 👤 (dependency) |
 | WP-OPT | 5 | other optimizers (bobyqa/minqa, Nelder_Mead, nlminbwrap, allFit) | ✅ bobyqa, Nelder_Mead, None, start=, verbose=, allFit (P), nlminbwrap (S) · optimx out of scope |
-| WP-HARD | 6 | engine hardening (CHOLMOD error handler, runtime-error path, METIS RNG, scale) | ✅ large models, METIS/supernodal, runtime-error path (R), trace thread-safety (U) · CHOLMOD error handler ⛔ E5 |
+| WP-HARD | 6 | engine hardening (CHOLMOD error handler, runtime-error path, METIS RNG, scale) | ✅ large models, METIS/supernodal, runtime-error path (R), trace thread-safety (U), CHOLMOD error handler (V), E1 ldRX2 fix, E4 tripwire |
 | WP-PKG | 6 | packaging / distribution | 👤 owner deferred |
 | WP-GLMM | 7 | glmer (families, PIRLS, nAGQ), glmer.nb | 👤 phase 2 |
 | WP-NLMM | 8 | nlmer, lmList, misc | 👤 phase 2 |
@@ -130,3 +130,4 @@ nAGQ/AGQ, `glmerControl`), `glmer.nb`, `nlmer`, `lmList`, `allFit` for glmer.
 | 3b | O, R, S (+allFit nlminbwrap) | WP-CI, WP-HARD, WP-OPT | merged (1393 tests); D4 METIS claim corrected by R; found: refitML/profile on weighted fits raises -> Track T |
 | 4 | T | combination matrix (19 fit configs x 18 post-fit functions) | merged (1700 tests + 32 slow); 322/322 cells equal R, 80 failed before T's fixes |
 | 5 | U | leftovers (se.fit, WP-INF rest, trace hook, CHOLMOD handler analysis) | merged; E5 escalated; autonomous backlog drained |
+| 6 | V + owner decisions | E1–E5 | merged (1860 tests, 7 C); E1 core fix + upstream issue, E2 0-based subset, E3 keep, E4 tripwire, E5 handler; Makefile header-dependency bug fixed |

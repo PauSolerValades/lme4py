@@ -687,3 +687,25 @@ calling `getME(m, "devfun")` moves only the live half.
 R's Matrix installs a CHOLMOD error handler for lme4 (warnings/errors become R
 conditions); a plain `cholmod_start` is silent and returns NULL on failure.
 **Check:** a degenerate theta (sleepstudy (0, 1e20, 1e20)) in R: two warnings per call.
+
+## 104. A recipe-less pattern rule adds no prerequisites
+
+`$(BUILD)/src/%.o: $(HDRS)` without a recipe *cancels* an implicit rule in GNU make;
+it does not make the objects depend on the headers. Header edits were silently not
+rebuilt. Use explicit targets: `$(OBJ): $(HDRS)`.
+**Check:** touch a header, `make -n`: the objects that include it must be listed.
+
+## 105. `__FILE__` is part of a message
+
+CHOLMOD's messages carry `__FILE__`, which is the path as the compiler saw it: R's
+Matrix compiles from inside CHOLMOD/ (`Cholesky/t_cholmod_rowfac_worker.c`), we from
+the repo root (`vendor/suitesparse/CHOLMOD/...`). Map it with `-fmacro-prefix-map`.
+**Check:** `strings libsuitesparse.a | grep t_cholmod_rowfac_worker` shows R's path.
+
+## 106. R's longjmp is not a C++ throw
+
+`Rf_error` in a C callback jumps out of the library at once (later messages never
+happen; C++ destructors are skipped). Port: record the first error in the callback,
+let the library return, then throw from C++; ignore later callbacks of that call.
+**Check:** force a failure in the library's allocator (SuiteSparse_config hooks) at
+every allocation index: each call must fail with R's first message, none may crash.

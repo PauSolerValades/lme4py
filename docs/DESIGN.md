@@ -761,3 +761,23 @@ assign/contrasts, getME L/ST/Tlist/Ztlist/mmList/devfun/devarg/ALL.
   SuiteSparse. Now explicit: `$(CORE_OBJ): $(CORE_HDR)`, `$(OBJ): <compat headers>`.
   Fresh-clone validations always built from scratch, so reported results stand.
 
+## D27 — `DESIGN` CHOLMOD error handler + C API warning channel (Track V, E5) `DECIDED`
+
+As R (Matrix 1.7-5 `M_cholmod_start`, stubs.c): the `lme4CholmodDecomposition`
+constructor installs a CHOLMOD error handler. status > 0 -> warning
+`CHOLMOD warning '<msg>' at file '<file>', line <n>`; status < 0 -> the C API call
+fails with LME4_ERR_RUNTIME and `CHOLMOD error '<msg>' at file '<file>', line <n>`
+(thrown after CHOLMOD returns: checks after analyze, factorize_p, solve; first error
+wins). `__FILE__` as R's build: `-fmacro-prefix-map=vendor/suitesparse/CHOLMOD/=`
+(instructions of all vendor objects unchanged). C API v7: `lme4_last_warning_count()`,
+`lme4_last_warning(i)` = the last call's warnings (thread-local, reset per call);
+`_capi._check` emits them with `warnings.warn` before raising (C4).
+- **V1** count + indexed getter (not a joined string). **V2** warnings before the
+  exception; Python's default filter dedups per location (R: "There were N warnings").
+- **V3** first CHOLMOD error wins; no C++ exception through C frames.
+- **V5** NULL from cholmod_solve without a handler call -> "cholmod_solve failed" (R: crash).
+- **V6** genuine-OOM test vs R is opt-in (`-m slow`).
+Evidence: warnings byte-equal to R's per devfun call (test_leftovers); a genuine
+CHOLMOD out-of-memory in R and Python gives the same text (fixture cholmod_handler/oom,
+test_cholmod_handler.py); C test: 34 + 10 forced CHOLMOD allocation failures -> R's
+text, no crash (old core: segfault). Makefile: header deps fixed (`$(CORE_OBJ): $(CORE_HDR)`).
