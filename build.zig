@@ -69,9 +69,15 @@ pub fn build(b: *std.Build) void {
     const blas_dir = b.option(
         []const u8,
         "blas-dir",
-        "Directory holding liblapack/libblas (default: this machine's conda)",
+        "Directory holding liblapack/libblas, or libscipy_openblas (default: this machine's conda)",
     ) orelse "/home/psoler/.local/miniconda3/lib";
     const blas_path = b.graph.cwdRelativePath(blas_dir);
+    const blas = Blas{
+        .kind = b.option(BlasKind, "blas", "BLAS/LAPACK flavour (default: system liblapack + libblas)") orelse .system,
+        .path = blas_path,
+        // e.g. '$ORIGIN' for the wheel (packaging, Track X); default: blas-dir.
+        .rpath = b.option([]const u8, "rpath", "RUNPATH of liblme4core.so and the tests (default: blas-dir)"),
+    };
 
     // --- libsuitesparse.a: vendored SuiteSparse subset -----------------------
     const ss_mod = b.createModule(.{
@@ -81,6 +87,9 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
     });
     addIncludes(b, ss_mod, &ss_inc);
+    // scipy-openblas32 prefixes every symbol: rename CHOLMOD's BLAS calls (the
+    // token pasted by SuiteSparse_config.h's SUITESPARSE_FORTRAN is rescanned).
+    if (blas.kind == .@"scipy-openblas") for (scipy_blas_names) |n| ss_mod.addCMacro(n, b.fmt("scipy_{s}", .{n}));
     var ss_files: std.ArrayList([]const u8) = .empty;
     defer ss_files.deinit(b.allocator);
     appendSourceList(b, &ss_files, "src/cholmod_sources.txt", "vendor/suitesparse/CHOLMOD");
@@ -119,7 +128,7 @@ pub fn build(b: *std.Build) void {
     // --- liblme4core.so: core + static SuiteSparse, BLAS dynamic (as R) ------
     const so_mod = coreModule(b, target, optimize, &core_sources, &core_inc, &eigen_inc);
     so_mod.linkLibrary(ss_lib);
-    addBlas(so_mod, blas_path);
+    addBlas(so_mod, blas);
     const core_so = b.addLibrary(.{ .name = "lme4core", .linkage = .dynamic, .root_module = so_mod });
     core_so.link_z_defs = true;
     core_so.setVersionScript(b.path("src/capi/exports.map"));
@@ -135,7 +144,7 @@ pub fn build(b: *std.Build) void {
         .flags = &c_flags,
         .inc = &cholmod_test_inc,
         .libs = &.{ss_lib},
-        .blas = blas_path,
+        .blas = blas,
     }));
 
     // test-eigen: vendored Eigen's CHOLMOD wrapper with lme4's flags.
@@ -145,7 +154,7 @@ pub fn build(b: *std.Build) void {
         .flags = &cxx_flags,
         .inc = &eigen_inc,
         .libs = &.{ss_lib},
-        .blas = blas_path,
+        .blas = blas,
     }));
 
     // test-lme4-cholmod: ported lme4CholmodDecomposition in merPredD's sequence.
@@ -156,7 +165,7 @@ pub fn build(b: *std.Build) void {
         .inc = &eigen_inc,
         .extra_inc = &.{"src/core"},
         .libs = &.{ss_lib},
-        .blas = blas_path,
+        .blas = blas,
     }));
 
     // test-sleepstudy-cholmod: R's real LamtUt through the ported path.
@@ -167,7 +176,7 @@ pub fn build(b: *std.Build) void {
         .inc = &eigen_inc,
         .extra_inc = &.{ "src/core", "tests/c" },
         .libs = &.{ss_lib},
-        .blas = blas_path,
+        .blas = blas,
     }));
 
     // test-sleepstudy-deviance: R's arrays through the C interface only.
@@ -178,7 +187,7 @@ pub fn build(b: *std.Build) void {
         .inc = &eigen_inc,
         .extra_inc = &.{ "src", "tests/c" },
         .libs = &.{ core_lib, ss_lib },
-        .blas = blas_path,
+        .blas = blas,
     }));
 
     // test-metis-rng: METIS ordering is independent of the R RNG shim.
@@ -189,7 +198,7 @@ pub fn build(b: *std.Build) void {
         .inc = &cholmod_test_inc,
         .extra_inc = &.{"vendor/suitesparse/CHOLMOD/SuiteSparse_metis/include"},
         .libs = &.{ss_lib},
-        .blas = blas_path,
+        .blas = blas,
     }));
 
     // test-cholmod-handler: R's warning text and runtime errors (Track V).
@@ -200,7 +209,7 @@ pub fn build(b: *std.Build) void {
         .inc = &eigen_inc,
         .extra_inc = &.{ "src", "tests/c" },
         .libs = &.{ core_lib, ss_lib },
-        .blas = blas_path,
+        .blas = blas,
     }));
 }
 
@@ -229,11 +238,30 @@ fn coreModule(
     return m;
 }
 
-fn addBlas(m: *std.Build.Module, blas_path: std.Build.LazyPath) void {
-    m.addLibraryPath(blas_path);
-    m.addRPath(blas_path);
-    m.linkSystemLibrary("lapack", .{ .use_pkg_config = .no, .preferred_link_mode = .dynamic });
-    m.linkSystemLibrary("blas", .{ .use_pkg_config = .no, .preferred_link_mode = .dynamic });
+const BlasKind = enum { system, @"scipy-openblas" };
+
+const Blas = struct {
+    kind: BlasKind,
+    path: std.Build.LazyPath,
+    rpath: ?[]const u8,
+};
+
+// The BLAS/LAPACK symbols libsuitesparse.a references (nm --undefined-only).
+const scipy_blas_names = [_][]const u8{
+    "dgemm_", "dgemv_", "dpotrf_", "dsyrk_", "dtrsm_", "dtrsv_",
+    "zgemm_", "zgemv_", "zherk_", "zpotrf_", "ztrsm_", "ztrsv_",
+};
+
+fn addBlas(m: *std.Build.Module, blas: Blas) void {
+    m.addLibraryPath(blas.path);
+    if (blas.rpath) |r| m.addRPathSpecial(r) else m.addRPath(blas.path);
+    switch (blas.kind) {
+        .system => {
+            m.linkSystemLibrary("lapack", .{ .use_pkg_config = .no, .preferred_link_mode = .dynamic });
+            m.linkSystemLibrary("blas", .{ .use_pkg_config = .no, .preferred_link_mode = .dynamic });
+        },
+        .@"scipy-openblas" => m.linkSystemLibrary("scipy_openblas", .{ .use_pkg_config = .no, .preferred_link_mode = .dynamic }),
+    }
     m.linkSystemLibrary("m", .{ .use_pkg_config = .no });
 }
 
@@ -244,7 +272,7 @@ const TestSpec = struct {
     inc: []const []const u8,
     extra_inc: []const []const u8 = &.{},
     libs: []const *std.Build.Step.Compile,
-    blas: std.Build.LazyPath,
+    blas: Blas,
 };
 
 fn testExec(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.Optimize, spec: TestSpec) *std.Build.Step.Compile {

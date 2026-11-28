@@ -58,3 +58,25 @@ files unless needed) and the minimum Python version (measure it, don't guess).
 4. Dev workflow unchanged: `zig build`, `zig build test`, pytest in the repo still pass.
 5. Controls: e.g. a wheel built without the symbol mapping fails to load/link; a
    native-CPU build is rejected or detected.
+
+## HANDOFF (orchestrator): continue this track; the previous worker (another model) was stopped
+
+State of this worktree: uncommitted edits in `build.zig` (+58 lines: scipy-openblas option /
+symbol mapping work) and `lme4python/_capi.py` (+30: library lookup). Read them first
+(`git diff`), keep what works, commit early.
+Findings of the previous worker (do not redo):
+- With every scipy-openblas32 build (0.3.33.0/112/201, 0.3.34.x) these fail bitwise vs R:
+  `tests/test_large.py` (insteval, crossed_metis, insteval_slope; fits and CHOLMOD factors),
+  `tests/test_nlminb.py` (boxed4, flip_upper, quart6, trace3),
+  `tests/test_nlminb_lmer.py::...[lmer_crossed_slope_ml]` (PORT nlminb calls BLAS ddot).
+- Cause: different *builds* of the same OpenBLAS SkylakeX kernels (conda-forge's ddot
+  sometimes accumulates without FMA, scipy-openblas uses FMA); OpenBLAS also picks kernels
+  per CPU at run time (forcing Haswell changes results again). Not a version issue.
+- The BLAS policy for wheels is now an OWNER DECISION (options A/B/C, docs/ESCALATIONS.md E6).
+  Do NOT decide it and do NOT change or loosen any test. Instead:
+  1. Keep BLAS a build option: default dev build = conda OpenBLAS (bitwise vs R, unchanged);
+     packaging build = scipy-openblas32 (symbol mapping).
+  2. Finish all packaging mechanics and acceptance items 1-5 with scipy-openblas32.
+  3. For the tests that differ under scipy-openblas32: report per test the max ulps /
+     relative difference (a table in your notes), nothing else.
+Context budget: 128K tokens. Keep outputs short; never cat big files.
