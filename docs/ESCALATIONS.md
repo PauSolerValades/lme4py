@@ -90,3 +90,23 @@ and the orchestrator's recommendation. Nothing here blocks other work unless not
   with R's text and errors become exceptions.
 - Worker and orchestrator: (B). It is a C core / C API change, hence yours.
 
+## E6 — BLAS for distributed wheels: bit-for-bit only with this machine's OpenBLAS binary `DECIDED: A`
+
+- **Owner: (A)**, as numpy/scipy do. The cause is known and demonstrable (different
+  compiled builds of the same OpenBLAS kernels, FMA vs not; per-CPU kernel dispatch).
+  Rules: dev builds (conda OpenBLAS) stay bitwise vs R; installed-wheel tests use a
+  tolerance **only** for BLAS-dependent results (large models, nlminb), set from Track X's
+  measured per-test differences with a stated margin, documented next to the tests;
+  everything else stays bitwise in wheels too.
+
+- From: Track X (packaging). scipy-openblas32 (any 0.3.33/0.3.34 build) changes last bits of
+  large models (supernodal CHOLMOD) and of nlminb (PORT calls BLAS ddot): different builds of
+  the same SkylakeX kernels (FMA vs not); OpenBLAS also selects kernels per CPU at run time,
+  so R itself differs across CPUs.
+- Options: (A) scipy-openblas32 in wheels + documented tight tolerance for BLAS-dependent
+  results when testing installed wheels; dev builds keep conda OpenBLAS and stay bitwise vs R.
+  (B) bundle conda-forge's OpenBLAS 0.3.33 binary (+ gfortran runtime): bitwise only on CPUs
+  choosing the same kernels. (C) reference BLAS compiled by Zig: identical on all CPUs, never
+  R's bits, slower.
+- Orchestrator: (A).
+
