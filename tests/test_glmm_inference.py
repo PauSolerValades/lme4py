@@ -277,3 +277,75 @@ def test_confint_method_boot(name, ty):
     ci, conds, err = run_conds(lambda: confint(m, method="boot", nsim=10, seed=202, boot_type=ty))
     check_capt(pre, T, conds, err)
     check_ci(ci, R, T, pre)
+
+
+# ---- profile() / confint(method = "profile") ----------------------------------------------
+
+PROFS = {   # (case, prefix) -> profile arguments
+    ("cbpp_nAGQ1", "prof"): {},
+    ("cbpp_nAGQ1", "prof_beta"): dict(which="beta_", alphamax=0.05, maxpts=8),
+    ("cbpp_nAGQ1", "prof_theta"): dict(which="theta_", delta=0.3),
+    ("cbpp_nAGQ1", "prof_names"): dict(which=["period3", ".sig01"]),
+    ("grouseticks", "prof"): {},
+    ("epil_nb", "prof"): dict(which="theta_"),
+}
+
+
+@lru_cache(maxsize=None)
+def prof(name: str, pre: str):
+    from lme4python import profile
+    m, R, T = case(name)
+    return run_conds(lambda: profile(m, **PROFS[name, pre]))
+
+
+def check_profile(pr, R, T, pre) -> None:
+    cols = T[pre + "_colnames"]
+    assert list(pr.columns) == cols
+    got = np.column_stack([pr.columns[c] for c in cols])
+    assert got.shape == R[pre].shape, (got.shape, R[pre].shape)
+    k = np.where(~np.all(got.view(np.int64) == R[pre].view(np.int64), axis=1))[0]
+    assert k.size == 0, f"{pre}: first differing row {k[0]}: {got[k[0]]} vs {R[pre][k[0]]}"
+    assert pr.par == T[pre + "_par"]
+    assert nan_bits(pr.lower) == nan_bits([float(v) for v in T[pre + "_lower"]])
+    assert nan_bits(pr.upper) == nan_bits([float(v) for v in T[pre + "_upper"]])
+    assert list(pr.forward) == T[pre + "_spline_names"]
+
+
+@pytest.mark.parametrize("name,pre", PROFS)
+def test_profile_table(name, pre):
+    from lme4python import confint_profile
+    m, R, T = case(name)
+    pr, conds, err = prof(name, pre)
+    check_capt(pre, T, conds, err)
+    check_profile(pr, R, T, pre)
+    check_ci(confint_profile(pr), R, T, pre + "_ci")
+
+
+CI_PROF = [("cbpp_nAGQ1", "ci_prof_m", {}), ("cbpp_nAGQ1", "ci_prof_parm", dict(parm="beta_", level=0.9)),
+           ("grouseticks", "ci_prof_m", {})]
+
+
+@pytest.mark.parametrize("name,pre,kw", CI_PROF)
+def test_confint_method_profile(name, pre, kw):
+    from lme4python import confint
+    m, R, T = case(name)
+    ci, conds, err = run_conds(lambda: confint(m, **kw))
+    check_capt(pre, T, conds, err)
+    check_ci(ci, R, T, pre)
+
+
+ERRS = [("cbpp_nAGQ0", "prof", "profile"), ("cbpp_nAGQ0", "ci_prof_m", "confint"),
+        ("sleep_gamma", "prof", "profile")]
+
+
+@pytest.mark.parametrize("name,pre,fn", ERRS)
+def test_profile_errors(name, pre, fn, capfd):
+    """R's errors: nAGQ = 0 -- devfun2 calls the theta-only devfun with (theta, beta)
+    (C++ prints "(5!=1)", then "theta size mismatch"); a GLMM with a scale parameter."""
+    import lme4python
+    m, R, T = case(name)
+    capfd.readouterr()
+    _, conds, err = run_conds(lambda: getattr(lme4python, fn)(m))
+    out = capfd.readouterr().out
+    check_capt(pre, T, conds, err)
+    assert out.splitlines() == T[pre + "_output"]

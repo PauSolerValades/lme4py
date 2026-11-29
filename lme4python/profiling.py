@@ -215,11 +215,13 @@ class Devfun2:
                 + self.n * math.log(2 * math.pi * sigsq))
 
 
-def devfun2(fitted, signames: bool = True) -> Devfun2:
+def devfun2(fitted, signames: bool = True):
     from .compare import refitML
     from .confint import profnames
     from .driver import _r_sum
-    from .inference import summary
+    from .inference import isLMM, summary
+    if not isLMM(fitted):                                # GLMM (Track Z1)
+        return devfun2_glmm(fitted, signames)
     fm = refitML(fitted)
     mkTheta = mkMkTheta(fm.reCovs)
     basedev = -2 * float(fm.logLik)
@@ -235,6 +237,70 @@ def devfun2(fitted, signames: bool = True) -> Devfun2:
     ldW = _r_sum([math.log(w) for w in resp.resp.weights])
     paropt = np.array(fm.optinfo.val, dtype=np.float64)[:len(fm.lf.reTrms.lower)]
     return Devfun2(fm, resp, pp, mkTheta, ldW, n, optimum, basedev, paropt, stdErr)
+
+
+# ---- devfun2 for a GLMM (Track Z1) -------------------------------------------------------
+
+def glmer_devfun(m):
+    """R ``getME(m, "devfun")`` for a glmer fit (lmer.R:2147): ``mkGlmerDevfun(object@frame,
+    X, reTrms (the fit's theta), family, nAGQ, verbose, control = glmerControl(compDev,
+    tolPwrss))``, i.e. a fresh devfun whose PIRLS starts from mustart at the fitted theta;
+    over (theta, beta) for nAGQ > 0, over theta only for nAGQ = 0.
+    (R passes the fit's own Lambdat, which the new pp then overwrites; Python copies,
+    DESIGN D9: the fit is left unchanged.)"""
+    import dataclasses
+    from .driver import glmerControl
+    from .glmer import mkGlmerDevfun
+    lf = dataclasses.replace(m.lf, reTrms=dataclasses.replace(m.lf.reTrms, theta=m.theta.copy()))
+    control = dataclasses.replace(glmerControl(), compDev=bool(m.devcomp.dims["compDev"]),
+                                  tol_pwrss=m.devcomp.cmp["tolPwrss"])
+    return mkGlmerDevfun(lf, m.family, int(m.devcomp.dims["nAGQ"]), control,
+                         verbose=int((m.call or {}).get("verbose", 0)))
+
+
+@dataclass
+class Devfun2Glmm:
+    """R ``devfun2(fm, useSc = FALSE)`` for a GLMM: the deviance of the devfun
+    ``d0 = getME(fm, "devfun")`` as a function of (sd/cor parameters, fixed effects)."""
+    fm: Any
+    d0: Any
+    pp: merPredDPtr               # environment(dd)$pp (a copy of fm@pp)
+    np_: int
+    nf: int
+    n: int
+    optimum: dict
+    basedev: float
+    paropt: np.ndarray
+    stderr: np.ndarray
+
+    def __call__(self, pars) -> float:
+        pars = np.asarray(pars, dtype=np.float64)
+        if len(pars) != self.np_ + self.nf:
+            raise ValueError("length(pars) == np + nf is not TRUE")
+        try:
+            thpars = convProfParToPar(pars, self.fm.reCovs, "sdcor", sc=None)
+        except NotImplementedError:
+            raise
+        except Exception:                             # R: try(..., silent = TRUE) -> NA
+            return math.nan
+        return self.d0(np.r_[thpars, pars[self.np_:]])
+
+
+def devfun2_glmm(fm, signames: bool = True) -> Devfun2Glmm:
+    from .confint import profnames
+    from .inference import summary
+    basedev = -2 * float(fm.logLik)                   # refitML(fm) is fm (not REML)
+    hasSc = bool(fm.devcomp.dims["useSc"])
+    stdErr = summary(fm).coefficients[:, 1].copy()
+    pp = pp_copy(fm.pp.pp)
+    opt = getProfPar_merMod(fm.reCovs, "sdcor", None)
+    optimum = dict(zip(profnames(fm, signames, useSc=False), opt.tolist()))
+    optimum.update(fm.fixef)
+    np_ = len(fm.theta) + (1 if hasSc else 0)
+    n = pp.pp.V.shape[0]
+    d0 = glmer_devfun(fm)
+    paropt = np.array(fm.optinfo.val, dtype=np.float64)[:len(fm.lf.reTrms.lower)]
+    return Devfun2Glmm(fm, d0, pp, np_, len(fm.fixef), n, optimum, basedev, paropt, stdErr)
 
 
 def getProfPar_merMod(reCovs, profscale: str, sc: float | None) -> np.ndarray:
@@ -304,7 +370,12 @@ def profile(fitted, which=None, alphamax: float = 0.01, maxpts: int = 100, delta
     if control is not None:
         control_internal.update(control)
     control = control_internal
+    from .inference import isGLMM, isLMM
+    lmm = isLMM(fitted)
+    useSc = lmm                                          # isLMM || isNLMM
     dd = devfun2(fitted, signames=signames)
+    if isGLMM(fitted) and fitted.devcomp.dims["useSc"]:
+        raise RuntimeError("can't (yet) profile GLMMs with non-fixed scale parameters")
     if not devtol >= 0:
         raise ValueError("devtol >= 0 is not TRUE")
     base = dd.basedev
@@ -371,9 +442,10 @@ def profile(fitted, which=None, alphamax: float = 0.01, maxpts: int = 100, delta
         return mat[~np.isnan(mat[:, 0])]
 
     reCovs = fitted.reCovs
-    lower = np.concatenate([getProfLower(rc, prof_scale) for rc in reCovs] + [[0.0], np.full(p, -np.inf)])
-    upper = np.concatenate([getProfUpper(rc, prof_scale) for rc in reCovs] + [[np.inf], np.full(p, np.inf)])
-    npar1 = nvp
+    sc_lo, sc_up = ([0.0], [np.inf]) if useSc else ([], [])
+    lower = np.concatenate([getProfLower(rc, prof_scale) for rc in reCovs] + [sc_lo, np.full(p, -np.inf)])
+    upper = np.concatenate([getProfUpper(rc, prof_scale) for rc in reCovs] + [sc_up, np.full(p, np.inf)])
+    npar1 = nvp if lmm else nptot
     b0 = dd(opt[:npar1])
     if not abs(b0 - base) / abs(b0) <= devmatchtol:        # all.equal(target = b0, base, tol)
         raise RuntimeError(
@@ -426,7 +498,8 @@ def profile(fitted, which=None, alphamax: float = 0.01, maxpts: int = 100, delta
             if devdiff <= 0:
                 devdiff = devtol
             zz = _sign(xx - pw) * math.sqrt(devdiff)
-            return np.r_[zz, mkpar(npar1, w, xx, pars), pp.beta(1.0)]
+            r = np.r_[zz, mkpar(npar1, w, xx, pars)]
+            return np.r_[r, pp.beta(1.0)] if lmm else r
 
         pres, nres = res.copy(), res.copy()
         shiftpar = 1e-3 if pw == 0 else pw * 1.01
@@ -444,7 +517,7 @@ def profile(fitted, which=None, alphamax: float = 0.01, maxpts: int = 100, delta
     mkTheta = mkMkTheta(reCovs_f)
     offset_orig = fitted.resp.resp.offset.copy()
     fitted_lower = fitted.lf.reTrms.lower.copy()
-    fp = [j for j in range(p) if j + nvp in which]
+    fp = [j for j in range(p) if j + nvp in which] if lmm else []
     rr = None
     if fp:
         w0 = fitted.resp.resp.weights.copy()
