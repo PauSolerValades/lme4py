@@ -385,10 +385,30 @@ lmlist <- function() {
     start("data/ss_w"); dump_data(ss_w); finish("data/ss_w")
 }
 
+## ---- nmath pt / qt / dt (summary.lm p-values, confint.lm quantiles) ------------------
+nmath_t <- function() {
+    start("nmath_t")
+    set.seed(5)
+    df <- c(0.3, 0.5, 0.9, 1, 1.5, 2, 2.5, 3:40, 50, 75, 100, 144, 150, 200, 500, 1e3, 1e4, 1e6,
+            runif(30, 0.2, 60))
+    x <- c(0, 1e-8, 0.001, 0.1, 0.5, 1, 1.5, 2, 3, 5, 10, 30, 100, 1e3, 1e5, rexp(40, 0.3))
+    x <- c(x, -x[-1])
+    g <- expand.grid(x = x, df = df)
+    put("pt_x", g$x); put("pt_df", g$df)
+    put("pt_lower", pt(g$x, g$df)); put("pt_upper", pt(g$x, g$df, lower.tail = FALSE))
+    put("dt", dt(g$x, g$df))
+    p <- c(0.005, 0.025, 0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95, 0.975, 0.995, 1e-6, 1 - 1e-6,
+           runif(20))
+    gq <- expand.grid(p = p, df = df)
+    put("qt_p", gq$p); put("qt_df", gq$df); put("qt", qt(gq$p, gq$df))
+    finish("nmath_t")
+}
+
 vcconv()
 formulas()
 datasets()
 nested()
+nmath_t()
 models()
 glformula()
 lmlist()
