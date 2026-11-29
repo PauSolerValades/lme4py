@@ -2,3 +2,4 @@
 x f8 527
 digamma f8 527
 trigamma f8 527
+nb_family_theta f8 10

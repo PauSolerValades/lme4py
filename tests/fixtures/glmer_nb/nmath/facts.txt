@@ -1,0 +1,1 @@
+nb_family_name	Negative Binomial(5.777)	Negative Binomial(1e+06)	Negative Binomial(0.1235)	Negative Binomial(3.3075)	Negative Binomial(100)	Negative Binomial(2)	Negative Binomial(0.3333)	Negative Binomial(123456.8)	Negative Binomial(0)	Negative Binomial(0)

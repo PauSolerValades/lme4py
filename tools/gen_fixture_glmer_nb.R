@@ -198,6 +198,11 @@ x <- c(1e-300, 1e-20, 1e-10, 1e-5, 0.001, 0.1, 0.5, 1, 1.5, 2, 3.7, 5.777, 7.5, 
        10, 12.3, 20, 50, 100, 1e3, 1e5, 1e10, 1e15, 4e15, 1e17, 1e300,
        runif(200, 0, 3), runif(200, 0, 40), exp(runif(100, -30, 60)))
 put("x", x); put("digamma", digamma(x)); put("trigamma", trigamma(x))
+## MASS::negative.binomial(theta)$family: "Negative Binomial(<format(round(theta, 4))>)"
+nbth <- c(5.777010902433641, 1e6, 0.12345678, 3.30752, 100, 2, 1/3, 123456.789, 1e-5, 0.00005)
+put("nb_family_theta", nbth)
+fact("nb_family_name", vapply(nbth, function(t) MASS::negative.binomial(t)$family, ""))
+writeLines(W$facts, file.path(W$out, "facts.txt"))
 writeLines(c("# digamma/trigamma(x); R 4.5.3 nmath; tools/gen_fixture_glmer_nb.R", W$manifest),
            file.path(W$out, "manifest.txt"))
 cat("nmath:", length(x), "points\n")

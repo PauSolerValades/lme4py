@@ -4,6 +4,8 @@ from .modular import (CSC, LFormula, LmerResp, MerPredD, ReTrms, lFormula, merPr
 from .driver import (Devcomp, LmerControl, LmerMod, OptInfo, REMLcrit, devCrit, glmerControl,
                      lmer, lmerControl, mkLmerDevfun)
 from .glmer import GHrule, GlmerFamily, GlmResp, glmer, mkGlmerDevfun, optimizeGlmer, updateGlmerDevfun
+from .glmer import negative_binomial
+from .glmernb import glmer_nb, theta_ml
 from .accessors import (RanefFrame, RanefVector, VarCorr, VarCorrMerMod, VcMat, fitted, ranef,
                         residuals)
 from .inference import (AIC, BIC, CharMatrix, Family, LogLik, SummaryMerMod, coef, cov2sdcor,
@@ -34,6 +36,8 @@ __all__ = ["CSC", "LFormula", "LmerResp", "MerPredD", "ReTrms", "lFormula", "mer
            # Track Y2 (WP-GLM)
            "GlmerFamily", "GlmResp", "glmer", "glmerControl", "GHrule", "mkGlmerDevfun",
            "optimizeGlmer", "updateGlmerDevfun",
+           # Track Y4 (glmer.nb)
+           "glmer_nb", "negative_binomial", "theta_ml",
            "RanefFrame", "RanefVector", "VarCorr", "VarCorrMerMod", "VcMat", "fitted", "ranef",
            "residuals",
            # Track H (WP-INF)

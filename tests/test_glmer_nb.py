@@ -214,3 +214,115 @@ def test_simulate_rnbinom_bitwise(name) -> None:
         assert bits(v) == bits(R[f"sim_{k}"])
     su = simulate(m, nsim=1, seed=7, use_u=True)
     assert bits(su.columns["sim_1"]) == bits(R["simu_sim_1"])
+
+
+def test_verbose_text(capsys) -> None:
+    """glmer.nb(verbose = TRUE): theta.ml's messages, then glmer.nb's and
+    optTheta's cat() lines, byte-exact (R: messages and stdout in order)."""
+    m, _ = run_case("grouseticks", verbose=True)
+    assert bits(list(m.fixef.values())) == bits(case("grouseticks")[2]["fixef"])
+    out = capsys.readouterr()
+    assert out.err + out.out == (FX / "grouseticks" / "verbose.txt").read_text()
+
+
+# ---- controls: each mechanism, broken on purpose, must miss R ------------------------
+
+def test_nb_family_name() -> None:
+    from lme4python.glmer import negative_binomial
+    R, T = read_fixture(FX / "nmath"), facts(FX / "nmath")
+    th = [float(t) for t in R["nb_family_theta"]]
+    assert [negative_binomial(t).family for t in th] == T["nb_family_name"]
+    # control: Python's round()/str is not R's format(round(theta, 4))
+    assert [f"Negative Binomial({round(t, 4)})" for t in th] != T["nb_family_name"]
+
+
+def _poisson_fit(name):
+    from lme4python.glmer import glmer
+    return glmer(CASES[name][0], load_data(FX / name), family="poisson")
+
+
+def test_control_theta_ml_log_and_sum() -> None:
+    """theta.ml: numpy's SIMD log (not libm) changes epil's estimate; numpy's
+    pairwise sum (not R's long double loop) changes its SE."""
+    R = read_fixture(FX / "epil")
+    g0 = _poisson_fit("epil")
+    th = glmernb.est_theta(g0, limit=20, eps=1e-4)
+    assert bits(float(th)) == bits(R["est_theta"]) and bits(th.SE) == bits(R["est_theta_SE"])
+    orig_log, orig_sum = glmernb._vlog, glmernb._r_sum
+    try:
+        glmernb._vlog = np.log
+        assert bits(float(glmernb.est_theta(g0, limit=20, eps=1e-4))) != bits(R["est_theta"])
+        glmernb._vlog = orig_log
+        glmernb._r_sum = lambda x: float(np.sum(np.asarray(x)))
+        assert bits(glmernb.est_theta(g0, limit=20, eps=1e-4).SE) != bits(R["est_theta_SE"])
+    finally:
+        glmernb._vlog, glmernb._r_sum = orig_log, orig_sum
+
+
+def test_control_optimize_final_call() -> None:
+    """R's optimize() evaluates f(val) once more after Brent: without it the
+    refit sequence is one short and the final fit is another one."""
+    R = read_fixture(FX / "epil_nbcontrol")
+    orig = glmernb.optimize
+
+    def no_final(f, interval, tol):
+        lo, up = float(min(interval)), float(max(interval))
+        return {"minimum": glmernb.Brent_fmin(lo, up, lambda x: glmernb._fcn1(f, x), tol)}
+    glmernb.optimize = no_final
+    try:
+        with recording() as rec, warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            with pytest.raises(AssertionError, match="all.equal"):   # optTheta's stopifnot
+                glmer_nb(EP, load_data(FX / "epil_nbcontrol"), **CASES["epil_nbcontrol"][1])
+    finally:
+        glmernb.optimize = orig
+    assert bits(rec["nb_theta"]) == bits(R["nb_theta"][:-1])      # one refit short
+
+
+def test_control_nb_control_optimizer() -> None:
+    """nb.control reaches refit(): its last optimizer (bobyqa) replaces the fit's
+    Nelder_Mead from the first refit on. Same model, other trace; both match R."""
+    _, rec_nm, R_nm, _ = case("epil")
+    _, rec_bq, R_bq, _ = case("epil_nbcontrol")
+    assert bits(R_nm["trace_deviance"]) != bits(R_bq["trace_deviance"])
+    assert bits(trace_arrays(rec_bq["trace"])[0]) == bits(R_bq["trace_deviance"])
+    assert bits(trace_arrays(rec_nm["trace"])[0]) == bits(R_nm["trace_deviance"])
+
+
+def test_control_initCtrl_theta_is_not_a_start() -> None:
+    """R's initCtrl$theta does not skip the poisson fit + theta.ml: it re-enters
+    glmer.nb. Starting from glmer(negative.binomial(2)) instead (what the help
+    page suggests) is a different trace."""
+    from lme4python.glmer import glmer, negative_binomial
+    import math
+    R = read_fixture(FX / "grouseticks_initCtrl")
+    with recording() as rec, warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        g1 = glmer(GT, load_data(FX / "grouseticks_initCtrl"), family=negative_binomial(2.0))
+        glmernb.optTheta(g1, interval=(math.log(2) - 3, math.log(2) + 3), tol=5e-5)
+    assert len(rec["trace"]) != R["trace_deviance"].size
+
+
+def test_control_factory_keeps_only_last_warnings() -> None:
+    """Every bobyqa refit warns; optTheta's factory() re-issues only the last
+    fit's warning once (R: one warning)."""
+    m, rec, _, T = case("epil_nbcontrol")
+    assert T["warnings"] == ["unused control arguments ignored"] == rec["warnings"]
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        glmernb.refitNB(m, 7.0, control=CASES["epil_nbcontrol"][1]["nb_control"])
+    assert [str(x.message) for x in w] == ["unused control arguments ignored"]
+
+
+def test_control_simulate_family() -> None:
+    """simulate() draws rnbinom(mu, size = theta); the poisson draw from the same
+    means is not R's."""
+    from lme4python import rrng
+    m, _, R, _ = case("epil")
+    orig = rrng.rnbinom
+    rrng.rnbinom = lambda n, size, mu: rrng.rpois(n, mu)
+    try:
+        s = simulate(m, nsim=2, seed=101)
+    finally:
+        rrng.rnbinom = orig
+    assert bits(s.columns["sim_1"]) != bits(R["sim_sim_1"])
