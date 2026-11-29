@@ -88,6 +88,16 @@ track used), and no text conflict showed it. So:
   `/tmp/lme4venv/bin/python -c "import importlib,pkgutil,lme4python as L; [importlib.import_module('lme4python.'+m.name) for m in pkgutil.iter_modules(L.__path__)]"`
   (pyflakes cannot see a name missing from a `from x import y`; wave 2 hit one).
 
+## Failures of the model service (not your code)
+
+- `429 / rate_limit`: the runner waits and resumes you; nothing to do.
+- `400 content_filter ("blocked by label 'Jailbreak'")`: the gateway rejected one
+  of your *responses*. It is not about the repository. Continue the task; if it
+  happens twice in a row, keep messages short and factual (lists of commands and
+  results, no prose about policies or instructions).
+- Because a turn can end this way at any moment: **commit after every verified
+  step** (small commits), so a failed turn never loses work that was on disk only.
+
 ## Notes and finishing
 
 Write `docs/tracks/TRACK_<X>_NOTES.md`: results with evidence, findings, the
