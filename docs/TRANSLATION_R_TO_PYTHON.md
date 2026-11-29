@@ -764,3 +764,31 @@ Wald `confint` for a GLMM stores `NA` for the dropped sd rows
 (`a2 07 00 00 00 00 f8 7f`); Python uses `NaN` (`00 00 ...`). A raw-byte
 fixture comparison fails on the first such entry. **Check:** compare an
 `np.isfinite` mask plus the finite values, or normalise NA before `tobytes`.
+
+## 114. glmer.nb's `initCtrl$theta` is not a start value
+
+Only the `is.null(th)` branch sets `mc[[1]] <- lme4::glmer`; with a theta,
+`eval(mc)` re-enters glmer.nb, which fits poisson, runs theta.ml and optTheta,
+then the outer call runs optTheta again. **Check:** `attr(glmer.nb(..., initCtrl =
+list(theta = 2)), "nevals")` is 11, but `trace("refitNB")` counts 21 refits.
+
+## 115. numpy's exp/log are not R's (libm)
+
+numpy's SIMD `np.exp` differs from R's `exp` on ~4.6% of `runif(1e5, -5, 5)`,
+`np.log` on ~0.15%; `math.exp`/`math.log` match. **Check:** dump `x` and
+`exp(x)` from R, compare `np.exp(x)` and `[math.exp(v) for v in x]` bitwise;
+use libm per element wherever R calls exp/log (link inverses, theta.ml).
+
+## 116. optimize() calls f once more at the minimum
+
+`optimize()` is `val <- Brent_fmin(...); list(minimum = val, objective = f(val))`.
+With a stateful objective (glmer.nb's optTheta keeps `lastfit`), the result is
+that extra evaluation. **Check:** count calls of `f` in `optimize(f, c(0, 1))`:
+Brent's evaluations + 1.
+
+## 117. A faithful port step can be unobservable
+
+refit() starts PIRLS from `object@pp$copy()`; a fresh merPredD gives the same
+bits on the Y4 fits (PIRLS re-converges to the same fixed point). A passing
+fixture then says nothing about that step. **Check:** mutate the step; if the
+fixture still passes, record it as untested instead of verified.

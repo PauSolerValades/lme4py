@@ -1,5 +1,8 @@
 # Track Y4 notes — `glmer.nb` (negative binomial GLMM), bitwise vs R
 
+> Integrated into DESIGN, pitfalls and ROADMAP after merge;
+> DESIGN entries are authoritative.
+
 Tests: `zig build && zig build test && /tmp/lme4venv/bin/python -m pytest -q` (Y4 alone: `tests/test_glmer_nb.py`, 29 tests)
 Repro: `PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_glmer_nb.R`
 

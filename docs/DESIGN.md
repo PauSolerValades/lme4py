@@ -870,3 +870,23 @@ name or the deparsed array expressions; DESIGN H6/Q3), so they are dropped in
 the text comparison. Evidence: `tests/fixtures/glmer_post` (generator
 `tools/gen_fixture_glmer_post.R`), `tests/test_glmer_post.py` (47 tests;
 bitwise, Gamma included (core wrss, C API v9).
+
+## D33 — `DESIGN` Track Y4: glmer.nb `DECIDED`
+
+`glmer_nb(formula, data, interval=None, tol=5e-5, verbose=False, nb_control=None,
+initCtrl=None, **glmer_kwargs)` ports lme4 2.0-6 R/nbinom.R (glmer.nb, optTheta,
+refitNB, setNBdisp, getNBdisp, est_theta) with MASS 7.3-65 theta.ml /
+negative.binomial, R 4.5.3 optimize() (Brent_fmin + final f(val)), nmath
+digamma/trigamma (dpsifn m=1) and rnbinom_mu, in lme4python/glmernb.py. The NB
+family is a `GlmerFamily` with an optional `theta` (R keeps `.Theta` in the
+family environment; the C core takes it at construction); `negative_binomial()`
+builds MASS's name `Negative Binomial(<format(round(theta, 4))>)`. R's quirks
+are kept: `initCtrl$theta` re-enters glmer.nb (its own poisson fit and
+theta.ml) instead of skipping them; `c(control, nb.control)` means `control`
+wins; factory() re-issues only the last refit's warnings. A partial `initCtrl`
+takes the defaults for missing keys (R would fail). GLMM refit is
+`glmernb.refit_glmm` (no newresp). Where R calls exp/log on vectors, use libm
+(`math.exp`/`math.log`), not numpy (pitfall 115). Evidence:
+tests/fixtures/glmer_nb (tools/gen_fixture_glmer_nb.R), tests/test_glmer_nb.py
+(29 tests; devfun traces, theta iterations, fit, summary/print text, accessors,
+simulate, verbose text: 0 ulps / byte-exact on grouseticks and MASS::epil).
