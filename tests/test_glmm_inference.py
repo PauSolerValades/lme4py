@@ -259,3 +259,21 @@ def test_var_control():
             s += _LD(d) * d
         return float(s / (len(x) - 1))
     assert _var_diffs(var_double) > 0
+
+
+# ---- confint(m, method = "boot") -------------------------------------------------------
+
+CI_BOOT = [("cbpp_nAGQ1", t) for t in ("perc", "basic", "norm")] + \
+    [("grouseticks", t) for t in ("perc", "basic", "norm")] + [("cbpp_nAGQ0", "perc")]
+
+
+@pytest.mark.parametrize("name,ty", CI_BOOT)
+def test_confint_method_boot(name, ty):
+    """confint(m, method = "boot", nsim = 10, seed = 202, boot.type): R's bootFun for a
+    GLMM (no sigma: hasNoScale), message + boot.ci warnings in R's order."""
+    from lme4python import confint
+    m, R, T = case(name)
+    pre = f"ci_boot_{ty}"
+    ci, conds, err = run_conds(lambda: confint(m, method="boot", nsim=10, seed=202, boot_type=ty))
+    check_capt(pre, T, conds, err)
+    check_ci(ci, R, T, pre)
