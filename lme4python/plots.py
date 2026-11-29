@@ -65,8 +65,12 @@ def _extend_limits(lim) -> np.ndarray:
     return np.array([lo + pd * -1, hi + pd * 1])
 
 
-def _full(v, n: int) -> np.ndarray:
-    return np.broadcast_to(np.asarray(v, dtype=np.float64), (n,)).copy()
+def _panel_xrange(xlim) -> np.ndarray:
+    """lattice ``current.panel.limits()$xlim`` while drawing: grid converts npc 0/1
+    to native as ``min + (npc * w / w) * (max - min)``, so the upper end is
+    ``lo + (hi - lo)``, not ``hi`` (checked on every fixture panel, 88 of them)."""
+    lo, hi = float(xlim[0]), float(xlim[1])
+    return np.array([lo + 0.0 * (hi - lo), lo + 1.0 * (hi - lo)])
 
 
 def _id_labels(m) -> list[str]:
@@ -322,3 +326,98 @@ def plot_ranef_data(re: dict) -> dict:
         else:
             raise NotImplementedError("plot(ranef) with 3+ terms (lattice splom) is not implemented")
     return out
+
+
+# ---- xyplot.thpr (profile zeta plots) ---------------------------------------------------
+
+_NVP = re.compile(r"^(\.sig[0-9]+|.sigma|sd_|cor_)")
+
+
+def _strip_expr(nm: str) -> str:
+    """profile.R stripExpr: the strip label of a profile parameter, as R's deparse
+    of the plotmath expression (``.sig01`` -> ``sigma[1L]``)."""
+    fixed = {".sigma": "sigma", ".lsigma": "log(sigma)", ".sigmasq": "sigma^2"}
+    if nm in fixed:
+        return fixed[nm]
+    for pat, start, tmpl in ((r"^\.sig[0-9]+", 4, "sigma[{}L]"),
+                             (r"^\.lsig[0-9]+", 5, "log(sigma[{}L])"),
+                             (r"^\.sigsq[0-9]+", 6, "{{    sigma[{}L]}}^2")):
+        if re.match(pat, nm):
+            return tmpl.format(int(nm[start:]))     # as.integer(substring(nm, start + 1))
+    return nm
+
+
+def _prof_which(which, names: list[str]) -> list[int]:
+    """xyplot.thpr's get.which, for None / "theta_" / "beta_" only. R matches
+    explicit names against levels(.par) (sorted by the locale's collation) but
+    then indexes the splines (parameter order) by those positions: a name can
+    select another parameter's panel, so explicit names are refused."""
+    nvp = sum(1 for n in names if _NVP.match(n))
+    if which is None:
+        return list(range(len(names)))
+    wh = [which] if isinstance(which, str) else list(which)
+    if any(w not in ("theta_", "beta_") for w in wh):
+        raise NotImplementedError("xyplot of a profile: which = None, 'theta_' or 'beta_' "
+                                  "(R selects explicit names by locale-sorted position)")
+    wi = list(range(nvp)) if "theta_" in wh else []
+    if "beta_" in wh and len(names) > nvp:
+        wi += list(range(nvp, len(names)))
+    return wi
+
+
+def xyplot_profile_data(pr, levels=None, conf=(0.5, 0.8, 0.9, 0.95, 0.99),
+                        absVal: bool = False, which=None) -> dict:
+    """R ``xyplot(profile(m), levels, conf, absVal, which)`` (xyplot.thpr): one
+    panel per parameter (profile order). Panel x/y are the parameter values where
+    the backward spline reaches zeta = 0, +-sqrt(qchisq(conf, 1)); the panel draws
+    them as segments to zeta = 0 (with ``absVal``: |zeta|, joined across), the
+    zeta = 0 line, and the forward spline at 101 points across the panel's x range
+    (lattice's limits, ``xlim``) within its knots, as panel.thpr computes at draw time."""
+    from . import splines
+    from .qgamma import qchisq
+    conf = np.atleast_1d(np.asarray(conf, dtype=np.float64))
+    if np.any(~np.isfinite(conf) | (conf <= 0) | (conf >= 1)):
+        raise ValueError("values of 'conf' must be strictly between 0 and 1")
+    if levels is None:
+        levels = [math.sqrt(qchisq(min(1.0, max(0.0, float(c))), 1.0)) for c in conf]
+    levels = np.sort(np.array([v for v in np.atleast_1d(levels) if math.isfinite(v) and v > 0]))
+    names = list(pr.forward)
+    sel = [names[i] for i in _prof_which(which, names)]
+    for nm in sel:
+        if not isinstance(pr.forward[nm], splines.PolySpline):
+            raise NotImplementedError(f"xyplot of a profile without a spline for {nm} "
+                                      "(R's linear-interpolation fallback) is not implemented")
+    zeta0 = np.r_[-levels[::-1], 0.0, levels]
+    panels = []
+    for nm in sel:
+        spl, bs = pr.forward[nm], pr.backward[nm]
+        if isinstance(bs, splines.PolySpline):
+            pval = splines.predict(bs, zeta0)
+        else:                                       # an error object: rep(NA)
+            pval = np.full(len(zeta0), math.nan)
+        zeta = zeta0.copy()
+        na = np.isnan(pval)
+        zeta[na] = 0.0
+        pval[na] = float(np.min(spl.knots))
+        if absVal:
+            zeta = np.abs(zeta)
+        x, y = pval, zeta
+        n = len(x)
+        draw = [("grid", {"h": -1, "v": -1}),
+                ("segments", {"x0": x, "y0": y, "x1": x, "y1": np.zeros(n)})]
+        if absVal:
+            y2 = np.where(y == 0, math.nan, y)
+            draw.append(("segments", {"x0": x, "y0": y2, "x1": x[::-1].copy(), "y1": y2}))
+        else:
+            draw.append(("hline", {"y": np.zeros(1)}))
+        fin = x[np.isfinite(x)]
+        xlim = _extend_limits((fin.min(), fin.max()))
+        lims = _panel_xrange(xlim)
+        k0, k1 = float(np.min(spl.knots)), float(np.max(spl.knots))
+        xs = _seq_len_out(max(lims[0], k0), min(lims[1], k1), 101)
+        ys = splines.predict(spl, xs)
+        draw.append(("lines", {"x": xs, "y": np.abs(ys) if absVal else ys}))
+        panels.append({"strip": _strip_expr(nm), "name": nm, "x": x, "y": y, "xlim": xlim,
+                       "draw": draw})
+    return {"xlab": None, "ylab": '"|" * zeta * "|"' if absVal else "zeta", "main": None,
+            "panels": panels}

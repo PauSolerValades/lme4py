@@ -220,3 +220,60 @@ def test_ranef_plot_controls():
     d["Subject"]["ylevels"] = sorted(d["Subject"]["ylevels"])
     assert _list_diffs(d, "sleepstudy", "dot") != []
     assert _list_diffs(plots.qqmath_ranef_data(re, level=0.9), "sleepstudy", "qqre") != []
+
+
+def test_grid_native_range():
+    """current.panel.limits()$xlim (recorded at draw time) = plots._panel_xrange of
+    lattice's x.limits, on every recorded panel; x.limits itself differs on many."""
+    import re
+    n = differ = 0
+    for case in CASES:
+        R, _ = fixture(case)
+        for k, v in R.items():
+            m = re.match(r"(.*)_dlim(\d+)$", k)
+            lim = m and R.get(f"{m[1]}_xlim{m[2]}", R.get(f"{m[1]}_xlim"))
+            if lim is None or not m:
+                continue
+            n += 1
+            differ += lim.tobytes() != v.tobytes()
+            assert plots._panel_xrange(lim).tobytes() == v.tobytes(), k
+    assert n == 88 and differ == 38
+
+
+# ---- xyplot(profile) ------------------------------------------------------------------------
+
+@lru_cache(maxsize=None)
+def prof(case: str):
+    from lme4python.profiling import profile
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return profile(model(case))
+
+
+@pytest.mark.parametrize("case", ["sleepstudy", "penicillin"])
+def test_xyplot_profile(case):
+    pr = prof(case)
+    _, T = fixture(case)
+    for k, kw in (("prof", {}), ("prof_abs", {"absVal": True}),
+                  ("prof_conf", {"conf": (0.9, 0.5), "which": "theta_"})):
+        d = plots.xyplot_profile_data(pr, **kw)
+        assert diffs(d, r_plot(case, k)) == [], k
+        assert [p["name"] for p in d["panels"]] == T[k + "_condlevels"]
+
+
+def test_xyplot_profile_controls():
+    """lattice's axis padding decides the spline's x range; levels decide the points."""
+    pr = prof("penicillin")
+    d = plots.xyplot_profile_data(pr)
+    p = d["panels"][0]
+    lines = dict(p["draw"])["lines"]
+    lo, hi = p["xlim"]
+    p["xlim"] = np.array([lo - 0.01 * (hi - lo), hi])
+    assert diffs(d, r_plot("penicillin", "prof")) != []
+    assert diffs(plots.xyplot_profile_data(pr, conf=(0.5, 0.8, 0.9, 0.95, 0.98)),
+                 r_plot("penicillin", "prof")) != []
+    assert len(lines["x"]) == 101
+    with pytest.raises(NotImplementedError, match="theta_"):
+        plots.xyplot_profile_data(pr, which="(Intercept)")
+    with pytest.raises(ValueError, match="strictly between"):
+        plots.xyplot_profile_data(pr, conf=(0.5, 1.0))

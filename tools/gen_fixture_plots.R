@@ -10,6 +10,7 @@
 # (lpoints/llines/lsegments/ltext .default, panel.abline, panel.grid) in lattice's
 # namespace and in lme4's imports; a depth counter keeps only the outermost call
 # (panel.abline's own panel.segments is not recorded twice). Nothing is re-derived.
+# `<k>_dlim<i>`: current.panel.limits()$xlim at panel i's first drawing call.
 suppressMessages(library(lme4)); library(lattice)
 stopifnot(packageVersion("lme4") == "2.0.6", packageVersion("lattice") == "0.22.9",
           packageVersion("reformulas") == "0.4.4", packageVersion("Matrix") == "1.7.5",
@@ -72,7 +73,8 @@ REC <- new.env(); REC$depth <- 0L; REC$calls <- list()
         segments = list(x0 = g("x0"), y0 = g("y0"), x1 = g("x1"), y1 = g("y1")),
         abline = list(a = g("a"), b = g("b"), h = g("h"), v = g("v")),
         grid = list(h = g("h"), v = g("v")))
-    REC$calls[[length(REC$calls) + 1L]] <- list(panel = panel.number(), fn = fn, args = args)
+    REC$calls[[length(REC$calls) + 1L]] <- list(panel = panel.number(), fn = fn, args = args,
+                                                xlim = current.panel.limits()$xlim)
 }
 .unrec <- function() REC$depth <- REC$depth - 1L
 local({
@@ -118,8 +120,13 @@ put_trellis <- function(k, p) {
         if (!is.null(pa$y)) put(sprintf("%s_p%d_y", k, i), as.numeric(pa$y))
     }
     calls <- character()
+    seen <- integer()
     for (j in seq_along(REC$calls)) {
         cl <- REC$calls[[j]]
+        if (!(cl$panel %in% seen)) {      # x range the panel sees at draw time (grid units)
+            seen <- c(seen, cl$panel)
+            put(sprintf("%s_dlim%d", k, cl$panel), cl$xlim)
+        }
         calls <- c(calls, paste0(cl$panel, ":", cl$fn))
         for (a in names(cl$args)) {
             v <- cl$args[[a]]
