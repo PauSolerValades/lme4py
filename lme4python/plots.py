@@ -199,3 +199,126 @@ def qqmath_merMod_data(m, id=None, idLabels=None) -> dict:
                               "labels": [l for l, k in zip(labels, ids) if k]}))
     return {"xlab": "Standard normal quantiles", "ylab": "Standardized residuals", "main": None,
             "panels": [{"strip": None, "x": values, "y": None, "draw": draw}]}
+
+
+# ---- ranef: dotplot / qqmath / plot ----------------------------------------------------
+
+def _se_blocks(f) -> np.ndarray | None:
+    """asDf0's ``se``: sqrt of the conditional variances, term by term (postVar an
+    array; a dict for a factor with several terms: concatenated in its order)."""
+    pv = getattr(f, "postVar", None)
+    if pv is None:
+        return None
+    blocks = pv.values() if isinstance(pv, dict) else [pv]
+    return np.concatenate([np.sqrt(b[i, i, :]) for b in blocks for i in range(b.shape[0])])
+
+
+def _reorder_levels(rownames: list[str], scores) -> list[str]:
+    """``levels(reorder(factor(rownames), scores, FUN = mean))`` for one row per
+    level: factor() sorts the labels (code-point order = R's C collation, D9 B2),
+    then levels are stably ordered by score (NA last)."""
+    lev = sorted(rownames)
+    s = dict(zip(rownames, np.asarray(scores, dtype=np.float64)))
+    key = np.array([s[v] for v in lev])
+    return [lev[i] for i in np.argsort(key, kind="stable")]       # argsort: NaN last
+
+
+def dotplot_ranef_data(re: dict, main: bool = True, transf=None, level: float = 0.95) -> dict:
+    """R ``dotplot(ranef(m), main, transf, level)`` (dotplot.ranef.mer): one plot per
+    grouping factor (dict in ranef's order), one panel per term; levels ordered by
+    the first term (``ylevels``, drawn at y = 1..n); intervals +- qnorm((1+level)/2)
+    conditional sd when ``ranef`` has ``postVar``. ``transf``: a vectorised
+    function applied to the ends and points (R's ``transf``; for R's bits use libm,
+    e.g. ``lambda v: np.array([math.exp(t) for t in v])``, pitfall 115)."""
+    tf = (lambda v: v) if transf is None else (lambda v: np.asarray(transf(v), dtype=np.float64))
+    rng = qnorm((1 + level) / 2)
+    out = {}
+    for nx, f in re.items():
+        cols = list(f.columns)
+        nr = len(f.row_names)
+        lev = _reorder_levels(list(f.row_names), f.columns[cols[0]])
+        pos = {v: i + 1 for i, v in enumerate(lev)}
+        yy = np.array([float(pos[v]) for v in f.row_names])
+        se = _se_blocks(f)
+        panels = []
+        for k, term in enumerate(cols):
+            x = np.asarray(f.columns[term], dtype=np.float64)
+            draw = [("hline", {"y": _unique(yy)}), ("vline", {"x": np.zeros(1)})]
+            if se is not None:
+                s = se[k * nr:(k + 1) * nr]
+                draw.append(("segments", {"x0": tf(x - rng * s), "y0": yy,
+                                          "x1": tf(x + rng * s), "y1": yy}))
+            draw.append(("points", {"x": tf(x), "y": yy}))
+            panels.append({"strip": term, "x": x, "y": yy, "draw": draw})
+        out[nx] = {"xlab": None, "ylab": None, "main": nx if main else None,
+                   "ylevels": lev, "panels": panels}
+    return out
+
+
+def _unique(v) -> np.ndarray:
+    _, i = np.unique(v, return_index=True)
+    return np.asarray(v)[np.sort(i)]
+
+
+def qqmath_ranef_data(re: dict, main: bool = True, level: float = 0.95) -> dict:
+    """R ``qqmath(ranef(m), main, level)`` (qqmath.ranef.mer): per grouping factor,
+    one panel per term. With ``postVar``: sorted effects vs qnorm((1:n - 0.5)/n)
+    with +- qnorm((1+level)/2) sd segments; without: lattice's default qqmath
+    (qnorm(ppoints(n)) vs sorted effects)."""
+    rng = qnorm((1 + level) / 2)
+    out = {}
+    for nx, f in re.items():
+        cols = list(f.columns)
+        nr = len(f.row_names)
+        pv = getattr(f, "postVar", None)
+        panels = []
+        if pv is not None:
+            if isinstance(pv, dict):          # R: dim(<list>) is NULL -> seq_len() fails
+                raise NotImplementedError("qqmath of ranef with several terms for one "
+                                          "factor (lme4 2.0-6 fails here too)")
+            se = _se_blocks(f)
+            y = _qnorm([(r - 0.5) / nr for r in range(1, nr + 1)])
+            for k, term in enumerate(cols):
+                v = np.asarray(f.columns[term], dtype=np.float64)
+                o = _order(v)
+                x, s = v[o], se[k * nr:(k + 1) * nr][o]
+                draw = [("grid", {"h": -1, "v": -1}), ("vline", {"x": np.zeros(1)}),
+                        ("segments", {"x0": x - rng * s, "y0": y, "x1": x + rng * s, "y1": y}),
+                        ("points", {"x": x, "y": y})]
+                panels.append({"strip": term, "x": x, "y": y, "draw": draw})
+            out[nx] = {"xlab": None, "ylab": "Standard normal quantiles",
+                       "main": nx if main else None, "panels": panels}
+        else:
+            for term in cols:
+                v = np.asarray(f.columns[term], dtype=np.float64)
+                panels.append({"strip": term, "x": v, "y": None, "draw": [_qq_points(v)]})
+            out[nx] = {"xlab": "Standard normal quantiles", "ylab": None,
+                       "main": nx if main else None, "panels": panels}
+    return out
+
+
+def _qq_points(v) -> tuple:
+    """lattice panel.qqmath default: qnorm(ppoints(n)) vs sort(x) (NA dropped)."""
+    s = np.sort(v[~np.isnan(v)])
+    return ("points", {"x": _qnorm(_ppoints(len(s))), "y": s})
+
+
+def plot_ranef_data(re: dict) -> dict:
+    """R ``plot(ranef(m))`` (plot.ranef.mer), per grouping factor: one term ->
+    qqmath of it; two -> xyplot of the first against the second; more (splom)
+    raises NotImplementedError."""
+    out = {}
+    for nx, f in re.items():
+        cols = list(f.columns)
+        if len(cols) == 1:
+            v = np.asarray(f.columns[cols[0]], dtype=np.float64)
+            out[nx] = {"xlab": "qnorm", "ylab": cols[0], "main": None,
+                       "panels": [{"strip": None, "x": v, "y": None, "draw": [_qq_points(v)]}]}
+        elif len(cols) == 2:
+            y, x = (np.asarray(f.columns[c], dtype=np.float64) for c in cols)
+            out[nx] = {"xlab": cols[1], "ylab": cols[0], "main": None,
+                       "panels": [{"strip": None, "x": x, "y": y,
+                                   "draw": [("points", {"x": x, "y": y})]}]}
+        else:
+            raise NotImplementedError("plot(ranef) with 3+ terms (lattice splom) is not implemented")
+    return out

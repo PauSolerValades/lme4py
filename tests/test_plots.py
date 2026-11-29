@@ -172,3 +172,51 @@ def test_plot_controls():
     assert diffs(plots.plot_merMod_data(m, id=0.1), r_plot("sleepstudy", "plot_id")) != []
     assert diffs(plots.plot_merMod_data(m, abline=None), r_plot("sleepstudy", "plot")) != []
     assert diffs(plots.qqmath_merMod_data(m, id=0.1), r_plot("sleepstudy", "qq_id")) != []
+
+
+# ---- ranef plots ------------------------------------------------------------------------
+
+def _rexp(v):
+    import math
+    return np.array([math.exp(t) for t in v])            # R's exp = libm (pitfall 115)
+
+
+def _list_diffs(py: dict, case: str, k: str) -> list[str]:
+    _, T = fixture(case)
+    assert list(py) == T[k + "_names"]
+    return [f"{nx}: {d}" for nx in py for d in diffs(py[nx], r_plot(case, f"{k}_{nx}"))]
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_dotplot_ranef(case):
+    from lme4python import ranef
+    re = ranef(model(case))
+    assert _list_diffs(plots.dotplot_ranef_data(re), case, "dot") == []
+    assert _list_diffs(plots.dotplot_ranef_data(re, level=0.8, main=False), case, "dot_lev") == []
+    assert _list_diffs(plots.dotplot_ranef_data(re, transf=_rexp), case, "dot_exp") == []
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_qqmath_ranef(case):
+    from lme4python import ranef
+    m = model(case)
+    assert _list_diffs(plots.qqmath_ranef_data(ranef(m)), case, "qqre") == []
+    assert _list_diffs(plots.qqmath_ranef_data(ranef(m, condVar=False)), case, "qqre_nocv") == []
+
+
+@pytest.mark.parametrize("case", ["sleepstudy", "penicillin"])
+def test_plot_ranef(case):
+    from lme4python import ranef
+    assert _list_diffs(plots.plot_ranef_data(ranef(model(case))), case, "plotre") == []
+
+
+def test_ranef_plot_controls():
+    """level, transf (numpy exp, pitfall 115) and the level order must be able to fail."""
+    from lme4python import ranef
+    re = ranef(model("sleepstudy"))
+    assert _list_diffs(plots.dotplot_ranef_data(re, level=0.9), "sleepstudy", "dot") != []
+    assert _list_diffs(plots.dotplot_ranef_data(re, transf=np.exp), "sleepstudy", "dot_exp") != []
+    d = plots.dotplot_ranef_data(re)
+    d["Subject"]["ylevels"] = sorted(d["Subject"]["ylevels"])
+    assert _list_diffs(d, "sleepstudy", "dot") != []
+    assert _list_diffs(plots.qqmath_ranef_data(re, level=0.9), "sleepstudy", "qqre") != []
