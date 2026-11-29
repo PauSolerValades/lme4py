@@ -1,0 +1,9 @@
+# section lmList/gt_glm; lme4 2.0-6, R 4.5.3; tools/gen_fixture_helpers.R
+groups_codes i4 403
+coef f8 3 2
+fixef f8 2
+ranef f8 3 2
+sigma f8 1
+summary_coefficients f8 3 4 2
+summary_cov_unscaled f8 3 2 2
+summary_df f8 3 3

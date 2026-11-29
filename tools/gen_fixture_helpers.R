@@ -320,10 +320,76 @@ glformula <- function() {
     finish("glFormula/errors")
 }
 
+## ---- lmList (+ coef, fixef, ranef, sigma, print, summary, confint) ------------------
+set.seed(11)
+ss_w <- sleepstudy; ss_w$w <- runif(nrow(ss_w), 0.5, 2)
+LMLIST <- list(
+    ss = list(quote(lmList(Reaction ~ Days | Subject, sleepstudy)), "sleepstudy"),
+    ss_w = list(quote(lmList(Reaction ~ Days | Subject, ss_w, weights = w)), "ss_w"),
+    ss_off = list(quote(lmList(Reaction ~ Days + offset(2 * Days) | Subject, sleepstudy)), "sleepstudy"),
+    pen = list(quote(lmList(diameter ~ 1 | plate, Penicillin)), "Penicillin"),
+    pas = list(quote(lmList(strength ~ cask | batch, Pastes)), "Pastes"),
+    gt_rank = list(quote(lmList(TICKS ~ cHEIGHT | LOCATION, grouseticks)), "grouseticks"),
+    gt_fail = list(quote(lmList(TICKS ~ YEAR | LOCATION, grouseticks)), "grouseticks"),
+    cbpp_glm = list(quote(lmList(cbind(incidence, size - incidence) ~ period | herd, cbpp,
+                                 family = binomial)), "cbpp"),
+    gt_glm = list(quote(lmList(TICKS ~ cHEIGHT | YEAR, grouseticks, family = poisson)), "grouseticks"))
+putarr <- function(name, a) {
+    put(name, as.vector(a), dim(a))
+    dn <- dimnames(a)
+    for (k in seq_along(dn)) fact(paste0(name, "_dimnames", k), dn[[k]])
+}
+lmlist <- function() {
+    for (nm in names(LMLIST)) {
+        start(file.path("lmList", nm))
+        expr <- LMLIST[[nm]][[1]]
+        fact("call", deparse(expr)); fact("dataset", LMLIST[[nm]][[2]])
+        r <- catch(eval(expr)); x <- r$value
+        fact("warnings", r$warnings); fact("warningMsg", attr(x, "warningMsg") %||% "")
+        fact("names", names(x)); fact("null", vapply(x, is.null, NA))
+        fact("origOrder", x@origOrder); fact("groups_levels", levels(x@groups))
+        put("groups_codes", as.integer(x@groups) - 1L, type = "i4")
+        fact("pool", x@pool); fact("groupsForm", deparse(attr(x, "groupsForm")))
+        cf <- coef(x); fact("coef_class", class(cf))
+        putarr("coef", as.matrix(cf))
+        fe <- fixef(x); put("fixef", fe); fact("fixef_names", names(fe))
+        re <- ranef(x); fact("ranef_class", class(re)); fact("ranef_row_names", attr(re, "row.names"))
+        put("ranef", do.call(cbind, unclass(re)), c(nrow(cf), ncol(cf))); fact("ranef_names", names(re))
+        put("sigma", sigma(x))
+        writeLines(capture.output(print(x)), file.path(W$out, "print.txt"))
+        sm <- catch(summary(x)); s <- sm$value
+        fact("summary_warnings", sm$warnings)
+        fact("summary_names", names(s))
+        putarr("summary_coefficients", s$coefficients)
+        if (!is.null(s$cov.unscaled)) putarr("summary_cov_unscaled", s$cov.unscaled)
+        if (is.numeric(s$sigma)) put("summary_sigma", s$sigma)
+        if (is.numeric(s$r.squared)) put("summary_r_squared", s$r.squared)
+        if (is.numeric(s$adj.r.squared)) put("summary_adj_r_squared", unlist(s$adj.r.squared))
+        if (is.matrix(s$df)) putarr("summary_df", s$df)
+        if (is.matrix(s$fstatistic)) putarr("summary_fstatistic", s$fstatistic)
+        if (!is.null(s$RSE)) { put("summary_RSE", s$RSE); put("summary_df_residual", s$df.residual) }
+        writeLines(capture.output(print(s)), file.path(W$out, "summary.txt"))
+        if (!lme4:::isGLMlist(x)) {
+            for (k in list(list("confint", quote(confint(x))),
+                           list("confint_pool", quote(confint(x, pool = TRUE))),
+                           list("confint_90", quote(confint(x, level = 0.9))))) {
+                ci <- catch(eval(k[[2]])); fact(paste0(k[[1]], "_warnings"), ci$warnings)
+                if (!is.null(ci$error)) { fact(paste0(k[[1]], "_error"), ci$error); next }
+                putarr(k[[1]], as(ci$value, "array"))
+                if (k[[1]] == "confint")
+                    writeLines(capture.output(print(ci$value)), file.path(W$out, "confint.txt"))
+            }
+        }
+        finish(file.path("lmList", nm))
+    }
+    start("data/ss_w"); dump_data(ss_w); finish("data/ss_w")
+}
+
 vcconv()
 formulas()
 datasets()
 nested()
 models()
 glformula()
+lmlist()
 cat("done\n")

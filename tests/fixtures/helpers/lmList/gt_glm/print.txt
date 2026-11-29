@@ -1,0 +1,6 @@
+Call: lmList(formula = TICKS ~ cHEIGHT | YEAR, data = grouseticks,      family = poisson) 
+Coefficients:
+   (Intercept)     cHEIGHT
+95 0.553086529 -0.05819835
+96 2.217682722 -0.01350527
+97 0.004734328 -0.01774519

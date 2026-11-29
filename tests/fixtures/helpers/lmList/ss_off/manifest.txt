@@ -1,0 +1,17 @@
+# section lmList/ss_off; lme4 2.0-6, R 4.5.3; tools/gen_fixture_helpers.R
+groups_codes i4 180
+coef f8 18 2
+fixef f8 2
+ranef f8 18 2
+sigma f8 1
+summary_coefficients f8 18 4 2
+summary_cov_unscaled f8 18 2 2
+summary_sigma f8 18
+summary_r_squared f8 18
+summary_df f8 18 3
+summary_fstatistic f8 18 3
+summary_RSE f8 1
+summary_df_residual f8 1
+confint f8 18 2 2
+confint_pool f8 18 2 2
+confint_90 f8 18 2 2

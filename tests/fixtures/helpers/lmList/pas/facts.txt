@@ -1,0 +1,41 @@
+call	lmList(strength ~ cask | batch, Pastes)
+dataset	Pastes
+warnings
+warningMsg	
+names	A	B	C	D	E	F	G	H	I	J
+null	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE
+origOrder	1	2	3	4	5	6	7	8	9	10
+groups_levels	A	B	C	D	E	F	G	H	I	J
+pool	TRUE
+groupsForm	~batch
+coef_class	data.frame
+coef_dimnames1	A	B	C	D	E	F	G	H	I	J
+coef_dimnames2	(Intercept)	caskb	caskc
+fixef_names	(Intercept)	caskb	caskc
+ranef_class	ranef.lmList
+ranef_row_names	A	B	C	D	E	F	G	H	I	J
+ranef_names	(Intercept)	caskb	caskc
+summary_warnings
+summary_names	call	terms	residuals	coefficients	aliased	sigma	df	r.squared	adj.r.squared	fstatistic	cov.unscaled	pool	df.residual	RSE
+summary_coefficients_dimnames1	A	B	C	D	E	F	G	H	I	J
+summary_coefficients_dimnames2	Estimate	Std. Error	t value	Pr(>|t|)
+summary_coefficients_dimnames3	(Intercept)	caskb	caskc
+summary_cov_unscaled_dimnames1	A	B	C	D	E	F	G	H	I	J
+summary_cov_unscaled_dimnames2	(Intercept)	caskb	caskc
+summary_cov_unscaled_dimnames3	(Intercept)	caskb	caskc
+summary_df_dimnames1	A	B	C	D	E	F	G	H	I	J
+summary_df_dimnames2
+summary_fstatistic_dimnames1	A	B	C	D	E	F	G	H	I	J
+summary_fstatistic_dimnames2
+confint_warnings
+confint_dimnames1	A	B	C	D	E	F	G	H	I	J
+confint_dimnames2	2.5 %	97.5 %
+confint_dimnames3	(Intercept)	caskb	caskc
+confint_pool_warnings
+confint_pool_dimnames1	A	B	C	D	E	F	G	H	I	J
+confint_pool_dimnames2	2.5 %	97.5 %
+confint_pool_dimnames3	(Intercept)	caskb	caskc
+confint_90_warnings
+confint_90_dimnames1	A	B	C	D	E	F	G	H	I	J
+confint_90_dimnames2	5 %	95 %
+confint_90_dimnames3	(Intercept)	caskb	caskc

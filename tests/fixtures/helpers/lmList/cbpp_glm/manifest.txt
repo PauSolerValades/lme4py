@@ -1,0 +1,9 @@
+# section lmList/cbpp_glm; lme4 2.0-6, R 4.5.3; tools/gen_fixture_helpers.R
+groups_codes i4 56
+coef f8 15 4
+fixef f8 4
+ranef f8 15 4
+sigma f8 1
+summary_coefficients f8 15 4 4
+summary_cov_unscaled f8 15 4 4
+summary_df f8 15 3

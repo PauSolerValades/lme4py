@@ -1,0 +1,30 @@
+Call: lmList(formula = diameter ~ 1 | plate, data = Penicillin) 
+Coefficients:
+  (Intercept)
+a    23.83333
+b    23.83333
+c    23.16667
+d    23.33333
+e    23.00000
+f    22.50000
+g    21.50000
+h    23.83333
+i    22.16667
+j    22.16667
+k    24.00000
+l    23.50000
+m    24.50000
+n    23.50000
+o    24.00000
+p    23.00000
+q    22.66667
+r    22.66667
+s    21.50000
+t    24.00000
+u    22.00000
+v    22.66667
+w    22.33333
+x    21.66667
+
+Degrees of freedom: 144 total; 120 residual
+Residual standard error: 2.008316

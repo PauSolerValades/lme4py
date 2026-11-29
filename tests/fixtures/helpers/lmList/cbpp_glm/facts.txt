@@ -1,0 +1,27 @@
+call	lmList(cbind(incidence, size - incidence) ~ period | herd, cbpp, 	    family = binomial)
+dataset	cbpp
+warnings	Fitting failed for 1 group(s), probably because a factor only had one level:\n  contrasts can be applied only to factors with 2 or more levels
+warningMsg	1 error caught in `contrasts<-`(`*tmp*`, value = contr.funs[1 + isOF[nn]]): contrasts can be applied only to factors with 2 or more levels
+names	1	2	3	4	5	6	7	8	9	10	11	12	13	14	15
+null	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	TRUE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE
+origOrder	1	2	3	4	5	6	7	8	9	10	11	12	13	14	15
+groups_levels	1	2	3	4	5	6	7	8	9	10	11	12	13	14	15
+pool	FALSE
+groupsForm	~herd
+coef_class	data.frame
+coef_dimnames1	1	2	3	4	5	6	7	8	9	10	11	12	13	14	15
+coef_dimnames2	(Intercept)	period2	period3	period4
+fixef_names	(Intercept)	period2	period3	period4
+ranef_class	ranef.lmList
+ranef_row_names	1	2	3	4	5	6	7	8	9	10	11	12	13	14	15
+ranef_names	(Intercept)	period2	period3	period4
+summary_warnings
+summary_names	call	terms	family	deviance	aic	contrasts	df.residual	null.deviance	df.null	iter	deviance.resid	coefficients	aliased	dispersion	df	cov.unscaled	cov.scaled	pool
+summary_coefficients_dimnames1	1	2	3	4	5	6	7	8	9	10	11	12	13	14	15
+summary_coefficients_dimnames2	Estimate	Std. Error	z value	Pr(>|z|)
+summary_coefficients_dimnames3	(Intercept)	period2	period3	period4
+summary_cov_unscaled_dimnames1	1	2	3	4	5	6	7	8	9	10	11	12	13	14	15
+summary_cov_unscaled_dimnames2	(Intercept)	period2	period3	period4
+summary_cov_unscaled_dimnames3	(Intercept)	period2	period3	period4
+summary_df_dimnames1	1	2	3	4	5	6	7	8	9	10	11	12	13	14	15
+summary_df_dimnames2

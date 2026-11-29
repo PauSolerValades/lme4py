@@ -1,0 +1,17 @@
+# section lmList/pas; lme4 2.0-6, R 4.5.3; tools/gen_fixture_helpers.R
+groups_codes i4 60
+coef f8 10 3
+fixef f8 3
+ranef f8 10 3
+sigma f8 1
+summary_coefficients f8 10 4 3
+summary_cov_unscaled f8 10 3 3
+summary_sigma f8 10
+summary_r_squared f8 10
+summary_df f8 10 3
+summary_fstatistic f8 10 3
+summary_RSE f8 1
+summary_df_residual f8 1
+confint f8 10 2 3
+confint_pool f8 10 2 3
+confint_90 f8 10 2 3

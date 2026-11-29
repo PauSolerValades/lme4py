@@ -1,0 +1,27 @@
+call	lmList(TICKS ~ cHEIGHT | YEAR, grouseticks, family = poisson)
+dataset	grouseticks
+warnings
+warningMsg	
+names	95	96	97
+null	FALSE	FALSE	FALSE
+origOrder	1	2	3
+groups_levels	95	96	97
+pool	FALSE
+groupsForm	~YEAR
+coef_class	data.frame
+coef_dimnames1	95	96	97
+coef_dimnames2	(Intercept)	cHEIGHT
+fixef_names	(Intercept)	cHEIGHT
+ranef_class	ranef.lmList
+ranef_row_names	95	96	97
+ranef_names	(Intercept)	cHEIGHT
+summary_warnings
+summary_names	call	terms	family	deviance	aic	contrasts	df.residual	null.deviance	df.null	iter	deviance.resid	coefficients	aliased	dispersion	df	cov.unscaled	cov.scaled	pool
+summary_coefficients_dimnames1	95	96	97
+summary_coefficients_dimnames2	Estimate	Std. Error	z value	Pr(>|z|)
+summary_coefficients_dimnames3	(Intercept)	cHEIGHT
+summary_cov_unscaled_dimnames1	95	96	97
+summary_cov_unscaled_dimnames2	(Intercept)	cHEIGHT
+summary_cov_unscaled_dimnames3	(Intercept)	cHEIGHT
+summary_df_dimnames1	95	96	97
+summary_df_dimnames2

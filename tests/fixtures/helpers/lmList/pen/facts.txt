@@ -1,0 +1,39 @@
+call	lmList(diameter ~ 1 | plate, Penicillin)
+dataset	Penicillin
+warnings
+warningMsg	
+names	a	b	c	d	e	f	g	h	i	j	k	l	m	n	o	p	q	r	s	t	u	v	w	x
+null	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE
+origOrder	1	2	3	4	5	6	7	8	9	10	11	12	13	14	15	16	17	18	19	20	21	22	23	24
+groups_levels	a	b	c	d	e	f	g	h	i	j	k	l	m	n	o	p	q	r	s	t	u	v	w	x
+pool	TRUE
+groupsForm	~plate
+coef_class	data.frame
+coef_dimnames1	a	b	c	d	e	f	g	h	i	j	k	l	m	n	o	p	q	r	s	t	u	v	w	x
+coef_dimnames2	(Intercept)
+fixef_names	(Intercept)
+ranef_class	ranef.lmList
+ranef_row_names	a	b	c	d	e	f	g	h	i	j	k	l	m	n	o	p	q	r	s	t	u	v	w	x
+ranef_names	(Intercept)
+summary_warnings
+summary_names	call	terms	residuals	coefficients	aliased	sigma	df	adj.r.squared	r.squared	cov.unscaled	pool	df.residual	RSE
+summary_coefficients_dimnames1	a	b	c	d	e	f	g	h	i	j	k	l	m	n	o	p	q	r	s	t	u	v	w	x
+summary_coefficients_dimnames2	Estimate	Std. Error	t value	Pr(>|t|)
+summary_coefficients_dimnames3	(Intercept)
+summary_cov_unscaled_dimnames1	a	b	c	d	e	f	g	h	i	j	k	l	m	n	o	p	q	r	s	t	u	v	w	x
+summary_cov_unscaled_dimnames2	(Intercept)
+summary_cov_unscaled_dimnames3	(Intercept)
+summary_df_dimnames1	a	b	c	d	e	f	g	h	i	j	k	l	m	n	o	p	q	r	s	t	u	v	w	x
+summary_df_dimnames2
+confint_warnings
+confint_dimnames1	a	b	c	d	e	f	g	h	i	j	k	l	m	n	o	p	q	r	s	t	u	v	w	x
+confint_dimnames2	2.5 %	97.5 %
+confint_dimnames3	(Intercept)
+confint_pool_warnings
+confint_pool_dimnames1	a	b	c	d	e	f	g	h	i	j	k	l	m	n	o	p	q	r	s	t	u	v	w	x
+confint_pool_dimnames2	2.5 %	97.5 %
+confint_pool_dimnames3	(Intercept)
+confint_90_warnings
+confint_90_dimnames1	a	b	c	d	e	f	g	h	i	j	k	l	m	n	o	p	q	r	s	t	u	v	w	x
+confint_90_dimnames2	5 %	95 %
+confint_90_dimnames3	(Intercept)
