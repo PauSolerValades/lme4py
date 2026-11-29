@@ -200,7 +200,7 @@ def theta_ml(y, mu, n=None, weights=None, limit: int = 10,
     dl = 1.0
     i = math.nan
     if trace:
-        print(f"theta.ml: iter {it} 'theta = {_signif6(t0):f}'", file=sys.stderr, end="\n")
+        _message(f"theta.ml: iter {it} 'theta = {_signif6(t0):f}'")
     while True:
         it += 1
         if not (it < limit and abs(dl) > eps):
@@ -210,7 +210,7 @@ def theta_ml(y, mu, n=None, weights=None, limit: int = 10,
         dl = score(t0) / i
         t0 = t0 + dl
         if trace:
-            print(f"theta.ml: iter{it} theta ={_as_char(_signif6(t0))}", file=sys.stderr)
+            _message(f"theta.ml: iter{it} theta ={_as_char(_signif6(t0))}")
     out_warn = None
     if t0 < 0:
         t0 = 0.0
@@ -225,6 +225,11 @@ def theta_ml(y, mu, n=None, weights=None, limit: int = 10,
     return res
 
 
+def _message(msg: str) -> None:
+    from .driver import log
+    log.info(msg)                                    # R message()
+
+
 def _signif6(x: float) -> float:
     """R ``signif(x)`` (6 digits). shortcut: C printf rounding, not nmath fprec;
     they can differ on exact decimal ties; only used for trace text."""
@@ -234,3 +239,306 @@ def _signif6(x: float) -> float:
 def _as_char(x: float) -> str:
     """R ``as.character(<double>)``: 15 significant digits."""
     return f"{x:.15g}"
+
+
+# ---- R optimize(): Brent fmin (R 4.5.3 src/library/stats/src/optimize.c) ----------
+
+_DBL_MAX = sys.float_info.max
+
+
+def _fcn1(f, x: float) -> float:
+    """optimize.c ``fcn1``: a non-finite value becomes +-DBL_MAX with R's warning."""
+    v = float(f(x))
+    if not math.isfinite(v):
+        if v == -math.inf:
+            warnings.warn("-Inf replaced by maximally negative value")
+            return -_DBL_MAX
+        warnings.warn(f"{'NA/NaN' if math.isnan(v) else 'Inf'} replaced by maximum positive value")
+        return _DBL_MAX
+    return v
+
+
+def Brent_fmin(ax: float, bx: float, f, tol: float) -> float:
+    """R ``Brent_fmin(ax, bx, f, info, tol)``, statement for statement."""
+    c = (3. - math.sqrt(5.)) * .5
+    eps = math.sqrt(_DBL_EPSILON)
+    a, b = ax, bx
+    v = a + c * (b - a)
+    w = x = v
+    d = e = 0.
+    fx = f(x)
+    fv = fw = fx
+    tol3 = tol / 3.
+    while True:
+        xm = (a + b) * .5
+        tol1 = eps * abs(x) + tol3
+        t2 = tol1 * 2.
+        if abs(x - xm) <= t2 - (b - a) * .5:
+            break
+        p = q = r = 0.
+        if abs(e) > tol1:                            # fit parabola
+            r = (x - w) * (fx - fv)
+            q = (x - v) * (fx - fw)
+            p = (x - v) * q - (x - w) * r
+            q = (q - r) * 2.
+            if q > 0.:
+                p = -p
+            else:
+                q = -q
+            r = e
+            e = d
+        if abs(p) >= abs(q * .5 * r) or p <= q * (a - x) or p >= q * (b - x):
+            e = b - x if x < xm else a - x           # golden-section step
+            d = c * e
+        else:                                        # parabolic-interpolation step
+            d = p / q
+            u = x + d
+            if u - a < t2 or b - u < t2:
+                d = tol1
+                if x >= xm:
+                    d = -d
+        if abs(d) >= tol1:
+            u = x + d
+        elif d > 0.:
+            u = x + tol1
+        else:
+            u = x - tol1
+        fu = f(u)
+        if fu <= fx:
+            if u < x:
+                b = x
+            else:
+                a = x
+            v, w, x = w, x, u
+            fv, fw, fx = fw, fx, fu
+        else:
+            if u < x:
+                a = u
+            else:
+                b = u
+            if fu <= fw or w == x:
+                v, fv = w, fw
+                w, fw = u, fu
+            elif fu <= fv or v == x or v == w:
+                v, fv = u, fu
+    return x
+
+
+def optimize(f, interval, tol: float = _DBL_EPSILON ** 0.25) -> dict:
+    """R ``optimize(f, interval, tol)`` (minimum): ``do_fmin`` then one more
+    ``f(val)`` for the objective (stats/R/nlm.R)."""
+    lower, upper = float(min(interval)), float(max(interval))
+    if not math.isfinite(lower):
+        raise ValueError("invalid 'xmin' value")
+    if not math.isfinite(upper):
+        raise ValueError("invalid 'xmax' value")
+    if lower >= upper:
+        raise ValueError("'xmin' not less than 'xmax'")
+    if not (math.isfinite(tol) and tol > 0.0):
+        raise ValueError("invalid 'tol' value")
+    val = Brent_fmin(lower, upper, lambda x: _fcn1(f, x), tol)
+    return {"minimum": val, "objective": f(val)}
+
+
+# ---- refit() for a GLMM (lme4 2.0-6 R/lmer.R refit.merMod, haveGLMM branch) -------
+
+def _pp_copy(pp):
+    """R ``object@pp$copy()``: every field copied, then ``merPredD$new`` (Ut = Zt + 0,
+    LamtUt = Lambdat %*% Ut) and ``initializePtr`` (setTheta, updateXwts, updateDecomp)."""
+    from ._capi import merPredDPtr
+    from .modular import MerPredD, _csc_copy, _csc_matmul
+    Lambdat, Ut = _csc_copy(pp.Lambdat), _csc_copy(pp.Zt)
+    c = lambda a: np.array(a, dtype=a.dtype, order="F")     # noqa: E731
+    new = MerPredD(X=c(pp.X), Lambdat=Lambdat, LamtUt=_csc_matmul(Lambdat, Ut),
+                   Lind=c(pp.Lind), RZX=c(pp.RZX), Ut=Ut, Utr=c(pp.Utr), V=c(pp.V),
+                   VtV=c(pp.VtV), Vtr=c(pp.Vtr), Xwts=c(pp.Xwts), Zt=_csc_copy(pp.Zt),
+                   beta0=c(pp.beta0), delb=c(pp.delb), delu=c(pp.delu), theta=c(pp.theta),
+                   u0=c(pp.u0))
+    ptr = merPredDPtr(new)
+    ptr.initializePtr()
+    return new, ptr
+
+
+def refit_glmm(m, control=None, maxit: int = 100):
+    """R ``refit(object, control = control)`` for a ``glmer`` fit, no new response:
+    same model, the fit's (theta, beta) as the start, the fit's optimizer (or
+    ``control.optimizer[-1]``), PIRLS restarted from the fit's ``pp`` state.
+    (shortcut: newresp/newweights not ported; mustart/etastart from the frame
+    not reused -- add when a GLMM refit with them is needed.)"""
+    from . import driver
+    from .driver import Rho
+    from .glmer import GHrule, _mk_glm_resp, _mkdevfun, _mkGlmerMod
+    from ._capi import glmFamilyPtr, glmerAGQ, glmerLaplace
+    from .modular import mkMkPar, mkMkTheta
+    from .compare import _getLower, _getUpper
+    ctrl_arg = control
+    if ctrl_arg is not None:
+        if not ctrl_arg.optCtrl:                         # use the object's optimizer control
+            import dataclasses
+            ctrl_arg = dataclasses.replace(ctrl_arg, optCtrl={
+                k: v for k, v in m.optinfo.control.items() if k not in ("xst", "xt")})
+        control = ctrl_arg
+    else:
+        control = driver.glmerControl()
+    nAGQ = int(m.devcomp.dims["nAGQ"])
+    pp, ppPtr = _pp_copy(m.pp.pp)
+    fam = m.family                                       # family(object)
+    lf = m.lf
+    famPtr = glmFamilyPtr(fam.family, fam.link, fam.theta if fam.theta is not None else 1.0)
+    rr = _mk_glm_resp(fam, famPtr, lf.y, lf.weights, lf.offset, None, None)
+    GQmat = GHrule(nAGQ)
+    fac = (list(m.flist.values())[0].codes + 1).astype(np.int32)
+    if nAGQ <= 1:                                        # glmerPwrssUpdate, compDev
+        glmerLaplace(ppPtr, rr.ptr, GQmat.shape[0], control.tol_pwrss, maxit, 0)
+    else:
+        glmerAGQ(ppPtr, rr.ptr, control.tol_pwrss, maxit, GQmat, fac, 0)
+    reCovs = m.reCovs
+    rho = Rho(pp, rr, ppPtr, rr.ptr, mkMkPar(reCovs), mkMkTheta(reCovs))
+    rho.tolPwrss = m.devcomp.cmp["tolPwrss"]
+    rho.compDev = m.devcomp.dims["compDev"]
+    rho.nAGQ = nAGQ
+    rho.lp0 = ppPtr.linPred(1.0)
+    rho.baseOffset = np.array(m.resp.offset, dtype=np.float64)   # forceCopy
+    rho.GQmat = GQmat
+    rho.fac = fac
+    rho.verbose = 0
+    rho.maxit = int(maxit)
+    lower, upper = _getLower(m), _getUpper(m)
+    rho.npar = lower.size
+    rho.dpars = np.arange(lower.size)
+    ff = _mkdevfun(rho, nAGQ)
+    x0 = rho.mkPar(pp.theta.copy())
+    if nAGQ > 0:
+        nb = len(m.beta)
+        x0 = np.concatenate([x0, np.asarray(m.beta, dtype=np.float64)])
+        lower = np.concatenate([lower, np.full(nb, -np.inf)])
+        upper = np.concatenate([upper, np.full(nb, np.inf)])
+    rho.lower, rho.upper = lower, upper
+
+    def rec(par):
+        d = ff(par)
+        tr = driver._TRACE.get()
+        if tr is not None:
+            tr.append((driver._PHASE.get(), np.array(par, dtype=np.float64), d, nAGQ))
+        return d
+    rec.rho = rho
+    optimizer = m.optinfo.optimizer
+    if ctrl_arg is not None and ctrl_arg.optimizer is not None:
+        newopt = ctrl_arg.optimizer
+        optimizer = newopt if isinstance(newopt, str) else newopt[-1]
+    opt = driver.optwrap(optimizer, rec, x0, lower=lower, upper=upper,
+                         control=control.optCtrl, calc_derivs=m.optinfo.derivs is not None)
+    cc = driver.checkConv(opt["derivs"], opt["par"], ctrl=control, lbound=lower, ubound=upper)
+    if nAGQ > 0:
+        rr.ptr.setOffset(rho.baseOffset)
+    out = _mkGlmerMod(rho, opt, lf, lme4conv=cc)
+    out.frame, out.call = m.frame, dict(m.call)
+    return out
+
+
+# ---- glmer.nb (lme4 2.0-6 R/nbinom.R) ----------------------------------------------
+
+def getNBdisp(m) -> float:
+    """lme4 ``getNBdisp(object)``: the family's theta."""
+    return m.family.theta
+
+
+def setNBdisp(m, theta: float):
+    """lme4 ``setNBdisp(object, theta)``: the fit with family
+    ``negative.binomial(theta)``. R also builds a glmResp from the old fields at
+    the new theta; refit() discards it (it builds its own from the frame), so only
+    the family is carried."""
+    import copy
+    from .glmer import negative_binomial
+    out = copy.copy(m)
+    out.family = negative_binomial(theta, m.family.link)
+    return out
+
+
+def refitNB(m, theta: float, control=None):
+    """lme4 ``refitNB(object, theta, control)``."""
+    return refit_glmm(setNBdisp(m, theta), control=control)
+
+
+def _all_equal(target: float, current: float, tolerance: float = 1.5e-8) -> bool:
+    """R ``isTRUE(all.equal(target, current))`` for two numbers."""
+    xy = abs(target - current)
+    xn = abs(target)
+    if math.isfinite(xn) and xn > tolerance:
+        xy = xy / xn
+    return xy <= tolerance
+
+
+def optTheta(m, interval=(-5, 5), tol: float = _DBL_EPSILON ** 0.25, verbose: bool = False,
+             control=None):
+    """lme4 ``optTheta``: ``optimize()`` of ``-2*logLik(refitNB(lastfit, exp(t)))``
+    over ``t = log(theta)``, each refit starting from the previous one."""
+    state = {"lastfit": m, "it": 0, "warnings": []}
+
+    def NBfun(t: float) -> float:
+        # factory(refitNB, types = c("message", "warning")): keep the last fit's
+        # warnings, re-issued at the end. shortcut: messages are not captured.
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            state["lastfit"] = refitNB(state["lastfit"], theta=math.exp(t), control=control)
+        state["warnings"] = [str(w.message) for w in caught]
+        lf = state["lastfit"]
+        dev = -2 * lf.logLik
+        state["it"] += 1
+        if verbose:
+            sys.stdout.write("%2d: th=%#15.10g, dev=%#14.8f, beta[1]=%#14.8f\n"
+                             % (state["it"], math.exp(t), dev, lf.beta[0]))
+        return dev
+    optval = optimize(NBfun, interval=interval, tol=tol)
+    lastfit = state["lastfit"]
+    if not _all_equal(optval["minimum"], math.log(getNBdisp(lastfit))):
+        raise AssertionError("all.equal(optval$minimum, log(getNBdisp(lastfit))) is not TRUE")
+    lastfit.nevals = state["it"]
+    from .glmer import negative_binomial
+    lastfit.call = dict(lastfit.call)
+    lastfit.call["family"] = negative_binomial(math.exp(optval["minimum"]), lastfit.family.link)
+    for w in state["warnings"]:
+        warnings.warn(w)
+    return lastfit
+
+
+def est_theta(m, limit: int = 20, eps: float = _DBL_EPSILON ** 0.25, trace: bool = False):
+    """lme4 ``est_theta``: ``theta.ml`` from the response, the fitted means and
+    the prior weights of a (poisson) fit."""
+    return theta_ml(np.asarray(m.lf.y, dtype=np.float64), np.asarray(m.resp.mu, dtype=np.float64),
+                    weights=m.resp.weights, limit=limit, eps=eps, trace=trace)
+
+
+def glmer_nb(formula: str, data, interval=None, tol: float = 5e-5, verbose: bool = False,
+             nb_control=None, initCtrl=None, **kw):
+    """R ``glmer.nb(formula, data, ..., interval = log(th) + c(-3, 3), tol = 5e-5,
+    verbose = FALSE, nb.control = NULL, initCtrl = list(limit = 20, eps = 2*tol,
+    trace = verbose, theta = NULL))``. ``kw`` are glmer()'s arguments (control,
+    nAGQ, weights, offset, ...); ``family`` is ignored, as in R."""
+    from .glmer import glmer, negative_binomial
+    from .rformat import format_num
+    kw.pop("family", None)
+    ic = {"limit": 20, "eps": 2 * tol, "trace": verbose, "theta": None}
+    ic.update(initCtrl or {})               # DESIGN (Y4): missing keys take the defaults
+    th = ic["theta"]
+    if th is None:
+        g0 = glmer(formula, data, family="poisson", verbose=int(verbose >= 2), **kw)
+        th = est_theta(g0, limit=ic["limit"], eps=ic["eps"], trace=ic["trace"])
+        if verbose:
+            sys.stdout.write(f"th := est_theta(glmer(..)) = {format_num(float(th))[()]}")
+        v1 = int(verbose >= 2)                 # mc$verbose <- (verbose >= 2)
+        g1 = glmer(formula, data, family=negative_binomial(float(th)), verbose=v1, **kw)
+    else:
+        # R evaluates `mc` here, whose function is still glmer.nb (only the branch
+        # above sets mc[[1]] <- lme4::glmer): a full glmer.nb() fit with initCtrl
+        # removed, which estimates its own theta (its family= is replaced by
+        # poisson). initCtrl$theta then only sets the default interval below.
+        g1 = glmer_nb(formula, data, interval=interval, tol=tol, verbose=verbose,
+                      nb_control=nb_control, **kw)
+    if verbose:
+        sys.stdout.write(f" --> dev.= -2*logLik(.) = {format_num(-2 * g1.logLik)[()]} \n")
+    if interval is None:
+        interval = (math.log(th) - 3, math.log(th) + 3)
+    control = kw.get("control")
+    return optTheta(g1, interval=interval, tol=tol, verbose=verbose,
+                    control=control if control is not None else nb_control)
