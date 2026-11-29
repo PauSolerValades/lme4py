@@ -908,7 +908,9 @@ function returning exactly the numbers R's trellis object holds / its panel
 draws, graded **bitwise** vs R. Tier-1 renderers only (`plot(model)`,
 `qqmath(model)`, `dotplot(ranef)`, `qqmath(ranef)`, `xyplot(profile)`): import
 matplotlib inside the function, **matplotlib is not a declared dependency (not
-even an extra)**, clear ImportError message if missing, `ax=None`, return the
-Axes (a list for multi-panel); no `Figure`-creating API, no pyplot state.
+even an extra)**, clear ImportError message if missing. Single-panel: `ax=None`;
+multi-panel: `axes=None` (a sequence, one per R panel); only when not given,
+create them with `matplotlib.pyplot.subplots` (as scipy/statsmodels do), else
+never touch pyplot. Return the Axes (a list for multi-panel).
 Renderers are tested by data (artists hold the `*_data` output, labels = R's
 strings), never by pixels. Lattice look is not imitated.
