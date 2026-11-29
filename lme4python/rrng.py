@@ -678,3 +678,21 @@ def set_random_seed(state) -> None:
         # R accepts others (0 -> 624; N+1 reseeds with 4357); never produced by R itself
         raise ValueError("mti (.Random.seed[2]) must be in 1..624")
     _mt, _mti = [int(v) for v in w[2:]], int(a[1])
+
+
+def rnbinom(n: int, size, mu) -> np.ndarray:
+    """R ``rnbinom(n, size, mu = mu)`` (nmath rnbinom.c ``rnbinom_mu``, recycled
+    as stats random2): ``mu == 0 ? 0 : rpois(rgamma(size, mu / size))``. Track Y4."""
+    n = _n(n)
+    sz = np.resize(np.asarray(size, float), n)
+    m = np.resize(np.asarray(mu, float), n)
+    out = np.empty(n)
+    for i in range(n):
+        s, u = float(sz[i]), float(m[i])
+        if not math.isfinite(u) or math.isnan(s) or s <= 0 or u < 0:
+            out[i] = math.nan
+            continue
+        if not math.isfinite(s):
+            s = float(np.finfo(np.float64).max) / 2.
+        out[i] = 0.0 if u == 0 else _rpois_scalar(_rgamma_scalar(s, u / s))
+    return out

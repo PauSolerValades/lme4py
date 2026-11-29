@@ -158,3 +158,59 @@ def test_fit_bitwise(name) -> None:
     assert [m.optinfo.message] == T["optinfo_message"]
     assert [m.family.family, m.family.link] == T["family"]
     assert rec["warnings"] == T["warnings"]
+
+
+# ---- post-fit (Track Y3 surface) on the NB fits --------------------------------------
+
+import lme4python.inference as inf
+from lme4python import AIC, BIC, VarCorr, fitted, predict, ranef, residuals, simulate
+
+POST = ("grouseticks", "epil")
+
+
+def r_text(name: str, kind: str) -> str:
+    """R's capture.output text minus the Data line (DESIGN H6/Q3, as Y3)."""
+    lines = (FX / name / f"{kind}.txt").read_text().splitlines(True)
+    return "".join(l for l in lines if not l.startswith("   Data: "))
+
+
+@pytest.mark.parametrize("name", POST)
+def test_summary_print_text(name) -> None:
+    m = case(name)[0]
+    assert str(inf.summary(m)) == r_text(name, "summary")
+    assert inf.print_merMod(m) == r_text(name, "print")
+    assert " Family: Negative Binomial(" in r_text(name, "summary")
+
+
+@pytest.mark.parametrize("name", POST)
+def test_summary_object_and_accessors(name) -> None:
+    m, _, R, T = case(name)
+    s = inf.summary(m)
+    assert bits(s.coefficients) == bits(R["coefficients"]) and bits(s.vcov) == bits(R["vcov"])
+    assert list(s.AICtab) == T["AICtab_names"] and bits(list(s.AICtab.values())) == bits(R["AICtab"])
+    assert bits(AIC(m)) == bits(R["AIC"]) and bits(BIC(m)) == bits(R["BIC"])
+    assert [str(inf.df_residual(m))] == T["df_residual"]
+    assert [str(inf.npar(m))] == T["logLik_df"]           # npar.merMod: +1 for NB theta
+    for ty in ("deviance", "pearson", "response", "working"):
+        assert bits(residuals(m, ty)) == bits(R[f"resid_{ty}"]), ty
+    assert bits(fitted(m)) == bits(R["fitted"])
+    assert bits(predict(m, type="link")) == bits(R["predict_link"])
+    assert bits(predict(m, type="response")) == bits(R["predict_resp"])
+    for g, v in VarCorr(m).groups.items():
+        assert bits(v.cov) == bits(R[f"varcor_{g}"])
+    r = ranef(m, condVar=True)
+    for g in r:
+        f = r[g]
+        assert bits(np.column_stack([f.columns[c] for c in f.columns])) == bits(R[f"ranef_{g}"])
+        assert bits(np.asarray(f.postVar)) == bits(R[f"postVar_{g}"])
+
+
+@pytest.mark.parametrize("name", POST)
+def test_simulate_rnbinom_bitwise(name) -> None:
+    m, _, R, _ = case(name)
+    s2 = simulate(m, nsim=2, seed=101)
+    assert list(s2.columns) == ["sim_1", "sim_2"]
+    for k, v in s2.columns.items():
+        assert bits(v) == bits(R[f"sim_{k}"])
+    su = simulate(m, nsim=1, seed=7, use_u=True)
+    assert bits(su.columns["sim_1"]) == bits(R["simu_sim_1"])

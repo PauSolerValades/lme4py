@@ -584,7 +584,7 @@ def _simulate_glmm(m, nsim: int, etapred: np.ndarray, comp, newdata, allow_new_l
     """.simulateFun's GLMM branch (R/predict.R): ``etasim = etapred + sim.reff`` then
     ``musim = linkinv(etasim)``; the family's sim function draws from musim. The random
     effects are added *unscaled* (GLMM has no sigma on the link scale)."""
-    from .glmer import linkinv
+    from .glmer import isNBfamily, linkinv
     n = len(etapred)
     if comp:
         newRE = mkNewReTrms(m, m.frame if newdata is None else newdata, comp, allow_new_levels)
@@ -615,6 +615,11 @@ def _simulate_glmm(m, nsim: int, etapred: np.ndarray, comp, newdata, allow_new_l
             import warnings
             warnings.warn("ignoring prior weights")
         cols = _sim_columns(rrng.rnorm(N, mean=ftd, sd=m.sigma), n, nsim)
+    elif isNBfamily(fam):                                  # negative.binomial_simfun (Y4)
+        if np.any(wts != 1):
+            import warnings
+            warnings.warn("ignoring prior weights")
+        cols = _sim_columns(rrng.rnbinom(N, size=m.family.theta, mu=ftd), n, nsim)
     elif fam == "poisson":
         if np.any(wts != 1):
             import warnings
