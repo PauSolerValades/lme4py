@@ -420,3 +420,22 @@ def test_control_profile_devfun_start(monkeypatch):
     pr = profile(m, which="theta_", delta=0.3)
     got = np.column_stack([pr.columns[c] for c in T["prof_theta_colnames"]])
     assert got.shape != R["prof_theta"].shape or bits(got) != bits(R["prof_theta"])
+
+
+@lru_cache(maxsize=None)
+def _theta_prof():
+    from lme4python import profile
+    return profile(case("cbpp_nAGQ1")[0], which="theta_")
+
+
+@pytest.mark.parametrize("tr", ["var", "log"])
+def test_variance_log_prof(tr):
+    """varianceProf / logProf of a GLMM profile (theta_): table, splines' names, confint."""
+    from lme4python import confint_profile, logProf, varianceProf
+    m, R, T = case("cbpp_nAGQ1")
+    pr = _theta_prof()
+    q, conds, err = run_conds(lambda: (varianceProf if tr == "var" else logProf)(pr))
+    pre = f"{tr}_prof"
+    check_capt(pre, T, conds, err)
+    check_profile(q, R, T, pre)
+    check_ci(confint_profile(q), R, T, pre + "_ci")

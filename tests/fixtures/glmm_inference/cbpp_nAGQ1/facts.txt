@@ -76,6 +76,26 @@ prof_upper	Inf	Inf	Inf	Inf	Inf
 prof_spline_names	.sig01	(Intercept)	period2	period3	period4
 prof_ci_rownames	.sig01	(Intercept)	period2	period3	period4
 prof_ci_colnames	2.5 %	97.5 %
+var_prof_conditions
+var_prof_error
+var_prof_output
+var_prof_colnames	.zeta	.sigsq01	(Intercept)	period2	period3	period4
+var_prof_par	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01
+var_prof_lower	0
+var_prof_upper	Inf
+var_prof_spline_names	.sigsq01
+var_prof_ci_rownames	.sigsq01
+var_prof_ci_colnames	2.5 %	97.5 %
+log_prof_conditions
+log_prof_error
+log_prof_output
+log_prof_colnames	.zeta	.lsig01	(Intercept)	period2	period3	period4
+log_prof_par	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01
+log_prof_lower	0
+log_prof_upper	Inf
+log_prof_spline_names	.lsig01
+log_prof_ci_rownames	.lsig01
+log_prof_ci_colnames	2.5 %	97.5 %
 prof_beta_conditions
 prof_beta_error
 prof_beta_output

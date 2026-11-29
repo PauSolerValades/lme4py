@@ -51,6 +51,10 @@ prof_fc5 f8 20 4
 prof_bk5 f8 20
 prof_bc5 f8 20 4
 prof_ci f8 5 2
+var_prof f8 21 6
+var_prof_ci f8 1 2
+log_prof f8 20 6
+log_prof_ci f8 1 2
 prof_beta f8 56 6
 prof_beta_ci f8 4 2
 prof_theta f8 30 6
