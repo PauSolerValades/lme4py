@@ -161,3 +161,76 @@ def trigamma(x: float) -> float:
     if math.isnan(x):
         return x
     return _dpsifn1(x, 1)
+
+
+def _vlog(x: np.ndarray) -> np.ndarray:
+    return np.array([math.log(v) for v in x])        # libm log, as R (not numpy's SIMD log)
+
+
+class ThetaML(float):
+    """R ``theta.ml``'s value: a number with attributes ``SE`` (and ``warn``)."""
+    SE: float
+    warn: str | None
+
+
+def theta_ml(y, mu, n=None, weights=None, limit: int = 10,
+             eps: float = _DBL_EPSILON ** 0.25, trace: bool = False) -> ThetaML:
+    """``MASS::theta.ml(y, mu, n = sum(weights), weights, limit, eps, trace)``
+    (MASS 7.3-65): Newton-Raphson for the negative binomial theta. Elementwise
+    arithmetic in R's order; ``sum`` in long double."""
+    y = np.asarray(y, dtype=np.float64)
+    mu = np.asarray(mu, dtype=np.float64)
+    w = np.ones(y.size) if weights is None else np.asarray(weights, dtype=np.float64)
+    if n is None:
+        n = _r_sum(w)
+
+    def score(th):
+        terms = (np.array([digamma(th + v) for v in y]) - digamma(th) + math.log(th) + 1
+                 - _vlog(th + mu) - (y + th) / (mu + th))
+        return _r_sum(w * terms)
+
+    def info(th):
+        mt = mu + th
+        terms = (-np.array([trigamma(th + v) for v in y]) + trigamma(th) - 1 / th
+                 + 2 / mt - (y + th) / (mt * mt))
+        return _r_sum(w * terms)
+
+    t0 = n / _r_sum(w * ((y / mu - 1) * (y / mu - 1)))
+    it = 0
+    dl = 1.0
+    i = math.nan
+    if trace:
+        print(f"theta.ml: iter {it} 'theta = {_signif6(t0):f}'", file=sys.stderr, end="\n")
+    while True:
+        it += 1
+        if not (it < limit and abs(dl) > eps):
+            break
+        t0 = abs(t0)
+        i = info(t0)
+        dl = score(t0) / i
+        t0 = t0 + dl
+        if trace:
+            print(f"theta.ml: iter{it} theta ={_as_char(_signif6(t0))}", file=sys.stderr)
+    out_warn = None
+    if t0 < 0:
+        t0 = 0.0
+        warnings.warn("estimate truncated at zero")
+        out_warn = "estimate truncated at zero"
+    if it == limit:
+        warnings.warn("iteration limit reached")
+        out_warn = "iteration limit reached"
+    res = ThetaML(t0)
+    res.SE = math.sqrt(1 / i)
+    res.warn = out_warn
+    return res
+
+
+def _signif6(x: float) -> float:
+    """R ``signif(x)`` (6 digits). shortcut: C printf rounding, not nmath fprec;
+    they can differ on exact decimal ties; only used for trace text."""
+    return float(f"{x:.6g}")
+
+
+def _as_char(x: float) -> str:
+    """R ``as.character(<double>)``: 15 significant digits."""
+    return f"{x:.15g}"
