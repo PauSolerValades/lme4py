@@ -97,7 +97,7 @@ def _table(xs: list[str]) -> dict[str, int]:
 
 def bootMer(x, FUN: Callable, nsim: int = 1, seed=None, use_u: bool = False, re_form=None,
             type: str = "parametric", verbose: bool = False) -> BootMer:
-    """R ``bootMer(x, FUN, nsim, seed, use.u, re.form, type)`` for an lmer fit,
+    """R ``bootMer(x, FUN, nsim, seed, use.u, re.form, type)`` for an lmer or glmer fit,
     serial (parallel = "no", no progress bar). ``FUN(fit)`` returns a dict
     (named) or a 1-d array of numbers. ``re_form`` None = R's missing (then
     ``use_u`` applies)."""
