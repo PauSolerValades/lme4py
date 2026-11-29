@@ -1,0 +1,32 @@
+Generalized linear mixed model fit by maximum likelihood (Laplace
+  Approximation) [glmerMod]
+ Family: Negative Binomial(3.3075)  ( log )
+Formula: TICKS ~ YEAR + scale(HEIGHT) + (1 | BROOD)
+   Data: grouseticks
+
+      AIC       BIC    logLik -2*log(L)  df.resid 
+   1791.9    1815.9    -890.0    1779.9       397 
+
+Scaled residuals: 
+    Min      1Q  Median      3Q     Max 
+-1.4892 -0.6176 -0.2989  0.4811  3.4240 
+
+Random effects:
+ Groups Name        Variance Std.Dev.
+ BROOD  (Intercept) 0.8119   0.9011  
+Number of obs: 403, groups:  BROOD, 118
+
+Fixed effects:
+              Estimate Std. Error z value Pr(>|z|)    
+(Intercept)     0.5285     0.1883   2.808  0.00499 ** 
+YEAR96          1.1318     0.2439   4.640 3.49e-06 ***
+YEAR97         -0.9938     0.2706  -3.672  0.00024 ***
+scale(HEIGHT)  -0.8595     0.1084  -7.930 2.20e-15 ***
+---
+Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
+
+Correlation of Fixed Effects:
+            (Intr) YEAR96 YEAR97
+YEAR96      -0.760              
+YEAR97      -0.662  0.515       
+scl(HEIGHT)  0.033  0.030  0.060

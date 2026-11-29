@@ -1,0 +1,45 @@
+# glmer.nb(TICKS ~ YEAR + scale(HEIGHT) + (1 | BROOD), data = grouseticks); lme4 2.0-6, MASS 7.3-65, R 4.5.3; tools/gen_fixture_glmer_nb.R
+# trace_phase codes: 1=opt 3=deriv 4=reset 5=bound; trace_seg: optwrap call #
+data_INDEX_code i4 403
+data_TICKS f8 403
+data_BROOD_code i4 403
+data_HEIGHT f8 403
+data_YEAR_code i4 403
+data_LOCATION_code i4 403
+data_cHEIGHT f8 403
+est_theta f8 1
+est_theta_SE f8 1
+nb_theta f8 10
+nb_dev f8 10
+trace_par f8 17273
+trace_npar i4 3485
+trace_deviance f8 3485
+trace_phase i4 3485
+trace_seg i4 3485
+fixef f8 4
+theta f8 1
+beta f8 4
+glmer_nb_theta f8 1
+logLik f8 1
+deviance f8 1
+sigma f8 1
+u f8 118
+optinfo_val f8 5
+coefficients f8 4 4
+AICtab f8 5
+vcov f8 4 4
+AIC f8 1
+BIC f8 1
+resid_deviance f8 403
+resid_pearson f8 403
+resid_response f8 403
+resid_working f8 403
+fitted f8 403
+predict_link f8 403
+predict_resp f8 403
+varcor_BROOD f8 1 1
+ranef_BROOD f8 118 1
+postVar_BROOD f8 1 1 118
+sim_sim_1 f8 403
+sim_sim_2 f8 403
+simu_sim_1 f8 403

@@ -1,0 +1,15 @@
+Generalized linear mixed model fit by maximum likelihood (Laplace
+  Approximation) [glmerMod]
+ Family: Negative Binomial(7.4602)  ( log )
+Formula: y ~ trt + V4 + (1 | subject)
+   Data: epil
+      AIC       BIC    logLik -2*log(L)  df.resid 
+1321.6823 1339.0015 -655.8412 1311.6823       231 
+Random effects:
+ Groups  Name        Std.Dev.
+ subject (Intercept) 0.9157  
+Number of obs: 236, groups:  subject, 59
+Fixed Effects:
+ (Intercept)  trtprogabide            V4  
+      1.8014       -0.2900       -0.1114  
+optimizer (bobyqa) convergence code: 0 (OK) ; 1 optimizer warnings; 0 lme4 warnings 

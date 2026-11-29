@@ -1,0 +1,47 @@
+# glmer.nb(y ~ trt + V4 + (1 | subject), data = epil); lme4 2.0-6, MASS 7.3-65, R 4.5.3; tools/gen_fixture_glmer_nb.R
+# trace_phase codes: 1=opt 3=deriv 4=reset 5=bound; trace_seg: optwrap call #
+data_y f8 236
+data_trt_code i4 236
+data_base f8 236
+data_age f8 236
+data_V4 f8 236
+data_subject f8 236
+data_period f8 236
+data_lbase f8 236
+data_lage f8 236
+est_theta f8 1
+est_theta_SE f8 1
+nb_theta f8 11
+nb_dev f8 11
+trace_par f8 9759
+trace_npar i4 2472
+trace_deviance f8 2472
+trace_phase i4 2472
+trace_seg i4 2472
+fixef f8 3
+theta f8 1
+beta f8 3
+glmer_nb_theta f8 1
+logLik f8 1
+deviance f8 1
+sigma f8 1
+u f8 59
+optinfo_val f8 4
+coefficients f8 3 4
+AICtab f8 5
+vcov f8 3 3
+AIC f8 1
+BIC f8 1
+resid_deviance f8 236
+resid_pearson f8 236
+resid_response f8 236
+resid_working f8 236
+fitted f8 236
+predict_link f8 236
+predict_resp f8 236
+varcor_subject f8 1 1
+ranef_subject f8 59 1
+postVar_subject f8 1 1 59
+sim_sim_1 f8 236
+sim_sim_2 f8 236
+simu_sim_1 f8 236
