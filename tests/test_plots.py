@@ -277,3 +277,29 @@ def test_xyplot_profile_controls():
         plots.xyplot_profile_data(pr, which="(Intercept)")
     with pytest.raises(ValueError, match="strictly between"):
         plots.xyplot_profile_data(pr, conf=(0.5, 1.0))
+
+
+# ---- renderers without matplotlib ---------------------------------------------------------
+
+def test_renderers_need_matplotlib(monkeypatch):
+    """Without matplotlib a renderer raises the clear ImportError (data still works)."""
+    import sys
+    monkeypatch.setitem(sys.modules, "matplotlib", None)     # import matplotlib -> ImportError
+    m = model("penicillin")
+    for fn, arg in ((plots.plot_merMod, m), (plots.qqmath_merMod, m)):
+        with pytest.raises(ImportError, match=r"^install matplotlib to draw; the data is "
+                                              rf"available via {fn.__name__}_data\(\)$"):
+            fn(arg)
+    with pytest.raises(ImportError, match="dotplot_ranef_data"):
+        plots.dotplot_ranef({})
+    with pytest.raises(ImportError, match="qqmath_ranef_data"):
+        plots.qqmath_ranef({})
+    with pytest.raises(ImportError, match="xyplot_profile_data"):
+        plots.xyplot_profile(None)
+
+
+def test_import_does_not_load_matplotlib():
+    import subprocess
+    import sys
+    code = "import sys, lme4python, lme4python.plots; assert 'matplotlib' not in sys.modules"
+    subprocess.run([sys.executable, "-c", code], check=True, cwd=Path(__file__).parent.parent)

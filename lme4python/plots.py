@@ -421,3 +421,125 @@ def xyplot_profile_data(pr, levels=None, conf=(0.5, 0.8, 0.9, 0.95, 0.99),
                        "draw": draw})
     return {"xlab": None, "ylab": '"|" * zeta * "|"' if absVal else "zeta", "main": None,
             "panels": panels}
+
+
+# ---- matplotlib renderers (tier 1; DESIGN D34) --------------------------------------------
+# matplotlib is imported inside the functions and is not a dependency. Artists hold the
+# *_data arrays unchanged; the lattice look is not imitated.
+
+def _mpl(name: str):
+    try:
+        import matplotlib  # noqa: F401
+    except ImportError:
+        raise ImportError(f"install matplotlib to draw; the data is available via {name}_data()") from None
+
+
+def _new_axes(n: int) -> list:
+    import matplotlib.pyplot as plt
+    _, axs = plt.subplots(1, n, squeeze=False)
+    return list(axs[0])
+
+
+def _draw_panel(ax, panel: dict, plot: dict, main_on_axes: bool) -> None:
+    from matplotlib.collections import LineCollection
+    for kind, a in panel["draw"]:
+        if kind == "grid":
+            ax.grid(True)
+        elif kind == "points":
+            ax.plot(a["x"], a["y"], linestyle="none", marker="o", markerfacecolor="none")
+        elif kind == "lines":
+            ax.plot(a["x"], a["y"])
+        elif kind == "segments":
+            seg = np.stack([np.c_[a["x0"], a["y0"]], np.c_[a["x1"], a["y1"]]], axis=1)
+            seg = seg[~np.isnan(seg).any(axis=(1, 2))]          # NA: not drawn (as R)
+            ax.add_collection(LineCollection(list(seg), colors="black"))
+        elif kind == "text":
+            for x, y, s in zip(a["x"], a["y"], a["labels"]):
+                ax.text(x, y, s, ha="center", va="center")
+        elif kind == "abline":
+            ax.axline((0, a["a"]), slope=a["b"])
+        elif kind == "hline":
+            for y in a["y"]:
+                ax.axhline(y, color="lightgray")
+        elif kind == "vline":
+            for x in a["x"]:
+                ax.axvline(x, color="lightgray")
+    if plot.get("xlab") is not None:
+        ax.set_xlabel(plot["xlab"])
+    if plot.get("ylab") is not None:
+        ax.set_ylabel(plot["ylab"])
+    if plot.get("ylevels") is not None:
+        ax.set_yticks(range(1, len(plot["ylevels"]) + 1), labels=plot["ylevels"])
+    title = panel["strip"] if panel["strip"] is not None else (plot["main"] if main_on_axes else None)
+    if title is not None:
+        ax.set_title(title)
+    ax.autoscale_view()
+
+
+def _render(plot: dict, axes) -> list:
+    """Draw every panel of one plot on ``axes`` (created if None); main on the figure
+    when the panels have strips."""
+    n = len(plot["panels"])
+    axes = _new_axes(n) if axes is None else list(axes)
+    if len(axes) != n:
+        raise ValueError(f"need {n} axes (one per panel), got {len(axes)}")
+    strips = any(p["strip"] is not None for p in plot["panels"])
+    for ax, panel in zip(axes, plot["panels"]):
+        _draw_panel(ax, panel, plot, main_on_axes=not strips)
+    if strips and plot.get("main") is not None:
+        axes[0].figure.suptitle(plot["main"])
+    return axes
+
+
+def _render_list(plots_: dict, axes) -> dict:
+    """A named list of plots (one per grouping factor): ``axes`` is one sequence for
+    all their panels, in order; returns name -> list of Axes."""
+    total = sum(len(p["panels"]) for p in plots_.values())
+    if axes is not None and total != len(list(axes)):
+        raise ValueError(f"need {total} axes (one per panel), got {len(list(axes))}")
+    out, pos = {}, 0
+    for nx, p in plots_.items():
+        n = len(p["panels"])
+        out[nx] = _render(p, None if axes is None else list(axes)[pos:pos + n])
+        pos += n
+    return out
+
+
+def plot_merMod(m, form: str | None = None, abline=_MISSING, id=None, idLabels=None,
+                grid: bool | None = None, ax=None, axes=None):
+    """Draw ``plot_merMod_data(...)``: one Axes (``ax``); with ``form``'s ``| factor``
+    one per panel (``axes``, returned as a list)."""
+    _mpl("plot_merMod")
+    d = plot_merMod_data(m, form, abline, id, idLabels, grid)
+    if d["panels"][0]["strip"] is None:
+        if axes is not None:
+            raise TypeError("a single-panel plot takes ax=, not axes=")
+        return _render(d, None if ax is None else [ax])[0]
+    if ax is not None:
+        raise TypeError("a multi-panel plot takes axes= (one per panel), not ax=")
+    return _render(d, axes)
+
+
+def qqmath_merMod(m, id=None, idLabels=None, ax=None):
+    """Draw ``qqmath_merMod_data(...)`` on one Axes."""
+    _mpl("qqmath_merMod")
+    return _render(qqmath_merMod_data(m, id, idLabels), None if ax is None else [ax])[0]
+
+
+def dotplot_ranef(re: dict, main: bool = True, transf=None, level: float = 0.95, axes=None) -> dict:
+    """Draw ``dotplot_ranef_data(...)``: grouping factor -> list of Axes (one per term)."""
+    _mpl("dotplot_ranef")
+    return _render_list(dotplot_ranef_data(re, main, transf, level), axes)
+
+
+def qqmath_ranef(re: dict, main: bool = True, level: float = 0.95, axes=None) -> dict:
+    """Draw ``qqmath_ranef_data(...)``: grouping factor -> list of Axes (one per term)."""
+    _mpl("qqmath_ranef")
+    return _render_list(qqmath_ranef_data(re, main, level), axes)
+
+
+def xyplot_profile(pr, levels=None, conf=(0.5, 0.8, 0.9, 0.95, 0.99), absVal: bool = False,
+                   which=None, axes=None) -> list:
+    """Draw ``xyplot_profile_data(...)``: a list of Axes, one per parameter."""
+    _mpl("xyplot_profile")
+    return _render(xyplot_profile_data(pr, levels, conf, absVal, which), axes)
