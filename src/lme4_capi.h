@@ -32,7 +32,7 @@
 extern "C" {
 #endif
 
-#define LME4_CAPI_VERSION 8   /* 8: + glmer C++ core (TRACK_Y1): glm_* and glmFamily_*,
+#define LME4_CAPI_VERSION 9   /* 9: + lme4_glm_wrss (Track Y3 review). 8: + glmer C++ core (TRACK_Y1): glm_* and glmFamily_*,
                                     pwrssUpdate, glmerLaplace, glmerAGQ
                                  7: + lme4_last_warning_count, lme4_last_warning;
                                     CHOLMOD errors -> LME4_ERR_RUNTIME (Track V)
@@ -222,6 +222,8 @@ const char *lme4_glm_family(lme4_glmResp *resp);
 const char *lme4_glm_link(lme4_glmResp *resp);
 int lme4_glm_muEta(lme4_glmResp *resp, double *out);
 int lme4_glm_resDev(lme4_glmResp *resp, double *out);
+/* R: glmResp$wrss() = .Call(lm_wrss, ptr()) on the glm pointer: the core's stored d_wrss. */
+int lme4_glm_wrss(lme4_glmResp *resp, double *out);
 int lme4_glm_setTheta(lme4_glmResp *resp, double ntheta);
 int lme4_glm_sqrtWrkWt(lme4_glmResp *resp, double *out);
 int lme4_glm_theta(lme4_glmResp *resp, double *out);

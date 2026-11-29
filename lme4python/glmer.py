@@ -454,10 +454,7 @@ def _mkGlmerMod(rho: Rho, opt: dict, lf: LFormula, lme4conv) -> LmerMod:
         beta = np.asarray(opt["par"], float)[dims["npar"]:]
     nan = math.nan
     dev = opt["fval"]
-    # lm_wrss only handles the lmer object; compute the same quantity from the
-    # R lm_wrss reads the response's stored working residuals (wtres);
-    # computing sqrtWrkWt*(y-mu) only agrees for lmer, not e.g. Gamma.
-    wrss = float(np.sum(np.asarray(resp.wtres, float) ** 2))
+    wrss = resp.ptr.wrss()   # R: resp$wrss() = the core's d_wrss (Eigen squaredNorm order)
     muv = resp.ptr.mu(n)
     pwrss = wrss + sqrLenU
     sigmaML = pwrss / n

@@ -34,13 +34,7 @@ SLEEP = "Reaction ~ Days + (Days | Subject)"
 
 
 def same(name, a, b) -> bool:
-    """Bitwise for every case except the Gamma fit: its `pwrss` goes through R's
-    FMA-OpenBLAS crossprod, and this build is baseline x86-64 (DESIGN D28), so
-    `sigma` (sqrt(pwrss/n)) and sigma-scaled residuals differ by ~1 ulp. Use the
-    AGENTS.md sigma contract (relative 1e-4) there."""
-    if name == "sleepstudy_gamma":
-        return bool(np.allclose(np.asarray(a, float), np.asarray(b, float), rtol=1e-4,
-                                atol=0.0, equal_nan=True))
+    """Bitwise for every case, Gamma included (sigma uses the core's wrss, as R)."""
     return bits(a) == bits(b)
 
 

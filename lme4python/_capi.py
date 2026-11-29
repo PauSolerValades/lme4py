@@ -21,7 +21,7 @@ import numpy as np
 
 from .modular import CSC, LmerResp, MerPredD
 
-CAPI_VERSION = 8
+CAPI_VERSION = 9
 
 _P = C.POINTER(C.c_double)
 _PI = C.POINTER(C.c_int)
@@ -146,6 +146,7 @@ def _load() -> C.CDLL:
         "lme4_glm_mu": [C.c_void_p, _P],
         "lme4_glm_eta": [C.c_void_p, _P],
         "lme4_glm_resDev": [C.c_void_p, _P],
+        "lme4_glm_wrss": [C.c_void_p, _P],
         "lme4_glm_aic": [C.c_void_p, _P],
         "lme4_glm_Laplace": [C.c_void_p, C.c_double, C.c_double, C.c_double, _P],
         "lme4_glmFamily_Create": [C.c_char_p, C.c_char_p, C.c_double,
@@ -481,6 +482,7 @@ class glmRespPtr:
     def wrkResids(self, size) -> np.ndarray: return self._vec("wrkResids", size)
     def sqrtWrkWt(self, size) -> np.ndarray: return self._vec("sqrtWrkWt", size)
     def resDev(self) -> float: return self._scalar(_lib.lme4_glm_resDev)
+    def wrss(self) -> float: return self._scalar(_lib.lme4_glm_wrss)
     def aic(self) -> float: return self._scalar(_lib.lme4_glm_aic)
     def Laplace(self, ldL2, ldRX2, sqrL) -> float:
         return self._scalar(_lib.lme4_glm_Laplace, float(ldL2), float(ldRX2), float(sqrL))

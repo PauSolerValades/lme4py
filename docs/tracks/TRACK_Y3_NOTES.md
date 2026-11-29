@@ -51,14 +51,16 @@ Acceptance run: `zig build` and `zig build test` PASS; full
 `pyflakes lme4python/` reports no undefined names (4 pre-existing unused-local
 warnings in `driver.py`/`rformat.py`/`rformula.py`); every module imports.
 
-### Gamma last bits
+### Gamma last bits (corrected in orchestrator review)
 
-The Gamma fit's `pwrss` goes through R's FMA OpenBLAS `crossprod`, while this
-build is baseline x86-64 (DESIGN D28). `theta`/`fixef`/`vcov`/coefficients/
-`logLik` are bitwise; only `sigma = sqrt(pwrss/n)` and quantities scaled by it
-(`summary` residuals, `ranef` `postVar`, `simulate` draws) differ by ~1 ulp.
-`test_glmer_post.same()` uses the AGENTS.md sigma contract (relative `1e-4`)
-**only** for `sleepstudy_gamma`, bitwise elsewhere.
+The worker attributed a 1-2 ulp `sigma` drift on the Gamma fit to R's FMA
+OpenBLAS `crossprod` and covered it with relative 1e-4. **That cause was wrong.**
+R's `pwrss` uses `resp$wrss()` = `.Call(lm_wrss, ptr())`: the C++ core's stored
+`d_wrss` (Eigen `squaredNorm`), no BLAS. Our port recomputed it in numpy
+(`np.sum(wtres**2)`, pairwise summation: another order). Fix: new C API entry
+`lme4_glm_wrss` (v9), `glmRespPtr.wrss()`; Gamma is now **0 ulps** on all 257
+values (sigma, summary residuals, accessors) and the tolerance is removed.
+Control: restoring the numpy sum fails 5 tests.
 
 ## Findings / pitfalls hit
 
@@ -110,8 +112,7 @@ R's printed call cannot be reproduced (Python does not carry the data object
 name or the deparsed array expressions; DESIGN H6/Q3), so they are dropped in
 the text comparison. Evidence: `tests/fixtures/glmer_post` (generator
 `tools/gen_fixture_glmer_post.R`), `tests/test_glmer_post.py` (47 tests;
-bitwise except the Gamma `pwrss`-scaled quantities, which use the AGENTS.md
-sigma tolerance because of the FMA/BLAS difference, D28).
+bitwise, Gamma included (core wrss, C API v9).
 
 ## Pitfalls
 
