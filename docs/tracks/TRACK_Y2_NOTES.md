@@ -1,6 +1,9 @@
 # Track Y2 notes — the `glmer()` R glue (driver), bitwise vs R
 
 > Integrated into DESIGN, pitfalls and ROADMAP after merge;
+> DESIGN entries are authoritative.
+
+> Integrated into DESIGN, pitfalls and ROADMAP after merge;
 > DESIGN blocks are authoritative.
 
 Tests: `zig build && zig build test && /tmp/lme4venv/bin/python -m pytest -q`

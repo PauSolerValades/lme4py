@@ -835,3 +835,18 @@ objects and call the same entry. Both binomial-logit (nAGQ 0/1) and
 poisson-log (nAGQ 0/1) are bitwise. Port nmath functions verbatim from the R
 4.5.3 sources: a mathematically equivalent but differently-rounded form
 (e.g. `plogis`) shows up as a 1-ulp PIRLS drift.
+
+## D31 — Track Y2: glmer() Python glue `DECIDED`
+
+`glmer()` is ported as R's glue: `family` is resolved from a name, an R-style
+`c(family, link)`, a mapping or an object with `.family` (quasi families and
+unknown names/links raise R's messages); families/links become the C core's
+`family`/`link` strings (D30). `mkGlmerDevfun` runs the `nAGQ=0` fast stage
+(bobyqa) then `updateGlmerDevfun` rebuilds it with the fixed effects in the
+parameter vector (Nelder_Mead), exactly as R. GH quadrature for `nAGQ>1` is
+R's `GHrule` table. The result extends `LmerMod` with `GLMM`, `family` and
+`beta`; `beta` is stored because `pp$beta(1)` is not the fitted fixed effects
+for `nAGQ>0`, and `deviance` for a GLMM is
+`sum(residuals(type="deviance")^2)` rather than the C core's `resDev()`.
+Evidence: `tests/fixtures/glmer_opt`, `tests/fixtures/glmer_ghrule`,
+`tests/test_glmer.py` (23 tests, devfun trace and fit quantities bitwise).
