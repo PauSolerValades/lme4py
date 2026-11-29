@@ -116,5 +116,46 @@ vcconv <- function() {
     finish("vcconv")
 }
 
+## ---- formulas: findbars, nobars, subbars, expandDoubleVerts, reOnly (lme4 exports) ----
+## lme4's findbars/nobars/subbars/expandDoubleVerts/isNested warn once per session that
+## they moved to reformulas (not ported, DESIGN Z2-2): warnings are muffled here.
+FORMULAS <- c(
+    "Reaction ~ Days + (Days | Subject)", "y ~ x + (1 | g) + (0 + x | h)", "y ~ (x || g)",
+    "y ~ x + (x + z || g) + (1 | h)", "y ~ 1 + (1 | a/b)", "y ~ (1 | a:b)", "y ~ (1 | a * b)",
+    "y ~ (1 | a/b/c)", "y ~ (x || a/b)", "y ~ x + diag(x | g)", "y ~ diag(x || g)",
+    "y ~ x + cs(1 | g) + ar1(0 + f | g, hom = TRUE) + diag(x | a/b)", "y ~ x", "~(1 | g)",
+    "y ~ (1 | g)", "~x + (1 | g)", "y ~ x * z + (x | g) + offset(w)",
+    "log(y) ~ poly(x, 2) + (1 | g)", "log(y) ~ (1 | g)", "y ~ (x + I(x^2) | g) + (1 | g:h)",
+    "cbind(incidence, size - incidence) ~ period + (1 | herd)",
+    "x + (1 | g)", "(1 | g)", "(x | g) + (1 | h)", "x",
+    "y ~ a + b + c + d + e + f + g + h + i + j + k + l + m + n + o + p + (1 | grp1) + (1 | grp2)")
+formulas <- function() {
+    start("formulas")
+    fact("formulas", FORMULAS)
+    dep <- function(x) if (is.null(x)) "NULL" else deparse1(x)
+    for (k in seq_along(FORMULAS)) {
+        f <- str2lang(FORMULAS[k])
+        if (is.call(f) && identical(f[[1]], quote(`~`))) f <- eval(f)
+        one <- function(key, expr) {
+            r <- suppressWarnings(catch(expr))
+            if (!is.null(r$error)) fact(paste0(key, "_error"), r$error)
+            else if (is.list(r$value)) fact(key, vapply(r$value, dep, ""))
+            else fact(key, dep(r$value))
+            if (!is.null(r$value) && !is.list(r$value) && is.null(r$error) && is.language(r$value))
+                fact(paste0(key, "_lines"), deparse(r$value))
+        }
+        one(paste0(k, "_findbars"), findbars(f))
+        one(paste0(k, "_nobars"), nobars(f))
+        one(paste0(k, "_subbars"), subbars(f))
+        one(paste0(k, "_expandDoubleVerts"), expandDoubleVerts(f))
+        if (inherits(f, "formula")) {
+            one(paste0(k, "_reOnly"), reOnly(f))
+            one(paste0(k, "_reOnly_response"), reOnly(f, response = TRUE))
+        }
+    }
+    finish("formulas")
+}
+
 vcconv()
+formulas()
 cat("done\n")

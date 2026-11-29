@@ -1,0 +1,269 @@
+formulas	Reaction ~ Days + (Days | Subject)	y ~ x + (1 | g) + (0 + x | h)	y ~ (x || g)	y ~ x + (x + z || g) + (1 | h)	y ~ 1 + (1 | a/b)	y ~ (1 | a:b)	y ~ (1 | a * b)	y ~ (1 | a/b/c)	y ~ (x || a/b)	y ~ x + diag(x | g)	y ~ diag(x || g)	y ~ x + cs(1 | g) + ar1(0 + f | g, hom = TRUE) + diag(x | a/b)	y ~ x	~(1 | g)	y ~ (1 | g)	~x + (1 | g)	y ~ x * z + (x | g) + offset(w)	log(y) ~ poly(x, 2) + (1 | g)	log(y) ~ (1 | g)	y ~ (x + I(x^2) | g) + (1 | g:h)	cbind(incidence, size - incidence) ~ period + (1 | herd)	x + (1 | g)	(1 | g)	(x | g) + (1 | h)	x	y ~ a + b + c + d + e + f + g + h + i + j + k + l + m + n + o + p + (1 | grp1) + (1 | grp2)
+1_findbars	Days | Subject
+1_nobars	Reaction ~ Days
+1_nobars_lines	Reaction ~ Days
+1_subbars	Reaction ~ Days + (Days + Subject)
+1_subbars_lines	Reaction ~ Days + (Days + Subject)
+1_expandDoubleVerts	Reaction ~ Days + (Days | Subject)
+1_expandDoubleVerts_lines	Reaction ~ Days + (Days | Subject)
+1_reOnly	~(Days | Subject)
+1_reOnly_lines	~(Days | Subject)
+1_reOnly_response	Reaction ~ (Days | Subject)
+1_reOnly_response_lines	Reaction ~ (Days | Subject)
+2_findbars	1 | g	0 + x | h
+2_nobars	y ~ x
+2_nobars_lines	y ~ x
+2_subbars	y ~ x + (1 + g) + (0 + x + h)
+2_subbars_lines	y ~ x + (1 + g) + (0 + x + h)
+2_expandDoubleVerts	y ~ x + (1 | g) + (0 + x | h)
+2_expandDoubleVerts_lines	y ~ x + (1 | g) + (0 + x | h)
+2_reOnly	~(1 | g) + (0 + x | h)
+2_reOnly_lines	~(1 | g) + (0 + x | h)
+2_reOnly_response	y ~ (1 | g) + (0 + x | h)
+2_reOnly_response_lines	y ~ (1 | g) + (0 + x | h)
+3_findbars	1 | g	0 + x | g
+3_nobars	y ~ 1
+3_nobars_lines	y ~ 1
+3_subbars	y ~ (x + g)
+3_subbars_lines	y ~ (x + g)
+3_expandDoubleVerts	y ~ ((1 | g) + (0 + x | g))
+3_expandDoubleVerts_lines	y ~ ((1 | g) + (0 + x | g))
+3_reOnly	~(1 | g) + (0 + x | g)
+3_reOnly_lines	~(1 | g) + (0 + x | g)
+3_reOnly_response	y ~ (1 | g) + (0 + x | g)
+3_reOnly_response_lines	y ~ (1 | g) + (0 + x | g)
+4_findbars	1 | g	0 + x | g	0 + z | g	1 | h
+4_nobars	y ~ x
+4_nobars_lines	y ~ x
+4_subbars	y ~ x + (x + z + g) + (1 + h)
+4_subbars_lines	y ~ x + (x + z + g) + (1 + h)
+4_expandDoubleVerts	y ~ x + ((1 | g) + (0 + x | g) + (0 + z | g)) + (1 | h)
+4_expandDoubleVerts_lines	y ~ x + ((1 | g) + (0 + x | g) + (0 + z | g)) + (1 | h)
+4_reOnly	~(1 | g) + (0 + x | g) + (0 + z | g) + (1 | h)
+4_reOnly_lines	~(1 | g) + (0 + x | g) + (0 + z | g) + (1 | h)
+4_reOnly_response	y ~ (1 | g) + (0 + x | g) + (0 + z | g) + (1 | h)
+4_reOnly_response_lines	y ~ (1 | g) + (0 + x | g) + (0 + z | g) + (1 | h)
+5_findbars	1 | b:a	1 | a
+5_nobars	y ~ 1
+5_nobars_lines	y ~ 1
+5_subbars	y ~ 1 + (1 + a/b)
+5_subbars_lines	y ~ 1 + (1 + a/b)
+5_expandDoubleVerts	y ~ 1 + (1 | a/b)
+5_expandDoubleVerts_lines	y ~ 1 + (1 | a/b)
+5_reOnly	~(1 | b:a) + (1 | a)
+5_reOnly_lines	~(1 | b:a) + (1 | a)
+5_reOnly_response	y ~ (1 | b:a) + (1 | a)
+5_reOnly_response_lines	y ~ (1 | b:a) + (1 | a)
+6_findbars	1 | a:b
+6_nobars	y ~ 1
+6_nobars_lines	y ~ 1
+6_subbars	y ~ (1 + a:b)
+6_subbars_lines	y ~ (1 + a:b)
+6_expandDoubleVerts	y ~ (1 | a:b)
+6_expandDoubleVerts_lines	y ~ (1 | a:b)
+6_reOnly	~(1 | a:b)
+6_reOnly_lines	~(1 | a:b)
+6_reOnly_response	y ~ (1 | a:b)
+6_reOnly_response_lines	y ~ (1 | a:b)
+7_findbars	1 | a	1 | b	1 | a:b
+7_nobars	y ~ 1
+7_nobars_lines	y ~ 1
+7_subbars	y ~ (1 + a * b)
+7_subbars_lines	y ~ (1 + a * b)
+7_expandDoubleVerts	y ~ (1 | a * b)
+7_expandDoubleVerts_lines	y ~ (1 | a * b)
+7_reOnly	~(1 | a) + (1 | b) + (1 | a:b)
+7_reOnly_lines	~(1 | a) + (1 | b) + (1 | a:b)
+7_reOnly_response	y ~ (1 | a) + (1 | b) + (1 | a:b)
+7_reOnly_response_lines	y ~ (1 | a) + (1 | b) + (1 | a:b)
+8_findbars	1 | c:b:a	1 | b:a	1 | a
+8_nobars	y ~ 1
+8_nobars_lines	y ~ 1
+8_subbars	y ~ (1 + a/b/c)
+8_subbars_lines	y ~ (1 + a/b/c)
+8_expandDoubleVerts	y ~ (1 | a/b/c)
+8_expandDoubleVerts_lines	y ~ (1 | a/b/c)
+8_reOnly	~(1 | c:b:a) + (1 | b:a) + (1 | a)
+8_reOnly_lines	~(1 | c:b:a) + (1 | b:a) + (1 | a)
+8_reOnly_response	y ~ (1 | c:b:a) + (1 | b:a) + (1 | a)
+8_reOnly_response_lines	y ~ (1 | c:b:a) + (1 | b:a) + (1 | a)
+9_findbars	1 | b:a	1 | a	0 + x | b:a	0 + x | a
+9_nobars	y ~ 1
+9_nobars_lines	y ~ 1
+9_subbars	y ~ (x + a/b)
+9_subbars_lines	y ~ (x + a/b)
+9_expandDoubleVerts	y ~ ((1 | a/b) + (0 + x | a/b))
+9_expandDoubleVerts_lines	y ~ ((1 | a/b) + (0 + x | a/b))
+9_reOnly	~(1 | b:a) + (1 | a) + (0 + x | b:a) + (0 + x | a)
+9_reOnly_lines	~(1 | b:a) + (1 | a) + (0 + x | b:a) + (0 + x | a)
+9_reOnly_response	y ~ (1 | b:a) + (1 | a) + (0 + x | b:a) + (0 + x | a)
+9_reOnly_response_lines	y ~ (1 | b:a) + (1 | a) + (0 + x | b:a) + (0 + x | a)
+10_findbars	x | g
+10_nobars	y ~ x
+10_nobars_lines	y ~ x
+10_subbars	y ~ x + diag(x + g)
+10_subbars_lines	y ~ x + diag(x + g)
+10_expandDoubleVerts	y ~ x + diag(x | g)
+10_expandDoubleVerts_lines	y ~ x + diag(x | g)
+10_reOnly	~(diag(x | g))
+10_reOnly_lines	~(diag(x | g))
+10_reOnly_response	y ~ (diag(x | g))
+10_reOnly_response_lines	y ~ (diag(x | g))
+11_findbars	1 | g	0 + x | g
+11_nobars	y ~ 1
+11_nobars_lines	y ~ 1
+11_subbars	y ~ diag(x + g)
+11_subbars_lines	y ~ diag(x + g)
+11_expandDoubleVerts	y ~ diag((1 | g) + (0 + x | g))
+11_expandDoubleVerts_lines	y ~ diag((1 | g) + (0 + x | g))
+11_reOnly	~(diag(x || g))
+11_reOnly_lines	~(diag(x || g))
+11_reOnly_response	y ~ (diag(x || g))
+11_reOnly_response_lines	y ~ (diag(x || g))
+12_findbars	1 | g	0 + f | g	x | b:a	x | a
+12_nobars	y ~ x
+12_nobars_lines	y ~ x
+12_subbars	y ~ x + cs(1 + g) + ar1(0 + f + g, hom = TRUE) + diag(x + a/b)
+12_subbars_lines	y ~ x + cs(1 + g) + ar1(0 + f + g, hom = TRUE) + diag(x + a/b)
+12_expandDoubleVerts	y ~ x + cs(1 | g) + ar1(0 + f | g, hom = TRUE) + diag(x | a/b)
+12_expandDoubleVerts_lines	y ~ x + cs(1 | g) + ar1(0 + f | g, hom = TRUE) + diag(x | a/b)
+12_reOnly	~(cs(1 | g)) + (ar1(0 + f | g, hom = TRUE)) + (diag(x | b:a)) + (diag(x | a))
+12_reOnly_lines	~(cs(1 | g)) + (ar1(0 + f | g, hom = TRUE)) + (diag(x | b:a)) + 	    (diag(x | a))
+12_reOnly_response	y ~ (cs(1 | g)) + (ar1(0 + f | g, hom = TRUE)) + (diag(x | b:a)) + (diag(x | a))
+12_reOnly_response_lines	y ~ (cs(1 | g)) + (ar1(0 + f | g, hom = TRUE)) + (diag(x | b:a)) + 	    (diag(x | a))
+13_findbars	NULL
+13_nobars	y ~ x
+13_nobars_lines	y ~ x
+13_subbars	y ~ x
+13_subbars_lines	y ~ x
+13_expandDoubleVerts	y ~ x
+13_expandDoubleVerts_lines	y ~ x
+13_reOnly	~NULL
+13_reOnly_lines	~NULL
+13_reOnly_response	y ~ NULL
+13_reOnly_response_lines	y ~ NULL
+14_findbars	1 | g
+14_nobars	~1
+14_nobars_lines	~1
+14_subbars	~(1 + g)
+14_subbars_lines	~(1 + g)
+14_expandDoubleVerts	~(1 | g)
+14_expandDoubleVerts_lines	~(1 | g)
+14_reOnly	~(1 | g)
+14_reOnly_lines	~(1 | g)
+14_reOnly_response	~(1 | g)
+14_reOnly_response_lines	~(1 | g)
+15_findbars	1 | g
+15_nobars	y ~ 1
+15_nobars_lines	y ~ 1
+15_subbars	y ~ (1 + g)
+15_subbars_lines	y ~ (1 + g)
+15_expandDoubleVerts	y ~ (1 | g)
+15_expandDoubleVerts_lines	y ~ (1 | g)
+15_reOnly	~(1 | g)
+15_reOnly_lines	~(1 | g)
+15_reOnly_response	y ~ (1 | g)
+15_reOnly_response_lines	y ~ (1 | g)
+16_findbars	1 | g
+16_nobars	~x
+16_nobars_lines	~x
+16_subbars	~x + (1 + g)
+16_subbars_lines	~x + (1 + g)
+16_expandDoubleVerts	~x + (1 | g)
+16_expandDoubleVerts_lines	~x + (1 | g)
+16_reOnly	~(1 | g)
+16_reOnly_lines	~(1 | g)
+16_reOnly_response	~(1 | g)
+16_reOnly_response_lines	~(1 | g)
+17_findbars	x | g
+17_nobars	y ~ x * z + offset(w)
+17_nobars_lines	y ~ x * z + offset(w)
+17_subbars	y ~ x * z + (x + g) + offset(w)
+17_subbars_lines	y ~ x * z + (x + g) + offset(w)
+17_expandDoubleVerts	y ~ x * z + (x | g) + offset(w)
+17_expandDoubleVerts_lines	y ~ x * z + (x | g) + offset(w)
+17_reOnly	~(x | g)
+17_reOnly_lines	~(x | g)
+17_reOnly_response	y ~ (x | g)
+17_reOnly_response_lines	y ~ (x | g)
+18_findbars	1 | g
+18_nobars	log(y) ~ poly(x, 2)
+18_nobars_lines	log(y) ~ poly(x, 2)
+18_subbars	log(y) ~ poly(x, 2) + (1 + g)
+18_subbars_lines	log(y) ~ poly(x, 2) + (1 + g)
+18_expandDoubleVerts	log(y) ~ poly(x, 2) + (1 | g)
+18_expandDoubleVerts_lines	log(y) ~ poly(x, 2) + (1 | g)
+18_reOnly	~(1 | g)
+18_reOnly_lines	~(1 | g)
+18_reOnly_response	log(y) ~ (1 | g)
+18_reOnly_response_lines	log(y) ~ (1 | g)
+19_findbars	1 | g
+19_nobars	log(y)
+19_nobars_lines	log(y)
+19_subbars	log(y) ~ (1 + g)
+19_subbars_lines	log(y) ~ (1 + g)
+19_expandDoubleVerts	log(y) ~ (1 | g)
+19_expandDoubleVerts_lines	log(y) ~ (1 | g)
+19_reOnly	~(1 | g)
+19_reOnly_lines	~(1 | g)
+19_reOnly_response	log(y) ~ (1 | g)
+19_reOnly_response_lines	log(y) ~ (1 | g)
+20_findbars	x + I(x^2) | g	1 | g:h
+20_nobars	y ~ 1
+20_nobars_lines	y ~ 1
+20_subbars	y ~ (x + I(x^2) + g) + (1 + g:h)
+20_subbars_lines	y ~ (x + I(x^2) + g) + (1 + g:h)
+20_expandDoubleVerts	y ~ (x + I(x^2) | g) + (1 | g:h)
+20_expandDoubleVerts_lines	y ~ (x + I(x^2) | g) + (1 | g:h)
+20_reOnly	~(x + I(x^2) | g) + (1 | g:h)
+20_reOnly_lines	~(x + I(x^2) | g) + (1 | g:h)
+20_reOnly_response	y ~ (x + I(x^2) | g) + (1 | g:h)
+20_reOnly_response_lines	y ~ (x + I(x^2) | g) + (1 | g:h)
+21_findbars	1 | herd
+21_nobars	cbind(incidence, size - incidence) ~ period
+21_nobars_lines	cbind(incidence, size - incidence) ~ period
+21_subbars	cbind(incidence, size - incidence) ~ period + (1 + herd)
+21_subbars_lines	cbind(incidence, size - incidence) ~ period + (1 + herd)
+21_expandDoubleVerts	cbind(incidence, size - incidence) ~ period + (1 | herd)
+21_expandDoubleVerts_lines	cbind(incidence, size - incidence) ~ period + (1 | herd)
+21_reOnly	~(1 | herd)
+21_reOnly_lines	~(1 | herd)
+21_reOnly_response	cbind(incidence, size - incidence) ~ (1 | herd)
+21_reOnly_response_lines	cbind(incidence, size - incidence) ~ (1 | herd)
+22_findbars	1 | g
+22_nobars	x
+22_nobars_lines	x
+22_subbars	x + (1 + g)
+22_subbars_lines	x + (1 + g)
+22_expandDoubleVerts	x + (1 | g)
+22_expandDoubleVerts_lines	x + (1 | g)
+23_findbars	1 | g
+23_nobars	1
+23_subbars	(1 + g)
+23_subbars_lines	(1 + g)
+23_expandDoubleVerts	(1 | g)
+23_expandDoubleVerts_lines	(1 | g)
+24_findbars	x | g	1 | h
+24_nobars	1
+24_subbars	(x + g) + (1 + h)
+24_subbars_lines	(x + g) + (1 + h)
+24_expandDoubleVerts	(x | g) + (1 | h)
+24_expandDoubleVerts_lines	(x | g) + (1 | h)
+25_findbars	NULL
+25_nobars	x
+25_nobars_lines	x
+25_subbars	x
+25_subbars_lines	x
+25_expandDoubleVerts	x
+25_expandDoubleVerts_lines	x
+26_findbars	1 | grp1	1 | grp2
+26_nobars	y ~ a + b + c + d + e + f + g + h + i + j + k + l + m + n + o + p
+26_nobars_lines	y ~ a + b + c + d + e + f + g + h + i + j + k + l + m + n + o + 	    p
+26_subbars	y ~ a + b + c + d + e + f + g + h + i + j + k + l + m + n + o + p + (1 + grp1) + (1 + grp2)
+26_subbars_lines	y ~ a + b + c + d + e + f + g + h + i + j + k + l + m + n + o + 	    p + (1 + grp1) + (1 + grp2)
+26_expandDoubleVerts	y ~ a + b + c + d + e + f + g + h + i + j + k + l + m + n + o + p + (1 | grp1) + (1 | grp2)
+26_expandDoubleVerts_lines	y ~ a + b + c + d + e + f + g + h + i + j + k + l + m + n + o + 	    p + (1 | grp1) + (1 | grp2)
+26_reOnly	~(1 | grp1) + (1 | grp2)
+26_reOnly_lines	~(1 | grp1) + (1 | grp2)
+26_reOnly_response	y ~ (1 | grp1) + (1 | grp2)
+26_reOnly_response_lines	y ~ (1 | grp1) + (1 | grp2)
