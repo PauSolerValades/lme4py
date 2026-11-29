@@ -1,0 +1,14 @@
+cbpp_binomial family binomial link logit
+cbpp_binomial s0 p1 dev 184.10869467642607
+cbpp_binomial s0 p2 dev 184.38606487551681
+cbpp_binomial s0 p3 dev 184.10859469975659
+cbpp_binomial s1 p1 dev 184.05313015463707
+cbpp_binomial s1 p2 dev 184.33597323483932
+cbpp_binomial s1 p3 dev 184.05257275992952
+grouseticks_poisson family poisson link log
+grouseticks_poisson s0 p1 dev 2031.6067741913912
+grouseticks_poisson s0 p2 dev 2032.3995707671475
+grouseticks_poisson s0 p3 dev 2031.603034681169
+grouseticks_poisson s1 p1 dev 2030.5875424708011
+grouseticks_poisson s1 p2 dev 2031.4107570324277
+grouseticks_poisson s1 p3 dev 2030.6063073071241

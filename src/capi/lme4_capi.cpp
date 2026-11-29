@@ -18,20 +18,27 @@
 //     guard() resets its messages per call; a CHOLMOD error becomes LME4_ERR_RUNTIME
 //     with R's text (R: Rf_error), warnings stay readable via lme4_last_warning().
 #include "lme4_capi.h"
+#include "glmFamily.h"
 #include "optimizer.h"
 #include "predModule.h"
 #include "respModule.h"
 
 #include <algorithm>
+#include <cmath>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 #include <string>
 
+using lme4::glmResp;
 using lme4::lmerResp;
 using lme4::merPredD;
+using glm::glmFamily;
 
 struct lme4_merPredD : merPredD { using merPredD::merPredD; };
 struct lme4_lmerResp : lmerResp { using lmerResp::lmerResp; };
+struct lme4_glmResp : glmResp { using glmResp::glmResp; };
+struct lme4_glmFamily : glmFamily { using glmFamily::glmFamily; };
 struct lme4_NelderMead : optimizer::Nelder_Mead { using optimizer::Nelder_Mead::Nelder_Mead; };
 
 namespace {
@@ -397,6 +404,269 @@ int lme4_NelderMead_xpos(lme4_NelderMead *nm, double *out) {
         need_ptr(nm); need_ptr(out);
         const Eigen::VectorXd &v = nm->xpos();
         std::copy(v.data(), v.data() + v.size(), out);
+    });
+}
+
+// ---- v8 (TRACK_Y1): external.cpp glm_*/glmFamily_*/glmerLaplace/glmerAGQ ----
+
+int lme4_glm_Create(const char *family, const char *link, double theta,
+                    lme4_dvec y, lme4_dvec weights, lme4_dvec offset,
+                    lme4_dvec mu, lme4_dvec sqrtXwt, lme4_dvec sqrtrwt,
+                    lme4_dvec wtres, lme4_dvec eta, lme4_dvec n,
+                    lme4_glmResp **out) {
+    return guard([&] {
+        need_ptr(out); need_ptr(family); need_ptr(link);
+        *out = nullptr;
+        chk(y, -1, "y");
+        const long nn = y.len;
+        chk(weights, nn, "weights"); chk(offset, nn, "offset"); chk(mu, nn, "mu");
+        chk(sqrtXwt, nn, "sqrtXwt"); chk(sqrtrwt, nn, "sqrtrwt"); chk(wtres, nn, "wtres");
+        chk(eta, nn, "eta"); chk(n, nn, "n");
+        *out = new lme4_glmResp(family, link, theta, map(y), map(weights), map(offset),
+                                map(mu), map(sqrtXwt), map(sqrtrwt), map(wtres),
+                                map(eta), map(n));
+    });
+}
+
+void lme4_glmResp_free(lme4_glmResp *resp) { delete resp; }
+
+#define GLM_ARR(NAME, CALL)                                             \
+    int lme4_##NAME(lme4_glmResp *resp, double *out) {                  \
+        return guard([&] {                                              \
+            need_ptr(resp); need_ptr(out);                              \
+            Eigen::ArrayXd a(resp->CALL());                             \
+            std::copy(a.data(), a.data() + a.size(), out);              \
+        });                                                             \
+    }
+GLM_ARR(glm_devResid, devResid)
+GLM_ARR(glm_muEta, muEta)
+GLM_ARR(glm_sqrtWrkWt, sqrtWrkWt)
+GLM_ARR(glm_variance, variance)
+GLM_ARR(glm_wrkResids, wrkResids)
+GLM_ARR(glm_wrkResp, wrkResp)
+GLM_ARR(glm_wtWrkResp, wtWrkResp)
+#undef GLM_ARR
+
+int lme4_glm_aic(lme4_glmResp *resp, double *out) {
+    return guard([&] { need_ptr(resp); need_ptr(out); *out = resp->aic(); });
+}
+int lme4_glm_setN(lme4_glmResp *resp, const double *n, int n_len) {
+    return guard([&] {
+        need_ptr(resp); need(n_len >= 0 && (n || n_len == 0), "n: bad vector");
+        resp->setN(Eigen::Map<const Eigen::VectorXd>(n, n_len));
+    });
+}
+const char *lme4_glm_family(lme4_glmResp *resp) { return resp ? resp->family().c_str() : nullptr; }
+const char *lme4_glm_link(lme4_glmResp *resp) { return resp ? resp->link().c_str() : nullptr; }
+int lme4_glm_resDev(lme4_glmResp *resp, double *out) {
+    return guard([&] { need_ptr(resp); need_ptr(out); *out = resp->resDev(); });
+}
+int lme4_glm_setTheta(lme4_glmResp *resp, double ntheta) {
+    return guard([&] { need_ptr(resp); resp->setTheta(ntheta); });
+}
+int lme4_glm_theta(lme4_glmResp *resp, double *out) {
+    return guard([&] { need_ptr(resp); need_ptr(out); *out = resp->theta(); });
+}
+int lme4_glm_updateWts(lme4_glmResp *resp, double *out) {
+    return guard([&] { need_ptr(resp); need_ptr(out); *out = resp->updateWts(); });
+}
+int lme4_glm_Laplace(lme4_glmResp *resp, double ldL2, double ldRX2, double sqrL, double *out) {
+    return guard([&] {
+        need_ptr(resp); need_ptr(out);
+        *out = resp->Laplace(ldL2, ldRX2, sqrL);
+    });
+}
+int lme4_glm_updateMu(lme4_glmResp *resp, const double *gamma, int n, double *out) {
+    return guard([&] {
+        need_ptr(resp); need_ptr(out); need(n >= 0 && (gamma || n == 0), "gamma: bad vector");
+        *out = resp->updateMu(Eigen::Map<const Eigen::VectorXd>(gamma, n));
+    });
+}
+int lme4_glm_setOffset(lme4_glmResp *resp, const double *offset, int n) {
+    return guard([&] {
+        need_ptr(resp); need(n >= 0 && (offset || n == 0), "offset: bad vector");
+        resp->setOffset(Eigen::Map<const Eigen::VectorXd>(offset, n));
+    });
+}
+int lme4_glm_mu(lme4_glmResp *resp, double *out) {
+    return guard([&] {
+        need_ptr(resp); need_ptr(out);
+        const Eigen::VectorXd &v = resp->mu();
+        std::copy(v.data(), v.data() + v.size(), out);
+    });
+}
+int lme4_glm_eta(lme4_glmResp *resp, double *out) {
+    return guard([&] {
+        need_ptr(resp); need_ptr(out);
+        const Eigen::VectorXd &v = resp->eta();
+        std::copy(v.data(), v.data() + v.size(), out);
+    });
+}
+
+int lme4_glmFamily_Create(const char *family, const char *link, double theta,
+                          lme4_glmFamily **out) {
+    return guard([&] {
+        need_ptr(out); need_ptr(family); need_ptr(link);
+        *out = nullptr;
+        *out = new lme4_glmFamily(family, link, theta);
+    });
+}
+
+void lme4_glmFamily_free(lme4_glmFamily *fam) { delete fam; }
+
+#define GLMF_ARR(NAME, CALL)                                            \
+    int lme4_##NAME(lme4_glmFamily *fam, const double *x, int n, double *out) { \
+        return guard([&] {                                              \
+            need_ptr(fam); need_ptr(out);                               \
+            need(n >= 0 && (x || n == 0), "input: bad vector");         \
+            Eigen::ArrayXd a(fam->CALL(Eigen::Map<const Eigen::ArrayXd>(x, n))); \
+            std::copy(a.data(), a.data() + a.size(), out);              \
+        });                                                             \
+    }
+GLMF_ARR(glmFamily_link, linkFun)
+GLMF_ARR(glmFamily_linkInv, linkInv)
+GLMF_ARR(glmFamily_muEta, muEta)
+GLMF_ARR(glmFamily_variance, variance)
+#undef GLMF_ARR
+
+int lme4_glmFamily_devResid(lme4_glmFamily *fam, const double *y, const double *mu,
+                            const double *wt, int n, double *out) {
+    return guard([&] {
+        need_ptr(fam); need_ptr(out);
+        need(n >= 0 && ((y && mu && wt) || n == 0), "devResid: bad vectors");
+        Eigen::ArrayXd a(fam->devResid(Eigen::Map<const Eigen::ArrayXd>(y, n),
+                                       Eigen::Map<const Eigen::ArrayXd>(mu, n),
+                                       Eigen::Map<const Eigen::ArrayXd>(wt, n)));
+        std::copy(a.data(), a.data() + a.size(), out);
+    });
+}
+
+int lme4_glmFamily_aic(lme4_glmFamily *fam, const double *y, const double *n,
+                       const double *mu, const double *wt, int n_len,
+                       double dev, double *out) {
+    return guard([&] {
+        need_ptr(fam); need_ptr(out);
+        need(n_len >= 0 && ((y && n && mu && wt) || n_len == 0), "aic: bad vectors");
+        *out = fam->aic(Eigen::Map<const Eigen::ArrayXd>(y, n_len),
+                        Eigen::Map<const Eigen::ArrayXd>(n, n_len),
+                        Eigen::Map<const Eigen::ArrayXd>(mu, n_len),
+                        Eigen::Map<const Eigen::ArrayXd>(wt, n_len), dev);
+    });
+}
+
+int lme4_glmFamily_setTheta(lme4_glmFamily *fam, double ntheta) {
+    return guard([&] { need_ptr(fam); fam->setTheta(ntheta); });
+}
+int lme4_glmFamily_theta(lme4_glmFamily *fam, double *out) {
+    return guard([&] { need_ptr(fam); need_ptr(out); *out = fam->theta(); });
+}
+
+// external.cpp pwrss/internal_glmerWrkIter, verbatim (Rcpp::Rcout dropped).
+static double internal_glmerWrkIter(merPredD *pp, glmResp *rp, bool uOnly) {
+        pp->updateXwts(rp->sqrtWrkWt());
+        pp->updateDecomp();
+        pp->updateRes(rp->wtWrkResp());
+        if (uOnly) pp->solveU();
+        else pp->solve();
+        rp->updateMu(pp->linPred(1.));
+        return rp->resDev() + pp->sqrL(1.);
+}
+
+static void pwrssUpdate(glmResp *rp, merPredD *pp, bool uOnly,
+                        double tol, int maxit, int verbose) {
+    double oldpdev = std::numeric_limits<double>::max();
+    double pdev;
+    int maxstephalfit = 20;
+    bool   cvgd = false;
+
+    pdev = oldpdev; // define so debugging statements work on first step
+    for (int i = 0; i < maxit; i++) {
+        Eigen::VectorXd   olddelu(pp->delu()), olddelb(pp->delb());
+        pdev = internal_glmerWrkIter(pp, rp, uOnly);
+        if (std::abs((oldpdev - pdev) / pdev) < tol) {cvgd = true; break;}
+
+        if (std::isnan(pdev) || (pdev > oldpdev)) {
+            // PWRSS step led to _larger_ deviation, or nan; try step halving
+            for (int k = 0; k < maxstephalfit &&
+                     (std::isnan(pdev) || (pdev > oldpdev)); k++) {
+                pp->setDelu((olddelu + pp->delu())/2.);
+                if (!uOnly) pp->setDelb((olddelb + pp->delb())/2.);
+                rp->updateMu(pp->linPred(1.));
+                pdev = rp->resDev() + pp->sqrL(1.);
+            }
+            if (std::isnan(pdev)) {
+                throw std::runtime_error("PIRLS loop resulted in NaN value");
+            }
+            if ((pdev - oldpdev) > tol) {
+                throw std::runtime_error("(maxstephalfit) PIRLS step-halvings failed to reduce deviance in pwrssUpdate");
+            }
+        } // step-halving
+        oldpdev = pdev;
+    } // pwrss loop
+    if (!cvgd)
+        throw std::runtime_error("pwrssUpdate did not converge in (maxit) iterations");
+}
+
+int lme4_pwrssUpdate(lme4_merPredD *pp, lme4_glmResp *rp, int uOnly,
+                     double tol, int maxit, int verbose) {
+    return guard([&] {
+        need_ptr(pp); need_ptr(rp);
+        pwrssUpdate(rp, pp, uOnly, tol, maxit, verbose);
+    });
+}
+
+int lme4_glmerLaplace(lme4_merPredD *pp, lme4_glmResp *rp, int nAGQ,
+                      double tol, int maxit, int verbose, double *out) {
+    return guard([&] {
+        need_ptr(pp); need_ptr(rp); need_ptr(out);
+        pwrssUpdate(rp, pp, nAGQ, tol, maxit, verbose);
+        *out = rp->Laplace(pp->ldL2(), pp->ldRX2(), pp->sqrL(1.));
+    });
+}
+
+static Eigen::ArrayXd devcCol(const Eigen::VectorXi& fac,
+                              const Eigen::ArrayXd& u, const Eigen::ArrayXd& devRes) {
+    Eigen::ArrayXd ans(u.square());
+    for (int i = 0; i < devRes.size(); ++i) ans[fac[i] - 1] += devRes[i];
+    return ans;
+}
+
+static double sqrt2pi = std::sqrt(2. * M_PI);
+
+int lme4_glmerAGQ(lme4_merPredD *pp, lme4_glmResp *rp, double tol, int maxit,
+                  lme4_dmat GQmat, lme4_ivec fac, double verbose, double *out) {
+    return guard([&] {
+        need_ptr(pp); need_ptr(rp); need_ptr(out);
+        const MiVec ff(map(fac));
+        if (ff.size() != rp->mu().size())
+            throw std::invalid_argument("size of fac must match dimension of response vector");
+
+        pwrssUpdate(rp, pp, true, tol, maxit, (int) verbose); // should be a no-op
+
+        const Eigen::ArrayXd devc0(devcCol(ff, pp->u(1.).array(), rp->devResid()));
+        const unsigned int q(pp->u0().size());
+        if (pp->L().factor()->nzmax != (int) q)
+            throw std::invalid_argument("AGQ only defined for a single scalar random-effects term");
+        const Eigen::ArrayXd sd(Eigen::Map<const Eigen::ArrayXd>(
+            (double*) pp->L().factor()->x, q).inverse());
+
+        MMat GQm = map(GQmat);
+        Eigen::ArrayXd mult(q);
+        mult.setZero();
+        for (int i = 0; i < GQm.rows(); ++i) {
+            double zknot(GQm(i, 0));
+            if (zknot == 0)
+                mult += Eigen::ArrayXd::Constant(q, GQm(i, 1));
+            else {
+                pp->setU0(zknot * sd.matrix()); // to be added to current delu
+                rp->updateMu(pp->linPred(1.));
+                mult += (-0.5 * (devcCol(ff, pp->u(1.).array(), rp->devResid()) - devc0) -
+                         GQm(i, 2)).exp() * GQm(i, 1)/sqrt2pi;
+            }
+        }
+        pp->setU0(Eigen::VectorXd::Zero(q)); // restore settings from pwrssUpdate
+        rp->updateMu(pp->linPred(1.));
+        *out = devc0.sum() + pp->ldL2() - 2 * std::log(mult.prod());
     });
 }
 

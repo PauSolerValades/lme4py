@@ -109,6 +109,7 @@ pub fn build(b: *std.Build) void {
     const core_sources = [_][]const u8{
         "src/core/predModule.cpp",
         "src/core/respModule.cpp",
+        "src/core/glmFamily.cpp",
         "src/capi/lme4_capi.cpp",
         "src/core/optimizer.cpp",
     };
@@ -122,6 +123,8 @@ pub fn build(b: *std.Build) void {
     addIncludes(b, core_lib_mod, &core_inc);
     addIncludes(b, core_lib_mod, &eigen_inc);
     for (core_sources) |f| core_lib_mod.addCSourceFile(.{ .file = b.path(f), .flags = &cxx_flags });
+    // Standalone R-nmath subset (C), linked into both the static and shared core.
+    core_lib_mod.addCSourceFile(.{ .file = b.path("src/compat/lme4_nmath.c"), .flags = &c_flags });
     const core_lib = b.addLibrary(.{ .name = "lme4core", .linkage = .static, .root_module = core_lib_mod });
     b.installArtifact(core_lib);
 
@@ -176,6 +179,17 @@ pub fn build(b: *std.Build) void {
         .inc = &eigen_inc,
         .extra_inc = &.{ "src/core", "tests/c" },
         .libs = &.{ss_lib},
+        .blas = blas,
+    }));
+
+    // test-nmath: our R-nmath subset (src/compat/lme4_nmath.c) vs R bitwise.
+    runTest(b, test_step, "test-nmath", testExec(b, target, optimize, .{
+        .name = "test_nmath",
+        .file = "tests/c/test_nmath.c",
+        .flags = &c_flags,
+        .inc = &.{},
+        .extra_inc = &.{"src"},
+        .libs = &.{core_lib},
         .blas = blas,
     }));
 
@@ -235,6 +249,7 @@ fn coreModule(
     addIncludes(b, m, inc);
     addIncludes(b, m, eigen);
     for (sources) |f| m.addCSourceFile(.{ .file = b.path(f), .flags = &cxx_flags });
+    m.addCSourceFile(.{ .file = b.path("src/compat/lme4_nmath.c"), .flags = &c_flags });
     return m;
 }
 
@@ -309,6 +324,7 @@ fn testArgs(name: []const u8) []const []const u8 {
     // Only these two take fixture paths (see Makefile).
     if (std.mem.eql(u8, name, "test-sleepstudy-cholmod")) return &.{"tests/fixtures/sleepstudy_ml"};
     if (std.mem.eql(u8, name, "test-sleepstudy-deviance")) return &.{"tests/fixtures/sleepstudy_ml"};
+    if (std.mem.eql(u8, name, "test-nmath")) return &.{"tests/fixtures/nmath"};
     if (std.mem.eql(u8, name, "test-cholmod-handler"))
         return &.{ "tests/fixtures/sleepstudy_ml", "tests/fixtures/leftovers/cholmod_notposdef" };
     return &.{};

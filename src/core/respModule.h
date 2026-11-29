@@ -8,16 +8,18 @@
 //
 // lme4python port of lme4 2.0-6 src/respModule.h (GPL >= 2).
 // Changes from upstream, and nothing else:
-//   - "glmFamily.h" (Rcpp) replaced by <Eigen/Dense>; Rcpp using-declarations
-//     and `using glm::glmFamily` removed.
+//   - "glmFamily.h" (Rcpp) replaced by our ported "glmFamily.h"; Rcpp
+//     using-declarations and `using glm::glmFamily` removed.
 //   - constructors: the 7 SEXP args become Eigen::Map views over the caller's
 //     buffers (what Rcpp::as<MVec> produced in R), same order.
-//   - glmResp and nlsResp removed (glmFamily / R evaluation; not in this slice).
+//   - glmResp restored (TRACK_Y1): its family arg is (family, link, theta)
+//     strings, not an Rcpp::List; nlsResp remains removed (R evaluation).
 
 #ifndef LME4_RESPMODULE_H
 #define LME4_RESPMODULE_H
 
 #include <Eigen/Dense>
+#include "glmFamily.h"
 
 namespace lme4 {
     typedef Eigen::Map<Eigen::VectorXd> MVec;
@@ -83,6 +85,43 @@ namespace lme4 {
   double         Laplace(double,double,double,double) const;
         int               REML() const {return d_reml;}
         void           setReml(int);
+    };
+
+    class glmResp : public lmResp {
+    protected:
+        glm::glmFamily d_fam;
+        MVec           d_eta, d_n;
+    public:
+        glmResp(const std::string& family, const std::string& link, double theta,
+                const MVec& y, const MVec& weights, const MVec& offset,
+                const MVec& mu, const MVec& sqrtXwt, const MVec& sqrtrwt,
+                const MVec& wtres, const MVec& eta, const MVec& n);
+
+        Eigen::ArrayXd   devResid() const;
+        Eigen::ArrayXd      muEta() const;
+        Eigen::ArrayXd  sqrtWrkWt() const;
+        Eigen::ArrayXd   variance() const;
+        Eigen::ArrayXd  wrkResids() const;
+        Eigen::ArrayXd    wrkResp() const;
+        Eigen::ArrayXd  wtWrkResp() const;
+
+        const MVec&           eta() const {return d_eta;}
+        const MVec&             n() const {return d_n;}
+
+        const std::string& family() const {return d_fam.fam();}
+        const std::string&   link() const {return d_fam.lnk();}
+
+        double                aic() const;
+        double            Laplace(double,double,double) const;
+        double             resDev() const;
+        double              theta() const {return d_fam.theta();}
+                                //< negative binomial distribution only
+        double           updateMu(const Eigen::VectorXd&);
+        double          updateWts();
+
+        void                 setN(const Eigen::VectorXd&);
+        void             setTheta(const double& ntheta) {d_fam.setTheta(ntheta);}
+                                // negative binomial distribution only
     };
 }
 

@@ -32,7 +32,9 @@
 extern "C" {
 #endif
 
-#define LME4_CAPI_VERSION 7   /* 7: + lme4_last_warning_count, lme4_last_warning;
+#define LME4_CAPI_VERSION 8   /* 8: + glmer C++ core (TRACK_Y1): glm_* and glmFamily_*,
+                                    pwrssUpdate, glmerLaplace, glmerAGQ
+                                 7: + lme4_last_warning_count, lme4_last_warning;
                                     CHOLMOD errors -> LME4_ERR_RUNTIME (Track V)
                                  6: merge of N and P (both bumped to 5 in parallel)
                                  5P: + NelderMead_* (Track P)
@@ -186,6 +188,79 @@ int lme4_NelderMead_setMinf_max(lme4_NelderMead *nm, double mm);
 int lme4_NelderMead_value(lme4_NelderMead *nm, double *out);
 int lme4_NelderMead_xeval(lme4_NelderMead *nm, double *out);   /* `out` sized n */
 int lme4_NelderMead_xpos(lme4_NelderMead *nm, double *out);    /* `out` sized n */
+
+/* --- v8 (TRACK_Y1): glmer C++ core (R: glmResp/glmFamily classes and the
+ * glm_* and glmFamily_*, glmerLaplace/glmerAGQ entries of external.cpp's CALLDEF).
+ * Family and link are the R names as C strings; only the C++-implemented ones
+ * are accepted (binomial, Gamma, gaussian, inverse.gaussian, poisson; cauchit,
+ * cloglog, identity, inverse, log, logit, probit). theta is used only by the
+ * negative-binomial family (R: fam$.Theta). An unsupported family/link makes
+ * *_Create fail with "family/link ... not supported". Dense arrays column-major. --- */
+
+/* R: glmResp external pointer. */
+typedef struct lme4_glmResp lme4_glmResp;
+/* R: glmFamily external pointer. */
+typedef struct lme4_glmFamily lme4_glmFamily;
+
+/* R: glm_Create(fam, y, weights, offset, mu, sqrtXwt, sqrtrwt, wtres, eta, n);
+ * fam -> (family, link, theta). `out` sized n. */
+int lme4_glm_Create(const char *family, const char *link, double theta,
+                    lme4_dvec y, lme4_dvec weights, lme4_dvec offset,
+                    lme4_dvec mu, lme4_dvec sqrtXwt, lme4_dvec sqrtrwt,
+                    lme4_dvec wtres, lme4_dvec eta, lme4_dvec n,
+                    lme4_glmResp **out);
+void lme4_glmResp_free(lme4_glmResp *resp);   /* R: XPtr finalizer */
+
+/* Methods (R: glm_aic, glm_setN, glm_devResid, glm_family, glm_link,
+ * glm_muEta, glm_resDev, glm_setTheta, glm_sqrtWrkWt, glm_theta,
+ * glm_updateWts, glm_variance, glm_wrkResids, glm_wrkResp, glm_wtWrkResp,
+ * glm_Laplace, glm_updateMu). Array outputs are sized n. */
+int lme4_glm_aic(lme4_glmResp *resp, double *out);
+int lme4_glm_setN(lme4_glmResp *resp, const double *n, int n_len);
+int lme4_glm_devResid(lme4_glmResp *resp, double *out);
+const char *lme4_glm_family(lme4_glmResp *resp);
+const char *lme4_glm_link(lme4_glmResp *resp);
+int lme4_glm_muEta(lme4_glmResp *resp, double *out);
+int lme4_glm_resDev(lme4_glmResp *resp, double *out);
+int lme4_glm_setTheta(lme4_glmResp *resp, double ntheta);
+int lme4_glm_sqrtWrkWt(lme4_glmResp *resp, double *out);
+int lme4_glm_theta(lme4_glmResp *resp, double *out);
+int lme4_glm_updateWts(lme4_glmResp *resp, double *out);
+int lme4_glm_variance(lme4_glmResp *resp, double *out);
+int lme4_glm_wrkResids(lme4_glmResp *resp, double *out);
+int lme4_glm_wrkResp(lme4_glmResp *resp, double *out);
+int lme4_glm_wtWrkResp(lme4_glmResp *resp, double *out);
+int lme4_glm_Laplace(lme4_glmResp *resp, double ldL2, double ldRX2, double sqrL, double *out);
+int lme4_glm_updateMu(lme4_glmResp *resp, const double *gamma, int n, double *out);
+int lme4_glm_setOffset(lme4_glmResp *resp, const double *offset, int n);
+int lme4_glm_mu(lme4_glmResp *resp, double *out);
+int lme4_glm_eta(lme4_glmResp *resp, double *out);
+
+/* R: glmFamily_Create(fam) + its methods. */
+int lme4_glmFamily_Create(const char *family, const char *link, double theta,
+                          lme4_glmFamily **out);
+void lme4_glmFamily_free(lme4_glmFamily *fam);
+int lme4_glmFamily_link(lme4_glmFamily *fam, const double *mu, int n, double *out);
+int lme4_glmFamily_linkInv(lme4_glmFamily *fam, const double *eta, int n, double *out);
+int lme4_glmFamily_devResid(lme4_glmFamily *fam, const double *y, const double *mu,
+                            const double *wt, int n, double *out);
+int lme4_glmFamily_aic(lme4_glmFamily *fam, const double *y, const double *n,
+                       const double *mu, const double *wt, int n_len,
+                       double dev, double *out);
+int lme4_glmFamily_muEta(lme4_glmFamily *fam, const double *eta, int n, double *out);
+int lme4_glmFamily_setTheta(lme4_glmFamily *fam, double ntheta);
+int lme4_glmFamily_theta(lme4_glmFamily *fam, double *out);
+int lme4_glmFamily_variance(lme4_glmFamily *fam, const double *mu, int n, double *out);
+
+/* external.cpp's static PIRLS loop and the two glmer deviance evaluations.
+ * pwrssUpdate mutates `pp`/`rp` in place (R: same); no return value in R, here
+ * a status. glmerAGQ's `fac` is 1-based (R's mapped grouping factor). */
+int lme4_pwrssUpdate(lme4_merPredD *pp, lme4_glmResp *rp, int uOnly,
+                     double tol, int maxit, int verbose);
+int lme4_glmerLaplace(lme4_merPredD *pp, lme4_glmResp *rp, int nAGQ,
+                      double tol, int maxit, int verbose, double *out);
+int lme4_glmerAGQ(lme4_merPredD *pp, lme4_glmResp *rp, double tol, int maxit,
+                  lme4_dmat GQmat, lme4_ivec fac, double verbose, double *out);
 
 #ifdef __cplusplus
 }

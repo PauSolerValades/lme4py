@@ -10,7 +10,8 @@
 //   - M_LN_SQRT_2PI (from R's Rmath.h) defined here with Rmath's literal.
 //   - constructors: SEXP args -> Eigen::Map (see respModule.h); the
 //     initializer lists copy the Maps (views, no data copied).
-//   - glmResp and nlsResp member functions removed (not in this slice).
+//   - glmResp restored (TRACK_Y1): family passed as (family, link, theta)
+//     strings; nlsResp member functions remain removed (R evaluation).
 
 #include "respModule.h"
 #include <cmath>
@@ -121,5 +122,72 @@ namespace lme4 {
         if (rr < 0) throw invalid_argument("setReml: negative value for REML not meaningful");
         d_reml = rr;
     }
-    
+
+    glmResp::glmResp(const std::string& family, const std::string& link, double theta,
+                     const MVec& y, const MVec& weights, const MVec& offset,
+                     const MVec& mu, const MVec& sqrtXwt, const MVec& sqrtrwt,
+                     const MVec& wtres, const MVec& eta, const MVec& n)
+        : lmResp(y, weights, offset, mu, sqrtXwt, sqrtrwt, wtres),
+          d_fam(family, link, theta),
+          d_eta(eta),
+          d_n(n) {
+    }
+
+    double  glmResp::aic() const {
+        return d_fam.aic(d_y, d_n, d_mu, d_weights, resDev());
+    }
+
+    ArrayXd glmResp::devResid() const {
+        return d_fam.devResid(d_y, d_mu, d_weights);
+    }
+
+    ArrayXd glmResp::muEta() const {
+        return d_fam.muEta(d_eta);
+    }
+
+    ArrayXd glmResp::variance() const {
+        return d_fam.variance(d_mu);
+    }
+
+    ArrayXd glmResp::wrkResids() const {
+        return (d_y - d_mu).array() / muEta();
+    }
+
+    ArrayXd glmResp::wrkResp() const {
+        return (d_eta - d_offset).array() + wrkResids();
+    }
+
+    ArrayXd glmResp::wtWrkResp() const {
+        return wrkResp() * sqrtWrkWt();
+    }
+
+    ArrayXd glmResp::sqrtWrkWt() const {
+        return muEta() * (d_weights.array() / variance()).sqrt();
+    }
+
+    double glmResp::Laplace(double ldL2, double ldRX2, double sqrL) const {
+        return ldL2 + sqrL + aic();
+    }
+
+    double glmResp::resDev() const {
+        return devResid().sum();
+    }
+
+    double glmResp::updateMu(const VectorXd& gamma) {
+        d_eta = d_offset + gamma; // lengths are checked here
+        d_mu  = d_fam.linkInv(d_eta);
+        return updateWrss();
+    }
+
+    double glmResp::updateWts() {
+        d_sqrtrwt = (d_weights.array() / variance()).sqrt();
+        d_sqrtXwt = muEta() * d_sqrtrwt.array();
+        return updateWrss();
+    }
+
+    void glmResp::setN(const VectorXd& n) {
+        if (n.size() != d_n.size())
+            throw invalid_argument("n size mismatch");
+        d_n = n;
+    }
 }
