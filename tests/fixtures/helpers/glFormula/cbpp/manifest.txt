@@ -1,0 +1,10 @@
+# section glFormula/cbpp; lme4 2.0-6, R 4.5.3; tools/gen_fixture_helpers.R
+X f8 56 4
+y f8 56 2
+Zt.x f8 56
+Zt.i i4 56
+Zt.p i4 57
+Zt csc 15 56
+theta f8 1
+lower f8 1
+Lind i4 15

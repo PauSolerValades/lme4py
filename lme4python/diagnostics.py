@@ -19,6 +19,7 @@ Design and findings: docs/tracks/TRACK_N_NOTES.md (DESIGN N1-N6).
 from __future__ import annotations
 
 import ctypes as C
+import warnings
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -232,6 +233,8 @@ def hatvalues(m, fullHatMatrix: bool = False) -> np.ndarray:
     from .rformula import napredict
     if fullHatMatrix:
         raise NotImplementedError("hatvalues(fullHatMatrix=TRUE) not implemented")
+    if getattr(m, "GLMM", False):                 # Track Z2: R's hatvalues.merMod warns
+        warnings.warn("the hat matrix may not make sense for GLMMs")
     pp = m.pp.pp
     sqrtW = np.sqrt(m.resp.resp.weights)      # na.omit(sqrt(weights(m, "prior")))
     L = m.pp.L()
@@ -273,6 +276,13 @@ def rstudent(m) -> np.ndarray:
     pr = pearson residuals (equal for lmer), sign(r) * sqrt(r^2 + hat pr^2 / (1 - hat))
     / sigma; Inf -> NaN before the division, as R."""
     from .accessors import residuals
+    if getattr(m, "GLMM", False):                  # Track Z2: rstudent.glmerMod
+        from .helpers import _r_sqrt, rstandard
+        if m.devcomp.dims["useSc"]:
+            return rstandard(m, type="pearson")
+        res = residuals(m, type="pearson")
+        with np.errstate(divide="ignore", invalid="ignore"):
+            return res / (m.sigma * _r_sqrt(1 - hatvalues(m)))
     r = residuals(m, type="deviance")
     hat = hatvalues(m)
     pr = residuals(m, type="pearson")

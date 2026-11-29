@@ -1,0 +1,19 @@
+# section models/ss; lme4 2.0-6, R 4.5.3; tools/gen_fixture_helpers.R
+theta f8 3
+fixef f8 2
+sigma f8 1
+fortify.fitted f8 180
+fortify.resid f8 180
+fortify.scresid f8 180
+vcdf_cov.last_vcov f8 4
+vcdf_cov.last_sdcor f8 4
+vcdf_lower.tri_vcov f8 4
+vcdf_lower.tri_sdcor f8 4
+reCovs_par f8 3
+mkVarCorr_sc f8 1
+mkVarCorr_1_cov f8 4
+mkVarCorr_1_stddev f8 2
+mkVarCorr_1_correlation f8 4
+mkVarCorr_unrel_1_cov f8 4
+getL_x f8 54
+getL_perm i4 36

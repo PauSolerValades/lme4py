@@ -1,0 +1,1 @@
+quasi_error	"quasi" families cannot be used in glmer

@@ -1,0 +1,7 @@
+call	glFormula(cbind(incidence, size - incidence) ~ period + (1 | 	    herd), cbpp, binomial)
+names	fr	X	reTrms	formula	wmsgs	family
+family	binomial	logit
+X_colnames	(Intercept)	period2	period3	period4
+cnms_names	herd
+flist_names	herd
+formula	cbind(incidence, size - incidence) ~ period + (1 | herd)

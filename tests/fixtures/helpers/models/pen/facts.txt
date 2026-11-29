@@ -1,0 +1,22 @@
+call	lmer(diameter ~ 1 + (1 | plate) + (1 | sample), Penicillin)
+getData_identical	TRUE
+fortify_names	diameter	plate	sample	.fitted	.resid	.scresid
+fortify_class	data.frame
+vcdf_cov.last_grp	plate	sample	Residual
+vcdf_cov.last_var1	(Intercept)	(Intercept)	<NA>
+vcdf_cov.last_var2	<NA>	<NA>	<NA>
+vcdf_lower.tri_grp	plate	sample	Residual
+vcdf_lower.tri_var1	(Intercept)	(Intercept)	<NA>
+vcdf_lower.tri_var2	<NA>	<NA>	<NA>
+rstandard_pearson_warnings
+rstandard_pearson_error	no applicable method for 'rstandard' applied to an object of class "c('lmerMod', 'merMod')"
+rstandard_deviance_warnings
+rstandard_deviance_error	no applicable method for 'rstandard' applied to an object of class "c('lmerMod', 'merMod')"
+rstandard_default_error	no applicable method for 'rstandard' applied to an object of class "c('lmerMod', 'merMod')"
+reCovs_class	Covariance.us	Covariance.us
+reCovs_nc	1	1
+reCovs_hom	NA	NA
+anyStructured	FALSE
+mkVarCorr_names	plate	sample
+mkVarCorr_nc_error	'nc' and lengths(cnms) are inconsistent
+getL_warnings	'getL' is deprecated.\nUse 'getME(., "L")' instead.\nSee help("Deprecated")

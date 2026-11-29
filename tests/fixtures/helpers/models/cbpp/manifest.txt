@@ -1,0 +1,23 @@
+# section models/cbpp; lme4 2.0-6, R 4.5.3; tools/gen_fixture_helpers.R
+theta f8 1
+fixef f8 4
+sigma f8 1
+fortify.fitted f8 56
+fortify.resid f8 56
+fortify.scresid f8 56
+vcdf_cov.last_vcov f8 1
+vcdf_cov.last_sdcor f8 1
+vcdf_lower.tri_vcov f8 1
+vcdf_lower.tri_sdcor f8 1
+rstandard_pearson f8 56
+rstandard_deviance f8 56
+rstandard_default f8 56
+rstudent f8 56
+reCovs_par f8 1
+mkVarCorr_sc f8 1
+mkVarCorr_1_cov f8 1
+mkVarCorr_1_stddev f8 1
+mkVarCorr_1_correlation f8 1
+mkVarCorr_unrel_1_cov f8 1
+getL_x f8 15
+getL_perm i4 15

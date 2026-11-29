@@ -1,0 +1,10 @@
+# section glFormula/gt_gauss; lme4 2.0-6, R 4.5.3; tools/gen_fixture_helpers.R
+X f8 403 3
+y f8 403
+Zt.x f8 403
+Zt.i i4 403
+Zt.p i4 404
+Zt csc 118 403
+theta f8 1
+lower f8 1
+Lind i4 118

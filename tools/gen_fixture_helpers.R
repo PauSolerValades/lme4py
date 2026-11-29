@@ -223,8 +223,107 @@ nested <- function() {
     finish("nested")
 }
 
+## ---- models: getData, fortify.merMod, as.data.frame(VarCorr), rstandard, mkVarCorr,
+##      getL, getReCovs, anyStructured, glFormula ------------------------------------
+MODELS <- list(
+    ss = quote(lmer(Reaction ~ Days + (Days | Subject), sleepstudy)),
+    ss_ml_diag = quote(lmer(Reaction ~ Days + diag(Days | Subject), sleepstudy, REML = FALSE)),
+    pen = quote(lmer(diameter ~ 1 + (1 | plate) + (1 | sample), Penicillin)),
+    pas = quote(lmer(strength ~ 1 + (1 | batch/cask), Pastes)),
+    cbpp = quote(glmer(cbind(incidence, size - incidence) ~ period + (1 | herd), cbpp, binomial)),
+    gt = quote(glmer(TICKS ~ YEAR + (1 | BROOD), grouseticks, poisson)))
+models <- function() {
+    for (nm in names(MODELS)) {
+        start(file.path("models", nm))
+        expr <- MODELS[[nm]]
+        fact("call", deparse(expr))
+        m <- suppressWarnings(eval(expr))
+        put("theta", getME(m, "theta")); put("fixef", fixef(m)); put("sigma", sigma(m))
+        fact("getData_identical", identical(getData(m), eval(expr$data %||% expr[[3]])))
+        fo <- fortify.merMod(m)
+        fact("fortify_names", names(fo)); fact("fortify_class", class(fo))
+        for (k in c(".fitted", ".resid", ".scresid")) put(paste0("fortify", k), fo[[k]])
+        for (ord in c("cov.last", "lower.tri")) {
+            vd <- as.data.frame(VarCorr(m), order = ord)
+            for (k in c("grp", "var1", "var2"))
+                fact(paste0("vcdf_", ord, "_", k), ifelse(is.na(vd[[k]]), "<NA>", vd[[k]]))
+            put(paste0("vcdf_", ord, "_vcov"), vd$vcov); put(paste0("vcdf_", ord, "_sdcor"), vd$sdcor)
+        }
+        for (ty in c("pearson", "deviance")) {
+            r <- catch(rstandard(m, type = ty))
+            fact(paste0("rstandard_", ty, "_warnings"), r$warnings)
+            if (is.null(r$error)) put(paste0("rstandard_", ty), r$value)
+            else fact(paste0("rstandard_", ty, "_error"), r$error)
+        }
+        r <- catch(rstandard(m))
+        if (is.null(r$error)) put("rstandard_default", r$value) else fact("rstandard_default_error", r$error)
+        if (isGLMM(m)) {
+            r <- catch(rstudent(m)); put("rstudent", r$value); fact("rstudent_warnings", r$warnings)
+        }
+        ## mkVarCorr from the fit's pieces (us terms only: reCovs = NULL)
+        rc <- lme4:::getReCovs(m)
+        fact("reCovs_class", vapply(rc, function(x) class(x)[1], ""))
+        fact("reCovs_nc", vapply(rc, function(x) x@nc, 0L))
+        put("reCovs_par", unlist(lapply(rc, getPar)))
+        fact("reCovs_hom", vapply(rc, function(x) if (.hasSlot(x, "hom")) x@hom else NA, NA))
+        fact("anyStructured", anyStructured(m))
+        if (!anyStructured(m)) {
+            vc <- mkVarCorr(sigma(m), cnms = m@cnms, theta = m@theta,
+                            nms = names(m@flist)[attr(m@flist, "assign")])
+            fact("mkVarCorr_names", names(vc)); put("mkVarCorr_sc", attr(vc, "sc"))
+            for (g in seq_along(vc)) {
+                put(paste0("mkVarCorr_", g, "_cov"), unclass(vc[[g]])[, ])
+                put(paste0("mkVarCorr_", g, "_stddev"), attr(vc[[g]], "stddev"))
+                put(paste0("mkVarCorr_", g, "_correlation"), attr(vc[[g]], "correlation"))
+            }
+            vc2 <- mkVarCorr(2.5, cnms = m@cnms, theta = m@theta, relReCovs = FALSE)
+            put("mkVarCorr_unrel_1_cov", unclass(vc2[[1]])[, ])
+        }
+        r <- catch(mkVarCorr(1, cnms = m@cnms, nc = lengths(m@cnms) + 1L, theta = m@theta))
+        fact("mkVarCorr_nc_error", r$error)
+        r <- catch(getL(m))
+        fact("getL_warnings", r$warnings)
+        put("getL_x", r$value@x); put("getL_perm", r$value@perm, type = "i4")
+        finish(file.path("models", nm))
+    }
+}
+
+## ---- glFormula ------------------------------------------------------------------------
+GLF <- list(
+    cbpp = quote(glFormula(cbind(incidence, size - incidence) ~ period + (1 | herd), cbpp, binomial)),
+    gt = quote(glFormula(TICKS ~ YEAR + (1 | BROOD) + (1 | LOCATION), grouseticks, "poisson")),
+    gt_gauss = quote(glFormula(TICKS ~ YEAR + (1 | BROOD), grouseticks)))
+glformula <- function() {
+    for (nm in names(GLF)) {
+        start(file.path("glFormula", nm))
+        expr <- GLF[[nm]]
+        fact("call", deparse(expr))
+        lf <- eval(expr)
+        fact("names", names(lf))
+        if (!is.null(lf$family)) fact("family", c(lf$family$family, lf$family$link))
+        if (!is.null(lf$REML)) fact("REML", lf$REML)
+        put("X", lf$X, dim(lf$X)); fact("X_colnames", colnames(lf$X))
+        y <- model.response(lf$fr); put("y", y, if (is.matrix(y)) dim(y) else length(y))
+        Zt <- lf$reTrms$Zt
+        put("Zt.x", Zt@x); put("Zt.i", Zt@i, type = "i4"); put("Zt.p", Zt@p, type = "i4")
+        W$manifest <- c(W$manifest, paste("Zt", "csc", nrow(Zt), ncol(Zt)))
+        put("theta", lf$reTrms$theta); put("lower", lf$reTrms$lower)
+        put("Lind", lf$reTrms$Lind, type = "i4")
+        fact("cnms_names", names(lf$reTrms$cnms))
+        fact("flist_names", names(lf$reTrms$flist))
+        fact("formula", deparse(lf$formula))
+        finish(file.path("glFormula", nm))
+    }
+    start("glFormula/errors")
+    r <- catch(glFormula(TICKS ~ YEAR + (1 | BROOD), grouseticks, quasipoisson))
+    fact("quasi_error", r$error)
+    finish("glFormula/errors")
+}
+
 vcconv()
 formulas()
 datasets()
 nested()
+models()
+glformula()
 cat("done\n")

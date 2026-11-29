@@ -1,0 +1,7 @@
+call	glFormula(TICKS ~ YEAR + (1 | BROOD), grouseticks)
+names	fr	X	reTrms	formula	wmsgs	REML
+REML	TRUE
+X_colnames	(Intercept)	YEAR96	YEAR97
+cnms_names	BROOD
+flist_names	BROOD
+formula	TICKS ~ YEAR + (1 | BROOD)

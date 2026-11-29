@@ -1,0 +1,7 @@
+call	glFormula(TICKS ~ YEAR + (1 | BROOD) + (1 | LOCATION), grouseticks, 	    "poisson")
+names	fr	X	reTrms	formula	wmsgs	family
+family	poisson	log
+X_colnames	(Intercept)	YEAR96	YEAR97
+cnms_names	BROOD	LOCATION
+flist_names	BROOD	LOCATION
+formula	TICKS ~ YEAR + (1 | BROOD) + (1 | LOCATION)

@@ -1,0 +1,22 @@
+call	lmer(Reaction ~ Days + (Days | Subject), sleepstudy)
+getData_identical	TRUE
+fortify_names	Reaction	Days	Subject	.fitted	.resid	.scresid
+fortify_class	data.frame
+vcdf_cov.last_grp	Subject	Subject	Subject	Residual
+vcdf_cov.last_var1	(Intercept)	Days	(Intercept)	<NA>
+vcdf_cov.last_var2	<NA>	<NA>	Days	<NA>
+vcdf_lower.tri_grp	Subject	Subject	Subject	Residual
+vcdf_lower.tri_var1	(Intercept)	(Intercept)	Days	<NA>
+vcdf_lower.tri_var2	<NA>	Days	<NA>	<NA>
+rstandard_pearson_warnings
+rstandard_pearson_error	no applicable method for 'rstandard' applied to an object of class "c('lmerMod', 'merMod')"
+rstandard_deviance_warnings
+rstandard_deviance_error	no applicable method for 'rstandard' applied to an object of class "c('lmerMod', 'merMod')"
+rstandard_default_error	no applicable method for 'rstandard' applied to an object of class "c('lmerMod', 'merMod')"
+reCovs_class	Covariance.us
+reCovs_nc	2
+reCovs_hom	NA
+anyStructured	FALSE
+mkVarCorr_names	Subject
+mkVarCorr_nc_error	'nc' and lengths(cnms) are inconsistent
+getL_warnings	'getL' is deprecated.\nUse 'getME(., "L")' instead.\nSee help("Deprecated")
