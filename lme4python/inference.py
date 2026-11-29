@@ -545,6 +545,15 @@ def _mmList_ncol(m: LmerMod) -> tuple[list[str], list[int]]:
     return [bars[k].name for k in ord_], [ncol[bars[k].name] for k in ord_]
 
 
+def _nb_theta(m: LmerMod) -> float:
+    """getME(m, "glmer.nb.theta"): getNBdisp(m) for a GLMM with an NB family (Track Y4)."""
+    from .glmer import isNBfamily
+    fam = getattr(m, "family", None)
+    if getattr(m, "GLMM", False) and fam is not None and isNBfamily(fam.family):
+        return fam.theta
+    return math.nan
+
+
 def getME(m: LmerMod, name: str):
     """R ``getME(m, name)`` for the common names. Matrices: ``ndarray`` (dense,
     D1) or ``CSC`` (R dgCMatrix, D9 B3); R named vectors: ``dict`` (DESIGN H3).
@@ -578,7 +587,7 @@ def getME(m: LmerMod, name: str):
         "mmList": lambda: _mmList(m),
         "devfun": lambda: _devfun(m),
         "devarg": lambda: dict(zip(_theta_names(m, par=True), np.asarray(m.optinfo.val).tolist())),
-        "glmer.nb.theta": lambda: math.nan,          # NA_real_ for a non-NB model
+        "glmer.nb.theta": lambda: _nb_theta(m),      # NA_real_ for a non-NB model
     }
     if name in simple:
         return simple[name]()
