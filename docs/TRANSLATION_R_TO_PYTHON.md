@@ -746,3 +746,21 @@ dpotrf bits that `0.3.33.0.0` keeps. Pin the release build (`X.Y.Z.0.0`).
 From the repo root, `import lme4python` finds `./lme4python`, not site-packages; a
 "test of the wheel" there tests the source tree. Run tests from a copy with their own
 config and assert `__file__` and the mapped `.so` paths.
+
+## 112. `family(m)$linkinv` is not lme4's C++ link
+
+`predict.merMod(type="response")` and `.simulateFun` call
+`object@resp$family$linkinv` (R stats), while PIRLS/`glmFamily` uses lme4's
+C++ inverse link. For binomial-logit R >= 4.x's compiled
+`binomial()$linkinv` is `exp(x)/(1+exp(x))`; `plogis` is `1/(1+exp(-x))`, a
+1-ulp difference on ~45% of inputs (also `m@resp$mu` uses the PIRLS value, so
+the no-newdata path hides it). **Check:** `binomial()$linkinv(x)` vs
+`plogis(x)` over `runif(2000,-30,30)`; use the stats family link in any
+post-fit response/simulation code.
+
+## 113. R's `NA_real_` and Python `NaN` are different bytes
+
+Wald `confint` for a GLMM stores `NA` for the dropped sd rows
+(`a2 07 00 00 00 00 f8 7f`); Python uses `NaN` (`00 00 ...`). A raw-byte
+fixture comparison fails on the first such entry. **Check:** compare an
+`np.isfinite` mask plus the finite values, or normalise NA before `tobytes`.

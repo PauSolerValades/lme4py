@@ -1,5 +1,8 @@
 # Track Y3 notes — glmer post-fit: summary/print, accessors, simulate, Wald confint
 
+> Integrated into DESIGN, pitfalls and ROADMAP after merge;
+> DESIGN entries are authoritative.
+
 Tests: `zig build && zig build test && /tmp/lme4venv/bin/python -m pytest -q`
 Repro: `PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_glmer_post.R`
 

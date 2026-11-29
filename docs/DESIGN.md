@@ -850,3 +850,23 @@ for `nAGQ>0`, and `deviance` for a GLMM is
 `sum(residuals(type="deviance")^2)` rather than the C core's `resDev()`.
 Evidence: `tests/fixtures/glmer_opt`, `tests/fixtures/glmer_ghrule`,
 `tests/test_glmer.py` (23 tests, devfun trace and fit quantities bitwise).
+
+## D32 — `DESIGN` Track Y3 `DECIDED`
+
+### D32 — Track Y3: glmer post-fit; predict/simulate use the R stats family link
+
+`summary.merMod`/`print.merMod` for a GLMM use the z-based
+`printCoefmat` (no `t`, no residual SE), `useScale = FALSE`, a Family line and
+Hessian-based `vcov` (`calc.vcov.hess` = finite-difference Hessian of the
+deviance, `solve` after dropping the first `ntheta` rows/cols, symmetric
+`h + t(h)`). `predict(type="response")` and `.simulateFun`'s `musim` use
+`object@resp$family$linkinv`, the R **stats** family link, which for
+binomial-logit is `exp(x)/(1+exp(x))` — not `plogis`/lme4's C++ `logitinv`
+(1 ulp apart). lme4python keeps a separate `glmer.linkinv` implementing the R
+stats link for the Y3 scope and falls back to the C++ link otherwise; PIRLS
+itself still uses the C++ link. The `Data:`/`Weights:`/` Offset:` lines in
+R's printed call cannot be reproduced (Python does not carry the data object
+name or the deparsed array expressions; DESIGN H6/Q3), so they are dropped in
+the text comparison. Evidence: `tests/fixtures/glmer_post` (generator
+`tools/gen_fixture_glmer_post.R`), `tests/test_glmer_post.py` (47 tests;
+bitwise, Gamma included (core wrss, C API v9).
