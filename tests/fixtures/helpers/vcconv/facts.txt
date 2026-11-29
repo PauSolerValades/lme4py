@@ -1,0 +1,22 @@
+safechol_cases	zero	diag	pd	psd	psd3	na	one
+safechol_zero_clen	2
+safechol_diag_clen	2
+safechol_pd_clen	2
+safechol_psd_clen	2
+safechol_psd3_clen	3
+safechol_na_clen	2
+safechol_one_clen	1
+mlist2vec_cases	lower	upper	sym	gen	mixed
+mlist2vec_lower_clen	2
+mlist2vec_upper_clen	2
+mlist2vec_sym_clen	2
+mlist2vec_gen_clen	2
+mlist2vec_mixed_clen	2	1	3
+vec2mlist_TRUE_names	1	2	3
+vec2mlist_FALSE_names	1	2	3
+vec2mlist_noN_names	1
+vec2STlist_names	1	2	3
+vec2mlist_bad_warnings	number of items to replace is not a multiple of replacement length
+vec2mlist_bad_error	
+cv2sv_bad_warnings	data length is not a multiple of split variable
+cv2sv_bad_error	
