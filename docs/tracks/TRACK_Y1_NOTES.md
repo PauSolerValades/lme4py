@@ -60,6 +60,15 @@ where cbpp's working `eta` lands mid-PIRLS. Ported `plogis` verbatim from R
 to R `plogis(x,0,1,lt,lp)` over 60001 points (random + `linspace(-40,40)`) for
 `(lt,lp) in {(1,0),(1,1),(0,0)}`: 0 differing bits.
 
+**Orchestrator review follow-up (2026-11-29):** that comparison was not in the
+repo, so it could not be rerun. Now it is, for every ported function:
+`tools/gen_fixture_nmath.R` writes R's values (`tests/fixtures/nmath/nmath.txt`,
+4493 lines) and `tests/c/test_nmath.c` (`zig build test-nmath`, part of
+`zig build test`) compares them bitwise: **4487 values, 0 differing bits**
+(plogis for all 4 `(lower_tail, log_p)` combos on a dense grid incl. tails,
+pnorm, dnorm, dbinom, dpois, dgamma; 6 NA/Inf lines are not comparable).
+Control: widening `log1pexp`'s threshold in our `plogis` makes it fail.
+
 ## Findings
 
 - `binomialDist::aic` uses `Rf_dbinom`; on the fixture inputs our `dbinom`

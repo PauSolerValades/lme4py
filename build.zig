@@ -182,6 +182,17 @@ pub fn build(b: *std.Build) void {
         .blas = blas,
     }));
 
+    // test-nmath: our R-nmath subset (src/compat/lme4_nmath.c) vs R bitwise.
+    runTest(b, test_step, "test-nmath", testExec(b, target, optimize, .{
+        .name = "test_nmath",
+        .file = "tests/c/test_nmath.c",
+        .flags = &c_flags,
+        .inc = &.{},
+        .extra_inc = &.{"src"},
+        .libs = &.{core_lib},
+        .blas = blas,
+    }));
+
     // test-sleepstudy-deviance: R's arrays through the C interface only.
     runTest(b, test_step, "test-sleepstudy-deviance", testExec(b, target, optimize, .{
         .name = "test_sleepstudy_deviance",
@@ -313,6 +324,7 @@ fn testArgs(name: []const u8) []const []const u8 {
     // Only these two take fixture paths (see Makefile).
     if (std.mem.eql(u8, name, "test-sleepstudy-cholmod")) return &.{"tests/fixtures/sleepstudy_ml"};
     if (std.mem.eql(u8, name, "test-sleepstudy-deviance")) return &.{"tests/fixtures/sleepstudy_ml"};
+    if (std.mem.eql(u8, name, "test-nmath")) return &.{"tests/fixtures/nmath"};
     if (std.mem.eql(u8, name, "test-cholmod-handler"))
         return &.{ "tests/fixtures/sleepstudy_ml", "tests/fixtures/leftovers/cholmod_notposdef" };
     return &.{};
