@@ -349,3 +349,14 @@ def test_profile_errors(name, pre, fn, capfd):
     out = capfd.readouterr().out
     check_capt(pre, T, conds, err)
     assert out.splitlines() == T[pre + "_output"]
+
+
+@pytest.mark.parametrize("name", ["cbpp_nAGQ1", "cbpp_nAGQ0"])
+def test_getME_devfun(name):
+    """getME(m, "devfun") for a GLMM: R's fresh mkGlmerDevfun (PIRLS from mustart at the
+    fitted theta; nAGQ = 0: theta only), two consecutive calls (state carries over)."""
+    m, R, T = case(name)
+    d = getME(m, "devfun")
+    par = np.asarray(m.optinfo.val, dtype=np.float64)
+    assert bits(par) == bits(R["devfun_par"])
+    assert bits([d(par), d(1.1 * par)]) == bits(R["devfun_val"])

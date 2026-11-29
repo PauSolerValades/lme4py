@@ -71,6 +71,11 @@ put_fit <- function(pre, m) {
     fact(paste0(pre, "feval"), m@optinfo$feval)
     fact(paste0(pre, "lme4_messages"), m@optinfo$conv$lme4$messages)
 }
+## getME(m, "devfun"): a fresh devfun; two calls (at the optimum, then at 1.1 * it)
+put_devfun <- function(m) {
+    d <- getME(m, "devfun"); par <- m@optinfo$val
+    put("devfun_par", par); put("devfun_val", c(d(par), d(1.1 * par)))
+}
 put_profile <- function(pre, r, splines = FALSE) {
     put_capt(pre, r)
     pr <- r$value
@@ -142,6 +147,7 @@ put_profile("prof_theta", capt(profile(m, which = "theta_", delta = 0.3)))
 put_profile("prof_names", capt(profile(m, which = c("period3", ".sig01"))))
 r <- capt(confint(m)); put_capt("ci_prof_m", r); put_ci("ci_prof_m", r$value)
 r <- capt(confint(m, parm = "beta_", level = 0.9)); put_capt("ci_prof_parm", r); put_ci("ci_prof_parm", r$value)
+put_devfun(m)                 # last: it writes into m's Lambdat, as profile() does
 close_case(deparse(CBPP))
 
 open_case("grouseticks")
@@ -163,6 +169,7 @@ put_capt("ci_prof_m", capt(confint(m)))
 put_boot("boot", capt(bootMer(m, FUN0, nsim = 10, seed = 101)))
 put_ci_boot("ci_boot", m, nsim = 10, seed = 202, types = "perc")
 put_refit("refit", m, seed = 7)
+put_devfun(m)
 close_case(paste(deparse(CBPP), "nAGQ = 0"))
 
 open_case("cbpp_weights")

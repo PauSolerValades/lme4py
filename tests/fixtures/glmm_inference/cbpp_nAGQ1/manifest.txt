@@ -59,3 +59,5 @@ prof_names f8 41 6
 prof_names_ci f8 2 2
 ci_prof_m f8 5 2
 ci_prof_parm f8 4 2
+devfun_par f8 5
+devfun_val f8 2

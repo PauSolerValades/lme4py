@@ -21,3 +21,5 @@ refit_optval f8 1
 refit_logLik f8 1
 refit_deviance f8 1
 refit_u f8 15
+devfun_par f8 1
+devfun_val f8 2
