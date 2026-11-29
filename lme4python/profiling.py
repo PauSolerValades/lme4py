@@ -354,7 +354,8 @@ def profile(fitted, which=None, alphamax: float = 0.01, maxpts: int = 100, delta
             prof_scale: str = "sdcor") -> Profile:
     """R ``profile(fitted, which, alphamax, maxpts, delta, delta.cutoff, verbose,
     devtol, devmatchtol, maxmult, startmethod, optimizer, control, signames,
-    prof.scale)`` (profile.merMod) for an lmer fit, serial (parallel = "no").
+    prof.scale)`` (profile.merMod) for an lmer or glmer fit, serial (parallel = "no");
+    a GLMM profiles theta and the fixed effects in one loop (devfun2's GLMM branch).
     ``which``: names, ``"theta_"`` / ``"beta_"`` (DESIGN O2)."""
     from .driver import optwrap
     from .confint import get_which
