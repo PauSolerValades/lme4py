@@ -1,0 +1,38 @@
+# glmer(cbind(incidence, size - incidence) ~ period + (1 | herd), ; lme4 2.0-6, R 4.5.3; tools/gen_fixture_glmer_post.R
+#     cbpp, binomial, nAGQ = 0L); lme4 2.0-6, R 4.5.3; tools/gen_fixture_glmer_post.R
+fixef f8 4
+theta f8 1
+sigma f8 1
+getME_u f8 15
+getME_b f8 15
+getME_beta f8 4
+getME_mu f8 56
+getME_y f8 56
+getME_offset f8 56
+coefficients f8 4 4
+summary_sigma f8 1
+summary_logLik f8 1
+AICtab f8 5
+summary_residuals f8 56
+vcov f8 4 4
+logLik f8 1
+AIC f8 1
+BIC f8 1
+extractAIC f8 2
+llikAIC_AICtab f8 5
+varcor_herd f8 1 1
+cov2sdcor_herd f8 1 1
+resid_deviance f8 56
+resid_pearson f8 56
+resid_response f8 56
+resid_working f8 56
+fitted f8 56
+predict_link f8 56
+predict_resp f8 56
+predict_nore f8 56
+ranef_herd f8 15 1
+postVar_herd f8 1 1 15
+confint f8 5 2
+sim_sim_1 f8 112
+sim_sim_2 f8 112
+simu_sim_1 f8 112

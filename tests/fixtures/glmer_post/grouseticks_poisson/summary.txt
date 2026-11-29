@@ -1,0 +1,32 @@
+Generalized linear mixed model fit by maximum likelihood (Laplace
+  Approximation) [glmerMod]
+ Family: poisson  ( log )
+Formula: TICKS ~ YEAR + (1 | BROOD)
+   Data: gt
+Weights: gt$wts
+ Offset: log(gt$HEIGHT)
+
+      AIC       BIC    logLik -2*log(L)  df.resid 
+   2425.7    2441.7   -1208.8    2417.7       399 
+
+Scaled residuals: 
+    Min      1Q  Median      3Q     Max 
+-3.5280 -0.8179 -0.3911  0.6450  6.3153 
+
+Random effects:
+ Groups Name        Variance Std.Dev.
+ BROOD  (Intercept) 1.912    1.383   
+Number of obs: 403, groups:  BROOD, 118
+
+Fixed effects:
+            Estimate Std. Error z value Pr(>|z|)    
+(Intercept)  -5.8567     0.2504 -23.393  < 2e-16 ***
+YEAR96        1.3853     0.3329   4.161 3.16e-05 ***
+YEAR97       -0.9205     0.3579  -2.572   0.0101 *  
+---
+Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
+
+Correlation of Fixed Effects:
+       (Intr) YEAR96
+YEAR96 -0.747       
+YEAR97 -0.671  0.506

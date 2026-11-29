@@ -1,0 +1,14 @@
+Generalized linear mixed model fit by maximum likelihood (Laplace
+  Approximation) [glmerMod]
+ Family: binomial  ( logit )
+Formula: cbind(incidence, size - incidence) ~ period + (1 | herd)
+   Data: cbpp
+      AIC       BIC    logLik -2*log(L)  df.resid 
+ 194.0531  204.1799  -92.0266  184.0531        51 
+Random effects:
+ Groups Name        Std.Dev.
+ herd   (Intercept) 0.6421  
+Number of obs: 56, groups:  herd, 15
+Fixed Effects:
+(Intercept)      period2      period3      period4  
+    -1.3983      -0.9919      -1.1282      -1.5797  
