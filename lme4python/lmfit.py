@@ -16,7 +16,7 @@ from typing import Any, Mapping
 import numpy as np
 
 from .driver import _r_mean, _r_sum
-from .linpack import _ptr, daxpy, ddot, dqrdc2
+from .linpack import daxpy, ddot, dqrdc2
 
 
 # R's NA_real_ (a NaN with low word 1954): kept apart from NaN, as R prints them apart
@@ -472,8 +472,7 @@ def glm(formula: str, data: Mapping[str, Any], family, weights=None, offset=None
         raise ValueError("cannot find valid starting values: please specify some")
     devold = _r_sum(fam.dev_resids(y, mu, weights))
     boundary = conv = False
-    coefold = None
-    start = np.zeros(nvars)
+    start = np.zeros(nvars)        # (coefold: only read by the step halving, not ported)
     eps_ctrl, maxit = 1e-8, 25
     fit = None
     coef = start
@@ -517,7 +516,7 @@ def glm(formula: str, data: Mapping[str, Any], family, weights=None, offset=None
             coef = start
             break
         devold = dev
-        coef = coefold = start
+        coef = start
     if not conv:
         warnings.warn("glm.fit: algorithm did not converge")
     if boundary:
