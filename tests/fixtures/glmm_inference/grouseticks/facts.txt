@@ -1,0 +1,61 @@
+fit_fixef_names	(Intercept)	YEAR96	YEAR97
+fit_feval	157
+fit_lme4_messages
+prof_conditions
+prof_error
+prof_output
+prof_colnames	.zeta	.sig01	(Intercept)	YEAR96	YEAR97
+prof_par	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	YEAR96	YEAR96	YEAR96	YEAR96	YEAR96	YEAR96	YEAR96	YEAR96	YEAR96	YEAR96	YEAR96	YEAR96	YEAR96	YEAR96	YEAR96	YEAR96	YEAR96	YEAR96	YEAR96	YEAR96	YEAR97	YEAR97	YEAR97	YEAR97	YEAR97	YEAR97	YEAR97	YEAR97	YEAR97	YEAR97	YEAR97	YEAR97	YEAR97	YEAR97	YEAR97	YEAR97	YEAR97	YEAR97	YEAR97	YEAR97
+prof_lower	0	-Inf	-Inf	-Inf
+prof_upper	Inf	Inf	Inf	Inf
+prof_spline_names	.sig01	(Intercept)	YEAR96	YEAR97
+prof_ci_rownames	.sig01	(Intercept)	YEAR96	YEAR97
+prof_ci_colnames	2.5 %	97.5 %
+ci_prof_m_conditions	M: Computing profile confidence intervals ...\n
+ci_prof_m_error
+ci_prof_m_output
+ci_prof_m_rownames	.sig01	(Intercept)	YEAR96	YEAR97
+ci_prof_m_colnames	2.5 %	97.5 %
+boot_conditions
+boot_error
+boot_output
+boot_nsim	20
+boot_names	(Intercept)	YEAR96	YEAR97	BROOD.(Intercept)
+boot_mle_beta	0.35144503129903593	1.3449308775985358	-0.90417933743634049
+boot_mle_theta	1.2664977363846153
+boot_msgs_message
+boot_counts_message
+boot_msgs_warning
+boot_counts_warning
+boot_msgs_error
+boot_counts_error
+boot_ci_perc_rownames	(Intercept)	YEAR96	YEAR97	BROOD.(Intercept)
+boot_ci_perc_colnames	2.5 %	97.5 %
+boot_ci_perc_conditions	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints
+boot_ci_norm_rownames	(Intercept)	YEAR96	YEAR97	BROOD.(Intercept)
+boot_ci_norm_colnames	2.5 %	97.5 %
+boot_ci_norm_conditions
+boot_ci_basic_rownames	(Intercept)	YEAR96	YEAR97	BROOD.(Intercept)
+boot_ci_basic_colnames	2.5 %	97.5 %
+boot_ci_basic_conditions	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints
+ci_boot_perc_conditions	M: Computing bootstrap confidence intervals ...\n	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints
+ci_boot_perc_error
+ci_boot_perc_output
+ci_boot_perc_rownames	.sig01	(Intercept)	YEAR96	YEAR97
+ci_boot_perc_colnames	2.5 %	97.5 %
+ci_boot_basic_conditions	M: Computing bootstrap confidence intervals ...\n	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints
+ci_boot_basic_error
+ci_boot_basic_output
+ci_boot_basic_rownames	.sig01	(Intercept)	YEAR96	YEAR97
+ci_boot_basic_colnames	2.5 %	97.5 %
+ci_boot_norm_conditions	M: Computing bootstrap confidence intervals ...\n
+ci_boot_norm_error
+ci_boot_norm_output
+ci_boot_norm_rownames	.sig01	(Intercept)	YEAR96	YEAR97
+ci_boot_norm_colnames	2.5 %	97.5 %
+refit_conditions
+refit_error
+refit_output
+refit_fixef_names	(Intercept)	YEAR96	YEAR97
+refit_feval	208
+refit_lme4_messages

@@ -1,0 +1,61 @@
+# cbind(incidence, size - incidence) ~ period + (1 | herd); lme4 2.0-6, R 4.5.3; tools/gen_fixture_glmm_inference.R
+fit_fixef f8 4
+fit_theta f8 1
+fit_beta f8 4
+fit_optval f8 5
+fit_logLik f8 1
+fit_deviance f8 1
+fit_u f8 15
+prof f8 101 6
+prof_fk1 f8 21
+prof_fc1 f8 21 4
+prof_bk1 f8 21
+prof_bc1 f8 21 4
+prof_fk2 f8 20
+prof_fc2 f8 20 4
+prof_bk2 f8 20
+prof_bc2 f8 20 4
+prof_fk3 f8 20
+prof_fc3 f8 20 4
+prof_bk3 f8 20
+prof_bc3 f8 20 4
+prof_fk4 f8 20
+prof_fc4 f8 20 4
+prof_bk4 f8 20
+prof_bc4 f8 20 4
+prof_fk5 f8 20
+prof_fc5 f8 20 4
+prof_bk5 f8 20
+prof_bc5 f8 20 4
+prof_ci f8 5 2
+prof_beta f8 56 6
+prof_beta_ci f8 4 2
+prof_theta f8 30 6
+prof_theta_ci f8 1 2
+prof_names f8 41 6
+prof_names_ci f8 2 2
+ci_prof_m f8 5 2
+ci_prof_parm f8 4 2
+boot_t0 f8 5
+boot_t f8 20 5
+boot_seed i4 626
+boot_ci_perc f8 5 2
+boot_ci_norm f8 5 2
+boot_ci_basic f8 5 2
+bootu_t0 f8 5
+bootu_t f8 5 5
+bootu_seed i4 626
+bootu_ci_perc f8 5 2
+bootu_ci_norm f8 5 2
+bootu_ci_basic f8 5 2
+ci_boot_perc f8 5 2
+ci_boot_basic f8 5 2
+ci_boot_norm f8 5 2
+refit_sim f8 56 2
+refit_fixef f8 4
+refit_theta f8 1
+refit_beta f8 4
+refit_optval f8 5
+refit_logLik f8 1
+refit_deviance f8 1
+refit_u f8 15

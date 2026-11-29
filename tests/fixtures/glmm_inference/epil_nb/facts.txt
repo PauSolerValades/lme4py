@@ -1,0 +1,41 @@
+fit_fixef_names	(Intercept)	trtprogabide	V4
+fit_feval	153
+fit_lme4_messages
+prof_conditions
+prof_error
+prof_output
+prof_colnames	.zeta	.sig01	(Intercept)	trtprogabide	V4
+prof_par	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01
+prof_lower	0
+prof_upper	Inf
+prof_spline_names	.sig01
+prof_ci_rownames	.sig01
+prof_ci_colnames	2.5 %	97.5 %
+boot_conditions
+boot_error
+boot_output
+boot_nsim	5
+boot_names	(Intercept)	trtprogabide	V4	subject.(Intercept)
+boot_mle_beta	1.8014483333463125	-0.28997347198526202	-0.11138450867392016
+boot_mle_theta	0.91564803675537687
+boot_msgs_message
+boot_counts_message
+boot_msgs_warning
+boot_counts_warning
+boot_msgs_error
+boot_counts_error
+boot_ci_perc_rownames	(Intercept)	trtprogabide	V4	subject.(Intercept)
+boot_ci_perc_colnames	2.5 %	97.5 %
+boot_ci_perc_conditions	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints
+boot_ci_norm_rownames	(Intercept)	trtprogabide	V4	subject.(Intercept)
+boot_ci_norm_colnames	2.5 %	97.5 %
+boot_ci_norm_conditions
+boot_ci_basic_rownames	(Intercept)	trtprogabide	V4	subject.(Intercept)
+boot_ci_basic_colnames	2.5 %	97.5 %
+boot_ci_basic_conditions	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints
+refit_conditions
+refit_error
+refit_output
+refit_fixef_names	(Intercept)	trtprogabide	V4
+refit_feval	245
+refit_lme4_messages
