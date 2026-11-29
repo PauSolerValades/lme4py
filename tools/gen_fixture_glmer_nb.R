@@ -189,3 +189,15 @@ run("grouseticks_initCtrl",
 run("epil", quote(glmer.nb(y ~ trt + V4 + (1 | subject), data = epil)), epil)
 run("epil_nbcontrol", quote(glmer.nb(y ~ trt + V4 + (1 | subject), data = epil,
                                      nb.control = glmerControl(optimizer = "bobyqa"))), epil)
+
+## ---- nmath digamma / trigamma on a grid (every dpsifn branch R's theta.ml can reach) ----
+W$out <- file.path(OUT, "nmath"); W$manifest <- character(); W$facts <- character()
+unlink(W$out, recursive = TRUE); dir.create(W$out, recursive = TRUE)
+set.seed(42)
+x <- c(1e-300, 1e-20, 1e-10, 1e-5, 0.001, 0.1, 0.5, 1, 1.5, 2, 3.7, 5.777, 7.5, 8.68, 9,
+       10, 12.3, 20, 50, 100, 1e3, 1e5, 1e10, 1e15, 4e15, 1e17, 1e300,
+       runif(200, 0, 3), runif(200, 0, 40), exp(runif(100, -30, 60)))
+put("x", x); put("digamma", digamma(x)); put("trigamma", trigamma(x))
+writeLines(c("# digamma/trigamma(x); R 4.5.3 nmath; tools/gen_fixture_glmer_nb.R", W$manifest),
+           file.path(W$out, "manifest.txt"))
+cat("nmath:", length(x), "points\n")

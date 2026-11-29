@@ -1,0 +1,4 @@
+# digamma/trigamma(x); R 4.5.3 nmath; tools/gen_fixture_glmer_nb.R
+x f8 527
+digamma f8 527
+trigamma f8 527
