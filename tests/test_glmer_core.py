@@ -67,13 +67,11 @@ def test_deviance_and_pirls_state_bitwise(case, stage, nAGQ):
         tol, maxit = float(d[pre + "tol"].ravel()[0]), int(d[pre + "maxit"].ravel()[0])
         got = glmerLaplace(pp, resp, nAGQ, tol, maxit)
         want = float(d[pre + "deviance"].ravel()[0])
-        assert abs(got - want) <= 1e-12 * max(1.0, abs(want)), (case, pre, got, want)
+        assert got == want, (case, pre, got, want)
         worst = max(worst, abs(got - want))
-        # PIRLS state: R's own last bits here depend on the working-weight path;
-        # observed differences are <= ~3 ulps (see DESIGN Y1).
-        for got_v, want_v in ((resp.mu(pp._n), d[pre + "mu"]), (pp.u(1.0), d[pre + "u1"]),
-                              (pp.beta(1.0), d[pre + "beta1"])):
-            assert np.allclose(got_v, want_v, rtol=1e-12, atol=1e-12), (case, pre)
+        assert np.array_equal(resp.mu(pp._n), d[pre + "mu"])
+        assert np.array_equal(pp.u(1.0), d[pre + "u1"])
+        assert np.array_equal(pp.beta(1.0), d[pre + "beta1"])
     print(case, stage, "worst dev diff", worst)
 
 

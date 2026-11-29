@@ -686,29 +686,24 @@ double Rf_dgamma(double x, double shape, double scale, int give_log)
 }
 
 /* --- link functions --- */
+/* R 4.5.3 src/nmath/plogis.c */
+static double log1pexp(double x) {
+    if (x <= 18.) return log1p(exp(x));
+    if (x > 33.3) return x;
+    return x + exp(-x);
+}
 double Rf_plogis(double x, double location, double scale, int lower_tail, int log_p)
 {
     if (ISNAN(x) || ISNAN(location) || ISNAN(scale)) return x + location + scale;
     if (scale <= 0.0) return LME4_NAN;
     x = (x - location) / scale;
     if (ISNAN(x)) return x;
-    if (x >= 0) {
-        if (log_p) {
-            if (lower_tail) return -log1p(exp(-x));
-            else return -x - log1p(exp(-x));
-        } else {
-            if (lower_tail) return 1 / (1 + exp(-x));
-            else return exp(-x) / (1 + exp(-x));
-        }
-    } else {
-        if (log_p) {
-            if (lower_tail) return -x - log1p(exp(x));
-            else return -log1p(exp(x));
-        } else {
-            if (lower_tail) return exp(x) / (1 + exp(x));
-            else return 1 / (1 + exp(x));
-        }
+    if (!R_FINITE(x)) {              /* R_P_bounds_Inf_01(x) */
+        if (x > 0) return lower_tail ? (log_p ? 0. : 1.) : (log_p ? -LME4_INF : 0.);
+        return lower_tail ? (log_p ? -LME4_INF : 0.) : (log_p ? 0. : 1.);
     }
+    if (log_p) return -log1pexp(lower_tail ? -x : x);
+    return 1 / (1 + exp(lower_tail ? -x : x));
 }
 double Rf_qlogis(double p, double location, double scale, int lower_tail, int log_p)
 {
