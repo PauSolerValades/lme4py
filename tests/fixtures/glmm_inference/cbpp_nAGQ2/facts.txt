@@ -1,0 +1,41 @@
+fit_fixef_names	(Intercept)	period2	period3	period4
+fit_feval	223
+fit_lme4_messages
+boot_conditions
+boot_error
+boot_output
+boot_nsim	3
+boot_names	(Intercept)	period2	period3	period4	herd.(Intercept)
+boot_mle_beta	-1.397945612328928	-0.99270202221040882	-1.1290655727867931	-1.5808629267345742
+boot_mle_theta	0.64158721345971492
+boot_msgs_message
+boot_counts_message
+boot_msgs_warning
+boot_counts_warning
+boot_msgs_error
+boot_counts_error
+boot_ci_perc_rownames	(Intercept)	period2	period3	period4	herd.(Intercept)
+boot_ci_perc_colnames	2.5 %	97.5 %
+boot_ci_perc_conditions	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints
+boot_ci_norm_rownames	(Intercept)	period2	period3	period4	herd.(Intercept)
+boot_ci_norm_colnames	2.5 %	97.5 %
+boot_ci_norm_conditions
+boot_ci_basic_rownames	(Intercept)	period2	period3	period4	herd.(Intercept)
+boot_ci_basic_colnames	2.5 %	97.5 %
+boot_ci_basic_conditions	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints
+refit_conditions
+refit_error
+refit_output
+refit_fixef_names	(Intercept)	period2	period3	period4
+refit_feval	422
+refit_lme4_messages
+prof_conditions
+prof_error
+prof_output
+prof_colnames	.zeta	.sig01	(Intercept)	period2	period3	period4
+prof_par	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4
+prof_lower	0	-Inf
+prof_upper	Inf	Inf
+prof_spline_names	.sig01	period4
+prof_ci_rownames	.sig01	period4
+prof_ci_colnames	2.5 %	97.5 %

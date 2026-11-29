@@ -51,6 +51,8 @@ def _fit(name: str):
         return glmer(CBPP, cbpp(), family="binomial")
     if name == "cbpp_nAGQ0":
         return glmer(CBPP, cbpp(), family="binomial", nAGQ=0)
+    if name == "cbpp_nAGQ2":
+        return glmer(CBPP, cbpp(), family="binomial", nAGQ=2)
     if name == "cbpp_weights":
         d = cbpp()
         return glmer("incidence / size ~ period + (1 | herd)", d, family="binomial",
@@ -85,7 +87,7 @@ def check_fit(pre: str, m, R, T) -> None:
     assert list(lc.messages if lc is not None else []) == T[pre + "lme4_messages"]
 
 
-FITS = ["cbpp_nAGQ1", "cbpp_nAGQ0", "cbpp_weights", "grouseticks", "epil_nb"]
+FITS = ["cbpp_nAGQ1", "cbpp_nAGQ0", "cbpp_nAGQ2", "cbpp_weights", "grouseticks", "epil_nb"]
 
 
 @pytest.mark.parametrize("name", FITS)
@@ -168,6 +170,7 @@ BOOTS = {   # (case, prefix) -> bootMer arguments
     ("cbpp_nAGQ1", "bootu"): dict(nsim=5, seed=102, use_u=True),
     ("grouseticks", "boot"): dict(nsim=20, seed=101),
     ("cbpp_nAGQ0", "boot"): dict(nsim=10, seed=101),
+    ("cbpp_nAGQ2", "boot"): dict(nsim=3, seed=101),
     ("cbpp_weights", "boot"): dict(nsim=5, seed=101, use_u=True),
     ("epil_nb", "boot"): dict(nsim=5, seed=101),
 }
@@ -287,6 +290,7 @@ PROFS = {   # (case, prefix) -> profile arguments
     ("cbpp_nAGQ1", "prof_theta"): dict(which="theta_", delta=0.3),
     ("cbpp_nAGQ1", "prof_names"): dict(which=["period3", ".sig01"]),
     ("grouseticks", "prof"): {},
+    ("cbpp_nAGQ2", "prof"): dict(which=[".sig01", "period4"]),
     ("epil_nb", "prof"): dict(which="theta_"),
 }
 

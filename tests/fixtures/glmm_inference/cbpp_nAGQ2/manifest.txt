@@ -1,0 +1,24 @@
+# cbind(incidence, size - incidence) ~ period + (1 | herd) nAGQ = 2; lme4 2.0-6, R 4.5.3; tools/gen_fixture_glmm_inference.R
+fit_fixef f8 4
+fit_theta f8 1
+fit_beta f8 4
+fit_optval f8 5
+fit_logLik f8 1
+fit_deviance f8 1
+fit_u f8 15
+boot_t0 f8 5
+boot_t f8 3 5
+boot_seed i4 626
+boot_ci_perc f8 5 2
+boot_ci_norm f8 5 2
+boot_ci_basic f8 5 2
+refit_sim f8 56 2
+refit_fixef f8 4
+refit_theta f8 1
+refit_beta f8 4
+refit_optval f8 5
+refit_logLik f8 1
+refit_deviance f8 1
+refit_u f8 15
+prof f8 41 6
+prof_ci f8 2 2
