@@ -253,6 +253,10 @@ def ranef(m: LmerMod, condVar: bool = True, drop: bool = False,
     ``whichel``: factor names to keep (R order kept). ``drop=True``: a one-column
     frame becomes R's named vector, here a ``RanefVector`` (dict level -> value
     with ``.postVar``)."""
+    from .lmlist import LmList4                     # Track Z2: ranef.lmList (nlme)
+    if isinstance(m, LmList4):
+        from .lmlist import ranef as ranef_lmList
+        return ranef_lmList(m)
     if whichel is not None and (isinstance(whichel, str) or not all(isinstance(w, str) for w in whichel)):
         # R: stopifnot(is(whichel, "character")); a bare string is a length-1 vector there
         if not isinstance(whichel, str):

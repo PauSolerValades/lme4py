@@ -210,6 +210,10 @@ def vcov_full(m: LmerMod, s: float | None = None) -> tuple[np.ndarray, list[str]
 def coef(m: LmerMod) -> dict:
     """R ``coef(m)`` (coefMer): per grouping factor, fixef + ranef per level, as
     ``RanefFrame`` (columns in R's order: RE-only names first, then fixef's)."""
+    from .lmlist import LmList4                     # Track Z2: coef.lmList4
+    if isinstance(m, LmList4):
+        from .lmlist import coef as coef_lmList
+        return coef_lmList(m)
     from .accessors import RanefFrame, ranef
     fef = dict(m.fixef)
     ref = ranef(m, condVar=False)          # R coefMer: ranef(object, condVar = FALSE)
@@ -1074,6 +1078,10 @@ class SummaryMerMod:
 def summary(m: LmerMod, correlation: bool | None = None,
             use_hessian: bool | None = None) -> SummaryMerMod:
     """R ``summary(m)`` (summary.merMod) for an lmer or glmer fit."""
+    from .lmlist import LmList4                     # Track Z2: summary.lmList (nlme)
+    if isinstance(m, LmList4):
+        from .lmlist import summary as summary_lmList
+        return summary_lmList(m)
     from .accessors import VarCorr
     from .pchisq import pnorm
     glmm = getattr(m, "GLMM", False)

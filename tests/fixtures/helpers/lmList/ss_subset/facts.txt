@@ -1,0 +1,41 @@
+call	lmList(Reaction ~ Days | Subject, sleepstudy, subset = Days > 	    2)
+dataset	sleepstudy
+warnings
+warningMsg	
+names	308	309	310	330	331	332	333	334	335	337	349	350	351	352	369	370	371	372
+null	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE
+origOrder	1	2	3	4	5	6	7	8	9	10	11	12	13	14	15	16	17	18
+groups_levels	308	309	310	330	331	332	333	334	335	337	349	350	351	352	369	370	371	372
+pool	TRUE
+groupsForm	~Subject
+coef_class	data.frame
+coef_dimnames1	308	309	310	330	331	332	333	334	335	337	349	350	351	352	369	370	371	372
+coef_dimnames2	(Intercept)	Days
+fixef_names	(Intercept)	Days
+ranef_class	ranef.lmList
+ranef_row_names	308	309	310	330	331	332	333	334	335	337	349	350	351	352	369	370	371	372
+ranef_names	(Intercept)	Days
+summary_warnings
+summary_names	call	terms	residuals	coefficients	aliased	sigma	df	r.squared	adj.r.squared	fstatistic	cov.unscaled	pool	df.residual	RSE
+summary_coefficients_dimnames1	308	309	310	330	331	332	333	334	335	337	349	350	351	352	369	370	371	372
+summary_coefficients_dimnames2	Estimate	Std. Error	t value	Pr(>|t|)
+summary_coefficients_dimnames3	(Intercept)	Days
+summary_cov_unscaled_dimnames1	308	309	310	330	331	332	333	334	335	337	349	350	351	352	369	370	371	372
+summary_cov_unscaled_dimnames2	(Intercept)	Days
+summary_cov_unscaled_dimnames3	(Intercept)	Days
+summary_df_dimnames1	308	309	310	330	331	332	333	334	335	337	349	350	351	352	369	370	371	372
+summary_df_dimnames2
+summary_fstatistic_dimnames1	308	309	310	330	331	332	333	334	335	337	349	350	351	352	369	370	371	372
+summary_fstatistic_dimnames2
+confint_warnings
+confint_dimnames1	308	309	310	330	331	332	333	334	335	337	349	350	351	352	369	370	371	372
+confint_dimnames2	2.5 %	97.5 %
+confint_dimnames3	(Intercept)	Days
+confint_pool_warnings
+confint_pool_dimnames1	308	309	310	330	331	332	333	334	335	337	349	350	351	352	369	370	371	372
+confint_pool_dimnames2	2.5 %	97.5 %
+confint_pool_dimnames3	(Intercept)	Days
+confint_90_warnings
+confint_90_dimnames1	308	309	310	330	331	332	333	334	335	337	349	350	351	352	369	370	371	372
+confint_90_dimnames2	5 %	95 %
+confint_90_dimnames3	(Intercept)	Days

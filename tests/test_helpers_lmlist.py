@@ -25,6 +25,7 @@ CASES = {
     "cbpp_glm": ("cbpp", "cbind(incidence, size - incidence) ~ period | herd",
                  {"family": "binomial"}),
     "gt_glm": ("grouseticks", "TICKS ~ cHEIGHT | YEAR", {"family": "poisson"}),
+    "ss_subset": ("sleepstudy", "Reaction ~ Days | Subject", {"subset": "Days > 2"}),
 }
 LM = [k for k, v in CASES.items() if "family" not in v[2]]
 
@@ -44,7 +45,16 @@ def r_text(name: str, kind: str) -> str:
     and nlme's ``   Data: <name>`` line dropped."""
     s = (FX / "lmList" / name / f"{kind}.txt").read_text()
     s = re.sub(r",\s+data = [A-Za-z_.]+", "", s)
-    return "".join(l for l in s.splitlines(True) if not l.startswith("   Data: "))
+    return call_ws("".join(l for l in s.splitlines(True) if not l.startswith("   Data: ")))
+
+
+def call_ws(s: str) -> str:
+    """Runs of spaces in the "Call:" line collapsed: R's deparse breaks lines at
+    width 60 *with* its data argument, which the Python call cannot show (H6)."""
+    lines = s.splitlines(True)
+    if lines and lines[0].startswith("Call: "):
+        lines[0] = re.sub(r" {2,}", " ", lines[0].rstrip("\n").rstrip()) + " \n"
+    return "".join(lines)
 
 
 def arr(R, T, name):
@@ -52,7 +62,7 @@ def arr(R, T, name):
     return a, [T.get(f"{name}_dimnames{k}") for k in range(1, a.ndim + 1)]
 
 
-@pytest.mark.parametrize("name", LM)
+@pytest.mark.parametrize("name", CASES)
 def test_structure_and_warnings(name) -> None:
     x, w, R, T = case(name)
     assert w == [s.replace("\\n", "\n") for s in T["warnings"]]
@@ -66,7 +76,7 @@ def test_structure_and_warnings(name) -> None:
     assert x.groupsForm == T["groupsForm"][0]
 
 
-@pytest.mark.parametrize("name", LM)
+@pytest.mark.parametrize("name", CASES)
 def test_coef_fixef_ranef_sigma(name) -> None:
     x, _, R, T = case(name)
     cf = LL.coef(x)
@@ -81,13 +91,13 @@ def test_coef_fixef_ranef_sigma(name) -> None:
     assert bits(x.sigma) == bits(R["sigma"])
 
 
-@pytest.mark.parametrize("name", LM)
+@pytest.mark.parametrize("name", CASES)
 def test_print_text(name) -> None:
     x, _, _, _ = case(name)
-    assert str(x) == r_text(name, "print")
+    assert call_ws(str(x)) == r_text(name, "print")
 
 
-@pytest.mark.parametrize("name", LM)
+@pytest.mark.parametrize("name", CASES)
 def test_summary(name) -> None:
     x, _, R, T = case(name)
     with warnings.catch_warnings(record=True) as w:
@@ -100,17 +110,20 @@ def test_summary(name) -> None:
     assert bits(s.coefficients) == bits(M), np.argwhere(s.coefficients.view(np.int64) != M.view(np.int64))[:5]
     M, dn = arr(R, T, "summary_cov_unscaled")
     assert bits(s.cov_unscaled) == bits(M)
-    assert bits(s.sigma) == bits(R["summary_sigma"])
-    assert bits(s.r_squared) == bits(R["summary_r_squared"])
-    adj = np.array([np.nan if v is None else v for v in s.adj_r_squared if v is not None])
-    assert bits(adj) == bits(R["summary_adj_r_squared"])
     assert bits(s.df) == bits(R["summary_df"])
+    if "summary_sigma" not in R:                       # glm lists: no sigma, r.squared
+        assert s.sigma is None and s.r_squared is None and not s.pool
+    else:
+        assert bits(s.sigma) == bits(R["summary_sigma"])
+        assert bits(s.r_squared) == bits(R["summary_r_squared"])
+        adj = np.array([v for v in s.adj_r_squared if v is not None])
+        assert bits(adj) == bits(R["summary_adj_r_squared"])
+        assert bits(s.RSE) == bits(R["summary_RSE"])
+        assert bits(s.df_residual) == bits(R["summary_df_residual"])
     if "summary_fstatistic" in R:
         assert bits(s.fstatistic) == bits(R["summary_fstatistic"])
     else:
         assert s.fstatistic is None
-    assert bits(s.RSE) == bits(R["summary_RSE"])
-    assert bits(s.df_residual) == bits(R["summary_df_residual"])
     assert str(s) == r_text(name, "summary")
 
 
@@ -132,3 +145,43 @@ def test_confint(name) -> None:
         assert bits(ci.values) == bits(M), (key, np.argwhere(ci.values.view(np.int64) != M.view(np.int64))[:5])
         if key == "confint":
             assert str(ci) == r_text(name, "confint")
+
+
+def test_errors() -> None:
+    T = facts("lmList/errors")
+    calls = {"onesided": ("sleepstudy", "~ Days | Subject"),
+             "nobar": ("sleepstudy", "Reaction ~ Days"),
+             "nested": ("Pastes", "strength ~ 1 | batch/cask")}
+    assert T["cases"] == list(calls)
+    for k, (ds, f) in calls.items():
+        with pytest.raises(ValueError) as e:
+            LL.lmList(f, load_dataset(ds))
+        assert str(e.value) == T[k][0], k
+
+
+def test_generic_dispatch() -> None:
+    """coef / summary / confint / ranef / fixef / sigma reach the lmList methods."""
+    import lme4python as L
+    x, _, R, _ = case("ss")
+    assert bits(np.column_stack(list(L.coef(x).columns.values()))) == bits(R["coef"])
+    assert bits(L.summary(x).coefficients) == bits(R["summary_coefficients"])
+    assert bits(L.confint(x).values) == bits(R["confint"])
+    assert bits(L.confint(x, pool=True).values) == bits(R["confint_pool"])
+    assert bits(np.column_stack(list(L.ranef(x).columns.values()))) == bits(R["ranef"])
+
+
+def test_controls() -> None:
+    """Controls: numpy's lstsq gives other bits than R's LINPACK dqrls; R's NA and
+    NaN print differently; confint by position vs by name (R's quirk) matters."""
+    from lme4python.lmfit import NA_REAL
+    x, _, R, _ = case("ss")
+    d = load_dataset("sleepstudy")
+    s = d["Subject"]
+    diff = 0
+    for k in range(len(s.levels)):
+        rows = s.codes == k
+        X = np.column_stack([np.ones(rows.sum()), d["Days"][rows]])
+        b = np.linalg.lstsq(X, d["Reaction"][rows], rcond=None)[0]
+        diff += bits(b) != bits(R["coef"][k])
+    assert diff > 0
+    assert LL._format_col(np.array([NA_REAL, -np.nan, 1.0])) == [" NA", "NaN", "  1"]

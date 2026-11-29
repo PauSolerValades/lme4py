@@ -85,6 +85,10 @@ def confint(m, parm=None, level: float = 0.95, method: str = "profile", zeta=Non
             signames: bool = True, boot_scale: str = "sdcor", **kw) -> ConfInt:
     """R ``confint(m, parm, level, method = c("profile", "Wald", "boot"), ...)``
     (confint.merMod). ``parm``: names, ``"theta_"`` or ``"beta_"`` (DESIGN O2)."""
+    from .lmlist import LmList4                     # Track Z2: confint.lmList4
+    if isinstance(m, LmList4):
+        from .lmlist import confint as confint_lmList
+        return confint_lmList(m, level=level, pool=kw.get("pool"))
     from .inference import vcov
     methods = ("profile", "Wald", "boot")
     hits = [k for k in methods if k.startswith(method)] if method else []

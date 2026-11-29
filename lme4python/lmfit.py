@@ -336,3 +336,253 @@ def confint_lm(z: LmFit, level: float = 0.95) -> tuple[np.ndarray, list[str], li
     with np.errstate(invalid="ignore"):                  # NA (a signalling NaN) operands
         ci = cf[:, None] + _outer(ses, fac)
     return ci, names, _format_perc(a, 3)
+
+
+# ---- glm (binomial / poisson / gaussian families of R's stats, family.c) ----------------
+
+_EPS = 2.220446049250313e-16
+_THRESH, _MTHRESH, _INVEPS = 30., -30., 1 / 2.220446049250313e-16
+
+
+def _vexp(x) -> np.ndarray:
+    return np.array([math.exp(v) for v in np.asarray(x, np.float64)])     # libm (pitfall 115)
+
+
+def _vlog(x) -> np.ndarray:
+    return np.array([math.log(v) if v > 0 else (-math.inf if v == 0 else -math.nan)
+                     for v in np.asarray(x, np.float64)])
+
+
+def _y_log_y(y: float, mu: float) -> float:
+    return y * math.log(y / mu) if y != 0. else 0.
+
+
+class _Family:
+    """The stats family functions glm.fit calls, for one family/link pair."""
+
+    def __init__(self, family: str, link: str):
+        if (family, link) not in (("binomial", "logit"), ("poisson", "log"),
+                                  ("gaussian", "identity")):
+            raise NotImplementedError(f"glm family {family}({link}) not implemented in lmList")
+        self.family, self.link = family, link
+
+    def linkfun(self, mu):
+        if self.link == "logit":
+            return _vlog(mu / (1 - mu))
+        if self.link == "log":
+            return _vlog(mu)
+        return np.asarray(mu, np.float64)
+
+    def linkinv(self, eta):
+        if self.link == "logit":
+            out = []
+            for e in eta:
+                t = _EPS if e < _MTHRESH else (_INVEPS if e > _THRESH else math.exp(e))
+                out.append(t / (1 + t))
+            return np.array(out)
+        if self.link == "log":
+            return np.maximum(_vexp(eta), _EPS)
+        return np.asarray(eta, np.float64)
+
+    def mu_eta(self, eta):
+        if self.link == "logit":
+            out = []
+            for e in eta:
+                opexp = 1 + math.exp(e)
+                out.append(_EPS if (e > _THRESH or e < _MTHRESH) else
+                           math.exp(e) / (opexp * opexp))
+            return np.array(out)
+        if self.link == "log":
+            return np.maximum(_vexp(eta), _EPS)
+        return np.ones(len(eta))
+
+    def variance(self, mu):
+        if self.family == "binomial":
+            return mu * (1 - mu)
+        if self.family == "poisson":
+            return mu
+        return np.ones(len(mu))
+
+    def dev_resids(self, y, mu, wt):
+        mu = np.broadcast_to(np.asarray(mu, np.float64), y.shape)
+        if self.family == "binomial":
+            return np.array([2 * w * (_y_log_y(a, m) + _y_log_y(1 - a, 1 - m))
+                             for a, m, w in zip(y, mu, wt)])
+        if self.family == "poisson":
+            r = mu * wt
+            p = y > 0
+            with np.errstate(divide="ignore", invalid="ignore"):
+                full = wt * (y * _vlog(y / mu) - (y - mu))
+            r = np.where(p, full, r)
+            return 2 * r
+        return wt * ((y - mu) * (y - mu))
+
+    def valid(self, eta, mu) -> bool:
+        if self.family == "binomial":
+            return bool(np.all(np.isfinite(mu)) and np.all((mu > 0) & (mu < 1)))
+        if self.family == "poisson":
+            return bool(np.all(np.isfinite(mu)) and np.all(mu > 0))
+        return True
+
+
+def glm(formula: str, data: Mapping[str, Any], family, weights=None, offset=None) -> LmFit:
+    """R ``glm(formula, family, data, weights, offset)`` (glm.fit, glm.control
+    defaults epsilon = 1e-8, maxit = 25) for binomial-logit (vector or two-column
+    response), poisson-log and gaussian-identity."""
+    from .inference import _matprod
+    from .rformula import fixed_part
+    fam = _Family(family.family, family.link)
+    fx = fixed_part(formula, data, weights=weights, offset=offset, allow_matrix=True)
+    x = np.asarray(fx.X, np.float64)
+    Y = np.asarray(fx.y, np.float64)
+    nobs = Y.shape[0]
+    nvars = x.shape[1]
+    w0 = (np.ones(nobs) if fx.weights is None else np.asarray(fx.weights, np.float64))
+    off = np.zeros(nobs) if fx.offset is None else np.asarray(fx.offset, np.float64)
+    if nvars == 0:
+        raise NotImplementedError("glm with an empty model not implemented")
+    # family$initialize
+    weights = w0
+    if fam.family == "binomial":
+        if Y.ndim == 2:
+            if np.any(np.abs(Y - np.round(Y)) > 1e-3):
+                warnings.warn("non-integer counts in a binomial glm!")
+            n = Y[:, 0] + Y[:, 1]
+            with np.errstate(invalid="ignore", divide="ignore"):
+                y = Y[:, 0] / n
+            y[n == 0] = 0
+            weights = weights * n
+            mustart = (n * y + 0.5) / (n + 1)
+        else:
+            y = Y
+            if np.any((y < 0) | (y > 1)):
+                raise ValueError("y values must be 0 <= y <= 1")
+            mustart = (weights * y + 0.5) / (weights + 1)
+    elif fam.family == "poisson":
+        y = Y
+        if np.any(y < 0):
+            raise ValueError("negative values not allowed for the 'Poisson' family")
+        mustart = y + 0.1
+    else:
+        y = Y
+        mustart = y.copy()
+    eta = fam.linkfun(mustart)
+    mu = fam.linkinv(eta)
+    if not fam.valid(eta, mu):
+        raise ValueError("cannot find valid starting values: please specify some")
+    devold = _r_sum(fam.dev_resids(y, mu, weights))
+    boundary = conv = False
+    coefold = None
+    start = np.zeros(nvars)
+    eps_ctrl, maxit = 1e-8, 25
+    fit = None
+    coef = start
+    for it in range(1, maxit + 1):
+        good = weights > 0
+        varmu = fam.variance(mu)[good]
+        if np.any(np.isnan(varmu)):
+            raise ValueError("NAs in V(mu)")
+        if np.any(varmu == 0):
+            raise ValueError("0s in V(mu)")
+        mev = fam.mu_eta(eta)
+        if np.any(np.isnan(mev[good])):
+            raise ValueError("NAs in d(mu)/d(eta)")
+        good = (weights > 0) & (mev != 0)
+        if not good.any():
+            conv = False
+            warnings.warn(f"no observations informative at iteration {it}")
+            break
+        z = (eta - off)[good] + (y - mu)[good] / mev[good]
+        w = np.sqrt((weights[good] * (mev[good] * mev[good])) / fam.variance(mu)[good])
+        fit = Cdqrls(x[good] * w[:, None], z * w, min(1e-7, eps_ctrl / 1000))
+        if not np.all(np.isfinite(fit["coefficients"])):
+            conv = False
+            warnings.warn(f"non-finite coefficients at iteration {it}")
+            break
+        if nobs < fit["rank"]:
+            raise ValueError(f"X matrix has rank {fit['rank']}, but only {nobs} observations")
+        start = start.copy()
+        start[fit["pivot"] - 1] = fit["coefficients"]
+        eta = _matprod(x, start[:, None])[:, 0]
+        eta = eta + off
+        mu = fam.linkinv(eta)
+        dev = _r_sum(fam.dev_resids(y, mu, weights))
+        boundary = False
+        if not math.isfinite(dev):
+            raise NotImplementedError("glm.fit step halving (non-finite deviance) not implemented")
+        if not fam.valid(eta, mu):
+            raise NotImplementedError("glm.fit step halving (out of bounds) not implemented")
+        if abs(dev - devold) / (0.1 + abs(dev)) < eps_ctrl:
+            conv = True
+            coef = start
+            break
+        devold = dev
+        coef = coefold = start
+    if not conv:
+        warnings.warn("glm.fit: algorithm did not converge")
+    if boundary:
+        warnings.warn("glm.fit: algorithm stopped at boundary value")
+    eps = 10 * _EPS
+    if fam.family == "binomial" and (np.any(mu > 1 - eps) or np.any(mu < eps)):
+        warnings.warn("glm.fit: fitted probabilities numerically 0 or 1 occurred")
+    if fam.family == "poisson" and np.any(mu < eps):
+        warnings.warn("glm.fit: fitted rates numerically 0 occurred")
+    coef = np.array(coef, dtype=np.float64)
+    if fit["rank"] < nvars:
+        coef[fit["pivot"][fit["rank"]:] - 1] = NA_REAL
+    residuals = (y - mu) / fam.mu_eta(eta)
+    wt = np.zeros(nobs)
+    wt[good] = w * w
+    intercept = "(Intercept)" in fx.X_colnames        # attr(terms, "intercept") > 0
+    wtdmu = _r_sum(weights * y) / _r_sum(weights) if intercept else fam.linkinv(off)
+    nulldev = _r_sum(fam.dev_resids(y, wtdmu, weights))
+    n_ok = nobs - int(np.sum(weights == 0))
+    if offset is not None and intercept:
+        raise NotImplementedError("glm with an offset (null deviance refit) not implemented")
+    d = np.sqrt(np.maximum(fam.dev_resids(y, mu, weights), 0))
+    out = LmFit(dict(zip(fx.X_colnames, coef.tolist())), residuals, mu, fit["rank"],
+                n_ok - fit["rank"], fit["qr"], fit["qraux"], fit["pivot"], intercept,
+                wt, None if fx.offset is None else off, y, family=fam, prior_weights=weights,
+                deviance=dev, null_deviance=nulldev, iter=it, df_null=n_ok - int(intercept),
+                converged=conv, boundary=boundary)
+    out.extra["deviance_resid"] = np.where(y > mu, d, -d)
+    return out
+
+
+def summary_glm(z: LmFit) -> dict:
+    """R ``summary.glm(z)`` for dispersion-1 families (binomial, poisson); gaussian
+    estimates the dispersion (t tests)."""
+    from .pchisq import pnorm
+    from .pt import pt
+    df_r = z.df_residual
+    est_disp = False
+    if z.family.family in ("poisson", "binomial"):
+        dispersion = 1.
+    elif df_r > 0:
+        est_disp = True
+        r = z.residuals
+        dispersion = _r_sum((z.weights * (r * r))[z.weights > 0]) / df_r
+    else:
+        est_disp = True
+        dispersion = math.nan
+    p = z.rank
+    names = list(z.coefficients)
+    piv = [names[k - 1] for k in z.pivot[:p]]
+    coef_p = np.array([z.coefficients[k] for k in piv])
+    cu = chol2inv(z.qr, p)
+    cov = dispersion * cu
+    s_err = np.sqrt(np.diag(cov))
+    tvalue = coef_p / s_err
+    if not est_disp:
+        pv = np.array([2 * pnorm(-abs(t), True, False) for t in tvalue])
+        cols = ["Estimate", "Std. Error", "z value", "Pr(>|z|)"]
+    else:
+        pv = np.array([2 * pt(-abs(t), df_r) for t in tvalue])
+        cols = ["Estimate", "Std. Error", "t value", "Pr(>|t|)"]
+    return {"family": z.family, "deviance": z.deviance, "aic": None, "contrasts": None,
+            "df.residual": df_r, "null.deviance": z.null_deviance, "df.null": z.df_null,
+            "iter": z.iter, "deviance.resid": z.extra["deviance_resid"],
+            "coefficients": (np.column_stack([coef_p, s_err, tvalue, pv]), piv, cols),
+            "aliased": {k: bool(np.isnan(v)) for k, v in z.coefficients.items()},
+            "dispersion": dispersion, "df": (p, df_r, z.qr.shape[1]),
+            "cov.unscaled": (cu, piv), "cov.scaled": (cov, piv)}

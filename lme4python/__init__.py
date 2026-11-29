@@ -35,6 +35,7 @@ from .formula_tools import (expandDoubleVerts, factorize, findbars, isNested, no
                             subbars)
 from .helpers import (GlFormula, anyStructured, fortify_merMod, getData, getL, getReCovs,
                       glFormula, mkVarCorr, rstandard)
+from .lmlist import LmList4, LmListConfint, SummaryLmList, lmList
 
 __all__ = ["CSC", "LFormula", "LmerResp", "MerPredD", "ReTrms", "lFormula", "merPredD",
            "mkLmerConstruction", "mkReTrms", "mkRespMod", "parse_formula",
@@ -76,4 +77,5 @@ __all__ = ["CSC", "LFormula", "LmerResp", "MerPredD", "ReTrms", "lFormula", "mer
            "ClenVector", "Cv_to_Sv", "Cv_to_Vv", "Sv_to_Cv", "Vv_to_Cv", "mlist2vec", "vec2mlist",
            "vec2STlist", "expandDoubleVerts", "factorize", "findbars", "isNested", "nobars",
            "reOnly", "subbars", "GlFormula", "anyStructured", "fortify_merMod", "getData", "getL",
-           "getReCovs", "glFormula", "mkVarCorr", "rstandard"]
+           "getReCovs", "glFormula", "mkVarCorr", "rstandard", "LmList4", "LmListConfint",
+           "SummaryLmList", "lmList"]

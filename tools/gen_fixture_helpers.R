@@ -333,7 +333,9 @@ LMLIST <- list(
     gt_fail = list(quote(lmList(TICKS ~ YEAR | LOCATION, grouseticks)), "grouseticks"),
     cbpp_glm = list(quote(lmList(cbind(incidence, size - incidence) ~ period | herd, cbpp,
                                  family = binomial)), "cbpp"),
-    gt_glm = list(quote(lmList(TICKS ~ cHEIGHT | YEAR, grouseticks, family = poisson)), "grouseticks"))
+    gt_glm = list(quote(lmList(TICKS ~ cHEIGHT | YEAR, grouseticks, family = poisson)), "grouseticks"),
+    ss_subset = list(quote(lmList(Reaction ~ Days | Subject, sleepstudy, subset = Days > 2)),
+                     "sleepstudy"))
 putarr <- function(name, a) {
     put(name, as.vector(a), dim(a))
     dn <- dimnames(a)
@@ -383,6 +385,13 @@ lmlist <- function() {
         finish(file.path("lmList", nm))
     }
     start("data/ss_w"); dump_data(ss_w); finish("data/ss_w")
+    start("lmList/errors")
+    errs <- list(onesided = quote(lmList(~ Days | Subject, sleepstudy)),
+                 nobar = quote(lmList(Reaction ~ Days, sleepstudy)),
+                 nested = quote(lmList(strength ~ 1 | batch/cask, Pastes)))
+    fact("cases", names(errs))
+    for (k in names(errs)) fact(k, catch(eval(errs[[k]]))$error)
+    finish("lmList/errors")
 }
 
 ## ---- nmath pt / qt / dt (summary.lm p-values, confint.lm quantiles) ------------------

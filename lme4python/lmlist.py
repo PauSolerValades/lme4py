@@ -455,7 +455,8 @@ def summary(x: LmList4, pool: bool | None = None) -> SummaryLmList | None:
         r_squared=None if rsq is None else rsq[:, 0],
         adj_r_squared=[None if s is None else s.get("adj.r.squared") for s in sums],
         df=to2d("df"), fstatistic=to2d("fstatistic"),
-        residuals={k: (None if s is None else s["residuals"]) for k, s in zip(x.fits, sums)},
+        residuals={k: (None if s is None else s.get("residuals", s.get("deviance.resid")))
+                   for k, s in zip(x.fits, sums)},
         pool=bool(pool), groupsForm=x.groupsForm, model=_model_formula(x))
     names = ["call", "terms"] + [k for k in template if k not in ("call",)]
     out.names = names + ["pool"] + (["df.residual", "RSE"] if pool else [])

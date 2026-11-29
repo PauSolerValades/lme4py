@@ -1,0 +1,4 @@
+cases	onesided	nobar	nested
+onesided	formula must be a two-sided formula object
+nobar	rhs of formula must be a conditioning expression
+nested	lme4::lmList only works with simple grouping formulas (not involving * or /); \n            use interaction(...) to construct an appropriate grouping variable first.
