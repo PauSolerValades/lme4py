@@ -1,0 +1,174 @@
+"""Track Z3: plot data vs genuine R lattice objects (tests/fixtures/plots/<case>/,
+generator tools/gen_fixture_plots.R). Every value bitwise, every label byte-equal.
+
+The fixture holds, per plot, the trellis object's labels / panel.args and every
+drawing call the panel function made when R printed it (traced lattice
+primitives). ``r_plot`` turns those calls into the ``draw`` list format of
+lme4python.plots (an R abline call -> "abline"/"hline"/"vline" entries; scalars
+recycled as R does) and ``check`` compares them with the Python data.
+"""
+from __future__ import annotations
+
+import warnings
+from functools import lru_cache
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from fixtures_io import read_fixture
+from test_random_terms import load
+
+from lme4python import lmer
+from lme4python import plots
+
+FX = Path(__file__).parent / "fixtures" / "plots"
+
+
+# ---- fixture side ---------------------------------------------------------------------
+
+@lru_cache(maxsize=None)
+def fixture(case: str):
+    d = FX / case
+    T = {l.split("\t")[0]: l.split("\t")[1:] for l in (d / "facts.txt").read_text().splitlines()}
+    return read_fixture(d), T
+
+
+def r_plot(case: str, k: str) -> dict:
+    """R's plot k as {"xlab", "ylab", "main", "strips", "ylevels", "panels"}."""
+    R, T = fixture(case)
+    one = lambda key: T[key][0] if key in T else None      # noqa: E731
+    out = {"xlab": one(k + "_xlab"), "ylab": one(k + "_ylab"), "main": one(k + "_main"),
+           "strips": T.get(k + "_strip", T.get(k + "_condlevels")),
+           "ylevels": T.get(k + "_ylevels")}
+    npanel = int(one(k + "_npanel"))
+    panels = [{"x": R[f"{k}_p{i}_x"], "y": R.get(f"{k}_p{i}_y"), "draw": [],
+               "xlim": R.get(f"{k}_xlim{i}")} for i in range(1, npanel + 1)]
+    for j, call in enumerate(T[k + "_calls"], start=1):
+        if not call:
+            continue
+        p, fn = call.split(":")
+        a = {n: R[f"{k}_c{j}_{n}"] for n in ("x", "y", "x0", "y0", "x1", "y1", "a", "b", "h", "v")
+             if f"{k}_c{j}_{n}" in R}
+        draw = panels[int(p) - 1]["draw"]
+        if fn == "grid":
+            draw.append(("grid", {"h": int(a["h"][0]), "v": int(a["v"][0])}))
+        elif fn in ("points", "lines"):
+            draw.append((fn, {"x": a["x"], "y": a["y"]}))
+        elif fn == "text":
+            draw.append(("text", {"x": a["x"], "y": a["y"], "labels": T[f"{k}_c{j}_labels"]}))
+        elif fn == "segments":
+            n = max(len(a[s]) for s in ("x0", "y0", "x1", "y1"))
+            draw.append(("segments", {s: np.resize(a[s], n) for s in ("x0", "y0", "x1", "y1")}))
+        elif fn == "abline":
+            if "a" in a:
+                coef = np.r_[a["a"], a["b"]]
+                draw.append(("abline", {"a": coef[0], "b": coef[1]}))
+            if "h" in a:
+                draw.append(("hline", {"y": a["h"]}))
+            if "v" in a:
+                draw.append(("vline", {"x": a["v"]}))
+        else:
+            raise AssertionError(fn)
+    out["panels"] = panels
+    return out
+
+
+def nan_bits(a) -> bytes:
+    a = np.array(a, dtype="<f8").ravel()
+    a[np.isnan(a)] = np.nan                       # R's NA payload vs NaN (pitfall 113)
+    return a.tobytes()
+
+
+def diffs(py: dict, r: dict) -> list[str]:
+    """Every mismatch between Python plot data and R's (empty = identical)."""
+    bad = [f"{k}: {py.get(k)!r} != {r[k]!r}" for k in ("xlab", "ylab", "main")
+           if py.get(k) != r[k]]
+    strips = [p["strip"] for p in py["panels"]]
+    if r["strips"] is not None and strips != r["strips"]:
+        bad.append(f"strips {strips} != {r['strips']}")
+    if r["strips"] is None and any(s is not None for s in strips):
+        bad.append(f"strips {strips} != None")
+    if r["ylevels"] is not None and py.get("ylevels") != r["ylevels"]:
+        bad.append(f"ylevels {py.get('ylevels')} != {r['ylevels']}")
+    if len(py["panels"]) != len(r["panels"]):
+        return bad + [f"{len(py['panels'])} panels != {len(r['panels'])}"]
+    for i, (pp, rp) in enumerate(zip(py["panels"], r["panels"]), start=1):
+        for ax in ("x", "y"):
+            if rp[ax] is not None and nan_bits(pp[ax]) != nan_bits(rp[ax]):
+                bad.append(f"panel {i} {ax}")
+        if rp["xlim"] is not None and "xlim" in pp and nan_bits(pp["xlim"]) != nan_bits(rp["xlim"]):
+            bad.append(f"panel {i} xlim")
+        kinds, rkinds = [d[0] for d in pp["draw"]], [d[0] for d in rp["draw"]]
+        if kinds != rkinds:
+            bad.append(f"panel {i} draw {kinds} != {rkinds}")
+            continue
+        for j, ((kind, a), (_, b)) in enumerate(zip(pp["draw"], rp["draw"])):
+            if set(a) != set(b):
+                bad.append(f"panel {i} {kind}#{j} keys {sorted(a)} != {sorted(b)}")
+                continue
+            for key in a:
+                if key == "labels" or kind == "grid":
+                    if list(a[key]) != list(b[key]) if key == "labels" else a[key] != b[key]:
+                        bad.append(f"panel {i} {kind}#{j} {key}")
+                elif nan_bits(a[key]) != nan_bits(b[key]):
+                    bad.append(f"panel {i} {kind}#{j} {key}")
+    return bad
+
+
+# ---- models ---------------------------------------------------------------------------
+
+@lru_cache(maxsize=None)
+def model(case: str):
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        if case == "sleepstudy":
+            m = lmer("Reaction ~ Days + (Days | Subject)", load("acc_intercept"))
+        elif case == "penicillin":
+            m = lmer("diameter ~ 1 + (1 | plate) + (1 | sample)", load("acc_penicillin"))
+        else:
+            from lme4python.glmer import glmer
+            from test_glmer import FIX, load_data
+            m = glmer("cbind(incidence, size - incidence) ~ period + (1 | herd)",
+                      load_data(FIX / "cbpp_binomial_nAGQ1"), family="binomial")
+    R, _ = fixture(case)
+    assert nan_bits(list(m.fixef.values())) == nan_bits(R["fixef"])
+    assert nan_bits(m.theta) == nan_bits(R["theta"])
+    return m
+
+
+CASES = ["sleepstudy", "penicillin", "cbpp"]
+
+
+# ---- plot.merMod / qqmath.merMod ----------------------------------------------------------
+
+@pytest.mark.parametrize("case", CASES)
+def test_plot_merMod(case):
+    m = model(case)
+    assert diffs(plots.plot_merMod_data(m), r_plot(case, "plot")) == []
+    assert diffs(plots.plot_merMod_data(m, id=0.05), r_plot(case, "plot_id")) == []
+    lab = [f"o{i}" for i in range(1, len(m.mu) + 1)]
+    assert diffs(plots.plot_merMod_data(m, id=0.2, idLabels=lab), r_plot(case, "plot_idlab")) == []
+
+
+def test_plot_merMod_form():
+    m = model("sleepstudy")
+    form = 'resid(., type="pearson") ~ fitted(.) | Subject'
+    assert diffs(plots.plot_merMod_data(m, form), r_plot("sleepstudy", "plot_form")) == []
+    with pytest.raises(NotImplementedError, match="only"):
+        plots.plot_merMod_data(m, "Reaction ~ fitted(.)")
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_qqmath_merMod(case):
+    m = model(case)
+    assert diffs(plots.qqmath_merMod_data(m), r_plot(case, "qq")) == []
+    assert diffs(plots.qqmath_merMod_data(m, id=0.05), r_plot(case, "qq_id")) == []
+
+
+def test_plot_controls():
+    """Each mechanism can fail: wrong id level, wrong default abline, other quantiles."""
+    m = model("sleepstudy")
+    assert diffs(plots.plot_merMod_data(m, id=0.1), r_plot("sleepstudy", "plot_id")) != []
+    assert diffs(plots.plot_merMod_data(m, abline=None), r_plot("sleepstudy", "plot")) != []
+    assert diffs(plots.qqmath_merMod_data(m, id=0.1), r_plot("sleepstudy", "qq_id")) != []
