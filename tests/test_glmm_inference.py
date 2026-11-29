@@ -360,3 +360,63 @@ def test_getME_devfun(name):
     par = np.asarray(m.optinfo.val, dtype=np.float64)
     assert bits(par) == bits(R["devfun_par"])
     assert bits([d(par), d(1.1 * par)]) == bits(R["devfun_val"])
+
+
+# ---- controls: each mechanism's check can fail ----------------------------------------------
+
+def test_control_refit_two_column():
+    """Control: the binomial matrix response as plain proportions (weights 1) is not R's refit."""
+    m, R, T = case("cbpp_nAGQ1")
+    y = R["refit_sim"]
+    r = refit(m, y[:, 0] / (y[:, 0] + y[:, 1]))
+    assert bits(r.theta) != bits(R["refit_theta"])
+
+
+def test_control_bootmer_call_control():
+    """Control: bootMer passing glmerControl() (what glmer stored in m.call before Z1) makes
+    refit take the fit's optimizer control: the nAGQ = 0 replicates leave R's."""
+    from lme4python.bootmer import bootMer
+    from lme4python.driver import glmerControl
+    m, R, T = case("cbpp_nAGQ0")
+    m2 = __import__("copy").copy(m)
+    m2.call = {**m.call, "control": glmerControl()}
+    bb, _, _ = run_conds(lambda: bootMer(m2, FUN0, nsim=10, seed=101))
+    assert bits(bb.t.ravel(order="F")) != bits(R["boot_t"].ravel(order="F"))
+
+
+def test_control_confint_norm_var(monkeypatch):
+    """Control: boot.ci's var() with double deviations gives another 'norm' interval."""
+    from lme4python import bootmer
+    from lme4python.bootmer import confint_bootMer
+    from lme4python.driver import _LD, _r_mean
+
+    def var_double(x):
+        xm = np.float64(_r_mean(x))
+        s = _LD(0)
+        for v in x:
+            d = v - xm
+            s += _LD(d) * d
+        return float(s / (len(x) - 1))
+    m, R, T = case("epil_nb")
+    bb, _, _ = boot("epil_nb", "boot")
+    monkeypatch.setattr(bootmer, "_r_var", var_double)
+    ci = confint_bootMer(bb, type="norm")
+    assert nan_bits(ci.values.ravel(order="F")) != nan_bits(R["boot_ci_norm"].ravel(order="F"))
+
+
+def test_control_profile_devfun_start(monkeypatch):
+    """Control: a devfun2 whose PIRLS starts at the initial theta (not the fit's, as R's
+    getME(m, "devfun")) gives another profile."""
+    import dataclasses
+    from lme4python import profile, profiling
+    from lme4python.driver import glmerControl
+    from lme4python.glmer import mkGlmerDevfun
+
+    def devfun_theta0(mm):
+        ctrl = dataclasses.replace(glmerControl(), tol_pwrss=mm.devcomp.cmp["tolPwrss"])
+        return mkGlmerDevfun(mm.lf, mm.family, int(mm.devcomp.dims["nAGQ"]), ctrl)
+    m, R, T = case("cbpp_nAGQ1")
+    monkeypatch.setattr(profiling, "glmer_devfun", devfun_theta0)
+    pr = profile(m, which="theta_", delta=0.3)
+    got = np.column_stack([pr.columns[c] for c in T["prof_theta_colnames"]])
+    assert got.shape != R["prof_theta"].shape or bits(got) != bits(R["prof_theta"])
