@@ -601,6 +601,8 @@ def data_column(data: Mapping[str, Any], name: str):
     if name not in data:
         raise KeyError(f"object '{name}' not found")
     v = data[name]
+    if isinstance(v, RFactor):
+        return v
     cat = getattr(v, "cat", None)
     if cat is not None and hasattr(cat, "categories") and hasattr(cat, "codes"):
         cats, codes, ordered = cat.categories, np.asarray(cat.codes), bool(cat.ordered)
@@ -851,6 +853,19 @@ class _Eval:
             if fn == "as.factor" and isinstance(x, RFactor):
                 return x
             return r_factor(x, ordered=(fn == "ordered"))
+        if fn == "cbind" and len(pos) == len(args):
+            cols, cnames = [], []
+            for nm, a in args:
+                x = self(a)
+                if isinstance(x, RFactor):
+                    x = x.codes.astype(np.float64)
+                if isinstance(x, RMatrix):
+                    x = x.x
+                cols.append(np.asarray(x, np.float64))
+                cnames.append(nm if nm is not None else deparse(a))
+            n = max(c.size for c in cols)
+            cols = [np.full(n, c[0]) if c.size == 1 else c for c in cols]
+            return RMatrix(np.column_stack(cols), cnames)
         if fn == "poly":
             return self.poly(e, pos, named)
         if fn == "scale" and len(pos) == 1 and not named:
@@ -1255,7 +1270,8 @@ def frame_varnames(formula: str, framenames: list[str], fixed_only: bool = False
 def fixed_part(formula: str, data: Mapping[str, Any],
                contrasts: Mapping[str, Any] | None = None, subset=None, weights=None,
                offset=None, na_action: str = "na.omit",
-               assign_out: dict | None = None) -> FixedPart:
+               assign_out: dict | None = None,
+               allow_matrix: bool = False) -> FixedPart:
     """model.response / model.offset / model.weights / model.matrix(nobars(formula),
     fr, contrasts) as lme4 2.0-6 mkFormula computes them, with
     ``fr <- model.frame(subbars(formula), data, subset, weights, na.action, offset,
@@ -1335,9 +1351,12 @@ def fixed_part(formula: str, data: Mapping[str, Any],
     # model.response
     y = vals[fr_names[0]]
     if isinstance(y, RMatrix):
-        if y.x.shape[1] != 1:
+        if allow_matrix and y.x.shape[1] == 2:
+            y = y.x                                    # binomial cbind(successes, failures)
+        elif y.x.shape[1] == 1:
+            y = y.x[:, 0]
+        else:
             raise NotImplementedError("matrix responses not implemented")
-        y = y.x[:, 0]
     if isinstance(y, RFactor) or y.dtype.kind not in "biuf":
         raise ValueError("response must be numeric")         # mkRespMod
     if y.dtype.kind == "b":

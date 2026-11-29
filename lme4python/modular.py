@@ -1066,7 +1066,8 @@ def checkScaleX(X: np.ndarray, colnames: list[str], kind: str = "warning", tol: 
 
 def lFormula(formula: str, data: Mapping[str, Any], REML: bool = True,
              contrasts: Mapping[str, Any] | None = None, subset=None, weights=None,
-             na_action: str = "na.omit", offset=None, control=None) -> LFormula:
+             na_action: str = "na.omit", offset=None, control=None,
+             allow_matrix: bool = False) -> LFormula:
     """R ``lFormula(formula, data, REML, subset, weights, na.action, offset,
     contrasts)`` with default control. ``contrasts``: R's named list, a dict
     variable -> contr.* name or numeric matrix (Track I). Track K (DESIGN K1):
@@ -1085,7 +1086,8 @@ def lFormula(formula: str, data: Mapping[str, Any], REML: bool = True,
         raise ValueError("!checkLHS || length(as.formula(formula, env = denv)) == 3 is not TRUE")
     # fixed part and the model frame's rows (subset, na.action): rformula (Tracks I, K);
     # first, as it also rejects bars that parse_formula's `+` split cannot see
-    fx = fixed_part(formula, data, contrasts, subset, weights, offset, na_action)
+    fx = fixed_part(formula, data, contrasts, subset, weights, offset, na_action,
+                    allow_matrix=allow_matrix)
     f = parse_formula(formula)
     n = fx.n
     # random-term variables (all.vars of transforms such as log(x + 1), Track J): the

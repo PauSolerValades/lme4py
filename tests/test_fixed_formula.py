@@ -311,7 +311,7 @@ def test_control_offset_dropped(monkeypatch) -> None:
     import lme4python.modular as modular
     orig = modular.fixed_part
     monkeypatch.setattr(modular, "fixed_part",
-                        lambda *a: dataclasses.replace(orig(*a), offset=None))
+                        lambda *a, **k: dataclasses.replace(orig(*a, **k), offset=None))
     _, trace = fit_traced("offset")
     assert first_trace_diff(trace, read_fixture(FX / "offset")) == 0
 
@@ -367,7 +367,7 @@ def test_no_fixed_effects_ldRX2_is_zero() -> None:
     ("Reaction ~ `Days` + (1|Subject)", "backquoted names"),
     ("Reaction ~ Days[1] + (1|Subject)", "operator `\\[`"),
     ("Reaction ~ . + (Days||Subject)", "'.' together with '||'"),
-    ("cbind(Reaction, Days) ~ Days + (1|Subject)", "function or operator `cbind`"),
+    ("cbind(Reaction, Days) ~ Days + (1|Subject)", "matrix responses not implemented"),
     ("Reaction ~ Days + (1|Subject) - 1", "random-effects term not joined by `\\+`"),
     ("Reaction ~ Days + (1|Subject) + (0 + Days|Subject) - 1", "random-effects term not joined"),
 ])

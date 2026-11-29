@@ -519,7 +519,7 @@ def getME(m: LmerMod, name: str):
         "RX": lambda: m.pp.RX(), "RZX": lambda: pp.RZX.copy(), "sigma": lambda: m.sigma,
         "Gp": lambda: np.r_[0, np.cumsum(np.multiply(nl, nc))].astype(np.int32),
         "flist": lambda: dict(m.flist), "fixef": lambda: dict(m.fixef),
-        "beta": lambda: m.pp.beta(1.0), "REML": lambda: dims["REML"],
+        "beta": lambda: (m.beta if m.beta is not None else m.pp.beta(1.0)), "REML": lambda: dims["REML"],
         "is_REML": lambda: isREML(m), "n_rtrms": lambda: len(m.cnms),
         "n_rfacs": lambda: len(m.flist), "N": lambda: dims["N"], "n": lambda: dims["n"],
         "p": lambda: dims["p"], "q": lambda: dims["q"], "npar": lambda: dims.get("npar", len(m.lf.reTrms.lower)),   # R: %||% length(getLower)
@@ -839,7 +839,10 @@ class Family:
 
 
 def family(m: LmerMod) -> Family:
-    """R ``family(m)`` for an lmer fit: gaussian(link = "identity")."""
+    """R ``family(m)``: for an lmer fit gaussian(link="identity"); for a glmer fit
+    the fitted family (a ``glmer.GlmerFamily``, R's ``resp$family``)."""
+    if getattr(m, "GLMM", False) and m.family is not None:
+        return m.family
     return Family("gaussian", "identity")
 
 

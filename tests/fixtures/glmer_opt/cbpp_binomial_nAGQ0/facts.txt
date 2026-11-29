@@ -1,0 +1,4 @@
+family	binomial
+link	logit
+optimizer2	bobyqa
+optinfo_message	Normal exit from bobyqa

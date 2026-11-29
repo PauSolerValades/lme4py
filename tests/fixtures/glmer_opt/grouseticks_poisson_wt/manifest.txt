@@ -1,0 +1,76 @@
+# glmer fixture: grouseticks_poisson_wt
+# family=poisson link=log nAGQ=1
+# trace_phase codes: 0=pre 1=opt1 2=opt2 3=deriv 4=reset 5=bound
+data_INDEX_code i4 403
+data_TICKS f8 403
+data_BROOD_code i4 403
+data_HEIGHT f8 403
+data_YEAR_code i4 403
+data_LOCATION_code i4 403
+data_cHEIGHT f8 403
+data_wts f8 403
+init_pp_X f8 403 3
+init_pp_Lambdat.x f8 118
+init_pp_Lambdat.i i4 118
+init_pp_Lambdat.p i4 119
+init_pp_Lambdat csc 118 118
+init_pp_LamtUt.x f8 403
+init_pp_LamtUt.i i4 403
+init_pp_LamtUt.p i4 404
+init_pp_LamtUt csc 118 403
+init_pp_Ut.x f8 403
+init_pp_Ut.i i4 403
+init_pp_Ut.p i4 404
+init_pp_Ut csc 118 403
+init_pp_Zt.x f8 403
+init_pp_Zt.i i4 403
+init_pp_Zt.p i4 404
+init_pp_Zt csc 118 403
+init_pp_Lind i4 118
+init_pp_RZX f8 118 3
+init_pp_V f8 403 3
+init_pp_VtV f8 3 3
+init_pp_Utr f8 118
+init_pp_Vtr f8 3
+init_pp_Xwts f8 403
+init_pp_beta0 f8 3
+init_pp_delb f8 3
+init_pp_delu f8 118
+init_pp_theta f8 1
+init_pp_u0 f8 118
+init_resp_y f8 403
+init_resp_weights f8 403
+init_resp_offset f8 403
+init_resp_mu f8 403
+init_resp_sqrtXwt f8 403
+init_resp_sqrtrwt f8 403
+init_resp_wtres f8 403
+init_resp_eta f8 403
+init_resp_n f8 403
+init_lp0 f8 403
+init_baseOffset f8 403
+family_link_code f8 2
+GQmat f8 1 3
+fac i4 403
+baseOffset f8 403
+dpars i4 1
+offset_arg f8 403
+weights_arg f8 403
+trace_par f8 850
+trace_npar i4 229
+trace_deviance f8 229
+trace_phase i4 229
+optinfo_feval i4 1
+optinfo_val f8 4
+fixef f8 3
+theta f8 1
+beta f8 3
+logLik f8 1
+deviance f8 1
+sigma f8 1
+nAGQ i4 1
+dispersion f8 1
+u f8 118
+resDev f8 1
+pwrss f8 1
+aic f8 1

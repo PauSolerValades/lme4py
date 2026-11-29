@@ -1,0 +1,66 @@
+# glmer fixture: cbpp_binomial_nAGQ0
+# family=binomial link=logit nAGQ=0
+# trace_phase codes: 0=pre 1=opt1 2=opt2 3=deriv 4=reset 5=bound
+data_herd_code i4 56
+data_incidence f8 56
+data_size f8 56
+data_period_code i4 56
+init_pp_X f8 56 4
+init_pp_Lambdat.x f8 15
+init_pp_Lambdat.i i4 15
+init_pp_Lambdat.p i4 16
+init_pp_Lambdat csc 15 15
+init_pp_LamtUt.x f8 56
+init_pp_LamtUt.i i4 56
+init_pp_LamtUt.p i4 57
+init_pp_LamtUt csc 15 56
+init_pp_Ut.x f8 56
+init_pp_Ut.i i4 56
+init_pp_Ut.p i4 57
+init_pp_Ut csc 15 56
+init_pp_Zt.x f8 56
+init_pp_Zt.i i4 56
+init_pp_Zt.p i4 57
+init_pp_Zt csc 15 56
+init_pp_Lind i4 15
+init_pp_RZX f8 15 4
+init_pp_V f8 56 4
+init_pp_VtV f8 4 4
+init_pp_Utr f8 15
+init_pp_Vtr f8 4
+init_pp_Xwts f8 56
+init_pp_beta0 f8 4
+init_pp_delb f8 4
+init_pp_delu f8 15
+init_pp_theta f8 1
+init_pp_u0 f8 15
+init_resp_y f8 56
+init_resp_weights f8 56
+init_resp_offset f8 56
+init_resp_mu f8 56
+init_resp_sqrtXwt f8 56
+init_resp_sqrtrwt f8 56
+init_resp_wtres f8 56
+init_resp_eta f8 56
+init_resp_n f8 56
+init_lp0 f8 56
+init_baseOffset f8 56
+family_link_code f8 2
+trace_par f8 21
+trace_npar i4 21
+trace_deviance f8 21
+trace_phase i4 21
+optinfo_feval i4 1
+optinfo_val f8 1
+fixef f8 4
+theta f8 1
+beta f8 4
+logLik f8 1
+deviance f8 1
+sigma f8 1
+nAGQ i4 1
+dispersion f8 1
+u f8 15
+resDev f8 1
+pwrss f8 1
+aic f8 1
