@@ -65,3 +65,9 @@ __all__ = ["CSC", "LFormula", "LmerResp", "MerPredD", "ReTrms", "lFormula", "mer
            "varianceProf", "BootMer", "bootMer", "confint_bootMer",
            # Track U
            "ModelMatrix", "terms", "PredictSE"]
+from .plots import (dotplot_ranef, dotplot_ranef_data, plot_merMod, plot_merMod_data,  # Track Z3
+                    plot_ranef_data, qqmath_merMod, qqmath_merMod_data, qqmath_ranef,
+                    qqmath_ranef_data, xyplot_profile, xyplot_profile_data)
+__all__ += ["dotplot_ranef", "dotplot_ranef_data", "plot_merMod", "plot_merMod_data",  # Track Z3
+            "plot_ranef_data", "qqmath_merMod", "qqmath_merMod_data", "qqmath_ranef",
+            "qqmath_ranef_data", "xyplot_profile", "xyplot_profile_data"]
