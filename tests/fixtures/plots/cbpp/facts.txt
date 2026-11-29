@@ -1,0 +1,52 @@
+plot_xlab	fitted(.)
+plot_ylab	resid(., type = "pearson")
+plot_npanel	1
+plot_calls	1:grid	1:points	1:abline
+plot_id_xlab	fitted(.)
+plot_id_ylab	resid(., type = "pearson")
+plot_id_npanel	1
+plot_id_c3_labels	1	5	11	11
+plot_id_calls	1:grid	1:points	1:text	1:abline
+plot_idlab_xlab	fitted(.)
+plot_idlab_ylab	resid(., type = "pearson")
+plot_idlab_npanel	1
+plot_idlab_c3_labels	o1	o3	o10	o14	o17	o19	o26	o36	o37	o38	o49
+plot_idlab_calls	1:grid	1:points	1:text	1:abline
+qq_xlab	Standard normal quantiles
+qq_ylab	Standardized residuals
+qq_npanel	1
+qq_calls	1:abline	1:points
+qq_id_xlab	Standard normal quantiles
+qq_id_ylab	Standardized residuals
+qq_id_npanel	1
+qq_id_c3_labels	1	5	11	11
+qq_id_calls	1:abline	1:points	1:text
+dot_names	herd
+dot_herd_main	herd
+dot_herd_npanel	1
+dot_herd_condlevels	(Intercept)
+dot_herd_ylevels	13	10	15	6	2	9	5	11	12	4	3	1	8	7	14
+dot_herd_calls	1:abline	1:abline	1:segments	1:points
+dot_lev_names	herd
+dot_lev_herd_npanel	1
+dot_lev_herd_condlevels	(Intercept)
+dot_lev_herd_ylevels	13	10	15	6	2	9	5	11	12	4	3	1	8	7	14
+dot_lev_herd_calls	1:abline	1:abline	1:segments	1:points
+dot_exp_names	herd
+dot_exp_herd_main	herd
+dot_exp_herd_npanel	1
+dot_exp_herd_condlevels	(Intercept)
+dot_exp_herd_ylevels	13	10	15	6	2	9	5	11	12	4	3	1	8	7	14
+dot_exp_herd_calls	1:abline	1:abline	1:segments	1:points
+qqre_names	herd
+qqre_herd_ylab	Standard normal quantiles
+qqre_herd_main	herd
+qqre_herd_npanel	1
+qqre_herd_condlevels	(Intercept)
+qqre_herd_calls	1:grid	1:abline	1:segments	1:points
+qqre_nocv_names	herd
+qqre_nocv_herd_xlab	Standard normal quantiles
+qqre_nocv_herd_main	herd
+qqre_nocv_herd_npanel	1
+qqre_nocv_herd_condlevels	(Intercept)
+qqre_nocv_herd_calls	1:points
