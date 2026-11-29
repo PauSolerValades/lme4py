@@ -156,6 +156,11 @@ def as_family(family) -> GlmerFamily:
     return GlmerFamily(fam.family, link)
 
 
+def linkinv(family: GlmerFamily, eta) -> np.ndarray:
+    """R ``family$linkinv(eta)`` (C++ link for a supported family)."""
+    return glmFamilyPtr(family.family, family.link).linkInv(np.asarray(eta, dtype=float))
+
+
 def GHrule(ord: int) -> np.ndarray:
     """R ``GHrule(nAGQ)``: an ``ord x 3`` matrix (z, w, ldnorm); ``ord=0`` is
     ``matrix(numeric(0), 0, 3)`` (``nrow`` 0, the nAGQ=0 PIRLS path)."""
@@ -186,6 +191,15 @@ class GlmResp:
 
     def resDev(self) -> float:
         return self.ptr.resDev()
+
+    def devResid(self) -> np.ndarray:
+        return self.ptr.devResid(len(self.y))
+
+    def wrkResids(self) -> np.ndarray:
+        return self.ptr.wrkResids(len(self.y))
+
+    def eta(self) -> np.ndarray:
+        return self.ptr.eta(len(self.y))
 
 
 def _family_initialize(fam: GlmerFamily, y: np.ndarray, weights: np.ndarray,
@@ -417,11 +431,10 @@ def _mkGlmerMod(rho: Rho, opt: dict, lf: LFormula, lme4conv) -> LmerMod:
     nan = math.nan
     dev = opt["fval"]
     # lm_wrss only handles the lmer object; compute the same quantity from the
-    # C state: d_wrss = sum((sqrtWrkWt*(y-mu))^2) after updateWts().
-    yv = np.asarray(resp.y, float)
+    # R lm_wrss reads the response's stored working residuals (wtres);
+    # computing sqrtWrkWt*(y-mu) only agrees for lmer, not e.g. Gamma.
+    wrss = float(np.sum(np.asarray(resp.wtres, float) ** 2))
     muv = resp.ptr.mu(n)
-    sw = resp.ptr.sqrtWrkWt(n)
-    wrss = float(np.sum((sw * (yv - muv)) ** 2))
     pwrss = wrss + sqrLenU
     sigmaML = pwrss / n
     useSc = dims["useSc"]

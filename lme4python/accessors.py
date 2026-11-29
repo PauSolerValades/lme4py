@@ -284,10 +284,12 @@ def ranef(m: LmerMod, condVar: bool = True, drop: bool = False,
 
 
 def VarCorr(m: LmerMod) -> VarCorrMerMod:
-    """R ``VarCorr(m)`` (mkVarCorr, relReCovs = TRUE; any Covariance class).
-    Names: one per term, the term's factor; if any repeat, R's
-    ``make.names(nms, unique = TRUE)`` (``Subject``, ``Subject.1``)."""
+    """R ``VarCorr(m)`` (mkVarCorr). For a GLMM ``relReCovs = useSc = FALSE``,
+    so the group matrices are *unscaled* and there is no Residual row; ``sc``
+    (the attribute) is still ``sigma(m)``. Names: one per term, the term's
+    factor; if any repeat, R's ``make.names(nms, unique = TRUE)``."""
     sc = m.sigma
+    rel = not getattr(m, "GLMM", False)              # relReCovs = !isGLMM
     terms = list(_terms(m))
     nms = [g for g, *_ in terms]
     if len(set(nms)) < len(nms):
@@ -295,13 +297,13 @@ def VarCorr(m: LmerMod) -> VarCorrMerMod:
     groups = {}
     for nm, (g, cn, _, rc) in zip(nms, terms):
         Li = rc.getLambda()                           # getLambda(reCovs[[i]])
-        Si = sc * sc * _tcrossprod(Li)                # (sc * sc) * tcrossprod(Li)
+        Si = (sc * sc) * _tcrossprod(Li) if rel else _tcrossprod(Li)
         sd = np.sqrt(np.diag(Si))
         with np.errstate(invalid="ignore", divide="ignore"):   # sd 0: NaN, silently as R
             cor = Si / sd[:, None] / sd[None, :]      # Si/Si.sd/rep(Si.sd, each = nc)
         np.fill_diagonal(cor, 1.0)
         groups[nm] = VcMat(Si, dict(zip(cn, sd.tolist())), cor, list(cn), rc.vcmat_type)
-    return VarCorrMerMod(groups, sc, True)
+    return VarCorrMerMod(groups, sc, rel)
 
 
 def fitted(m: LmerMod) -> np.ndarray:
@@ -319,15 +321,31 @@ def _match_arg(arg: str, choices: tuple[str, ...]) -> str:
     return hits[0]
 
 
-def residuals(m: LmerMod, type: str = "response", scaled: bool = False) -> np.ndarray:
-    """R ``residuals(m, type, scaled)`` for lmer (residuals.merMod -> residuals.lmResp):
-    "working" / "response" = y - mu, "deviance" / "pearson" = resp$wtres (the
-    weighted residuals sqrt(w) (y - mu)), "partial" stops as R; ``scaled``: divided
-    by sigma. Names as ``fitted``; na.exclude pads NA (naresid)."""
-    type = _match_arg(type, ("working", "response", "deviance", "pearson", "partial"))
+def residuals(m: LmerMod, type: str | None = None, scaled: bool = False) -> np.ndarray:
+    """R ``residuals(m, type, scaled)`` (residuals.merMod -> residuals.lmResp /
+    residuals.glmResp). lmer's default is "response", glmer's "deviance";
+    glmer's deviance is ``sign(y-mu) * sqrt(pmax(0, devResid))`` and working is
+    ``resp$wrkResids()``. Names as ``fitted``; na.exclude pads NA (naresid)."""
+    glmm = getattr(m, "GLMM", False)
+    if type is None:
+        type = "deviance" if glmm else "response"
+    choices = (("deviance", "pearson", "working", "response", "partial") if glmm
+               else ("working", "response", "deviance", "pearson", "partial"))
+    type = _match_arg(type, choices)
     if type == "partial":
         raise NotImplementedError("partial residuals are not implemented yet")   # R's stop()
-    r = m.y - m.mu if type in ("working", "response") else m.resp.resp.wtres.copy()
+    if glmm:
+        if type == "response":
+            r = m.y - m.mu
+        elif type == "working":
+            r = m.resp.wrkResids()
+        elif type == "pearson":
+            r = m.resp.resp.wtres.copy()
+        else:                                              # deviance
+            d = np.sqrt(np.maximum(0.0, m.resp.devResid()))
+            r = np.where(m.y > m.mu, d, -d)
+    else:
+        r = m.y - m.mu if type in ("working", "response") else m.resp.resp.wtres.copy()
     if scaled:
         r = r / m.sigma
     return napredict(m.na_action, r)                    # naresid: na.exclude pads NA

@@ -28,28 +28,70 @@ def _model_frame(formula: str, data: Mapping[str, Any]) -> dict[str, np.ndarray]
 
 # ---- 1. vcov ----------------------------------------------------------------
 
-def _vcov_dpo(m: LmerMod, sigm: float, correlation: bool):
-    """vcov.merMod for an lmer fit: ``V <- sigm^2 * pp$unsc()``, then
-    ``as(V, "dpoMatrix")`` and (correlation) ``as(rr, "corMatrix")``.
-    Returns (x, corr): x = the dpoMatrix ``@x`` slot (R keeps both triangles),
-    corr = its ``@factors$correlation@x`` or None."""
+def _calc_vcov_hess(h: np.ndarray, ntheta: int):
+    """vcov.merMod's ``calc.vcov.hess(h)``: ``solve(h)`` (dgesv), drop the first
+    ``ntheta`` var-cov parameters, ``forceSymmetric(h + t(h))`` (uplo "U").
+    None where R's ``tryCatch(solve(h), error=...)`` gives an NA matrix."""
+    from .diagnostics import _solve_default
+    try:
+        hi = _solve_default(h)
+    except ValueError:
+        return None
+    idx = np.arange(ntheta, h.shape[0])
+    h2 = hi[np.ix_(idx, idx)]
+    return h2 + h2.T                          # forceSymmetric(h + t(h)), uplo = "U"
+
+
+def _vcov_merMod(m: LmerMod, sigm: float, correlation: bool, use_hessian: bool | None):
+    """vcov.merMod: the RX estimate ``V <- sigm^2 * pp$unsc()``, replaced by the
+    finite-difference Hessian when it is available and wanted (a glmer fit),
+    then ``as(V, "dpoMatrix")`` and (correlation) ``as(rr, "corMatrix")``.
+    Returns (x, corr): x = the dpoMatrix ``@x`` slot (both triangles), corr =
+    its ``@factors$correlation@x`` or None."""
     _no_rescale(m, "vcov()")
-    x = (sigm * sigm) * m.pp.unsc()           # R: sigm^2 is sigm * sigm
+    ntheta = len(m.theta)
+    h = m.optinfo.derivs.Hessian if m.optinfo.derivs is not None else None
+    hess_avail = h is not None and h.shape[0] > ntheta
+    if use_hessian is None:
+        use_hessian = hess_avail
+    if use_hessian and not hess_avail:
+        raise ValueError("'use.hessian'=TRUE specified, but Hessian is unavailable")
+    V = (sigm * sigm) * m.pp.unsc()           # R: sigm^2 is sigm * sigm
+    bad = True
+    if hess_avail:
+        Vh = _calc_vcov_hess(h, ntheta)
+        bad = Vh is None or bool(np.isnan(Vh).any())
+        if not bad and np.linalg.eigvalsh(Vh).min() <= 0:
+            bad = True
+        if not use_hessian and not bad:       # R's var.hess.tol warning
+            tol = 1e-4
+            if np.any(np.abs(V - Vh) > tol * Vh):
+                warnings.warn("variance-covariance matrix computed from finite-difference "
+                              "Hessian\nand from RX differ by >0.0001: consider "
+                              "'use.hessian=TRUE'")
+    if use_hessian and not bad:
+        V = Vh
     try:
         # shortcut: R's .dsy2dpo positive-definiteness test is approximated by
         # numpy's Cholesky; a borderline matrix may decide differently.
-        np.linalg.cholesky(x)
+        np.linalg.cholesky(V)
     except np.linalg.LinAlgError as e:
         warnings.warn(f"Computed variance-covariance matrix problem: {e};\nreturning NA matrix")
-        return np.full(x.shape, np.nan), (np.full(x.shape, np.nan) if correlation else None)
+        return np.full(V.shape, np.nan), (np.full(V.shape, np.nan) if correlation else None)
     corr = None
     if correlation and not np.isnan(sigm):
-        sd = np.sqrt(np.diag(x))
-        corr = x / sd[:, None] / sd[None, :]      # from@x/sd/rep(sd, each = n)
+        sd = np.sqrt(np.diag(V))
+        corr = V / sd[:, None] / sd[None, :]      # from@x/sd/rep(sd, each = n)
         np.fill_diagonal(corr, 1.0)
     elif correlation:
-        corr = x.copy()
-    return x, corr
+        corr = V.copy()
+    return V, corr
+
+
+def _vcov_dpo(m: LmerMod, sigm: float, correlation: bool):
+    """vcov.merMod with R's default ``use.hessian``: the Hessian path for a
+    glmer fit, the RX estimate for lmer."""
+    return _vcov_merMod(m, sigm, correlation, None)
 
 
 def _no_rescale(m: LmerMod, what: str) -> None:
@@ -75,7 +117,7 @@ def vcov(m: LmerMod, correlation: bool = True, sigm: float | None = None,
     if full:
         return vcov_full(m, m.sigma if sigm is None else sigm)[0]
     _check_hessian(m, use_hessian)
-    x, _ = _vcov_dpo(m, m.sigma if sigm is None else sigm, False)
+    x, _ = _vcov_merMod(m, m.sigma if sigm is None else sigm, False, use_hessian)
     return np.triu(x) + np.triu(x, 1).T        # as.matrix(<dsy, uplo "U">)
 
 
@@ -195,9 +237,12 @@ def ngrps(m: LmerMod) -> dict[str, int]:
 
 
 def npar(m: LmerMod) -> int:
-    """lme4 ``npar.merMod``: length(beta) + length(par) + useSc."""
+    """lme4 ``npar.merMod``: length(beta) + length(par) + useSc, plus one for a
+    Negative Binomial family's extra ``theta`` (glmer.nb)."""
     # getParLength: length(par) over the terms' Covariance objects (< theta for cs/ar1)
-    return len(m.fixef) + sum(len(rc.par) for rc in m.reCovs) + m.devcomp.dims["useSc"]
+    k = len(m.fixef) + sum(len(rc.par) for rc in m.reCovs) + m.devcomp.dims["useSc"]
+    fam = getattr(getattr(m, "family", None), "family", None) or ""
+    return k + int("Negative Binomial" in fam)
 
 
 def df_residual(m: LmerMod) -> int:
@@ -856,11 +901,19 @@ def na_action(m: LmerMod):
 
 def methTitle(dims: Mapping[str, int]) -> str:
     """lme4 ``methTitle(m@devcomp$dims)``. R's ``paste("maximum likelihood", NULL)``
-    keeps the separator: the ML title ends in a space (as R prints it)."""
-    if dims["GLMM"]:
-        raise NotImplementedError("methTitle for GLMMs (phase 2)")
-    kind = ("Linear", "Nonlinear")[dims["NLMM"]]
-    return f"{kind} mixed model fit by " + ("REML" if dims["REML"] else "maximum likelihood ")
+    keeps the separator: the ML/LMM title ends in a space (as R prints it)."""
+    glmm, nlmm = int(dims["GLMM"]), int(dims["NLMM"])
+    kind = ("Linear", "Nonlinear", "Generalized linear", "Generalized nonlinear")[
+        glmm * 2 + nlmm]
+    if dims["REML"]:
+        return f"{kind} mixed model fit by REML"
+    ml = "maximum likelihood "
+    if glmm:
+        nAGQ = dims["nAGQ"]
+        ml = "maximum likelihood " + (
+            "(Laplace Approximation)" if nAGQ == 1 else
+            f"(Adaptive Gauss-Hermite Quadrature, nAGQ = {nAGQ})")
+    return f"{kind} mixed model fit by {ml}"
 
 
 @dataclass
@@ -1011,25 +1064,36 @@ class SummaryMerMod:
 
 def summary(m: LmerMod, correlation: bool | None = None,
             use_hessian: bool | None = None) -> SummaryMerMod:
-    """R ``summary(m)`` (summary.merMod) for an lmer fit."""
+    """R ``summary(m)`` (summary.merMod) for an lmer or glmer fit."""
     from .accessors import VarCorr
-    _check_hessian(m, use_hessian)
+    from .pchisq import pnorm
+    glmm = getattr(m, "GLMM", False)
     p = len(m.fixef)
     corrSet = correlation
     if correlation is None:
         correlation = p <= COR_MAX
     sig = m.sigma
-    x, corr = _vcov_dpo(m, sig, correlation)
+    x, corr = _vcov_merMod(m, sig, correlation, use_hessian)
     est = np.array(list(m.fixef.values()))
     se = np.sqrt(np.diag(x))
-    coefs = np.column_stack([est, se, est / se]) if p > 0 else np.zeros((0, 2))
+    useSc = bool(m.devcomp.dims["useSc"])
+    if p > 0:
+        cf3 = est / se
+        coefs = np.column_stack([est, se, cf3])
+        colnames = ["Estimate", "Std. Error", "t value" if useSc else "z value"]
+        if glmm:                                       # Pr(>|z|) = 2*pnorm(abs(z), lower=FALSE)
+            coefs = np.column_stack([coefs, np.array([2 * pnorm(abs(z), False, False) for z in cf3])])
+            colnames.append("Pr(>|z|)")
+    else:
+        coefs, colnames = np.zeros((0, 2)), ["Estimate", "Std. Error"]
     la = llikAIC(m)
     return SummaryMerMod(
-        methTitle=methTitle(m.devcomp.dims), objClass="lmerMod", devcomp=m.devcomp,
-        isLmer=True, useScale=bool(m.devcomp.dims["useSc"]), logLik=la["logLik"],
-        family=None, link=None, ngrps=ngrps(m), coefficients=coefs,
-        coefficients_rownames=list(m.fixef),
-        coefficients_colnames=["Estimate", "Std. Error"] + (["t value"] if p > 0 else []),
+        methTitle=methTitle(m.devcomp.dims),
+        objClass="glmerMod" if glmm else "lmerMod", devcomp=m.devcomp,
+        isLmer=not glmm, useScale=useSc, logLik=la["logLik"],
+        family=(m.family.family if glmm else None),
+        link=(m.family.link if glmm else None), ngrps=ngrps(m), coefficients=coefs,
+        coefficients_rownames=list(m.fixef), coefficients_colnames=colnames,
         sigma=sig, vcov=np.triu(x) + np.triu(x, 1).T, vcov_correlation=corr,
         varcor=VarCorr(m), AICtab=la["AICtab"], call=dict(m.call),
         residuals=m.resp.resp.wtres / sig,     # residuals(m, "pearson", scaled = TRUE)
@@ -1038,10 +1102,41 @@ def summary(m: LmerMod, correlation: bool | None = None,
 
 # ---- 2/3. printed text (print.summary.merMod, print.merMod) -----------------------
 
+def _strwrap(x: str, width: int, exdent: int = 0) -> list[str]:
+    """base R ``strwrap(x, width, exdent)`` for a single unindented paragraph.
+    Each line is at most ``width`` columns; continuation lines start with
+    ``exdent`` spaces (counted inside ``width``)."""
+    lines, cur = [], ""
+    for w in x.split():
+        if not cur:
+            cur = w
+        elif len(cur) + 1 + len(w) <= width:
+            cur += " " + w
+        else:
+            lines.append(cur)
+            cur = " " * exdent + w
+    if cur:
+        lines.append(cur)
+    return lines
+
+
 def _prt_methTit(mtit: str, cls: str) -> str:
+    """.prt.methTit: wrapped form uses ``cat(mtit, " [", class, "]", sep="")``
+    (no quotes around the class); the one-liner uses ``%s ['%s']``."""
     if len(mtit) + 5 + len(cls) > 80:
-        raise NotImplementedError("strwrap()ped title (never for lmerMod)")
+        lines = _strwrap(mtit, width=78, exdent=2)
+        return "\n".join(lines) + f" [{cls}]\n"
     return f"{mtit} ['{cls}']\n"
+
+
+def _prt_family(family: str | None, link: str | None) -> str:
+    """.prt.family / ``cat.f(" Family:", f, if(!is.null(ll)) paste(" (",ll,")"))``."""
+    if family is None:
+        return ""
+    parts = [" Family:", family]
+    if link is not None:
+        parts.append(f" ( {link} )")
+    return " ".join(parts) + "\n"
 
 
 def _prt_call(call: dict) -> str:
@@ -1070,7 +1165,8 @@ def _merMod_msgs(m: LmerMod) -> list[str]:
     ctrl = c.get("control") or LmerControl()
     msgs = []
     fx = fixed_part(c["formula"], c["data"], c.get("contrasts"), c.get("subset"),
-                    c.get("weights"), c.get("offset"), c.get("na_action", "na.omit"))
+                    c.get("weights"), c.get("offset"), c.get("na_action", "na.omit"),
+                    allow_matrix=True)
     k = fx.X.shape[1] - len(m.lf.X_colnames)
     if k > 0:
         msgs.append(f"fixed-effect model matrix is rank deficient so dropping {k} "
@@ -1123,44 +1219,132 @@ def _prt_warn(optinfo, summary: bool) -> str:
     return "\n".join([convmsg] + msgs + warns) + "\n" + "\n"
 
 
+def _fancy_quote(sym: str) -> str:
+    """base ``sQuote`` with default options (useFancyQuotes = TRUE, UTF-8)."""
+    return "\u2018" + sym + "\u2019"
+
+
+def _format_pval(pv, digits: int, eps: float = 2.220446049250313e-16) -> np.ndarray:
+    """base ``format.pval(pv, digits, eps)``: p-values below ``eps`` print as
+    ``< eps``; the rest are formatted in two groups (fixed / scientific) because
+    R's ``format`` picks one common notation per vector."""
+    pv = np.asarray(pv, dtype=float)
+    ina = np.isnan(pv)
+    w = pv[~ina]
+    r = np.array([""] * len(w), dtype=object)
+    is0 = w < eps
+    if (~is0).any():
+        nz = w[~is0]
+        expo = np.floor(np.log10(np.where(nz > 0, nz, 1e-50)))
+        fixp = (expo >= -3) | ((expo == -4) & (digits > 1))
+        rr = np.array([""] * len(nz), dtype=object)
+        if fixp.any():
+            rr[fixp] = rformat.format_num(nz[fixp], digits=digits)
+        if (~fixp).any():
+            rr[~fixp] = rformat.format_num(nz[~fixp], digits=digits)
+        r[~is0] = rr
+    if is0.any():
+        d2 = max(1, digits - 2)
+        if (~is0).any():
+            nc = max(len(s) for s in r[~is0])
+            if d2 > 1 and d2 + 6 > nc:
+                d2 = max(1, nc - 7)
+            sep = "" if (d2 == 1 and nc <= 6) else " "
+        else:
+            sep = "" if d2 == 1 else " "
+        r[is0] = "<" + sep + rformat.format_num([eps], digits=d2)[0]
+    if not ina.any():
+        return r
+    out = np.array(["NA"] * len(pv), dtype=object)
+    out[~ina] = r
+    return out
+
+
+def _signif_legend(
+        cutpoints=(0.0, 0.001, 0.01, 0.05, 0.1, 1.0),
+        symbols=("***", "**", "*", ".", " ")) -> str:
+    """the ``attr(Signif, "legend")`` of stats ``symnum`` for P-value stars."""
+    cps = [rformat.format_num([c])[0] for c in cutpoints]
+    out = []
+    for cp, sym in zip(cps, symbols):
+        out += [cp, _fancy_quote(sym)]
+    out.append(cps[-1])
+    return " ".join(out)
+
+
+def _pvalue_symbols(pv, cutpoints=(0.0, 0.001, 0.01, 0.05, 0.1, 1.0),
+                    symbols=("***", "**", "*", ".", " ")) -> np.ndarray:
+    """stats ``symnum(pv, corr = FALSE, na = FALSE, cutpoints, symbols)``."""
+    bounds = list(cutpoints)
+    labels = np.ones(len(pv), dtype=int)
+    pos = np.asarray(pv) > bounds[0]
+    labels[pos] = np.digitize(np.asarray(pv)[pos], bounds, right=True)
+    w = max(len(s) for s in symbols)          # symnum pads on the right (left-justify)
+    return np.array([symbols[i - 1].ljust(w) for i in labels], dtype=object)
+
+
 def printCoefmat(x: np.ndarray, rownames: list[str], colnames: list[str], digits: int) -> str:
-    """stats ``printCoefmat`` for lmer's Estimate / Std. Error / t value matrix
-    (no P values, so no signif. stars; zap.ind empty)."""
+    """stats ``printCoefmat`` for the fit's coefficient matrix. lmer's is
+    Estimate / Std. Error / t value (no P values, no stars); glmer's adds
+    ``Pr(>|z|)`` and (when any p < 0.1) a stars column plus the legend."""
     nr, nc = x.shape
+    hasP = nc >= 4 and bool(colnames) and colnames[nc - 1].startswith("Pr(")
     dig_tst = max(1, min(5, digits - 1))
-    Cf = [["" for _ in range(nc)] for _ in range(nr)]
-    cs = x[:, :nc - 1]
+    k = nc - int(hasP) - 1                    # cs.ind = 1:k, tst.ind = k+1
+    Cf = [["" for _ in range(nc + int(hasP))] for _ in range(nr)]
+    cs = x[:, :k]
     acs = np.abs(cs)
     if np.isfinite(acs).any():
         a = acs[np.isfinite(acs) & (acs != 0)]
         digmin = 1 + (np.floor(np.log10([a.min(), a.max()])) if a.size else np.zeros(2))
         f = rformat.format_num(rformat.rround(cs, max([1.0] + list(digits - digmin))), digits)
         for i in range(nr):
-            for j in range(nc - 1):
+            for j in range(k):
                 Cf[i][j] = f[i, j]
-    ft = rformat.format_num(rformat.rround(x[:, nc - 1], dig_tst), digits)
+    ft = rformat.format_num(rformat.rround(x[:, k], dig_tst), digits)
     for i in range(nr):
-        Cf[i][nc - 1] = ft[i]
-    ok = ~np.isnan(x)
-    ok[:, nc - 1] = False
-    idx = [(i, j) for j in range(nc) for i in range(nr) if ok[i, j]]   # column-major, as Cf[okP]
-    bad = [(i, j) for i, j in idx if (x[i, j] == 0) != (float(Cf[i][j]) == 0)]
+        Cf[i][k] = ft[i]
+    if hasP:
+        pv = x[:, nc - 1]
+        okp = ~np.isnan(pv)
+        fp = _format_pval(pv[okp], dig_tst)
+        for i, s in zip(np.nonzero(okp)[0], fp):
+            Cf[i][nc - 1] = s
+        if okp.any() and bool(np.any(pv[okp] < 0.1)):
+            sym = _pvalue_symbols(pv)
+            for i in range(nr):
+                Cf[i][nc] = sym[i]
+            stars = _signif_legend()
+        else:
+            stars = None
+    else:
+        stars = None
+    # zero-vs-formatted mismatch in the coefficient / test columns (okP = all but P)
+    jmax = nc - 1 if hasP else nc
+    idx = [(i, j) for j in range(jmax) for i in range(nr) if not np.isnan(x[i, j])]
+    bad = [(i, j) for i, j in idx
+           if Cf[i][j] and (x[i, j] == 0) != (float(Cf[i][j]) == 0)]
     if bad:
         f = rformat.format_num([x[i, j] for i, j in bad], max(1, digits - 1))
         for (i, j), s in zip(bad, f):
             Cf[i][j] = s
     for i in range(nr):
         for j in range(nc):
-            if math.isnan(x[i, j]):
-                Cf[i][j] = "NaN" if np.isnan(x[i, j]) else "NA"
-    return rformat.print_matrix(Cf, rownames, colnames, right=True)
+            if np.isnan(x[i, j]):
+                Cf[i][j] = "NaN"
+    out = rformat.print_matrix(Cf, rownames, colnames + ([""] if hasP and stars else []),
+                               right=True)
+    if stars is not None:
+        out += "---\nSignif. codes:  " + stars + "\n"
+    return out
 
 
 def print_summary(s: SummaryMerMod, digits: int = 4, correlation: bool | None = None,
                   ranef_comp=("Variance", "Std.Dev."), show_resids: bool = True) -> str:
     """R ``print(summary(m))`` (print.summary.merMod) as a string, R's defaults
     (``digits = max(3, getOption("digits") - 3)``; differences: DESIGN H6)."""
-    out = _prt_methTit(s.methTitle, s.objClass) + _prt_call(s.call) + "\n"
+    out = _prt_methTit(s.methTitle, s.objClass) + _prt_family(s.family, s.link)
+    out += _prt_call(s.call) + "\n"
     out += _prt_aictab(s.AICtab, 1) + "\n"
     if show_resids:
         out += _prt_resids(s.residuals, digits)
@@ -1196,7 +1380,11 @@ def print_summary(s: SummaryMerMod, digits: int = 4, correlation: bool | None = 
 def print_merMod(m: LmerMod, digits: int = 4, ranef_comp=("Std.Dev.",)) -> str:
     """R ``print(m)`` / ``show(m)`` (print.merMod) as a string (DESIGN H5, H6)."""
     from .accessors import VarCorr
-    out = _prt_methTit(methTitle(m.devcomp.dims), "lmerMod") + _prt_call(m.call)
+    glmm = getattr(m, "GLMM", False)
+    out = _prt_methTit(methTitle(m.devcomp.dims), "glmerMod" if glmm else "lmerMod")
+    if glmm:
+        out += _prt_family(m.family.family, m.family.link)
+    out += _prt_call(m.call)
     out += _prt_aictab(llikAIC(m)["AICtab"], 4)
     out += _prt_VC(VarCorr(m), digits, ranef_comp)
     out += _prt_grps(ngrps(m), m.devcomp.dims["n"])

@@ -478,6 +478,7 @@ class glmRespPtr:
     def mu(self, size) -> np.ndarray: return self._vec("mu", size)
     def eta(self, size) -> np.ndarray: return self._vec("eta", size)
     def devResid(self, size) -> np.ndarray: return self._vec("devResid", size)
+    def wrkResids(self, size) -> np.ndarray: return self._vec("wrkResids", size)
     def sqrtWrkWt(self, size) -> np.ndarray: return self._vec("sqrtWrkWt", size)
     def resDev(self) -> float: return self._scalar(_lib.lme4_glm_resDev)
     def aic(self) -> float: return self._scalar(_lib.lme4_glm_aic)
