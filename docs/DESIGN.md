@@ -816,3 +816,22 @@ wheels are bitwise vs R except the BLAS `ddot` paths; for the 24 measured cases 
 `nlminb` final optimum (`par`/objective, no trace) instead of bits. All other tests and
 the whole dev build stay exact. sdist: sources + vendor, no tests. Test installed copies
 with `tools/test_installed.sh`.
+
+## D30 — Track Y1: glmer C++ core and its nmath subset `DECIDED`
+
+lme4 2.0-6's glmer C++ core is ported verbatim (R-API removal only):
+`glmFamily.{h,cpp}` (C++ families/links; R-callback paths throw "family/link
+not supported"), `glmResp` restored in `respModule.{h,cpp}`, and the
+`external.cpp` entries `pwrssUpdate`/`glmerLaplace`/`glmerAGQ` plus the
+`glm_*`/`glmFamily_*` methods, as C API v8 (arrays owned by the caller, column
+major, 32-bit ints, return codes + `lme4_last_error()`). The nmath functions
+the families need are a standalone C port in `src/compat/lme4_nmath.c` under
+`Rf_*` names — no `libRmath`, no R at runtime. Families/links are selected by
+`family`/`link` strings, not R's `family` object; anything else fails cleanly.
+Fixtures (`tests/fixtures/glmer_core`, generator
+`tools/gen_fixture_glmer_core.R`) record the pp/resp state before R's
+`.Call(glmerLaplace, ...)` and the post-PIRLS state, so tests can rebuild the
+objects and call the same entry. Both binomial-logit (nAGQ 0/1) and
+poisson-log (nAGQ 0/1) are bitwise. Port nmath functions verbatim from the R
+4.5.3 sources: a mathematically equivalent but differently-rounded form
+(e.g. `plogis`) shows up as a 1-ulp PIRLS drift.

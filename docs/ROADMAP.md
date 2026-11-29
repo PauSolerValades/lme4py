@@ -133,3 +133,4 @@ nAGQ/AGQ, `glmerControl`), `glmer.nb`, `nlmer`, `lmList`, `allFit` for glmer.
 | 6 | V + owner decisions | E1–E5 | merged (1860 tests, 7 C); E1 core fix + upstream issue, E2 0-based subset, E3 keep, E4 tripwire, E5 handler; Makefile header-dependency bug fixed |
 | 7 | W (DeepSeek-V4.1-Flash, idealab) | build: Makefile -> build.zig (Zig 0.17.1) | merged; baseline-CPU (native fails bitwise: control); header tracking bug in Zig's batched addCSourceFiles found by strace, fixed per file; 0 FMA/AVX, 38 exports, 1860 + 7 C |
 | 8 | X (Opus -> DeepSeek handoff) | WP-PKG | merged; wheel + sdist pass full suite installed (orchestrator re-ran in scrubbed env); E6 option A (measured tolerances, BLAS-dependent tests only) |
+| 9 | Y1 (DeepSeek) + orchestrator review | WP-GLMM core | merged; plogis port bug found via PIRLS replay and fixed (bitwise, both families); nmath bitwise test added by orchestrator (4487 values); 8 C tests, 1867 pytest |
