@@ -1,0 +1,5 @@
+# section data/mixed; lme4 2.0-6, R 4.5.3; tools/gen_fixture_helpers.R
+data_y f8 12
+data_x f8 12
+data_h i4 12
+data_k i4 12

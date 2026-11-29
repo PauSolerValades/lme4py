@@ -1,0 +1,17 @@
+# section nested; lme4 2.0-6, R 4.5.3; tools/gen_fixture_helpers.R
+factorize_1_codes_Days i4 180
+factorize_1_codes_Subject i4 180
+factorize_2_codes_Subject i4 180
+factorize_3_codes_x i4 12
+factorize_3_codes_g i4 12
+factorize_3_codes_h i4 12
+factorize_3_codes_k i4 12
+factorize_4_codes_g i4 12
+factorize_4_codes_h i4 12
+factorize_5_codes_x i4 12
+factorize_5_codes_g i4 12
+factorize_5_codes_h i4 12
+factorize_5_codes_k i4 12
+factorize_6_codes_batch i4 60
+factorize_6_codes_cask i4 60
+factorize_6_codes_sample i4 60

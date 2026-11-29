@@ -1,0 +1,7 @@
+columns	herd	incidence	size	period
+class_herd	factor
+levels_herd	1	2	3	4	5	6	7	8	9	10	11	12	13	14	15
+class_incidence	double
+class_size	double
+class_period	factor
+levels_period	1	2	3	4

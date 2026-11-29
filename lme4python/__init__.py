@@ -31,6 +31,8 @@ from .prediction import PredictSE                                        # Track
 # Track Z2 (helpers)
 from .vcconv import (ClenVector, Cv_to_Sv, Cv_to_Vv, Sv_to_Cv, Vv_to_Cv, mlist2vec, vec2mlist,
                      vec2STlist)
+from .formula_tools import (expandDoubleVerts, factorize, findbars, isNested, nobars, reOnly,
+                            subbars)
 
 __all__ = ["CSC", "LFormula", "LmerResp", "MerPredD", "ReTrms", "lFormula", "merPredD",
            "mkLmerConstruction", "mkReTrms", "mkRespMod", "parse_formula",
@@ -70,4 +72,5 @@ __all__ = ["CSC", "LFormula", "LmerResp", "MerPredD", "ReTrms", "lFormula", "mer
            "ModelMatrix", "terms", "PredictSE",
            # Track Z2 (helpers)
            "ClenVector", "Cv_to_Sv", "Cv_to_Vv", "Sv_to_Cv", "Vv_to_Cv", "mlist2vec", "vec2mlist",
-           "vec2STlist"]
+           "vec2STlist", "expandDoubleVerts", "factorize", "findbars", "isNested", "nobars",
+           "reOnly", "subbars"]

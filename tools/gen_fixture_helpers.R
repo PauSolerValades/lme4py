@@ -156,6 +156,75 @@ formulas <- function() {
     finish("formulas")
 }
 
+## ---- datasets: columns with R's classes (facts: column<TAB>class; factor levels) ------
+dump_data <- function(d) {
+    fact("columns", names(d))
+    for (nm in names(d)) {
+        v <- d[[nm]]
+        cls <- if (is.factor(v)) "factor" else if (is.character(v)) "character" else typeof(v)
+        fact(paste0("class_", nm), c(cls, if (is.ordered(v)) "ordered"))
+        if (is.factor(v)) {
+            put(paste0("data_", nm), as.integer(v) - 1L, type = "i4")
+            fact(paste0("levels_", nm), levels(v))
+        } else if (is.character(v)) fact(paste0("data_", nm), v)
+        else if (is.integer(v)) put(paste0("data_", nm), v, type = "i4")
+        else put(paste0("data_", nm), v)
+    }
+}
+DATASETS <- list(sleepstudy = sleepstudy, cbpp = cbpp, grouseticks = grouseticks,
+                 Penicillin = Penicillin, Pastes = Pastes)
+datasets <- function() {
+    for (nm in names(DATASETS)) {
+        start(file.path("data", nm)); dump_data(DATASETS[[nm]]); finish(file.path("data", nm))
+    }
+    set.seed(7)
+    mixed <- data.frame(y = rnorm(12), x = rep(c(3, 1, 2), 4), g = rep(c("b", "a", "c"), each = 4),
+                        h = factor(rep(c("u", "v"), 6), levels = c("v", "u")), k = rep(1:2, 6),
+                        stringsAsFactors = FALSE)
+    start(file.path("data", "mixed")); dump_data(mixed); finish(file.path("data", "mixed"))
+    DATASETS$mixed <<- mixed
+}
+
+## ---- nested: isNested, factorize ----------------------------------------------------
+nested <- function() {
+    start("nested")
+    cases <- list(c("Pastes", "sample", "batch"), c("Pastes", "cask", "batch"),
+                  c("Pastes", "batch", "sample"), c("Penicillin", "plate", "sample"),
+                  c("sleepstudy", "Days", "Subject"), c("sleepstudy", "Subject", "Days"),
+                  c("cbpp", "herd", "period"), c("grouseticks", "INDEX", "BROOD"),
+                  c("grouseticks", "BROOD", "LOCATION"), c("grouseticks", "BROOD", "YEAR"),
+                  c("grouseticks", "LOCATION", "YEAR"), c("mixed", "g", "h"), c("mixed", "x", "g"))
+    fact("isNested_cases", vapply(cases, paste, "", collapse = ":"))
+    fact("isNested", vapply(cases, function(k)
+        suppressWarnings(isNested(DATASETS[[k[1]]][[k[2]]], DATASETS[[k[1]]][[k[3]]])), NA))
+    r <- suppressWarnings(catch(isNested(sleepstudy$Days, cbpp$herd)))
+    fact("isNested_lengths_error", r$error)
+    ## factorize(x, frloc, char.only): columns that changed class, their levels and codes
+    fz <- list(list("sleepstudy", "~ Days + (1 | Subject)", FALSE),
+               list("sleepstudy", "Reaction ~ Days + (Days | Subject)", TRUE),
+               list("mixed", "y ~ x + (1 | g) + (1 | h) + (1 | k)", FALSE),
+               list("mixed", "y ~ x + (1 | g) + (1 | h) + (1 | k)", TRUE),
+               list("mixed", "y ~ log(x) + (1 | g:k)", FALSE),
+               list("Pastes", "strength ~ (1 | batch/cask) + nothere", FALSE))
+    fact("factorize_cases", vapply(fz, function(k) paste(k[[1]], k[[2]], k[[3]], sep = "|"), ""))
+    for (i in seq_along(fz)) {
+        k <- fz[[i]]; d <- DATASETS[[k[[1]]]]
+        out <- lme4:::factorize(as.formula(k[[2]]), d, char.only = k[[3]])
+        fact(paste0("factorize_", i, "_names"), names(out))
+        for (nm in names(out)) {
+            v <- out[[nm]]
+            fact(paste0("factorize_", i, "_class_", nm), class(v)[1])
+            if (is.factor(v)) {
+                fact(paste0("factorize_", i, "_levels_", nm), levels(v))
+                put(paste0("factorize_", i, "_codes_", nm), as.integer(v) - 1L, type = "i4")
+            }
+        }
+    }
+    finish("nested")
+}
+
 vcconv()
 formulas()
+datasets()
+nested()
 cat("done\n")

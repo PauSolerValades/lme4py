@@ -1,0 +1,51 @@
+isNested_cases	Pastes:sample:batch	Pastes:cask:batch	Pastes:batch:sample	Penicillin:plate:sample	sleepstudy:Days:Subject	sleepstudy:Subject:Days	cbpp:herd:period	grouseticks:INDEX:BROOD	grouseticks:BROOD:LOCATION	grouseticks:BROOD:YEAR	grouseticks:LOCATION:YEAR	mixed:g:h	mixed:x:g
+isNested	TRUE	FALSE	FALSE	FALSE	FALSE	FALSE	FALSE	TRUE	TRUE	TRUE	FALSE	FALSE	FALSE
+isNested_lengths_error	length(f1) == length(f2) is not TRUE
+factorize_cases	sleepstudy|~ Days + (1 | Subject)|FALSE	sleepstudy|Reaction ~ Days + (Days | Subject)|TRUE	mixed|y ~ x + (1 | g) + (1 | h) + (1 | k)|FALSE	mixed|y ~ x + (1 | g) + (1 | h) + (1 | k)|TRUE	mixed|y ~ log(x) + (1 | g:k)|FALSE	Pastes|strength ~ (1 | batch/cask) + nothere|FALSE
+factorize_1_names	Reaction	Days	Subject
+factorize_1_class_Reaction	numeric
+factorize_1_class_Days	factor
+factorize_1_levels_Days	0	1	2	3	4	5	6	7	8	9
+factorize_1_class_Subject	factor
+factorize_1_levels_Subject	308	309	310	330	331	332	333	334	335	337	349	350	351	352	369	370	371	372
+factorize_2_names	Reaction	Days	Subject
+factorize_2_class_Reaction	numeric
+factorize_2_class_Days	numeric
+factorize_2_class_Subject	factor
+factorize_2_levels_Subject	308	309	310	330	331	332	333	334	335	337	349	350	351	352	369	370	371	372
+factorize_3_names	y	x	g	h	k
+factorize_3_class_y	numeric
+factorize_3_class_x	factor
+factorize_3_levels_x	1	2	3
+factorize_3_class_g	factor
+factorize_3_levels_g	a	b	c
+factorize_3_class_h	factor
+factorize_3_levels_h	v	u
+factorize_3_class_k	factor
+factorize_3_levels_k	1	2
+factorize_4_names	y	x	g	h	k
+factorize_4_class_y	numeric
+factorize_4_class_x	numeric
+factorize_4_class_g	factor
+factorize_4_levels_g	a	b	c
+factorize_4_class_h	factor
+factorize_4_levels_h	v	u
+factorize_4_class_k	integer
+factorize_5_names	y	x	g	h	k
+factorize_5_class_y	numeric
+factorize_5_class_x	factor
+factorize_5_levels_x	1	2	3
+factorize_5_class_g	factor
+factorize_5_levels_g	a	b	c
+factorize_5_class_h	factor
+factorize_5_levels_h	v	u
+factorize_5_class_k	factor
+factorize_5_levels_k	1	2
+factorize_6_names	strength	batch	cask	sample
+factorize_6_class_strength	numeric
+factorize_6_class_batch	factor
+factorize_6_levels_batch	A	B	C	D	E	F	G	H	I	J
+factorize_6_class_cask	factor
+factorize_6_levels_cask	a	b	c
+factorize_6_class_sample	factor
+factorize_6_levels_sample	A:a	A:b	A:c	B:a	B:b	B:c	C:a	C:b	C:c	D:a	D:b	D:c	E:a	E:b	E:c	F:a	F:b	F:c	G:a	G:b	G:c	H:a	H:b	H:c	I:a	I:b	I:c	J:a	J:b	J:c

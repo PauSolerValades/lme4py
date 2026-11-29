@@ -140,3 +140,22 @@ def test_misuse_raises_where_R_recycles() -> None:
         V.vec2mlist([1, 2])
     with pytest.raises(ValueError):
         V.Cv_to_Sv([1, 2, 3], n=3)
+
+
+def load_dataset(name: str) -> dict:
+    """A dataset dumped by tools/gen_fixture_helpers.R with R's column classes:
+    factor -> RFactor, character -> object array of str, integer -> int32, double."""
+    from lme4python.rformula import RFactor
+    d = FX / "data" / name
+    A, Tn = read_fixture(d), facts(f"data/{name}")
+    out = {}
+    for nm in Tn["columns"]:
+        cls = Tn[f"class_{nm}"][0]
+        if cls == "factor":
+            out[nm] = RFactor(Tn[f"levels_{nm}"], A[f"data_{nm}"].astype(np.int64),
+                              ordered="ordered" in Tn[f"class_{nm}"])
+        elif cls == "character":
+            out[nm] = np.array(Tn[f"data_{nm}"], dtype=object)
+        else:
+            out[nm] = A[f"data_{nm}"]
+    return out

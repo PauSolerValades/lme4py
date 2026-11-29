@@ -1,0 +1,8 @@
+columns	y	x	g	h	k
+class_y	double
+class_x	double
+class_g	character
+data_g	b	b	b	b	a	a	a	a	c	c	c	c
+class_h	factor
+levels_h	v	u
+class_k	integer

@@ -1,0 +1,4 @@
+# section data/Penicillin; lme4 2.0-6, R 4.5.3; tools/gen_fixture_helpers.R
+data_diameter f8 144
+data_plate i4 144
+data_sample i4 144

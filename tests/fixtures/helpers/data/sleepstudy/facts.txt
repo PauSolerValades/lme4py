@@ -1,0 +1,5 @@
+columns	Reaction	Days	Subject
+class_Reaction	double
+class_Days	double
+class_Subject	factor
+levels_Subject	308	309	310	330	331	332	333	334	335	337	349	350	351	352	369	370	371	372

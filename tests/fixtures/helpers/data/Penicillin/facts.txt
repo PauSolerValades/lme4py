@@ -1,0 +1,6 @@
+columns	diameter	plate	sample
+class_diameter	double
+class_plate	factor
+levels_plate	a	b	c	d	e	f	g	h	i	j	k	l	m	n	o	p	q	r	s	t	u	v	w	x
+class_sample	factor
+levels_sample	A	B	C	D	E	F
