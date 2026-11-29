@@ -18,7 +18,8 @@ import numpy as np
 import pytest
 
 from fixtures_io import read_fixture
-from test_glmer import CASES as GLMER_CASES
+from test_glmer import FIX as GLMER_FIX
+from test_glmer import load_data
 from test_glmer import run as glmer_run
 from test_glue_sleepstudy import load_sleepstudy
 from test_lmer_sleepstudy import bits
@@ -26,6 +27,7 @@ from test_lmer_sleepstudy import bits
 import lme4python.inference as inf
 from lme4python import VarCorr, confint, fitted, getME, predict, ranef, residuals, simulate
 from lme4python.glmer import glmer
+from lme4python.rformula import RFactor, RMatrix
 
 FX = Path(__file__).parent / "fixtures" / "glmer_post"
 SLEEP = "Reaction ~ Days + (Days | Subject)"
@@ -186,6 +188,34 @@ def test_accessors(name) -> None:
     ci = confint(m, method="Wald")
     assert same_na(ci.values, R["confint"])
     assert ci.rownames == T["confint_rownames"] and ci.colnames == T["confint_colnames"]
+
+
+# ---- predict with newdata ---------------------------------------------------------
+
+ND = {"cbpp_binomial_nAGQ1": ("cbpp_binomial_nAGQ1", [0, 2, 4, 6]),
+      "grouseticks_poisson": ("grouseticks_poisson_wt", [0, 2, 4, 6])}
+
+
+def newdata(name: str) -> dict:
+    base, idx = ND[name]
+    out = {}
+    for k, v in load_data(GLMER_FIX / base).items():
+        if isinstance(v, RFactor):
+            out[k] = RFactor(v.levels, v.codes[idx], v.ordered, v.contrasts)
+        elif isinstance(v, RMatrix):
+            out[k] = RMatrix(v.x[idx], v.colnames)
+        else:
+            out[k] = v[idx]
+    return out
+
+
+@pytest.mark.parametrize("name", list(ND))
+def test_predict_newdata(name) -> None:
+    m, R, _ = case(name)
+    nd = newdata(name)
+    assert bits(predict(m, newdata=nd, type="link")) == bits(R["predict_nd_link"])
+    assert bits(predict(m, newdata=nd, type="response")) == bits(R["predict_nd_resp"])
+    assert bits(predict(m, newdata=nd, re_form=float("nan"), type="link")) == bits(R["predict_nd_nore"])
 
 
 # ---- simulate (fixed seeds), bitwise + printed text ------------------------------
