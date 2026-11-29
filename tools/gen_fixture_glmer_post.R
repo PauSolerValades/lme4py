@@ -34,7 +34,7 @@ fact <- function(key, v) {
     W$facts <- c(W$facts, paste(c(key, v), collapse = "\t"))
 }
 
-run <- function(case, expr) {
+run <- function(case, expr, nd = NULL) {
     m <- suppressWarnings(eval(expr))
     W$out <- file.path(OUT, case); W$manifest <- character(); W$facts <- character()
     dir.create(W$out, showWarnings = FALSE, recursive = TRUE)
@@ -93,6 +93,13 @@ run <- function(case, expr) {
     put("predict_link", predict(m, type = "link"))
     put("predict_resp", predict(m, type = "response"))
     put("predict_nore", predict(m, re.form = NA, type = "link"))
+    if (!is.null(nd)) {
+        nd <- eval(nd)
+        put("predict_nd_link", predict(m, newdata = nd, type = "link"))
+        put("predict_nd_resp", predict(m, newdata = nd, type = "response"))
+        put("predict_nd_nore", predict(m, newdata = nd, re.form = NA, type = "link"))
+        fact("predict_nd_rows", as.integer(rownames(nd)))
+    }
     fact("fitted_names", names(fitted(m)))
 
     ## ranef + condVar
@@ -128,7 +135,8 @@ run <- function(case, expr) {
 
 run("cbpp_binomial_nAGQ1",
     quote(glmer(cbind(incidence, size - incidence) ~ period + (1 | herd),
-                cbpp, binomial, nAGQ = 1L)))
+                cbpp, binomial, nAGQ = 1L)),
+    quote(cbpp[c(1, 3, 5, 7), ]))
 run("cbpp_binomial_nAGQ0",
     quote(glmer(cbind(incidence, size - incidence) ~ period + (1 | herd),
                 cbpp, binomial, nAGQ = 0L)))
@@ -137,7 +145,8 @@ gt <- grouseticks
 gt$wts <- runif(nrow(gt), 0.5, 2)
 run("grouseticks_poisson",
     quote(glmer(TICKS ~ YEAR + (1 | BROOD), gt, poisson, nAGQ = 1L,
-                offset = log(gt$HEIGHT), weights = gt$wts)))
+                offset = log(gt$HEIGHT), weights = gt$wts)),
+    quote(gt[c(1, 3, 5, 7), ]))
 run("sleepstudy_gamma",
     quote(glmer(Reaction ~ Days + (Days | Subject), sleepstudy, Gamma)))
 run("sleepstudy_gaussian",

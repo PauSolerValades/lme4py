@@ -30,6 +30,9 @@ fitted f8 403
 predict_link f8 403
 predict_resp f8 403
 predict_nore f8 403
+predict_nd_link f8 4
+predict_nd_resp f8 4
+predict_nd_nore f8 4
 ranef_BROOD f8 118 1
 postVar_BROOD f8 1 1 118
 confint f8 4 2

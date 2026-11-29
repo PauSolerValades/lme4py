@@ -30,6 +30,9 @@ fitted f8 56
 predict_link f8 56
 predict_resp f8 56
 predict_nore f8 56
+predict_nd_link f8 4
+predict_nd_resp f8 4
+predict_nd_nore f8 4
 ranef_herd f8 15 1
 postVar_herd f8 1 1 15
 confint f8 5 2
