@@ -157,8 +157,32 @@ def as_family(family) -> GlmerFamily:
 
 
 def linkinv(family: GlmerFamily, eta) -> np.ndarray:
-    """R ``family$linkinv(eta)`` (C++ link for a supported family)."""
-    return glmFamilyPtr(family.family, family.link).linkInv(np.asarray(eta, dtype=float))
+    """R ``family$linkinv(eta)``. This is the R *stats* family linkinv that
+    ``predict.merMod`` and ``.simulateFun`` call (``object@resp$family$linkinv``),
+    which is not the same as lme4's C++ PIRLS link: R >= 4.x's compiled
+    ``binomial()$linkinv`` is ``exp(x)/(1+exp(x))``, not ``plogis`` (1 ulp).
+    Combos not listed here fall back to the C++ link (shortcut: Y3 scope)."""
+    x = np.asarray(eta, dtype=float)
+    f, lnk = family.family, family.link
+    if f == "binomial" and lnk == "logit":
+        return np.exp(x) / (1.0 + np.exp(x))
+    if f == "binomial" and lnk == "log":
+        return np.exp(x)
+    if f == "poisson" and lnk == "log":
+        return np.exp(x)
+    if f == "poisson" and lnk == "identity":
+        return x
+    if f == "poisson" and lnk == "sqrt":
+        return x * x
+    if f == "gaussian" and lnk == "identity":
+        return x
+    if f == "Gamma" and lnk == "inverse":
+        return 1.0 / x
+    if f == "Gamma" and lnk == "identity":
+        return x
+    if f == "Gamma" and lnk == "log":
+        return np.exp(x)
+    return glmFamilyPtr(f, lnk).linkInv(x)
 
 
 def GHrule(ord: int) -> np.ndarray:

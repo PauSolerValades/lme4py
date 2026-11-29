@@ -203,6 +203,7 @@ def rnorm(n: int, mean=0.0, sd=1.0) -> np.ndarray:
 # position (R's MOD_ITERATE2), so matching R needs the same call sequence.
 
 _M_1_SQRT_2PI = 0.398942280401432677939946059934
+_ONE_12 = 0.0833333333333333333
 
 
 def _R_pow_di(x: float, n: int) -> float:
@@ -423,7 +424,7 @@ def _rpois_scalar(mu: float) -> float:
     fact = (1.0, 1.0, 2.0, 6.0, 24.0, 120.0, 720.0, 5040.0, 40320.0, 362880.0)
     a0, a1, a2, a3, a4, a5, a6, a7 = (-0.5, 0.3333333, -0.2500068, 0.2000118,
                                       -0.1661269, 0.1421878, -0.1384794, 0.1250060)
-    one_7, one_12, one_24 = 0.1428571428571428571, 0.0833333333333333333, 0.0416666666666666667
+    one_7, one_24 = 0.1428571428571428571, 0.0416666666666666667
     if not math.isfinite(mu) or mu < 0:
         return math.nan
     if mu <= 0.0:
@@ -505,7 +506,7 @@ def _rpois_step_f(s, mu, pois, kflag, E, u, fact, coef):
         px = -mu
         py = math.pow(mu, pois) / fact[int(pois)]
     else:
-        del_ = (1.0 / 12.0) / fk
+        del_ = _ONE_12 / fk
         del_ = del_ * (1.0 - 4.8 * del_ * del_)
         v = difmuk / fk
         if math.fabs(v) <= 0.25:
