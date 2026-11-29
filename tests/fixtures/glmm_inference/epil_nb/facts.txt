@@ -1,16 +1,6 @@
 fit_fixef_names	(Intercept)	trtprogabide	V4
 fit_feval	153
 fit_lme4_messages
-prof_conditions
-prof_error
-prof_output
-prof_colnames	.zeta	.sig01	(Intercept)	trtprogabide	V4
-prof_par	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01
-prof_lower	0
-prof_upper	Inf
-prof_spline_names	.sig01
-prof_ci_rownames	.sig01
-prof_ci_colnames	2.5 %	97.5 %
 boot_conditions
 boot_error
 boot_output
@@ -39,3 +29,13 @@ refit_output
 refit_fixef_names	(Intercept)	trtprogabide	V4
 refit_feval	245
 refit_lme4_messages
+prof_conditions
+prof_error
+prof_output
+prof_colnames	.zeta	.sig01	(Intercept)	trtprogabide	V4
+prof_par	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01
+prof_lower	0
+prof_upper	Inf
+prof_spline_names	.sig01
+prof_ci_rownames	.sig01
+prof_ci_colnames	2.5 %	97.5 %

@@ -6,8 +6,6 @@ fit_optval f8 4
 fit_logLik f8 1
 fit_deviance f8 1
 fit_u f8 59
-prof f8 19 5
-prof_ci f8 1 2
 boot_t0 f8 4
 boot_t f8 5 4
 boot_seed i4 626
@@ -22,3 +20,5 @@ refit_optval f8 4
 refit_logLik f8 1
 refit_deviance f8 1
 refit_u f8 59
+prof f8 19 5
+prof_ci f8 1 2

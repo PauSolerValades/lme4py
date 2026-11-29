@@ -331,11 +331,11 @@ def _r_var(x: np.ndarray) -> float:
         for v in x:
             s += v - tmp
         tmp = tmp + s / n
-    xm = np.float64(tmp)
+    xm = _LD(np.float64(tmp))                       # xxm: LDOUBLE holding xm[i] (a double)
     s = _LD(0)
     for v in x:
-        d = v - xm                                 # double subtraction
-        s += _LD(d) * d
+        d = v - xm                                 # long double subtraction (Track Z1)
+        s += d * d
     return float(s / (n - 1))
 
 

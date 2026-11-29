@@ -486,7 +486,8 @@ def _rpois_scalar(mu: float) -> float:
         c0 = 1.0 - b1 + 3.0 * b2 - 15.0 * c3
         s.update(b1=b1, b2=b2, c3=c3, c2=c2, c1=c1, c0=c0, c=0.1069 / mu)
     if g >= 0.0:
-        return _rpois_step_f(s, mu, pois, kflag=0, E=0.0, u=0.0, fact=fact,
+        # Step Q tests the Step S uniform u (Track Z1: was 0.0, off R's path on rejection)
+        return _rpois_step_f(s, mu, pois, kflag=0, E=0.0, u=u, fact=fact,
                              coef=(a0, a1, a2, a3, a4, a5, a6, a7))
     while True:
         E = exp_rand()

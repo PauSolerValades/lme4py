@@ -116,17 +116,20 @@ def bootMer(x, FUN: Callable, nsim: int = 1, seed=None, use_u: bool = False, re_
     elif rrng.get_random_seed() is None:
         rrng.runif(1)
     t0, names = _as_numeric(FUN(x))
-    mle = {"beta": x.pp.beta(1.0), "theta": x.theta.copy()}
+    from .inference import getME
+    mle = {"beta": np.asarray(getME(x, "beta"), dtype=np.float64), "theta": x.theta.copy()}
     if isLMM(x):
         mle["sigma"] = x.sigma
     # R: simulate(x, nsim, na.action = na.exclude, ...); refit() drops the NA rows again
     ss = simulate(x, nsim=nsim, re_form=re_form, na_action="na.exclude") if re_form is not None \
         else simulate(x, nsim=nsim, use_u=use_u, na_action="na.exclude")
+    from .prediction import sim_list
+    sims = [v for _, v in sim_list(ss)]                # ss[[i]] (Z1: binomial matrix columns)
     control = (x.call or {}).get("control")
     res, msgs = [], {"message": [], "warning": [], "error": []}
     errval = np.full(len(t0), np.nan)
     for i in range(nsim):
-        r, m, w, e = _run(lambda: _as_numeric(FUN(refit(x, ss.columns[f"sim_{i + 1}"],
+        r, m, w, e = _run(lambda: _as_numeric(FUN(refit(x, sims[i],
                                                          control=control)))[0], errval)
         if len(r) != len(t0):
             raise ValueError("FUN returned a vector of another length than FUN(x)")

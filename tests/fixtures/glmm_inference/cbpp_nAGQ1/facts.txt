@@ -1,56 +1,6 @@
 fit_fixef_names	(Intercept)	period2	period3	period4
 fit_feval	285
 fit_lme4_messages
-prof_conditions
-prof_error
-prof_output
-prof_colnames	.zeta	.sig01	(Intercept)	period2	period3	period4
-prof_par	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4
-prof_lower	0	-Inf	-Inf	-Inf	-Inf
-prof_upper	Inf	Inf	Inf	Inf	Inf
-prof_spline_names	.sig01	(Intercept)	period2	period3	period4
-prof_ci_rownames	.sig01	(Intercept)	period2	period3	period4
-prof_ci_colnames	2.5 %	97.5 %
-prof_beta_conditions
-prof_beta_error
-prof_beta_output
-prof_beta_colnames	.zeta	.sig01	(Intercept)	period2	period3	period4
-prof_beta_par	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4
-prof_beta_lower	-Inf	-Inf	-Inf	-Inf
-prof_beta_upper	Inf	Inf	Inf	Inf
-prof_beta_spline_names	(Intercept)	period2	period3	period4
-prof_beta_ci_rownames	(Intercept)	period2	period3	period4
-prof_beta_ci_colnames	2.5 %	97.5 %
-prof_theta_conditions
-prof_theta_error
-prof_theta_output
-prof_theta_colnames	.zeta	.sig01	(Intercept)	period2	period3	period4
-prof_theta_par	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01
-prof_theta_lower	0
-prof_theta_upper	Inf
-prof_theta_spline_names	.sig01
-prof_theta_ci_rownames	.sig01
-prof_theta_ci_colnames	2.5 %	97.5 %
-prof_names_conditions
-prof_names_error
-prof_names_output
-prof_names_colnames	.zeta	.sig01	(Intercept)	period2	period3	period4
-prof_names_par	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3
-prof_names_lower	0	-Inf
-prof_names_upper	Inf	Inf
-prof_names_spline_names	.sig01	period3
-prof_names_ci_rownames	.sig01	period3
-prof_names_ci_colnames	2.5 %	97.5 %
-ci_prof_m_conditions	M: Computing profile confidence intervals ...\n
-ci_prof_m_error
-ci_prof_m_output
-ci_prof_m_rownames	.sig01	(Intercept)	period2	period3	period4
-ci_prof_m_colnames	2.5 %	97.5 %
-ci_prof_parm_conditions	M: Computing profile confidence intervals ...\n
-ci_prof_parm_error
-ci_prof_parm_output
-ci_prof_parm_rownames	(Intercept)	period2	period3	period4
-ci_prof_parm_colnames	5 %	95 %
 boot_conditions
 boot_error
 boot_output
@@ -116,3 +66,53 @@ refit_output
 refit_fixef_names	(Intercept)	period2	period3	period4
 refit_feval	429
 refit_lme4_messages
+prof_conditions
+prof_error
+prof_output
+prof_colnames	.zeta	.sig01	(Intercept)	period2	period3	period4
+prof_par	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4
+prof_lower	0	-Inf	-Inf	-Inf	-Inf
+prof_upper	Inf	Inf	Inf	Inf	Inf
+prof_spline_names	.sig01	(Intercept)	period2	period3	period4
+prof_ci_rownames	.sig01	(Intercept)	period2	period3	period4
+prof_ci_colnames	2.5 %	97.5 %
+prof_beta_conditions
+prof_beta_error
+prof_beta_output
+prof_beta_colnames	.zeta	.sig01	(Intercept)	period2	period3	period4
+prof_beta_par	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4
+prof_beta_lower	-Inf	-Inf	-Inf	-Inf
+prof_beta_upper	Inf	Inf	Inf	Inf
+prof_beta_spline_names	(Intercept)	period2	period3	period4
+prof_beta_ci_rownames	(Intercept)	period2	period3	period4
+prof_beta_ci_colnames	2.5 %	97.5 %
+prof_theta_conditions
+prof_theta_error
+prof_theta_output
+prof_theta_colnames	.zeta	.sig01	(Intercept)	period2	period3	period4
+prof_theta_par	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01
+prof_theta_lower	0
+prof_theta_upper	Inf
+prof_theta_spline_names	.sig01
+prof_theta_ci_rownames	.sig01
+prof_theta_ci_colnames	2.5 %	97.5 %
+prof_names_conditions
+prof_names_error
+prof_names_output
+prof_names_colnames	.zeta	.sig01	(Intercept)	period2	period3	period4
+prof_names_par	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3
+prof_names_lower	0	-Inf
+prof_names_upper	Inf	Inf
+prof_names_spline_names	.sig01	period3
+prof_names_ci_rownames	.sig01	period3
+prof_names_ci_colnames	2.5 %	97.5 %
+ci_prof_m_conditions	M: Computing profile confidence intervals ...\n
+ci_prof_m_error
+ci_prof_m_output
+ci_prof_m_rownames	.sig01	(Intercept)	period2	period3	period4
+ci_prof_m_colnames	2.5 %	97.5 %
+ci_prof_parm_conditions	M: Computing profile confidence intervals ...\n
+ci_prof_parm_error
+ci_prof_parm_output
+ci_prof_parm_rownames	(Intercept)	period2	period3	period4
+ci_prof_parm_colnames	5 %	95 %

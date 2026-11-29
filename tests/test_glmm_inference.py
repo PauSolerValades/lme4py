@@ -108,3 +108,154 @@ def test_refit_newresp(name):
         r = refit(m, s)
     assert [f"W: {x.message}" for x in w] == T["refit_conditions"]
     check_fit("refit_", r, R, T)
+
+
+# ---- conditions in R's order: "W: <warning>", "M: <message>\n" --------------------------
+
+class _Conds(logging.Handler):
+    def __init__(self, out):
+        super().__init__()
+        self.out = out
+
+    def emit(self, record):
+        self.out.append("M: " + record.getMessage() + "\n")
+
+
+def run_conds(f):
+    """(value, conditions, error message): f() with lme4python's logger messages and
+    warnings recorded in one list, in the order they happen (as R's handlers)."""
+    out: list[str] = []
+    lg = logging.getLogger("lme4python")
+    old = lg.handlers[:]
+    lg.handlers = [_Conds(out)]
+    val = err = None
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("always")
+            warnings.showwarning = lambda msg, *a, **k: out.append(f"W: {msg}")
+            try:
+                val = f()
+            except NotImplementedError:
+                raise
+            except Exception as e:
+                err = str(e)
+    finally:
+        lg.handlers = old
+    return val, out, err
+
+
+def check_capt(pre: str, T, conds, err) -> None:
+    assert conds == T[pre + "_conditions"]
+    assert ([err] if err is not None else []) == T[pre + "_error"]
+
+
+def check_ci(ci, R, T, nm) -> None:
+    assert ci.rownames == T[nm + "_rownames"]
+    assert ci.colnames == T[nm + "_colnames"]
+    assert nan_bits(ci.values.ravel(order="F")) == nan_bits(R[nm].ravel(order="F")), \
+        f"{nm}: {ci.values} vs {R[nm]}"
+
+
+# ---- bootMer ----------------------------------------------------------------------------
+
+def FUN0(x):
+    """R: c(fixef(x), getME(x, "theta"))."""
+    return {**x.fixef, **getME(x, "theta")}
+
+
+BOOTS = {   # (case, prefix) -> bootMer arguments
+    ("cbpp_nAGQ1", "boot"): dict(nsim=20, seed=101),
+    ("cbpp_nAGQ1", "bootu"): dict(nsim=5, seed=102, use_u=True),
+    ("grouseticks", "boot"): dict(nsim=20, seed=101),
+    ("cbpp_nAGQ0", "boot"): dict(nsim=10, seed=101),
+    ("cbpp_weights", "boot"): dict(nsim=5, seed=101, use_u=True),
+    ("epil_nb", "boot"): dict(nsim=5, seed=101),
+}
+
+
+@lru_cache(maxsize=None)
+def boot(name: str, pre: str):
+    from lme4python.bootmer import bootMer
+    m, R, T = case(name)
+    return run_conds(lambda: bootMer(m, FUN0, **BOOTS[name, pre]))
+
+
+@pytest.mark.parametrize("name,pre", BOOTS)
+def test_bootmer(name, pre):
+    m, R, T = case(name)
+    bb, conds, err = boot(name, pre)
+    check_capt(pre, T, conds, err)
+    assert bb.R == int(T[pre + "_nsim"][0])
+    assert bb.names == T[pre + "_names"]
+    assert nan_bits(bb.t0) == nan_bits(R[pre + "_t0"])
+    assert nan_bits(bb.t.ravel(order="F")) == nan_bits(R[pre + "_t"].ravel(order="F"))
+    assert np.array_equal(bb.seed, R[pre + "_seed"])
+    assert [float(v) for v in T[pre + "_mle_beta"]] == bb.mle["beta"].tolist()
+    assert [float(v) for v in T[pre + "_mle_theta"]] == bb.mle["theta"].tolist()
+    assert "sigma" not in bb.mle                     # R: only for isLMM(x)
+    for ty in ("message", "warning", "error"):
+        tab = bb.boot_all_msgs[ty]
+        assert list(tab) == T[f"{pre}_msgs_{ty}"]
+        assert [str(v) for v in tab.values()] == T[f"{pre}_counts_{ty}"]
+
+
+@pytest.mark.parametrize("name,pre", BOOTS)
+def test_confint_bootmer(name, pre):
+    from lme4python.bootmer import confint_bootMer
+    m, R, T = case(name)
+    bb, _, _ = boot(name, pre)
+    for ty in ("perc", "norm", "basic"):
+        nm = f"{pre}_ci_{ty}"
+        ci, conds, err = run_conds(lambda: confint_bootMer(bb, type=ty))
+        assert err is None and conds == T[nm + "_conditions"]
+        check_ci(ci, R, T, nm)
+
+
+# ---- R's rpois (mu >= 10) and var(), which bootMer's replicates and CIs go through --------
+
+def _rpois_diffs() -> int:
+    from lme4python import rrng
+    R = read_fixture(FX / "rng_var")
+    rrng.set_seed(11)
+    return int(np.sum(rrng.rpois(len(R["rpois_mu"]), R["rpois_mu"]) != R["rpois"]))
+
+
+def test_rpois_bitwise():
+    assert _rpois_diffs() == 0
+
+
+def test_rpois_control(monkeypatch):
+    """Control: Step Q with u = 0 (the pre-Z1 port) leaves R's path."""
+    from lme4python import rrng
+    orig = rrng._rpois_step_f
+
+    def step_f(s, mu, pois, kflag, E, u, fact, coef):
+        return orig(s, mu, pois, kflag, E, 0.0 if kflag == 0 else u, fact, coef)
+    monkeypatch.setattr(rrng, "_rpois_step_f", step_f)
+    assert _rpois_diffs() > 0
+
+
+def _var_diffs(var) -> int:
+    R = read_fixture(FX / "rng_var")
+    ends = np.cumsum(R["var_n"])
+    xs = np.split(R["var_x"], ends[:-1])
+    return sum(bits([var(x)]) != bits([v]) for x, v in zip(xs, R["var"]))
+
+
+def test_var_bitwise():
+    from lme4python.driver import _r_var
+    assert _var_diffs(_r_var) == 0
+
+
+def test_var_control():
+    """Control: deviations from the mean in double (the pre-Z1 port) differ somewhere."""
+    from lme4python.driver import _LD, _r_mean
+
+    def var_double(x):
+        xm = np.float64(_r_mean(x))             # same two-pass mean
+        s = _LD(0)
+        for v in x:
+            d = v - xm
+            s += _LD(d) * d
+        return float(s / (len(x) - 1))
+    assert _var_diffs(var_double) > 0
