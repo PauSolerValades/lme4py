@@ -458,6 +458,10 @@ int lme4_glm_setN(lme4_glmResp *resp, const double *n, int n_len) {
 }
 const char *lme4_glm_family(lme4_glmResp *resp) { return resp ? resp->family().c_str() : nullptr; }
 const char *lme4_glm_link(lme4_glmResp *resp) { return resp ? resp->link().c_str() : nullptr; }
+int lme4_glm_wrss(lme4_glmResp *resp, double *out) {
+    return guard([&] { need_ptr(resp); need_ptr(out); *out = resp->wrss(); });
+}
+
 int lme4_glm_resDev(lme4_glmResp *resp, double *out) {
     return guard([&] { need_ptr(resp); need_ptr(out); *out = resp->resDev(); });
 }

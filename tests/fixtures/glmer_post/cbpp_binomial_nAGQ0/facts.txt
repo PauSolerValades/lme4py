@@ -1,0 +1,40 @@
+call	glmer(cbind(incidence, size - incidence) ~ period + (1 | herd), 	    cbpp, binomial, nAGQ = 0L)
+fixef_names	(Intercept)	period2	period3	period4
+theta_names	herd.(Intercept)
+coefficients_rownames	(Intercept)	period2	period3	period4
+coefficients_colnames	Estimate	Std. Error	z value	Pr(>|z|)
+AICtab_names	AIC	BIC	logLik	-2*log(L)	df.resid
+summary_methTitle	Generalized linear mixed model fit by maximum likelihood (Adaptive Gauss-Hermite Quadrature, nAGQ = 0)
+summary_objClass	glmerMod
+summary_useScale	FALSE
+summary_isLmer	FALSE
+summary_fitMsgs
+summary_family	binomial
+summary_link	logit
+summary_names	methTitle	objClass	devcomp	isLmer	useScale	logLik	family	link	ngrps	coefficients	sigma	vcov	varcor	AICtab	call	residuals	fitMsgs	optinfo	corrSet
+vcov_dimnames	(Intercept)	period2	period3	period4
+nobs	56
+ngrps	15
+ngrps_names	herd
+df_residual	51
+logLik_df	5
+logLik_nobs	56
+logLik_print	'log Lik.' -92.05435 (df=5)
+llikAIC_AICtab_names	AIC	BIC	logLik	-2*log(L)	df.resid
+isGLMM	TRUE
+isLMM	FALSE
+isNLMM	FALSE
+isREML	FALSE
+methTitle	Generalized linear mixed model fit by maximum likelihood (Adaptive Gauss-Hermite Quadrature, nAGQ = 0)
+family	binomial	logit
+VarCorr_useSc	FALSE
+VarCorr_sc	1
+VarCorr_names	herd
+fitted_names	1	2	3	4	5	6	7	8	9	10	11	12	13	14	15	16	17	18	19	20	21	22	23	24	25	26	27	28	29	30	31	32	33	34	35	36	37	38	39	40	41	42	43	44	45	46	47	48	49	50	51	52	53	54	55	56
+ranef_herd_rownames	1	2	3	4	5	6	7	8	9	10	11	12	13	14	15
+ranef_herd_colnames	(Intercept)
+confint_rownames	.sig01	(Intercept)	period2	period3	period4
+confint_colnames	2.5 %	97.5 %
+simulate2_names	sim_1	sim_2
+simulate2_nrow	56
+simulate_u_names	sim_1

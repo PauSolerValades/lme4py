@@ -1,0 +1,41 @@
+# glmer(TICKS ~ YEAR + (1 | BROOD), gt, poisson, nAGQ = 1L, offset = log(gt$HEIGHT), ; lme4 2.0-6, R 4.5.3; tools/gen_fixture_glmer_post.R
+#     weights = gt$wts); lme4 2.0-6, R 4.5.3; tools/gen_fixture_glmer_post.R
+fixef f8 3
+theta f8 1
+sigma f8 1
+getME_u f8 118
+getME_b f8 118
+getME_beta f8 3
+getME_mu f8 403
+getME_y f8 403
+getME_offset f8 403
+coefficients f8 3 4
+summary_sigma f8 1
+summary_logLik f8 1
+AICtab f8 5
+summary_residuals f8 403
+vcov f8 3 3
+logLik f8 1
+AIC f8 1
+BIC f8 1
+extractAIC f8 2
+llikAIC_AICtab f8 5
+varcor_BROOD f8 1 1
+cov2sdcor_BROOD f8 1 1
+resid_deviance f8 403
+resid_pearson f8 403
+resid_response f8 403
+resid_working f8 403
+fitted f8 403
+predict_link f8 403
+predict_resp f8 403
+predict_nore f8 403
+predict_nd_link f8 4
+predict_nd_resp f8 4
+predict_nd_nore f8 4
+ranef_BROOD f8 118 1
+postVar_BROOD f8 1 1 118
+confint f8 4 2
+sim_sim_1 f8 403
+sim_sim_2 f8 403
+simu_sim_1 f8 403

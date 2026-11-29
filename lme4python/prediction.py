@@ -23,7 +23,7 @@ from . import rrng
 from .accessors import fitted, ranef
 from .modular import (CSC, Factor, _all_vars, _csc_matmul, _is_factor, _label,
                       makeFac, mkReTrms, parse_formula)
-from .rformula import (Call, Num, RFactor, Sym, _all_names, _call_heads, _drop_unused, _Eval,
+from .rformula import (Call, Num, RFactor, RMatrix, Sym, _all_names, _call_heads, _drop_unused, _Eval,
                        data_column, model_matrix, nobars_, no_specials_, parse, r_factor,
                        terms_formula)
 from .rformula import _nrow as _col_nrow
@@ -400,12 +400,19 @@ def predict(m, newdata: Mapping[str, Any] | None = None, newparams=None, re_form
     if newparams is not None:
         raise NotImplementedError("predict(newparams=) (setParams) not implemented")
     keep: dict = {}
+    glmm = getattr(m, "GLMM", False)
     if newdata is None and re_form is None and not random_only:
-        pred = fitted(m)                                   # na.omit(fitted(object)), napredict
+        if glmm:
+            pred = m.resp.eta() if type == "link" else m.mu.copy()
+        else:
+            pred = fitted(m)                               # na.omit(fitted(object)), napredict
     else:
         re = isRE(re_form)
         bars = (_all_bars(m) if re_form is None else _re_bars(re_form)) if re else None
         pred = _predict(m, newdata, bars, random_only, allow_new_levels, keep)
+        if glmm and type == "response":
+            from .glmer import linkinv
+            pred = linkinv(m.family, pred)
         if newdata is None:                                # napredict(fit's na.action, pred)
             from .rformula import napredict
             pred = napredict(m.na_action, pred)
@@ -566,6 +573,80 @@ def _simulate_values(etapred: np.ndarray, Lambdat: CSC | None, Zt: CSC | None, s
     return SimFrame({f"sim_{k + 1}": val[:, k].copy() for k in range(nsim)}, rn, RNGstate)
 
 
+def _sim_columns(val: np.ndarray, n: int, nsim: int) -> dict[str, np.ndarray]:
+    """R's ``dim(val) <- c(n, nsim)`` + ``as.data.frame``: column k is portion k."""
+    mat = val.reshape((n, nsim), order="F")
+    return {f"sim_{k + 1}": mat[:, k].copy() for k in range(nsim)}
+
+
+def _simulate_glmm(m, nsim: int, etapred: np.ndarray, comp, newdata, allow_new_levels,
+                   RNGstate: np.ndarray) -> SimFrame:
+    """.simulateFun's GLMM branch (R/predict.R): ``etasim = etapred + sim.reff`` then
+    ``musim = linkinv(etasim)``; the family's sim function draws from musim. The random
+    effects are added *unscaled* (GLMM has no sigma on the link scale)."""
+    from .glmer import linkinv
+    n = len(etapred)
+    if comp:
+        newRE = mkNewReTrms(m, m.frame if newdata is None else newdata, comp, allow_new_levels)
+        LZ = _csc_matmul(newRE.Lambdat, newRE.Zt)
+        q = LZ.shape[0]
+        u = rrng.rnorm(q * nsim)
+        sim_reff = np.empty((n, nsim))
+        for k in range(nsim):
+            uk = u[q * k: q * (k + 1)]
+            for i in range(n):
+                acc = 0.0
+                for p in range(LZ.p[i], LZ.p[i + 1]):
+                    acc += float(LZ.x[p]) * float(uk[LZ.i[p]])
+                sim_reff[i, k] = acc
+    else:
+        sim_reff = 0.0
+    eta_flat = np.asarray(etapred[:, None] + sim_reff).ravel(order="F")
+    ftd = np.asarray(linkinv(m.family, eta_flat), float)   # rep_len(musim, n*nsim), as.vector
+    N = n * nsim
+    fam = m.family.family
+    resp = m.frame[next(iter(m.frame))]                    # model.response(object@frame)
+    if newdata is not None:
+        wts = np.ones(_col_nrow(newdata))                  # nullWts -> rep(1, nrow(newdata))
+    else:
+        wts = np.asarray(m.resp.weights, float)
+    if fam == "gaussian":
+        if np.any(wts != 1):
+            import warnings
+            warnings.warn("ignoring prior weights")
+        cols = _sim_columns(rrng.rnorm(N, mean=ftd, sd=m.sigma), n, nsim)
+    elif fam == "poisson":
+        if np.any(wts != 1):
+            import warnings
+            warnings.warn("ignoring prior weights")
+        cols = _sim_columns(rrng.rpois(N, ftd), n, nsim)
+    elif fam == "Gamma":
+        if np.any(wts != 1):
+            print("using weights to scale shape parameter")   # R message()
+        shape = np.resize((1.0 / m.sigma ** 2) * wts, N)
+        scale = 1.0 / (shape / ftd)                        # rgamma(rate=) -> scale
+        cols = _sim_columns(rrng.rgamma(N, shape=shape, scale=scale), n, nsim)
+    elif fam == "binomial" and isinstance(resp, RMatrix):
+        w = np.resize(wts, N)
+        Y = rrng.rbinom(N, size=w, prob=ftd)
+        cnames = list(resp.colnames or ["V1", "V2"])
+        cnames = [c if c else f"V{k + 1}" for k, c in enumerate(cnames)]
+        cols = {}
+        for k in range(nsim):
+            yk, wk = Y[k * n:(k + 1) * n], w[k * n:(k + 1) * n]
+            cols[f"sim_{k + 1}.{cnames[0]}"] = yk.copy()
+            cols[f"sim_{k + 1}.{cnames[1]}"] = wk - yk
+    elif fam == "binomial" and isinstance(resp, RFactor):
+        b = rrng.rbinom(N, size=1.0, prob=ftd).astype(int)
+        lev = np.asarray(resp.levels)
+        cols = {f"sim_{k + 1}": lev[b[k * n:(k + 1) * n]] for k in range(nsim)}
+    else:                                                  # 1-column / proportion binomial
+        w = np.resize(wts, N)
+        cols = _sim_columns(rrng.rbinom(N, size=w, prob=ftd) / w, n, nsim)
+    rn = [str(k) for k in range(1, n + 1)]
+    return SimFrame(cols, rn, RNGstate)
+
+
 def simulate(m, nsim: int = 1, seed=None, use_u: bool | None = None, re_form=_MISSING,
              newdata: Mapping[str, Any] | None = None, newparams=None,
              allow_new_levels: bool = False, family=None, na_action: str | None = None) -> SimFrame:
@@ -601,7 +682,9 @@ def simulate(m, nsim: int = 1, seed=None, use_u: bool | None = None, re_form=_MI
     # compReForm: the model's RE terms minus those conditioned on (update(.~.-XX))
     cond = {_bar_key(b) for b in bars} if bars is not None else set()
     comp = [b for b in full if _bar_key(b) not in cond]
-    if not comp:
+    if getattr(m, "GLMM", False):
+        sf = _simulate_glmm(m, nsim, etapred, comp, newdata, allow_new_levels, RNGstate)
+    elif not comp:
         sf = _simulate_values(etapred, None, None, m.sigma, nsim, RNGstate)
     else:
         newRE = mkNewReTrms(m, m.frame if newdata is None else newdata, comp, allow_new_levels)

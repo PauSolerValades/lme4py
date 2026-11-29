@@ -1,0 +1,37 @@
+# glmer(Reaction ~ Days + (Days | Subject), sleepstudy, Gamma); lme4 2.0-6, R 4.5.3; tools/gen_fixture_glmer_post.R
+fixef f8 2
+theta f8 3
+sigma f8 1
+getME_u f8 36
+getME_b f8 36
+getME_beta f8 2
+getME_mu f8 180
+getME_y f8 180
+getME_offset f8 180
+coefficients f8 2 4
+summary_sigma f8 1
+summary_logLik f8 1
+AICtab f8 5
+summary_residuals f8 180
+vcov f8 2 2
+logLik f8 1
+AIC f8 1
+BIC f8 1
+extractAIC f8 2
+llikAIC_AICtab f8 5
+varcor_Subject f8 2 2
+cov2sdcor_Subject f8 2 2
+resid_deviance f8 180
+resid_pearson f8 180
+resid_response f8 180
+resid_working f8 180
+fitted f8 180
+predict_link f8 180
+predict_resp f8 180
+predict_nore f8 180
+ranef_Subject f8 18 2
+postVar_Subject f8 2 2 18
+confint f8 6 2
+sim_sim_1 f8 180
+sim_sim_2 f8 180
+simu_sim_1 f8 180

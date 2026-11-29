@@ -862,7 +862,8 @@ class _Eval:
                 if isinstance(x, RMatrix):
                     x = x.x
                 cols.append(np.asarray(x, np.float64))
-                cnames.append(nm if nm is not None else deparse(a))
+                cnames.append(nm if nm is not None else
+                              (deparse(a) if isinstance(a, Sym) else ""))
             n = max(c.size for c in cols)
             cols = [np.full(n, c[0]) if c.size == 1 else c for c in cols]
             return RMatrix(np.column_stack(cols), cnames)

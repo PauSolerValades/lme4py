@@ -156,6 +156,35 @@ def as_family(family) -> GlmerFamily:
     return GlmerFamily(fam.family, link)
 
 
+def linkinv(family: GlmerFamily, eta) -> np.ndarray:
+    """R ``family$linkinv(eta)``. This is the R *stats* family linkinv that
+    ``predict.merMod`` and ``.simulateFun`` call (``object@resp$family$linkinv``),
+    which is not the same as lme4's C++ PIRLS link: R >= 4.x's compiled
+    ``binomial()$linkinv`` is ``exp(x)/(1+exp(x))``, not ``plogis`` (1 ulp).
+    Combos not listed here fall back to the C++ link (shortcut: Y3 scope)."""
+    x = np.asarray(eta, dtype=float)
+    f, lnk = family.family, family.link
+    if f == "binomial" and lnk == "logit":
+        return np.exp(x) / (1.0 + np.exp(x))
+    if f == "binomial" and lnk == "log":
+        return np.exp(x)
+    if f == "poisson" and lnk == "log":
+        return np.exp(x)
+    if f == "poisson" and lnk == "identity":
+        return x
+    if f == "poisson" and lnk == "sqrt":
+        return x * x
+    if f == "gaussian" and lnk == "identity":
+        return x
+    if f == "Gamma" and lnk == "inverse":
+        return 1.0 / x
+    if f == "Gamma" and lnk == "identity":
+        return x
+    if f == "Gamma" and lnk == "log":
+        return np.exp(x)
+    return glmFamilyPtr(f, lnk).linkInv(x)
+
+
 def GHrule(ord: int) -> np.ndarray:
     """R ``GHrule(nAGQ)``: an ``ord x 3`` matrix (z, w, ldnorm); ``ord=0`` is
     ``matrix(numeric(0), 0, 3)`` (``nrow`` 0, the nAGQ=0 PIRLS path)."""
@@ -186,6 +215,15 @@ class GlmResp:
 
     def resDev(self) -> float:
         return self.ptr.resDev()
+
+    def devResid(self) -> np.ndarray:
+        return self.ptr.devResid(len(self.y))
+
+    def wrkResids(self) -> np.ndarray:
+        return self.ptr.wrkResids(len(self.y))
+
+    def eta(self) -> np.ndarray:
+        return self.ptr.eta(len(self.y))
 
 
 def _family_initialize(fam: GlmerFamily, y: np.ndarray, weights: np.ndarray,
@@ -416,12 +454,8 @@ def _mkGlmerMod(rho: Rho, opt: dict, lf: LFormula, lme4conv) -> LmerMod:
         beta = np.asarray(opt["par"], float)[dims["npar"]:]
     nan = math.nan
     dev = opt["fval"]
-    # lm_wrss only handles the lmer object; compute the same quantity from the
-    # C state: d_wrss = sum((sqrtWrkWt*(y-mu))^2) after updateWts().
-    yv = np.asarray(resp.y, float)
+    wrss = resp.ptr.wrss()   # R: resp$wrss() = the core's d_wrss (Eigen squaredNorm order)
     muv = resp.ptr.mu(n)
-    sw = resp.ptr.sqrtWrkWt(n)
-    wrss = float(np.sum((sw * (yv - muv)) ** 2))
     pwrss = wrss + sqrLenU
     sigmaML = pwrss / n
     useSc = dims["useSc"]
