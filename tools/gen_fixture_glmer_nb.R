@@ -152,6 +152,8 @@ run <- function(case, expr, data, verbose_expr = NULL) {
         put(paste0("resid_", ty), residuals(m, ty))
     put("fitted", fitted(m)); put("predict_link", predict(m, type = "link"))
     put("predict_resp", predict(m, type = "response"))
+    put("predict_nd_link", predict(m, newdata = data, type = "link"))
+    put("predict_nd_resp", predict(m, newdata = data, type = "response"))   # family$linkinv
     vc <- VarCorr(m)
     for (g in names(vc)) put(paste0("varcor_", g), as.matrix(vc[[g]]), dim(as.matrix(vc[[g]])))
     r <- ranef(m, condVar = TRUE)

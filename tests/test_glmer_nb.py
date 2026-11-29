@@ -326,3 +326,15 @@ def test_control_simulate_family() -> None:
     finally:
         rrng.rnbinom = orig
     assert bits(s.columns["sim_1"]) != bits(R["sim_sim_1"])
+
+
+def test_predict_newdata_response_libm_exp() -> None:
+    """predict(newdata, type = "response") goes through make.link("log")$linkinv:
+    R's exp is libm's. numpy's SIMD exp differs in the last bit on ~5% of inputs
+    (control: 11 of epil's 236 rows)."""
+    m, _, R, _ = case("epil")
+    d = load_data(FX / "epil")
+    assert bits(predict(m, newdata=d, type="link")) == bits(R["predict_nd_link"])
+    assert bits(predict(m, newdata=d, type="response")) == bits(R["predict_nd_resp"])
+    eta = np.asarray(predict(m, newdata=d, type="link"))
+    assert bits(np.maximum(np.exp(eta), 2.220446049250313e-16)) != bits(R["predict_nd_resp"])

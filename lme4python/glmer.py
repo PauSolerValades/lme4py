@@ -213,8 +213,8 @@ def linkinv(family: GlmerFamily, eta) -> np.ndarray:
         return x
     if f == "Gamma" and lnk == "log":
         return np.exp(x)
-    if isNBfamily(f) and lnk == "log":                  # make.link("log")
-        return np.maximum(np.exp(x), _DBL_EPS)
+    if isNBfamily(f) and lnk == "log":                  # make.link("log"); libm exp, as R
+        return np.maximum(np.vectorize(math.exp, otypes=[float])(x), _DBL_EPS)
     return glmFamilyPtr(f, lnk, family.theta if family.theta is not None else 1.0).linkInv(x)
 
 

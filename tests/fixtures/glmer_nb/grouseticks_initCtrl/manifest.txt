@@ -38,6 +38,8 @@ resid_working f8 403
 fitted f8 403
 predict_link f8 403
 predict_resp f8 403
+predict_nd_link f8 403
+predict_nd_resp f8 403
 varcor_BROOD f8 1 1
 ranef_BROOD f8 118 1
 postVar_BROOD f8 1 1 118

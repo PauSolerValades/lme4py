@@ -39,6 +39,8 @@ resid_working f8 236
 fitted f8 236
 predict_link f8 236
 predict_resp f8 236
+predict_nd_link f8 236
+predict_nd_resp f8 236
 varcor_subject f8 1 1
 ranef_subject f8 59 1
 postVar_subject f8 1 1 59
