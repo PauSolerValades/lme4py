@@ -413,11 +413,32 @@ nmath_t <- function() {
     finish("nmath_t")
 }
 
+## ---- GQdk: sparse Gauss quadrature grids from lme4's internal GQN table ----------------
+gqdk <- function() {
+    start("GQdk")
+    cases <- list(c(2, 2), c(2, 5), c(2, 25), c(3, 4), c(3, 10), c(4, 3), c(5, 2), c(6, 4), c(7, 2))
+    fact("cases", vapply(cases, paste, "", collapse = ","))
+    for (k in cases) {
+        tag <- paste(k, collapse = "_")
+        G <- lme4:::GQN[[k[1]]][[k[2]]]
+        put(paste0("GQN_", tag), G, dim(G))
+        r <- GQdk(k[1], k[2])
+        put(paste0("GQdk_", tag), r, dim(r))
+    }
+    fact("GQN_lengths", lengths(lme4:::GQN))
+    fact("GQN_2_1", lme4:::GQN[[2]][[1]])
+    for (k in list(c("vec", "GQdk(2, 1)"), c("d21", "GQdk(21, 1)"), c("k26", "GQdk(2, 26)"),
+                   c("d0", "GQdk(0, 1)")))
+        fact(paste0("error_", k[1]), catch(eval(str2lang(k[2])))$error)
+    finish("GQdk")
+}
+
 vcconv()
 formulas()
 datasets()
 nested()
 nmath_t()
+gqdk()
 models()
 glformula()
 lmlist()

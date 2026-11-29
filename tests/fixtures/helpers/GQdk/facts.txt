@@ -1,0 +1,7 @@
+cases	2,2	2,5	2,25	3,4	3,10	4,3	5,2	6,4	7,2
+GQN_lengths	25	25	25	20	14	12	10	9	8	7	6	6	6	5	5	5	5	5	5	5
+GQN_2_1	1	0	0
+error_vec	subscript out of bounds
+error_d21	d <= 20L is not TRUE
+error_k26	k <= length(GQNd <- GQN[[d]]) is not TRUE
+error_d0	0L < (d <- as.integer(d)[1]) is not TRUE

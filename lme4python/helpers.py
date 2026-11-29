@@ -158,3 +158,56 @@ def glFormula(formula: str, data: Mapping[str, Any], family="gaussian", subset=N
     lf = lFormula(formula, data, REML=False, control=control or glmerControl(),
                   allow_matrix=True, **kw)
     return GlFormula(**{f.name: getattr(lf, f.name) for f in fields(LFormula)}, family=fam)
+
+
+# ---- GQdk (lme4 R/sparsegrid.R) -----------------------------------------------------------
+
+_GQN_LENGTHS = (25, 25, 25, 20, 14, 12, 10, 9, 8, 7, 6, 6, 6, 5, 5, 5, 5, 5, 5, 5)
+
+
+def _gqn_default(d: int, k: int):
+    # shortcut: lme4's internal GQN table (326,359 numbers in R/sysdata.rda) is not
+    # shipped; whether to ship it is escalated (docs/tracks/ESCALATION_Z2.md, item 1).
+    raise NotImplementedError("GQdk: lme4's GQN table is not shipped with lme4python "
+                              "(ESCALATION_Z2 item 1); pass GQN=<table> with GQN(d, k)")
+
+
+def _as_char15(v: float) -> str:
+    """as.character(<double>) as duplicated.matrix pastes it: 15 significant digits."""
+    if v == 0:
+        return "0"
+    return "%.15g" % v
+
+
+def GQdk(d: int = 1, k: int = 1, GQN=None) -> np.ndarray:
+    """lme4 ``GQdk(d, k)``: the sparse-grid Gaussian quadrature nodes and weights in
+    ``d`` dimensions at level ``k`` (rows: weight, then d coordinates). ``GQN``:
+    a callable ``GQN(d, k)`` returning lme4's ``GQN[[d]][[k]]`` (a matrix, or a 1-D
+    array where R stores a vector); see ``_gqn_default``."""
+    import itertools
+    d, k = int(d), int(k)
+    if not 0 < d:
+        raise ValueError("0L < (d <- as.integer(d)[1]) is not TRUE")
+    if not d <= 20:
+        raise ValueError("d <= 20L is not TRUE")
+    if not 0 < k:
+        raise ValueError("0L < (k <- as.integer(k)[1]) is not TRUE")
+    if not k <= _GQN_LENGTHS[d - 1]:
+        raise ValueError("k <= length(GQNd <- GQN[[d]]) is not TRUE")
+    G = np.asarray((GQN or _gqn_default)(d, k), dtype=np.float64)
+    tmat = G.T if G.ndim == 2 else G[None, :]              # t(<vector>) is one row
+    perms = [(0,) + p for p in itertools.permutations(range(1, d + 1))]   # c(1L, v), sorted
+    if max(max(p) for p in perms) >= tmat.shape[0]:
+        raise ValueError("subscript out of bounds")
+    e2 = np.column_stack([tmat[list(p), :] for p in perms])
+    signs = np.array(list(itertools.product((-1., 1.), repeat=d)))[:, ::-1]   # expand.grid
+    ddf = np.column_stack([np.ones(len(signs)), signs]).T                    # t(cbind(1, dd))
+    rows, seen = [], set()
+    for i in range(ddf.shape[1]):
+        block = (ddf[:, i][:, None] * e2).T
+        for r in block:                                    # unique(rbind(res, ...))
+            key = "\r".join(_as_char15(v) for v in r)
+            if key not in seen:
+                seen.add(key)
+                rows.append(r)
+    return np.array(rows)
