@@ -8,6 +8,7 @@ summary_coefficients f8 18 4 2
 summary_cov_unscaled f8 18 2 2
 summary_sigma f8 18
 summary_r_squared f8 18
+summary_adj_r_squared f8 18
 summary_df f8 18 3
 summary_fstatistic f8 18 3
 summary_RSE f8 1

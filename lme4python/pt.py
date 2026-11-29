@@ -20,6 +20,7 @@ M_SQRT_PI = 1.772453850905516027298167483341
 M_1_SQRT_2PI = 0.398942280401432677939946059934
 M_LN_SQRT_2PI = 0.918938533204672741780329736406
 M_SQRT2 = 1.41421356237309504880168872421
+ML_NAN = -math.nan        # C's 0.0/0.0 on x86-64: the default NaN has the sign bit set
 
 
 def _pow(x: float, y: float) -> float:
@@ -28,17 +29,17 @@ def _pow(x: float, y: float) -> float:
     except OverflowError:
         return INF
     except ValueError:
-        return math.nan
+        return ML_NAN
 
 
 def _log1p(x: float) -> float:
     if x > -1:
         return math.log1p(x)
-    return -INF if x == -1 else math.nan
+    return -INF if x == -1 else ML_NAN
 
 
 def _sqrt(x: float) -> float:
-    return math.sqrt(x) if x >= 0 else math.nan
+    return math.sqrt(x) if x >= 0 else ML_NAN
 
 
 def _log1_exp(x: float) -> float:                      # R_Log1_Exp in toms708.c (rexpm1)
@@ -383,10 +384,10 @@ def bup(a: float, b: float, x: float, y: float, n: int, eps: float, give_log: bo
 def bfrac(a: float, b: float, x: float, y: float, lam: float, eps: float,
           log_p: bool) -> float:
     if not math.isfinite(lam):
-        return math.nan
+        return ML_NAN
     brc = brcomp(a, b, x, y, log_p)
     if math.isnan(brc):
-        return math.nan
+        return ML_NAN
     if not log_p and brc == 0.:
         return 0.
     c = lam + 1.
@@ -1169,7 +1170,7 @@ def pbeta(x: float, a: float, b: float, lower_tail: bool = True, log_p: bool = F
     if math.isnan(x) or math.isnan(a) or math.isnan(b):
         return x + a + b
     if a < 0 or b < 0:
-        return math.nan
+        return ML_NAN
     D0, D1 = (-INF, 0.) if log_p else (0., 1.)
     DT0, DT1 = (D0, D1) if lower_tail else (D1, D0)
     if x >= 1:
@@ -1198,7 +1199,7 @@ def pt(x: float, n: float, lower_tail: bool = True, log_p: bool = False) -> floa
     if math.isnan(x) or math.isnan(n):
         return x + n
     if n <= 0.0:
-        return math.nan
+        return ML_NAN
     D0, D1 = (-INF, 0.) if log_p else (0., 1.)
     if not math.isfinite(x):
         return (D0 if lower_tail else D1) if x < 0 else (D1 if lower_tail else D0)
@@ -1221,7 +1222,7 @@ def pt(x: float, n: float, lower_tail: bool = True, log_p: bool = False) -> floa
 
 def bd0(x: float, np_: float) -> float:
     if not math.isfinite(x) or not math.isfinite(np_) or np_ == 0.0:
-        return math.nan
+        return ML_NAN
     if abs(x - np_) < 0.1 * (x + np_):
         d = x - np_
         v = d / (x + np_)
@@ -1249,7 +1250,7 @@ def dt(x: float, n: float, give_log: bool = False) -> float:
     if math.isnan(x) or math.isnan(n):
         return x + n
     if n <= 0:
-        return math.nan
+        return ML_NAN
     if not math.isfinite(x):
         return -INF if give_log else 0.
     if not math.isfinite(n):
@@ -1278,7 +1279,7 @@ def _tanpi(x: float) -> float:
     if math.isnan(x):
         return x
     if not math.isfinite(x):
-        return math.nan
+        return ML_NAN
     x = math.fmod(x, 1.)
     if x <= -0.5:
         x += 1
@@ -1287,7 +1288,7 @@ def _tanpi(x: float) -> float:
     if x == 0.:
         return 0.
     if x == 0.5:
-        return math.nan
+        return ML_NAN
     if x == 0.25:
         return 1.
     if x == -0.25:
@@ -1304,13 +1305,13 @@ def qt(p: float, ndf: float, lower_tail: bool = True, log_p: bool = False) -> fl
     if math.isnan(p) or math.isnan(ndf):
         return p + ndf
     if p < 0 or p > 1:
-        return math.nan
+        return ML_NAN
     if p == 0:
         return -INF if lower_tail else INF
     if p == 1:
         return INF if lower_tail else -INF
     if ndf <= 0:
-        return math.nan
+        return ML_NAN
     if ndf < 1:
         accu, Eps = 1e-13, 1e-11
         it = 0

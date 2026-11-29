@@ -19,6 +19,16 @@ from .driver import _r_mean, _r_sum
 from .linpack import _ptr, daxpy, ddot, dqrdc2
 
 
+# R's NA_real_ (a NaN with low word 1954): kept apart from NaN, as R prints them apart
+NA_REAL = float(np.array([0x7FF00000000007A2], dtype=np.uint64).view(np.float64)[0])
+
+
+def is_na(x) -> np.ndarray:
+    """R's ``R_IsNA``: NaN whose low 32 bits are 1954 (NaN that is not NA: False)."""
+    a = np.atleast_1d(np.asarray(x, dtype=np.float64))
+    return np.isnan(a) & ((a.view(np.uint64) & np.uint64(0xFFFFFFFF)) == 1954)
+
+
 # ---- LINPACK dqrls / dqrsl, lm.c Cdqrls ---------------------------------------------------
 
 def _dqrsl_1110(xf: np.ndarray, n: int, k: int, qraux: np.ndarray, y: np.ndarray):
@@ -126,7 +136,7 @@ def _finish_coef(z: dict, colnames: list[str]) -> dict[str, float]:
     """lm.fit: coef[r2] <- NA; if pivoted coef[pivot] <- coef; names."""
     coef = z["coefficients"].copy()
     p, k = len(coef), z["rank"]
-    coef[k:] = np.nan
+    coef[k:] = NA_REAL
     if z["pivoted"]:
         out = np.empty(p)
         out[z["pivot"] - 1] = coef
@@ -215,3 +225,114 @@ def chol2inv(x: np.ndarray, size: int) -> np.ndarray:
     iu = np.triu_indices(size, 1)
     A.T[iu] = A[iu]
     return A
+
+
+def _r_var(x: np.ndarray) -> float:
+    from .driver import _r_var as v
+    return v(x)
+
+
+def summary_lm(z: LmFit) -> dict:
+    """R ``summary.lm(z)`` (correlation = FALSE): R's list as a dict with R's names in
+    R's order; ``coefficients`` = (matrix p x 4, rownames, colnames)."""
+    from .pt import pt
+    p = z.rank
+    rdf = z.df_residual
+    if p == 0:
+        raise NotImplementedError("summary.lm of a rank-0 fit not implemented")
+    n = z.qr.shape[0]
+    r = z.residuals
+    f = z.fitted_values
+    if z.offset is not None:
+        f = f - z.offset
+    w = z.weights
+    if w is None:
+        if z.intercept:
+            d = f - _r_mean(f)
+            mss = _r_sum(d * d)
+        else:
+            mss = _r_sum(f * f)
+        rss = _r_sum(r * r)
+    else:
+        if z.intercept:
+            m = _r_sum(w * f / _r_sum(w))
+            d = f - m
+            mss = _r_sum(w * (d * d))
+        else:
+            mss = _r_sum(w * (f * f))
+        rss = _r_sum(w * (r * r))
+        r = np.sqrt(w) * r
+    with np.errstate(invalid="ignore", divide="ignore"):
+        resvar = np.float64(rss) / rdf
+    if math.isfinite(resvar):
+        mf = _r_mean(f)
+        if resvar < (mf * mf + _r_var(f)) * 1e-30:
+            warnings.warn("essentially perfect fit: summary may be unreliable")
+    R = chol2inv(z.qr, p)
+    with np.errstate(invalid="ignore"):
+        se = np.sqrt(np.diag(R) * resvar)
+    names = list(z.coefficients)
+    piv = [names[k - 1] for k in z.pivot[:p]]
+    est = np.array([z.coefficients[k] for k in piv])
+    with np.errstate(invalid="ignore", divide="ignore"):
+        tval = est / se
+    pval = np.array([2 * pt(abs(t), rdf, False) for t in tval])
+    ans = {"residuals": r,
+           "coefficients": (np.column_stack([est, se, tval, pval]), piv,
+                            ["Estimate", "Std. Error", "t value", "Pr(>|t|)"]),
+           "aliased": {k: bool(np.isnan(v)) for k, v in z.coefficients.items()},
+           "sigma": float(np.sqrt(resvar)),
+           "df": (p, rdf, z.qr.shape[1])}
+    if p != int(z.intercept):
+        df_int = 1 if z.intercept else 0
+        with np.errstate(invalid="ignore", divide="ignore"):
+            ans["r.squared"] = float(np.float64(mss) / (mss + rss))
+            ans["adj.r.squared"] = float(1 - (1 - ans["r.squared"]) * (np.float64(n - df_int) / rdf))
+            ans["fstatistic"] = (float((np.float64(mss) / (p - df_int)) / resvar), p - df_int, rdf)
+    else:
+        ans["adj.r.squared"] = 0.                   # R: r.squared <- adj.r.squared <- 0
+        ans["r.squared"] = 0.
+    ans["cov.unscaled"] = (R, piv)
+    if w is not None:
+        ans = {"weights": w, **ans}
+    return ans
+
+
+def _outer(x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """R ``x %o% y`` = tcrossprod(x, y): a k = 1 matrix product, so each entry is
+    0 + x[i] * y[j] (BLAS / simple_tcrossprod accumulate from +0: -0 becomes +0)."""
+    with np.errstate(invalid="ignore"):
+        return 0.0 + x[:, None] * y[None, :]
+
+
+def _format_perc(probs, digits: int = 3) -> list[str]:
+    """stats:::.format_perc: paste(format(100 * probs, trim = TRUE, scientific = FALSE,
+    digits = digits), "%")."""
+    from .rformat import encodeReal, formatReal
+    x = [100 * p for p in probs]
+    w, d, e = formatReal(x, digits, scipen=1000)
+    return [encodeReal(v, 0, d, 0).strip() + " %" for v in x]
+
+
+def confint_lm(z: LmFit, level: float = 0.95) -> tuple[np.ndarray, list[str], list[str]]:
+    """R ``confint.lm(z, level = level)``: (matrix, rownames, colnames); aliased
+    coefficients get NA rows (vcov(complete = TRUE))."""
+    from .pt import qt
+    s = summary_lm(z)
+    R, piv = s["cov.unscaled"]
+    names = list(z.coefficients)
+    sig2 = s["sigma"] * s["sigma"]
+    V = np.full((len(names), len(names)), NA_REAL)
+    idx = [names.index(k) for k in piv]
+    V[np.ix_(idx, idx)] = sig2 * R
+    with np.errstate(invalid="ignore"):
+        ses = np.sqrt(np.diag(V))
+    a = (1 - level) / 2
+    a = [a, 1 - a]
+    fac = np.array([qt(p, z.df_residual) for p in a])
+    if np.any(np.isnan(fac)):
+        warnings.warn("NaNs produced")
+    cf = np.array(list(z.coefficients.values()))
+    with np.errstate(invalid="ignore"):                  # NA (a signalling NaN) operands
+        ci = cf[:, None] + _outer(ses, fac)
+    return ci, names, _format_perc(a, 3)

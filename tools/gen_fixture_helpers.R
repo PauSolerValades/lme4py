@@ -364,7 +364,7 @@ lmlist <- function() {
         if (!is.null(s$cov.unscaled)) putarr("summary_cov_unscaled", s$cov.unscaled)
         if (is.numeric(s$sigma)) put("summary_sigma", s$sigma)
         if (is.numeric(s$r.squared)) put("summary_r_squared", s$r.squared)
-        if (is.numeric(s$adj.r.squared)) put("summary_adj_r_squared", unlist(s$adj.r.squared))
+        if (!is.null(s$adj.r.squared)) put("summary_adj_r_squared", unlist(s$adj.r.squared))
         if (is.matrix(s$df)) putarr("summary_df", s$df)
         if (is.matrix(s$fstatistic)) putarr("summary_fstatistic", s$fstatistic)
         if (!is.null(s$RSE)) { put("summary_RSE", s$RSE); put("summary_df_residual", s$df.residual) }

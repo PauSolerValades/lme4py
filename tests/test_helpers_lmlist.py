@@ -85,3 +85,50 @@ def test_coef_fixef_ranef_sigma(name) -> None:
 def test_print_text(name) -> None:
     x, _, _, _ = case(name)
     assert str(x) == r_text(name, "print")
+
+
+@pytest.mark.parametrize("name", LM)
+def test_summary(name) -> None:
+    x, _, R, T = case(name)
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        s = LL.summary(x)
+    assert [str(m.message) for m in w] == T["summary_warnings"]
+    assert s.names == T["summary_names"]
+    M, dn = arr(R, T, "summary_coefficients")
+    assert list(s.coef_dimnames) == dn
+    assert bits(s.coefficients) == bits(M), np.argwhere(s.coefficients.view(np.int64) != M.view(np.int64))[:5]
+    M, dn = arr(R, T, "summary_cov_unscaled")
+    assert bits(s.cov_unscaled) == bits(M)
+    assert bits(s.sigma) == bits(R["summary_sigma"])
+    assert bits(s.r_squared) == bits(R["summary_r_squared"])
+    adj = np.array([np.nan if v is None else v for v in s.adj_r_squared if v is not None])
+    assert bits(adj) == bits(R["summary_adj_r_squared"])
+    assert bits(s.df) == bits(R["summary_df"])
+    if "summary_fstatistic" in R:
+        assert bits(s.fstatistic) == bits(R["summary_fstatistic"])
+    else:
+        assert s.fstatistic is None
+    assert bits(s.RSE) == bits(R["summary_RSE"])
+    assert bits(s.df_residual) == bits(R["summary_df_residual"])
+    assert str(s) == r_text(name, "summary")
+
+
+@pytest.mark.parametrize("name", LM)
+def test_confint(name) -> None:
+    x, _, R, T = case(name)
+    for key, kw in (("confint", {}), ("confint_pool", {"pool": True}),
+                    ("confint_90", {"level": 0.9})):
+        with warnings.catch_warnings(record=True) as w:
+            warnings.simplefilter("always")
+            if f"{key}_error" in T:
+                with pytest.raises(ValueError, match=T[f"{key}_error"][0]):
+                    LL.confint(x, **kw)
+                continue
+            ci = LL.confint(x, **kw)
+        assert [str(m.message) for m in w] == T[f"{key}_warnings"], key
+        M, dn = arr(R, T, key)
+        assert list(ci.dimnames) == dn, key
+        assert bits(ci.values) == bits(M), (key, np.argwhere(ci.values.view(np.int64) != M.view(np.int64))[:5])
+        if key == "confint":
+            assert str(ci) == r_text(name, "confint")
