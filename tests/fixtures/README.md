@@ -76,3 +76,17 @@ post-fit arrays, `summary.txt`/`print.txt`/`simulate.txt` and (grouseticks)
 `verbose.txt`. `nmath/`: R's `digamma`/`trigamma` on 527 points and
 `negative.binomial(theta)$family` names. Generator `tools/gen_fixture_glmer_nb.R`
 (re-running is byte-identical).
+
+## helpers/<section> (Track Z2)
+
+User-facing lme4 2.0-6 helpers from genuine R calls (generator
+`tools/gen_fixture_helpers.R`; re-running is byte-identical). `vcconv/` (500 random
+Cv/Sv/Vv conversions + safe_chol branches, mlist2vec, vec2mlist, vec2STlist),
+`formulas/` (findbars/nobars/subbars/expandDoubleVerts/reOnly as `deparse1()` and
+`deparse()` lines of 26 formulas), `data/<dataset>` (sleepstudy, cbpp, grouseticks,
+Penicillin, Pastes, a mixed-type frame, `ss_w`: columns with R's classes in
+`facts.txt`), `nested/` (isNested, factorize), `nmath_t/` (pt/dt/qt grid),
+`GQdk/` (R's GQN entries and GQdk output), `models/<fit>` (getData, fortify.merMod,
+as.data.frame(VarCorr), rstandard/rstudent, mkVarCorr, getL, getReCovs on 6 lmer/
+glmer fits), `glFormula/<case>`, `lmList/<case>` (fits, coef/fixef/ranef/sigma,
+summary, confint, printed text, warnings, R's errors).
