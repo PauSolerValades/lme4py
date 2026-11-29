@@ -48,6 +48,18 @@ FAMILY_OK_LINKS = {
 CORE_LINKS = ("cauchit", "cloglog", "identity", "inverse", "log", "logit", "probit")
 # R: hasNoScale(resp$family): no estimated dispersion parameter
 NO_SCALE = ("poisson", "binomial", "negative.binomial", "Negative Binomial")
+NB_LINKS = ("log", "identity", "sqrt")        # MASS::negative.binomial's links
+
+
+def hasNoScale(family: str) -> bool:
+    """lme4 ``hasNoScale``: ``substr(family, 1, 12)`` against R's four names."""
+    return family[:12] in ("poisson", "binomial", "negative.bin", "Negative Bin")
+
+
+def isNBfamily(family: str) -> bool:
+    """lme4 ``isNBfamily``: ``grepl("^Negative ?Binomial", ignore.case = TRUE)``."""
+    import re
+    return re.match(r"negative ?binomial", family, re.IGNORECASE) is not None
 
 # GHrule(ord): R's fgq_rules rescaled by sqrt(2), repositioned per lme4 #968,
 # with ldnorm. Dumped from lme4 2.0-6 (tools/gen_fixture_ghrule.R); values are
@@ -122,6 +134,18 @@ class GlmerFamily:
     name (R's ``family$family``) and link name (R's ``family$link``)."""
     family: str
     link: str
+    theta: float | None = None    # Track Y4: negative binomial theta (R: .Theta)
+
+
+def negative_binomial(theta: float, link: str = "log") -> GlmerFamily:
+    """``MASS::negative.binomial(theta, link)`` (MASS 7.3-65): family name
+    ``paste0("Negative Binomial(", format(round(theta, 4)), ")")``."""
+    from .rformat import format_num, fround
+    if link not in NB_LINKS:
+        raise ValueError(f'"{link}" link not available for negative binomial family; '
+                         'available links are "identity", "log" and "sqrt"')
+    name = f"Negative Binomial({format_num(fround(float(theta), 4))[()]})"
+    return GlmerFamily(name, link, float(theta))
 
 
 def as_family(family) -> GlmerFamily:
@@ -144,6 +168,13 @@ def as_family(family) -> GlmerFamily:
         raise TypeError("'family' must be a name (str) or a family spec")
     if fam.family is None:
         raise ValueError("'family' has no family name")
+    if isNBfamily(fam.family):
+        if fam.theta is None:
+            raise ValueError("a negative binomial family needs theta "
+                             "(use glmer.negative_binomial(theta))")
+        if fam.link not in NB_LINKS:
+            raise ValueError(f"invalid link '{fam.link}' for family '{fam.family}'")
+        return fam
     if fam.family in ("quasibinomial", "quasipoisson", "quasi"):
         raise ValueError('"quasi" families cannot be used in glmer')
     if fam.family not in FAMILY_DEFAULT_LINK:
@@ -182,7 +213,12 @@ def linkinv(family: GlmerFamily, eta) -> np.ndarray:
         return x
     if f == "Gamma" and lnk == "log":
         return np.exp(x)
-    return glmFamilyPtr(f, lnk).linkInv(x)
+    if isNBfamily(f) and lnk == "log":                  # make.link("log")
+        return np.maximum(np.exp(x), _DBL_EPS)
+    return glmFamilyPtr(f, lnk, family.theta if family.theta is not None else 1.0).linkInv(x)
+
+
+_DBL_EPS = 2.220446049250313e-16
 
 
 def GHrule(ord: int) -> np.ndarray:
@@ -263,6 +299,10 @@ def _family_initialize(fam: GlmerFamily, y: np.ndarray, weights: np.ndarray,
         if np.any(y <= 0):
             raise ValueError("positive values only are allowed for the 'inverse.gaussian' family")
         mustart = y
+    elif isNBfamily(fam.family):                       # MASS::negative.binomial
+        if np.any(y < 0):
+            raise ValueError("negative values not allowed for the negative binomial family")
+        mustart = y + (y == 0) / 6
     else:                                              # pragma: no cover (as_family gates)
         raise NotImplementedError(f"family '{fam.family}' not supported")
     return y, weights, n, mustart
@@ -296,12 +336,16 @@ def _mk_glm_resp(fam: GlmerFamily, famPtr: glmFamilyPtr, y, weights, offset,
     wtres = sqrtrwt * (y - mu)
     eta = (np.asarray(etastart, dtype=np.float64) if etastart is not None
            else np.zeros(nobs))
-    ptr = glmRespPtr(fam.family, fam.link, 1.0, y, weights, offset, mu,
+    ptr = glmRespPtr(fam.family, fam.link, _theta(fam), y, weights, offset, mu,
                      np.sqrt(weights), sqrtrwt, wtres, eta, n)
     gamma = eta if etastart is not None else famPtr.linkFun(mustart)
     ptr.updateMu(gamma)
     return GlmResp(y=y, weights=weights, offset=offset, mu=ptr.mu(nobs),
                    wtres=wtres, family=fam, n=n, ptr=ptr)
+
+
+def _theta(fam: GlmerFamily) -> float:
+    return fam.theta if fam.theta is not None else 1.0
 
 
 def checkResponse(y: np.ndarray, control: LmerControl) -> None:
@@ -383,7 +427,7 @@ def mkGlmerDevfun(lf: LFormula, family: GlmerFamily, nAGQ: int,
     n = X.shape[0]
     pp = merPredD(X, rt.Zt, rt.Lambdat, rt.Lind, rt.theta, n=n)
     ppPtr = merPredDPtr(pp)
-    famPtr = glmFamilyPtr(family.family, family.link)
+    famPtr = glmFamilyPtr(family.family, family.link, _theta(family))
     resp = _mk_glm_resp(family, famPtr, lf.y, lf.weights, lf.offset, mustart, etastart)
     rho = Rho(pp, resp, ppPtr, resp.ptr, mkMkPar(rt.reCovs), mkMkTheta(rt.reCovs))
     rho.tolPwrss = control.tol_pwrss
@@ -445,7 +489,7 @@ def _mkGlmerMod(rho: Rho, opt: dict, lf: LFormula, lme4conv) -> LmerMod:
     dims = {"N": rho.pp.X.shape[0], "n": n, "p": p, "nmp": n - p,
             "q": rho.pp.Zt.shape[0], "nth": len(rho.pp.theta),
             "nAGQ": int(rho.nAGQ), "compDev": int(bool(rho.compDev)),
-            "useSc": int(resp.family.family not in NO_SCALE),
+            "useSc": int(not hasNoScale(resp.family.family)),
             "reTrms": len(lf.reTrms.cnms), "spFe": 0, "REML": 0, "GLMM": 1, "NLMM": 0,
             "npar": len(lf.reTrms.lower)}
     sqrLenU = pp.sqrL(1.0)
