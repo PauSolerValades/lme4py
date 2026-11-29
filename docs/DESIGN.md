@@ -816,3 +816,19 @@ wheels are bitwise vs R except the BLAS `ddot` paths; for the 24 measured cases 
 `nlminb` final optimum (`par`/objective, no trace) instead of bits. All other tests and
 the whole dev build stay exact. sdist: sources + vendor, no tests. Test installed copies
 with `tools/test_installed.sh`.
+
+## D30 — Track Y1: glmer core last-ulp PIRLS state `DECIDED`
+
+The glmer C core (`glmFamily.{h,cpp}`, `glmResp`, `pwrssUpdate`, `glmerLaplace`,
+`glmerAGQ`, C API v8) is ported verbatim from lme4 2.0-6 and its `Rf_*` nmath
+dependencies are vendored (`src/compat/lme4_nmath.c`). Fixtures
+(`tests/fixtures/glmer_core`, `tools/gen_fixture_glmer_core.R`) record the
+pp/resp state just before R's `.Call(glmerLaplace, ...)`, so Python can rebuild
+the core objects from those arrays and call the same entry (Track Y2 adds the
+driver). Family outputs at the pre-call state match R bitwise; `Rf_dbinom` also
+matches R on the fixture inputs. The deviance differs by <= ~6e-14 and the
+post-PIRLS state by <= ~3 ulps on cbpp (bitwise on grouseticks), so the test
+uses rtol=atol=1e-12 for the state and 1e-12 relative for the deviance, with a
+control (perturbed theta) that shows the check can fail. This is the same
+last-ulp class already accepted for `pnorm`/`dnorm` (D27); the exact PIRLS path
+is left for a future bitwise investigation.

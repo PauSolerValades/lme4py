@@ -21,7 +21,7 @@ import numpy as np
 
 from .modular import CSC, LmerResp, MerPredD
 
-CAPI_VERSION = 7
+CAPI_VERSION = 8
 
 _P = C.POINTER(C.c_double)
 _PI = C.POINTER(C.c_int)
@@ -137,7 +137,28 @@ def _load() -> C.CDLL:
         "lme4_merPredDsqrL": [C.c_void_p, C.c_double, _P],
         "lme4_merPredDL": [C.c_void_p, C.POINTER(_chmfactor)],
         "lme4_merPredDcondVar": [C.c_void_p, C.c_int, _PI, _PI, _PI, _PI, _PI, C.c_int, _P],
+        "lme4_glm_Create": [C.c_char_p, C.c_char_p, C.c_double] + [_dvec] * 9
+                            + [C.POINTER(C.c_void_p)],
+        "lme4_glm_setTheta": [C.c_void_p, C.c_double],
+        "lme4_glm_updateWts": [C.c_void_p, _P],
+        "lme4_glm_updateMu": [C.c_void_p, _P, C.c_int, _P],
+        "lme4_glm_setOffset": [C.c_void_p, _P, C.c_int],
+        "lme4_glm_mu": [C.c_void_p, _P],
+        "lme4_glm_eta": [C.c_void_p, _P],
+        "lme4_glm_resDev": [C.c_void_p, _P],
+        "lme4_glm_aic": [C.c_void_p, _P],
+        "lme4_glm_Laplace": [C.c_void_p, C.c_double, C.c_double, C.c_double, _P],
+        "lme4_glmFamily_Create": [C.c_char_p, C.c_char_p, C.c_double,
+                                   C.POINTER(C.c_void_p)],
+        "lme4_pwrssUpdate": [C.c_void_p, C.c_void_p, C.c_int, C.c_double, C.c_int, C.c_int],
+        "lme4_glmerLaplace": [C.c_void_p, C.c_void_p, C.c_int, C.c_double, C.c_int,
+                              C.c_int, _P],
+        "lme4_glmerAGQ": [C.c_void_p, C.c_void_p, C.c_double, C.c_int, _dmat, _ivec,
+                          C.c_double, _P],
     }
+    for name in ("devResid", "muEta", "sqrtWrkWt", "variance", "wrkResids", "wrkResp",
+                 "wtWrkResp"):
+        sig[f"lme4_glm_{name}"] = [C.c_void_p, _P]
     for name in ("beta", "u", "b", "linPred"):
         sig[f"lme4_merPredD{name}"] = [C.c_void_p, C.c_double, _P]
     for name in ("RX", "unsc"):                    # v4 (Track H): p x p
@@ -153,7 +174,8 @@ def _load() -> C.CDLL:
     for name, args in sig.items():
         f = getattr(lib, name)
         f.argtypes, f.restype = args, C.c_int
-    for name in ("lme4_merPredD_free", "lme4_lmerResp_free", "lme4_NelderMead_free"):
+    for name in ("lme4_merPredD_free", "lme4_lmerResp_free", "lme4_NelderMead_free",
+                 "lme4_glmResp_free", "lme4_glmFamily_free"):
         getattr(lib, name).argtypes, getattr(lib, name).restype = [C.c_void_p], None
     return lib
 
@@ -415,3 +437,78 @@ class NelderMead:
 
     def xeval(self) -> np.ndarray: return self._vec("xeval")
     def xpos(self) -> np.ndarray: return self._vec("xpos")
+
+
+class glmRespPtr:
+    """R: glmResp$ptr() (AllClass.R) over the v8 C API. Fields as R's ``glm_Create``
+    arguments; the core holds its own storage, but the numpy buffers are kept alive."""
+
+    def __init__(self, family, link, theta, y, weights, offset, mu, sqrtXwt, sqrtrwt,
+                 wtres, eta, nv):
+        arrs = [np.ascontiguousarray(v, dtype="<f8").ravel()
+                for v in (y, weights, offset, mu, sqrtXwt, sqrtrwt, wtres, eta, nv)]
+        self._keep = arrs
+        h = C.c_void_p()
+        _check(_lib.lme4_glm_Create(family.encode(), link.encode(), float(theta),
+                                    *[_dv(a, n) for a, n in zip(arrs, "y weights offset mu "
+                                      "sqrtXwt sqrtrwt wtres eta n".split())], C.byref(h)))
+        self.h = h.value
+        weakref.finalize(self, _lib.lme4_glmResp_free, self.h)
+
+    def _scalar(self, fn, *args) -> float:
+        out = C.c_double()
+        _check(fn(self.h, *args, C.byref(out)))
+        return out.value
+
+    def _vec(self, name, size) -> np.ndarray:
+        out = np.empty(size)
+        _check(getattr(_lib, f"lme4_glm_{name}")(self.h, out.ctypes.data_as(_P)))
+        return out
+
+    def setTheta(self, theta) -> None: _check(_lib.lme4_glm_setTheta(self.h, float(theta)))
+    def updateWts(self) -> float: return self._scalar(_lib.lme4_glm_updateWts)
+    def updateMu(self, gamma) -> float:
+        a, p, n = _in(gamma, "gamma")
+        out = C.c_double()
+        _check(_lib.lme4_glm_updateMu(self.h, p, n, C.byref(out)))
+        return out.value
+    def setOffset(self, offset) -> None:
+        a, p, n = _in(offset, "offset")
+        _check(_lib.lme4_glm_setOffset(self.h, p, n))
+    def mu(self, size) -> np.ndarray: return self._vec("mu", size)
+    def eta(self, size) -> np.ndarray: return self._vec("eta", size)
+    def devResid(self, size) -> np.ndarray: return self._vec("devResid", size)
+    def resDev(self) -> float: return self._scalar(_lib.lme4_glm_resDev)
+    def aic(self) -> float: return self._scalar(_lib.lme4_glm_aic)
+    def Laplace(self, ldL2, ldRX2, sqrL) -> float:
+        return self._scalar(_lib.lme4_glm_Laplace, float(ldL2), float(ldRX2), float(sqrL))
+
+
+class glmFamilyPtr:
+    """R: glmFamily reference class over the v8 C API (C++ families/links only)."""
+
+    def __init__(self, family, link, theta=1.0):
+        h = C.c_void_p()
+        _check(_lib.lme4_glmFamily_Create(family.encode(), link.encode(), float(theta),
+                                          C.byref(h)))
+        self.h = h.value
+        weakref.finalize(self, _lib.lme4_glmFamily_free, self.h)
+
+    def _arr(self, name, x) -> np.ndarray:
+        a, p, n = _in(x, "x")
+        out = np.empty(n)
+        _check(getattr(_lib, f"lme4_glmFamily_{name}")(self.h, p, n, out.ctypes.data_as(_P)))
+        return out
+
+    def linkFun(self, mu): return self._arr("link", mu)
+    def linkInv(self, eta): return self._arr("linkInv", eta)
+    def muEta(self, eta): return self._arr("muEta", eta)
+    def variance(self, mu): return self._arr("variance", mu)
+
+
+def glmerLaplace(pp, resp, nAGQ, tol, maxit, verbose=0) -> float:
+    """R: .Call(glmerLaplace, pp$ptr(), resp$ptr(), nAGQ, tol, maxit, verbose)."""
+    out = C.c_double()
+    _check(_lib.lme4_glmerLaplace(pp.h, resp.h, int(nAGQ), float(tol), int(maxit),
+                                  int(verbose), C.byref(out)))
+    return out.value

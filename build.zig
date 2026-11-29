@@ -109,6 +109,7 @@ pub fn build(b: *std.Build) void {
     const core_sources = [_][]const u8{
         "src/core/predModule.cpp",
         "src/core/respModule.cpp",
+        "src/core/glmFamily.cpp",
         "src/capi/lme4_capi.cpp",
         "src/core/optimizer.cpp",
     };
@@ -122,6 +123,8 @@ pub fn build(b: *std.Build) void {
     addIncludes(b, core_lib_mod, &core_inc);
     addIncludes(b, core_lib_mod, &eigen_inc);
     for (core_sources) |f| core_lib_mod.addCSourceFile(.{ .file = b.path(f), .flags = &cxx_flags });
+    // Standalone R-nmath subset (C), linked into both the static and shared core.
+    core_lib_mod.addCSourceFile(.{ .file = b.path("src/compat/lme4_nmath.c"), .flags = &c_flags });
     const core_lib = b.addLibrary(.{ .name = "lme4core", .linkage = .static, .root_module = core_lib_mod });
     b.installArtifact(core_lib);
 
@@ -235,6 +238,7 @@ fn coreModule(
     addIncludes(b, m, inc);
     addIncludes(b, m, eigen);
     for (sources) |f| m.addCSourceFile(.{ .file = b.path(f), .flags = &cxx_flags });
+    m.addCSourceFile(.{ .file = b.path("src/compat/lme4_nmath.c"), .flags = &c_flags });
     return m;
 }
 

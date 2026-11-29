@@ -1,0 +1,360 @@
+# glmer C core fixture: grouseticks_poisson
+init_pp_X f8 403 3
+init_pp_Lambdat.x f8 118
+init_pp_Lambdat.i i4 118
+init_pp_Lambdat.p i4 119
+init_pp_Lambdat csc 118 118
+init_pp_LamtUt.x f8 403
+init_pp_LamtUt.i i4 403
+init_pp_LamtUt.p i4 404
+init_pp_LamtUt csc 118 403
+init_pp_Ut.x f8 403
+init_pp_Ut.i i4 403
+init_pp_Ut.p i4 404
+init_pp_Ut csc 118 403
+init_pp_Zt.x f8 403
+init_pp_Zt.i i4 403
+init_pp_Zt.p i4 404
+init_pp_Zt csc 118 403
+init_pp_Lind i4 118
+init_pp_RZX f8 118 3
+init_pp_V f8 403 3
+init_pp_VtV f8 3 3
+init_pp_Utr f8 118
+init_pp_Vtr f8 3
+init_pp_Xwts f8 403
+init_pp_beta0 f8 3
+init_pp_delb f8 3
+init_pp_delu f8 118
+init_pp_theta f8 1
+init_pp_u0 f8 118
+init_resp_y f8 403
+init_resp_weights f8 403
+init_resp_offset f8 403
+init_resp_mu f8 403
+init_resp_sqrtXwt f8 403
+init_resp_sqrtrwt f8 403
+init_resp_wtres f8 403
+init_resp_eta f8 403
+init_resp_n f8 403
+init_lp0 f8 403
+init_baseOffset f8 403
+family_link_code f8 2
+s0_p1_pp_X f8 403 3
+s0_p1_pp_Lambdat.x f8 118
+s0_p1_pp_Lambdat.i i4 118
+s0_p1_pp_Lambdat.p i4 119
+s0_p1_pp_Lambdat csc 118 118
+s0_p1_pp_LamtUt.x f8 403
+s0_p1_pp_LamtUt.i i4 403
+s0_p1_pp_LamtUt.p i4 404
+s0_p1_pp_LamtUt csc 118 403
+s0_p1_pp_Ut.x f8 403
+s0_p1_pp_Ut.i i4 403
+s0_p1_pp_Ut.p i4 404
+s0_p1_pp_Ut csc 118 403
+s0_p1_pp_Zt.x f8 403
+s0_p1_pp_Zt.i i4 403
+s0_p1_pp_Zt.p i4 404
+s0_p1_pp_Zt csc 118 403
+s0_p1_pp_Lind i4 118
+s0_p1_pp_RZX f8 118 3
+s0_p1_pp_V f8 403 3
+s0_p1_pp_VtV f8 3 3
+s0_p1_pp_Utr f8 118
+s0_p1_pp_Vtr f8 3
+s0_p1_pp_Xwts f8 403
+s0_p1_pp_beta0 f8 3
+s0_p1_pp_delb f8 3
+s0_p1_pp_delu f8 118
+s0_p1_pp_theta f8 1
+s0_p1_pp_u0 f8 118
+s0_p1_resp_y f8 403
+s0_p1_resp_weights f8 403
+s0_p1_resp_offset f8 403
+s0_p1_resp_mu f8 403
+s0_p1_resp_sqrtXwt f8 403
+s0_p1_resp_sqrtrwt f8 403
+s0_p1_resp_wtres f8 403
+s0_p1_resp_eta f8 403
+s0_p1_resp_n f8 403
+s0_p1_muEta f8 403
+s0_p1_variance f8 403
+s0_p1_devResid f8 403
+s0_p1_sqrtWrkWt f8 403
+s0_p1_par f8 1
+s0_p1_theta f8 1
+s0_p1_spars f8 0
+s0_p1_tol f8 1
+s0_p1_maxit f8 1
+s0_p1_deviance f8 1
+s0_p1_mu f8 403
+s0_p1_post_resDev f8 1
+s0_p1_post_aic f8 1
+s0_p1_u1 f8 118
+s0_p1_beta1 f8 3
+s0_p2_pp_X f8 403 3
+s0_p2_pp_Lambdat.x f8 118
+s0_p2_pp_Lambdat.i i4 118
+s0_p2_pp_Lambdat.p i4 119
+s0_p2_pp_Lambdat csc 118 118
+s0_p2_pp_LamtUt.x f8 403
+s0_p2_pp_LamtUt.i i4 403
+s0_p2_pp_LamtUt.p i4 404
+s0_p2_pp_LamtUt csc 118 403
+s0_p2_pp_Ut.x f8 403
+s0_p2_pp_Ut.i i4 403
+s0_p2_pp_Ut.p i4 404
+s0_p2_pp_Ut csc 118 403
+s0_p2_pp_Zt.x f8 403
+s0_p2_pp_Zt.i i4 403
+s0_p2_pp_Zt.p i4 404
+s0_p2_pp_Zt csc 118 403
+s0_p2_pp_Lind i4 118
+s0_p2_pp_RZX f8 118 3
+s0_p2_pp_V f8 403 3
+s0_p2_pp_VtV f8 3 3
+s0_p2_pp_Utr f8 118
+s0_p2_pp_Vtr f8 3
+s0_p2_pp_Xwts f8 403
+s0_p2_pp_beta0 f8 3
+s0_p2_pp_delb f8 3
+s0_p2_pp_delu f8 118
+s0_p2_pp_theta f8 1
+s0_p2_pp_u0 f8 118
+s0_p2_resp_y f8 403
+s0_p2_resp_weights f8 403
+s0_p2_resp_offset f8 403
+s0_p2_resp_mu f8 403
+s0_p2_resp_sqrtXwt f8 403
+s0_p2_resp_sqrtrwt f8 403
+s0_p2_resp_wtres f8 403
+s0_p2_resp_eta f8 403
+s0_p2_resp_n f8 403
+s0_p2_muEta f8 403
+s0_p2_variance f8 403
+s0_p2_devResid f8 403
+s0_p2_sqrtWrkWt f8 403
+s0_p2_par f8 1
+s0_p2_theta f8 1
+s0_p2_spars f8 0
+s0_p2_tol f8 1
+s0_p2_maxit f8 1
+s0_p2_deviance f8 1
+s0_p2_mu f8 403
+s0_p2_post_resDev f8 1
+s0_p2_post_aic f8 1
+s0_p2_u1 f8 118
+s0_p2_beta1 f8 3
+s0_p3_pp_X f8 403 3
+s0_p3_pp_Lambdat.x f8 118
+s0_p3_pp_Lambdat.i i4 118
+s0_p3_pp_Lambdat.p i4 119
+s0_p3_pp_Lambdat csc 118 118
+s0_p3_pp_LamtUt.x f8 403
+s0_p3_pp_LamtUt.i i4 403
+s0_p3_pp_LamtUt.p i4 404
+s0_p3_pp_LamtUt csc 118 403
+s0_p3_pp_Ut.x f8 403
+s0_p3_pp_Ut.i i4 403
+s0_p3_pp_Ut.p i4 404
+s0_p3_pp_Ut csc 118 403
+s0_p3_pp_Zt.x f8 403
+s0_p3_pp_Zt.i i4 403
+s0_p3_pp_Zt.p i4 404
+s0_p3_pp_Zt csc 118 403
+s0_p3_pp_Lind i4 118
+s0_p3_pp_RZX f8 118 3
+s0_p3_pp_V f8 403 3
+s0_p3_pp_VtV f8 3 3
+s0_p3_pp_Utr f8 118
+s0_p3_pp_Vtr f8 3
+s0_p3_pp_Xwts f8 403
+s0_p3_pp_beta0 f8 3
+s0_p3_pp_delb f8 3
+s0_p3_pp_delu f8 118
+s0_p3_pp_theta f8 1
+s0_p3_pp_u0 f8 118
+s0_p3_resp_y f8 403
+s0_p3_resp_weights f8 403
+s0_p3_resp_offset f8 403
+s0_p3_resp_mu f8 403
+s0_p3_resp_sqrtXwt f8 403
+s0_p3_resp_sqrtrwt f8 403
+s0_p3_resp_wtres f8 403
+s0_p3_resp_eta f8 403
+s0_p3_resp_n f8 403
+s0_p3_muEta f8 403
+s0_p3_variance f8 403
+s0_p3_devResid f8 403
+s0_p3_sqrtWrkWt f8 403
+s0_p3_par f8 1
+s0_p3_theta f8 1
+s0_p3_spars f8 0
+s0_p3_tol f8 1
+s0_p3_maxit f8 1
+s0_p3_deviance f8 1
+s0_p3_mu f8 403
+s0_p3_post_resDev f8 1
+s0_p3_post_aic f8 1
+s0_p3_u1 f8 118
+s0_p3_beta1 f8 3
+s1_p1_pp_X f8 403 3
+s1_p1_pp_Lambdat.x f8 118
+s1_p1_pp_Lambdat.i i4 118
+s1_p1_pp_Lambdat.p i4 119
+s1_p1_pp_Lambdat csc 118 118
+s1_p1_pp_LamtUt.x f8 403
+s1_p1_pp_LamtUt.i i4 403
+s1_p1_pp_LamtUt.p i4 404
+s1_p1_pp_LamtUt csc 118 403
+s1_p1_pp_Ut.x f8 403
+s1_p1_pp_Ut.i i4 403
+s1_p1_pp_Ut.p i4 404
+s1_p1_pp_Ut csc 118 403
+s1_p1_pp_Zt.x f8 403
+s1_p1_pp_Zt.i i4 403
+s1_p1_pp_Zt.p i4 404
+s1_p1_pp_Zt csc 118 403
+s1_p1_pp_Lind i4 118
+s1_p1_pp_RZX f8 118 3
+s1_p1_pp_V f8 403 3
+s1_p1_pp_VtV f8 3 3
+s1_p1_pp_Utr f8 118
+s1_p1_pp_Vtr f8 3
+s1_p1_pp_Xwts f8 403
+s1_p1_pp_beta0 f8 3
+s1_p1_pp_delb f8 3
+s1_p1_pp_delu f8 118
+s1_p1_pp_theta f8 1
+s1_p1_pp_u0 f8 118
+s1_p1_resp_y f8 403
+s1_p1_resp_weights f8 403
+s1_p1_resp_offset f8 403
+s1_p1_resp_mu f8 403
+s1_p1_resp_sqrtXwt f8 403
+s1_p1_resp_sqrtrwt f8 403
+s1_p1_resp_wtres f8 403
+s1_p1_resp_eta f8 403
+s1_p1_resp_n f8 403
+s1_p1_muEta f8 403
+s1_p1_variance f8 403
+s1_p1_devResid f8 403
+s1_p1_sqrtWrkWt f8 403
+s1_p1_par f8 4
+s1_p1_theta f8 1
+s1_p1_spars f8 3
+s1_p1_tol f8 1
+s1_p1_maxit f8 1
+s1_p1_deviance f8 1
+s1_p1_mu f8 403
+s1_p1_post_resDev f8 1
+s1_p1_post_aic f8 1
+s1_p1_u1 f8 118
+s1_p1_beta1 f8 3
+s1_p2_pp_X f8 403 3
+s1_p2_pp_Lambdat.x f8 118
+s1_p2_pp_Lambdat.i i4 118
+s1_p2_pp_Lambdat.p i4 119
+s1_p2_pp_Lambdat csc 118 118
+s1_p2_pp_LamtUt.x f8 403
+s1_p2_pp_LamtUt.i i4 403
+s1_p2_pp_LamtUt.p i4 404
+s1_p2_pp_LamtUt csc 118 403
+s1_p2_pp_Ut.x f8 403
+s1_p2_pp_Ut.i i4 403
+s1_p2_pp_Ut.p i4 404
+s1_p2_pp_Ut csc 118 403
+s1_p2_pp_Zt.x f8 403
+s1_p2_pp_Zt.i i4 403
+s1_p2_pp_Zt.p i4 404
+s1_p2_pp_Zt csc 118 403
+s1_p2_pp_Lind i4 118
+s1_p2_pp_RZX f8 118 3
+s1_p2_pp_V f8 403 3
+s1_p2_pp_VtV f8 3 3
+s1_p2_pp_Utr f8 118
+s1_p2_pp_Vtr f8 3
+s1_p2_pp_Xwts f8 403
+s1_p2_pp_beta0 f8 3
+s1_p2_pp_delb f8 3
+s1_p2_pp_delu f8 118
+s1_p2_pp_theta f8 1
+s1_p2_pp_u0 f8 118
+s1_p2_resp_y f8 403
+s1_p2_resp_weights f8 403
+s1_p2_resp_offset f8 403
+s1_p2_resp_mu f8 403
+s1_p2_resp_sqrtXwt f8 403
+s1_p2_resp_sqrtrwt f8 403
+s1_p2_resp_wtres f8 403
+s1_p2_resp_eta f8 403
+s1_p2_resp_n f8 403
+s1_p2_muEta f8 403
+s1_p2_variance f8 403
+s1_p2_devResid f8 403
+s1_p2_sqrtWrkWt f8 403
+s1_p2_par f8 4
+s1_p2_theta f8 1
+s1_p2_spars f8 3
+s1_p2_tol f8 1
+s1_p2_maxit f8 1
+s1_p2_deviance f8 1
+s1_p2_mu f8 403
+s1_p2_post_resDev f8 1
+s1_p2_post_aic f8 1
+s1_p2_u1 f8 118
+s1_p2_beta1 f8 3
+s1_p3_pp_X f8 403 3
+s1_p3_pp_Lambdat.x f8 118
+s1_p3_pp_Lambdat.i i4 118
+s1_p3_pp_Lambdat.p i4 119
+s1_p3_pp_Lambdat csc 118 118
+s1_p3_pp_LamtUt.x f8 403
+s1_p3_pp_LamtUt.i i4 403
+s1_p3_pp_LamtUt.p i4 404
+s1_p3_pp_LamtUt csc 118 403
+s1_p3_pp_Ut.x f8 403
+s1_p3_pp_Ut.i i4 403
+s1_p3_pp_Ut.p i4 404
+s1_p3_pp_Ut csc 118 403
+s1_p3_pp_Zt.x f8 403
+s1_p3_pp_Zt.i i4 403
+s1_p3_pp_Zt.p i4 404
+s1_p3_pp_Zt csc 118 403
+s1_p3_pp_Lind i4 118
+s1_p3_pp_RZX f8 118 3
+s1_p3_pp_V f8 403 3
+s1_p3_pp_VtV f8 3 3
+s1_p3_pp_Utr f8 118
+s1_p3_pp_Vtr f8 3
+s1_p3_pp_Xwts f8 403
+s1_p3_pp_beta0 f8 3
+s1_p3_pp_delb f8 3
+s1_p3_pp_delu f8 118
+s1_p3_pp_theta f8 1
+s1_p3_pp_u0 f8 118
+s1_p3_resp_y f8 403
+s1_p3_resp_weights f8 403
+s1_p3_resp_offset f8 403
+s1_p3_resp_mu f8 403
+s1_p3_resp_sqrtXwt f8 403
+s1_p3_resp_sqrtrwt f8 403
+s1_p3_resp_wtres f8 403
+s1_p3_resp_eta f8 403
+s1_p3_resp_n f8 403
+s1_p3_muEta f8 403
+s1_p3_variance f8 403
+s1_p3_devResid f8 403
+s1_p3_sqrtWrkWt f8 403
+s1_p3_par f8 4
+s1_p3_theta f8 1
+s1_p3_spars f8 3
+s1_p3_tol f8 1
+s1_p3_maxit f8 1
+s1_p3_deviance f8 1
+s1_p3_mu f8 403
+s1_p3_post_resDev f8 1
+s1_p3_post_aic f8 1
+s1_p3_u1 f8 118
+s1_p3_beta1 f8 3
