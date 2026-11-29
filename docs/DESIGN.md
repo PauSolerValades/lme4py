@@ -890,3 +890,25 @@ takes the defaults for missing keys (R would fail). GLMM refit is
 tests/fixtures/glmer_nb (tools/gen_fixture_glmer_nb.R), tests/test_glmer_nb.py
 (29 tests; devfun traces, theta iterations, fit, summary/print text, accessors,
 simulate, verbose text: 0 ulps / byte-exact on grouseticks and MASS::epil).
+
+## D34 — Plots: plot-data functions + thin optional renderers `DECIDED` (owner, 2026-11-29)
+
+Question: lme4 draws with lattice (12 methods). Do we ship plotting, and how?
+Facts (2026-11-29): scipy 1.18.1 and statsmodels 0.15.0 do **not** depend on
+matplotlib (only `doc`/`dev` extras); scipy computes and returns data, its few
+plotting functions import matplotlib inside the function, take `ax=None` and
+return the Axes (`stats.probplot` returns the data and draws only if given a
+`plot` object); statsmodels keeps plots in `statsmodels.graphics`, and its
+`MixedLM` has no plot methods. A matplotlib artist stores its data exactly
+(`get_xydata()` bitwise), pixels are not portable (fonts/versions).
+Options: (a) no plots; (b) data functions only; (c) (b) + thin renderers;
+(d) a full lattice-like graphics package.
+Choice: **(c), scipy-style.** For each lme4 plot, a pure-numpy `*_data`
+function returning exactly the numbers R's trellis object holds / its panel
+draws, graded **bitwise** vs R. Tier-1 renderers only (`plot(model)`,
+`qqmath(model)`, `dotplot(ranef)`, `qqmath(ranef)`, `xyplot(profile)`): import
+matplotlib inside the function, **matplotlib is not a declared dependency (not
+even an extra)**, clear ImportError message if missing, `ax=None`, return the
+Axes (a list for multi-panel); no `Figure`-creating API, no pyplot state.
+Renderers are tested by data (artists hold the `*_data` output, labels = R's
+strings), never by pixels. Lattice look is not imitated.
