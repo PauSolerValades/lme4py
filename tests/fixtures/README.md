@@ -64,3 +64,15 @@ escaped as `\n`); generator `tools/gen_fixture_branches.R`. Details in each READ
 38 genuine `lmer()`/`lFormula()` calls with `subset`, `weights`, `na.action`,
 `offset`, explicit factor levels and `lmerControl` check options; generator
 `tools/gen_fixture_data.R`; details in `data/README.md`.
+
+## glmer_nb/<case> (Track Y4)
+
+Genuine `glmer.nb()` fits (lme4 2.0-6, MASS 7.3-65): `grouseticks`,
+`grouseticks_initCtrl` (`initCtrl = list(theta = 2)`), `epil`, `epil_nbcontrol`
+(`nb.control = glmerControl(optimizer = "bobyqa")`). Each records every devfun
+call (`trace_*`, with `trace_seg` = optwrap call number), the theta iterations
+(`nb_theta`/`nb_dev` from refitNB, `est_theta`/`est_theta_SE`), the fit,
+post-fit arrays, `summary.txt`/`print.txt`/`simulate.txt` and (grouseticks)
+`verbose.txt`. `nmath/`: R's `digamma`/`trigamma` on 527 points and
+`negative.binomial(theta)$family` names. Generator `tools/gen_fixture_glmer_nb.R`
+(re-running is byte-identical).
