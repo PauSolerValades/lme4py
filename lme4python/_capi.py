@@ -478,6 +478,7 @@ class glmRespPtr:
     def mu(self, size) -> np.ndarray: return self._vec("mu", size)
     def eta(self, size) -> np.ndarray: return self._vec("eta", size)
     def devResid(self, size) -> np.ndarray: return self._vec("devResid", size)
+    def sqrtWrkWt(self, size) -> np.ndarray: return self._vec("sqrtWrkWt", size)
     def resDev(self) -> float: return self._scalar(_lib.lme4_glm_resDev)
     def aic(self) -> float: return self._scalar(_lib.lme4_glm_aic)
     def Laplace(self, ldL2, ldRX2, sqrL) -> float:
@@ -511,4 +512,15 @@ def glmerLaplace(pp, resp, nAGQ, tol, maxit, verbose=0) -> float:
     out = C.c_double()
     _check(_lib.lme4_glmerLaplace(pp.h, resp.h, int(nAGQ), float(tol), int(maxit),
                                   int(verbose), C.byref(out)))
+    return out.value
+
+
+def glmerAGQ(pp, resp, tol, maxit, GQmat, fac, verbose=0) -> float:
+    """R: .Call(glmerAGQ, pp$ptr(), resp$ptr(), tol, maxit, GQmat, grpFac, verbose).
+    ``GQmat`` dense column-major; ``fac`` 1-based grouping factor codes."""
+    g = np.asfortranarray(GQmat, dtype=np.float64)
+    f = np.ascontiguousarray(fac, dtype="<i4").ravel()
+    out = C.c_double()
+    _check(_lib.lme4_glmerAGQ(pp.h, resp.h, float(tol), int(maxit),
+                              _dm(g, "GQmat"), _iv(f, "fac"), float(verbose), C.byref(out)))
     return out.value

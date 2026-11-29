@@ -1,0 +1,4 @@
+family	poisson
+link	log
+optimizer2	Nelder_Mead
+optinfo_message	parameter values converged to within tolerance

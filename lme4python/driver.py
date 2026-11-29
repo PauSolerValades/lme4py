@@ -130,6 +130,12 @@ class LmerControl:
     check_scaleX: str = "warning"
     check_formula_LHS: str = "stop"
     # ---- end Track K
+    # ---- Track Y2: glmerControl (lmerControl.R merControl, mod.type="glmer")
+    tol_pwrss: float = 1e-7
+    compDev: bool = True
+    nAGQ0initStep: bool = True
+    check_response_not_const: str = "stop"
+    # ---- end Track Y2
 
     def __post_init__(self) -> None:
         for name, kinds in (("check_rankX", CHECK_RANKX), ("check_scaleX", CHECK_SCALEX)):
@@ -146,6 +152,20 @@ class LmerControl:
 
 
 lmerControl = LmerControl
+
+
+def glmerControl(optimizer=("bobyqa", "Nelder_Mead"), **kw) -> LmerControl:
+    """R ``glmerControl()`` (lmerControl.R merControl, mod.type="glmer"): the
+    defaults glmer's R-glue reads (optimizer pair, no edge restart, tolPwrss,
+    compDev, nAGQ0initStep, check.response.not.const).
+
+    ``nAGQ0initStep`` and the other glmer-only fields are keyword fields of
+    ``LmerControl``."""
+    if isinstance(optimizer, str):
+        optimizer = (optimizer, optimizer)              # replicate(2, optimizer)
+    return LmerControl(optimizer=tuple(optimizer), restart_edge=False,
+                       boundary_tol=1e-5, tol_pwrss=1e-7, compDev=True,
+                       nAGQ0initStep=True, check_response_not_const="stop", **kw)
 
 
 # ---- result (DESIGN D3, D10) ----------------------------------------------------
@@ -228,12 +248,28 @@ class LmerMod:
     na_action: Any = None
     row_names: list = None
     # ---- end Track K
+    # ---- Track Y2: glmerMod. GLMM = R's dims[['GLMM']]; family = R's resp$family
+    # (a Family / GlmerFamily); deviance() is sum(residuals(type="deviance")^2)
+    # for a GLMM (R deviance.merMod), not opt$fval / resp$resDev().
+    GLMM: bool = False
+    family: Any = None
+    # R m@beta = pp$beta(fac) at fit time; for glmer nAGQ>0 the final pp$beta(1)
+    # is not the fitted value, so mkMerMod stores it (getME("beta") reads it).
+    beta: np.ndarray = None
+    # ---- end Track Y2
 
     @property
     def deviance(self) -> float:
-        """R ``deviance.merMod(m)`` (lmer.R:697): for a REML fit it warns, as R
-        does, and returns the REML criterion; ``devCrit(m, REML=False)`` gives
-        the ML deviance at the REML estimates."""
+        """R ``deviance.merMod(m)`` (lmer.R:697): for a GLMM,
+        ``sum(residuals(type="deviance")^2)`` (not the C core's ``resDev()``);
+        for a REML LMM it warns, as R does, and returns the REML criterion;
+        ``devCrit(m, REML=False)`` gives the ML deviance at the REML estimates."""
+        if self.GLMM:
+            # R deviance.merMod: sum(residuals(type="deviance")^2), residuals.glmResp
+            # = sign(y-mu)*sqrt(pmax(0, devResid)) (lmer.R:1654); R's sum order.
+            d = np.sqrt(np.maximum(0.0, self.resp.ptr.devResid(len(self.y))))
+            r = np.where(self.y > self.mu, d, -d)
+            return _r_sum(r * r)
         if self.REML:
             warnings.warn(_DEVIANCE_REML_WARNING)
             return devCrit(self, REML=True)
@@ -407,8 +443,14 @@ def getStart(start, rho: Rho, nAGQ: int = 0) -> np.ndarray:
             par = np.atleast_1d(np.asarray(start["theta"] if npar else start["par"],
                                            dtype=np.float64))
         nfixef, nbeta = start.get("fixef") is None, start.get("beta") is None
-        if not (nfixef and nbeta):              # nAGQ > 0 only (glmer): not reachable
-            raise NotImplementedError("start$fixef / start$beta (glmer)")
+        if not (nfixef and nbeta):
+            if not (nfixef or nbeta):
+                log.info("ignoring start$beta")                 # R message()
+            fixef = np.atleast_1d(np.asarray(start["beta"] if nfixef else start["fixef"],
+                                             dtype=np.float64))
+            # R matches named start$fixef against colnames(X); a dict here has no
+            # names, so that branch is skipped
+            # shortcut: named start$fixef reordering, add if a caller needs it
     elif isinstance(start, (list, tuple)) and len(start) > 0 and not _is_numeric(start):
         raise ValueError("'start' does not have names")          # an unnamed R list
     else:
@@ -417,7 +459,7 @@ def getStart(start, rho: Rho, nAGQ: int = 0) -> np.ndarray:
         raise ValueError(f"starting value of 'par' has length not equal to {len(par0)}")
     if len(fixef) != len(fixef0):
         raise ValueError(f"starting value of 'fixef' has length not equal to {len(fixef0)}")
-    return par
+    return np.concatenate([par, fixef]) if nAGQ > 0 else par
 
 
 # ---- nloptr 2.2.1 ---------------------------------------------------------------
@@ -727,8 +769,13 @@ def optwrap(optimizer, fn, par, lower=-np.inf, upper=np.inf, control: Mapping = 
 def check_boundary(rho: Rho, opt: dict, devfun, boundary_tol: float) -> dict:
     _set_phase("check_boundary")
     par0 = opt["par"].copy()
-    lower, upper = rho.lower, rho.upper
+    lower = np.resize(np.asarray(rho.lower, float), par0.size)
+    upper = (np.full(par0.size, np.inf) if rho.upper is None
+             else np.resize(np.asarray(rho.upper, float), par0.size))
     dl, du = par0 - lower, upper - par0
+    dpars = getattr(rho, "dpars", None)
+    if dpars is not None:            # glmer nAGQ>0: only theta entries are bounded
+        dl, du = dl[dpars], du[dpars]
     wl = np.flatnonzero((0 < dl) & (dl < boundary_tol))
     wu = np.flatnonzero((0 < du) & (du < boundary_tol))
     if wl.size > 0 or wu.size > 0:

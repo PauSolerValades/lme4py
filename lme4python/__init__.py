@@ -1,8 +1,9 @@
 """lme4python: standalone Python port of a subset of R's lme4 (GPL-2.0-or-later)."""
 from .modular import (CSC, LFormula, LmerResp, MerPredD, ReTrms, lFormula, merPredD,
                       mkLmerConstruction, mkReTrms, mkRespMod, parse_formula)
-from .driver import (Devcomp, LmerControl, LmerMod, OptInfo, REMLcrit, devCrit, lmer,
-                     lmerControl, mkLmerDevfun)
+from .driver import (Devcomp, LmerControl, LmerMod, OptInfo, REMLcrit, devCrit, glmerControl,
+                     lmer, lmerControl, mkLmerDevfun)
+from .glmer import GHrule, GlmerFamily, GlmResp, glmer, mkGlmerDevfun, optimizeGlmer, updateGlmerDevfun
 from .accessors import (RanefFrame, RanefVector, VarCorr, VarCorrMerMod, VcMat, fitted, ranef,
                         residuals)
 from .inference import (AIC, BIC, CharMatrix, Family, LogLik, SummaryMerMod, coef, cov2sdcor,
@@ -30,6 +31,9 @@ __all__ = ["CSC", "LFormula", "LmerResp", "MerPredD", "ReTrms", "lFormula", "mer
            "mkLmerConstruction", "mkReTrms", "mkRespMod", "parse_formula",
            "LmerControl", "LmerMod", "OptInfo", "lmer", "lmerControl", "mkLmerDevfun",
            "Devcomp", "REMLcrit", "devCrit",
+           # Track Y2 (WP-GLM)
+           "GlmerFamily", "GlmResp", "glmer", "glmerControl", "GHrule", "mkGlmerDevfun",
+           "optimizeGlmer", "updateGlmerDevfun",
            "RanefFrame", "RanefVector", "VarCorr", "VarCorrMerMod", "VcMat", "fitted", "ranef",
            "residuals",
            # Track H (WP-INF)
