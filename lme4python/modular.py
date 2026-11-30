@@ -720,6 +720,7 @@ class Covariance:
             return self.setPar(value[:1])
         l21 = value[1]
         l22 = value[2 if (hom and self.kind == "cs") else nc]   # R: value[pos + 1 + (2 | nc)]
+        d = None
         if l21 != 0 or l22 != 0:
             with np.errstate(divide="ignore", invalid="ignore"):
                 q = np.float64(l22) / np.float64(l21)
@@ -736,19 +737,13 @@ class Covariance:
             L = np.zeros(nc * nc)
             L[i] = value[j]
             L = L.reshape(nc, nc, order="F")
-            d = np.array([math.sqrt(float(sum((_LD(x) * x for x in row), _LD(0)))) for row in L])
-            h = np.argsort(-d, kind="stable")[:2]                # order(d, decreasing = TRUE)
-            d12 = d[h[0]] * d[h[1]]
-            if d12 == 0:
-                raise ValueError("'rho' is not identifiable as there is no pair of nonzero "
-                                 "standard deviations")
-            rho = float(sum((_LD(x) for x in L[h[0]] * L[h[1]]), _LD(0))) / d12
-            if self.kind == "ar1":
-                rho = _r_pow(rho, 1 / abs(int(h[0]) - int(h[1])))
+            d, rho = _rhoFallback(L, ar1=self.kind == "ar1")
         if hom:
             sigma = value[:1]
-        elif math.isnan(rho):     # R: if (rho == 0) on NA (e.g. ar1 fallback, rho < 0)
-            raise ValueError("missing value where TRUE/FALSE needed")
+        elif math.isnan(rho):     # lme4 2.1-0: row norms of L equal sigma, regardless of rho
+            if d is None:         # NaN theta, no fallback: R evaluates an undefined `d`
+                raise ValueError("object 'd' not found")
+            sigma = d
         elif rho == 0:
             sigma = value[np.cumsum(np.r_[0, np.arange(nc, 1, -1)])]
         elif self.kind == "cs":
@@ -783,6 +778,28 @@ class Covariance:
         if self.kind == "ar1" and not self.hom:
             return "hetar1"
         return self.kind
+
+
+def _rhoFallback(L: np.ndarray, ar1: bool = False) -> tuple[np.ndarray, float]:
+    """lme4 2.1-0 covariance.R ``.rhoFallback``: rho from the Cholesky factor when sigma[2]
+    is 0, using the closest pair of nonzero rows; NA (R's NA_real_) + a warning when no
+    pair of nonzero sds exists. Returns (row norms d, rho)."""
+    from .lmfit import NA_REAL
+    d = np.array([math.sqrt(float(sum((_LD(x * x) for x in row), _LD(0)))) for row in L])   # L * L in double, rowSums in long double
+    h = np.argsort(-d, kind="stable")[:2]                   # order(d, decreasing = TRUE)
+    nz = np.flatnonzero(d != 0)
+    if len(nz) >= 2:
+        k = int(np.argmin(np.diff(nz)))                     # which.min: first minimum
+        h = nz[[k, k + 1]]
+    d12 = float(_LD(d[h[0]]) * _LD(d[h[1]]))                # prod(): long double
+    if d12 == 0:
+        warnings.warn("'rho' is not identifiable as there is no pair of nonzero standard "
+                      "deviations", stacklevel=3)
+        return d, NA_REAL
+    ratio = float(sum((_LD(x) for x in L[h[0]] * L[h[1]]), _LD(0))) / d12
+    if ar1:   # sign(ratio) * abs(ratio)^(1/k): a real k-th root of a negative ratio
+        return d, _sign(ratio) * _r_pow(abs(ratio), 1 / abs(int(h[0]) - int(h[1])))
+    return d, ratio
 
 
 def _r_log(x: float) -> float:

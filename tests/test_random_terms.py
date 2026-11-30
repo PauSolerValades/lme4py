@@ -455,10 +455,61 @@ def test_control_mkPar_setTheta(monkeypatch) -> None:
     assert first_trace_diff(trace, read_fixture(FX / "cs_slope")) == 0
 
 
-def test_ar1_setTheta_fallback_error_as_R() -> None:
-    """R (generator): setTheta fallback for ar1 with rho < 0 over two lags gives
-    NaN^(1/2), then `if (rho == 0)` stops on NA."""
-    from lme4python.modular import Covariance
-    c = Covariance("ar1", 4, False)
-    with pytest.raises(ValueError, match="^missing value where TRUE/FALSE needed$"):
-        c.setTheta(c.setPar(np.array([1.0, 0, 1, 2, -0.5])).getTheta())
+def _fallback_cases() -> dict:
+    """random/covariance/fallback.txt (lme4 2.1-0 .rhoFallback): key -> fields."""
+    out: dict = {}
+    for line in (COV / "fallback.txt").read_text().splitlines():
+        if line.startswith("#"):
+            continue
+        k, v = line.split("\t")
+        key, field = k.rsplit("_", 1)
+        out.setdefault(key, {})[field] = v
+    return out
+
+
+def _fallback_mismatches(rhoFallback=None) -> list:
+    """setTheta on R's theta for each fallback case vs R's par (NA = R's NA_real_ bits),
+    getTheta(par) vs R's theta, and the warnings, in order."""
+    import warnings
+    import lme4python.modular as modular
+    from lme4python.lmfit import NA_REAL
+    num = lambda t: np.array([NA_REAL if x == "NA" else float(x) for x in t.split()])
+    bad = []
+    for key, f in _fallback_cases().items():
+        kind, nc = key.split("_")[0], int(key.split("_")[1][2:])
+        c = modular.Covariance(kind, nc, False)
+        if bits(c.setPar(num(f["par"])).getTheta()) != bits(num(f["theta"])):
+            bad.append((key, "theta"))
+        with warnings.catch_warnings(record=True) as w:
+            warnings.simplefilter("always")
+            pb = c.setTheta(num(f["theta"])).par
+        if bits(pb) != bits(num(f["parback"])):
+            bad.append((key, "parback"))
+        if "\\n".join(str(x.message) for x in w) != f.get("warnings", ""):
+            bad.append((key, "warnings"))
+    return bad
+
+
+def test_setTheta_fallback_as_R() -> None:
+    """lme4 2.1-0: the sigma[2] == 0 fallback uses the closest pair of nonzero rows (ar1:
+    signed k-th root, 2.0-6 raised on rho < 0) and gives NA + R's warning when no pair of
+    nonzero sds exists (2.0-6: an error). 7 genuine R cases, bitwise."""
+    assert len(_fallback_cases()) == 7
+    assert _fallback_mismatches() == []
+
+
+def test_control_setTheta_fallback(monkeypatch) -> None:
+    """Controls: rho one ulp off breaks the cases with a rho; and squaring in long double
+    (rowSums(L * L) squares in double; a bug the 2.0-6 port had) breaks cs_nc4_1_0_2_0_-0.2."""
+    import lme4python.modular as modular
+    orig = modular._rhoFallback
+    monkeypatch.setattr(modular, "_rhoFallback",
+                        lambda L, ar1=False: (lambda d, r: (d, r * (1 + 2.0 ** -52)))(*orig(L, ar1)))
+    bad = {k for k, f in _fallback_mismatches() if f == "parback"}
+    assert {"ar1_nc4_1_0_1_2_-0.5", "ar1_nc4_1_0_0_2_-0.5", "ar1_nc3_1_0_2_-0.7",
+            "cs_nc4_1_0_2_0_-0.2"} <= bad
+    src = __import__("inspect").getsource(orig).replace("_LD(x * x)", "_LD(x) * x")
+    ns = dict(vars(modular))
+    exec(src, ns)
+    monkeypatch.setattr(modular, "_rhoFallback", ns["_rhoFallback"])
+    assert ("cs_nc4_1_0_2_0_-0.2", "parback") in _fallback_mismatches()
