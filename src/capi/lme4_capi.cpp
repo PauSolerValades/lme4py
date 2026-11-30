@@ -18,6 +18,9 @@
 //     dispProfile, maxPhiIter, qEff (CALLDEF 9 / 10 args) and run profilePhi()
 //     (PIRLS refresh, Gamma dispersion loop); internal_glmerWrkIter divides resDev by
 //     phi; glmerAGQ: devcCol(..., phi) and Laplace() for the fit term. Verbatim.
+//   - v11 (Track N1, DESIGN D39): nls_Create/nls_Laplace/nls_updateMu and nlmerLaplace
+//     with its static pwrss/nstepFac/prssUpdate, verbatim (Rprintf -> std::printf);
+//     R's model evaluation is the caller's callback (respModule.h nlsModel).
 //   - v7 (Track V, DESIGN E5): R's CHOLMOD error handler (lme4CholmodDecomposition.h).
 //     guard() resets its messages per call; a CHOLMOD error becomes LME4_ERR_RUNTIME
 //     with R's text (R: Rf_error), warnings stay readable via lme4_last_warning().
@@ -29,6 +32,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <iostream>
 #include <limits>
 #include <stdexcept>
@@ -37,12 +41,15 @@
 using lme4::glmResp;
 using lme4::lmerResp;
 using lme4::merPredD;
+using lme4::lmResp;
+using lme4::nlsResp;
 using glm::glmFamily;
 
 struct lme4_merPredD : merPredD { using merPredD::merPredD; };
 struct lme4_lmerResp : lmerResp { using lmerResp::lmerResp; };
 struct lme4_glmResp : glmResp { using glmResp::glmResp; };
 struct lme4_glmFamily : glmFamily { using glmFamily::glmFamily; };
+struct lme4_nlsResp : nlsResp { using nlsResp::nlsResp; };
 struct lme4_NelderMead : optimizer::Nelder_Mead { using optimizer::Nelder_Mead::Nelder_Mead; };
 
 namespace {
@@ -747,6 +754,102 @@ int lme4_glmerAGQ(lme4_merPredD *pp, lme4_glmResp *rp, double tol, int maxit,
         // normalizing constant via aic()), not the bare deviance sum devc0.sum()
         *out = rp->Laplace(pp->ldL2(), 0., pp->sqrL(1.)) -
                2 * std::log(mult.prod());
+    });
+}
+
+// --- v11 (Track N1): nlmer. external.cpp's static helpers, verbatim (Rprintf -> printf).
+static inline double pwrss(lmResp *rp, merPredD *pp, double fac) {
+    return rp->wrss() + (fac ? pp->sqrL(fac) : pp->u0().squaredNorm());
+}
+
+// called only from prssUpdate() :
+static void nstepFac(nlsResp *rp, merPredD *pp, double prss0, int verb) {
+    for (double fac = 1.; fac > 0.001; fac /= 2.) {
+        double prss1 = rp->updateMu(pp->linPred(fac)) + pp->sqrL(fac);
+        if (verb > 3)
+            std::printf("   nstepFac(), fac=%6.4f, prss0-prss1=%10g\n",
+                        fac, prss0 - prss1);
+        if (prss1 < prss0) {
+            pp->installPars(fac);
+            return;
+        }
+    }
+    throw std::runtime_error("step factor reduced below 0.001 without reducing pwrss");
+}
+
+static void prssUpdate(nlsResp *rp, merPredD *pp, int verb, bool uOnly,
+                       double tol, int maxit) {
+    bool cvgd(false);
+    for (int it=0; it < maxit; ++it) {
+        rp->updateMu(pp->linPred(0.));
+        pp->updateXwts(rp->sqrtXwt());
+        pp->updateDecomp();
+        pp->updateRes(rp->wtres());
+        double pwrs0(pwrss(rp, pp, 0.)),
+            ccrit((uOnly ? pp->solveU() : pp->solve())/pwrs0);
+        if (verb > 3)
+            std::printf(" it=%d, pwrs0=%10g, ccrit=%10g, tol=%10g\n",
+                        it, pwrs0, ccrit, tol);
+        if (ccrit < tol) {
+            cvgd = true;
+            break;
+        }
+        nstepFac(rp, pp, pwrs0, verb);
+    }
+    if (!cvgd) throw std::runtime_error("prss{Update} failed to converge in 'maxit' iterations");
+}
+
+int lme4_nls_Create(lme4_dvec y, lme4_dvec weights, lme4_dvec offset, lme4_dvec mu,
+                    lme4_dvec sqrtXwt, lme4_dvec sqrtrwt, lme4_dvec wtres, lme4_dvec gamma,
+                    lme4_nlmod_fn model, void *env, int npar, lme4_nlsResp **out) {
+    return guard([&] {
+        need_ptr(out);
+        *out = nullptr;
+        need(model != nullptr, "model: NULL callback");
+        need(npar >= 0, "npar: negative");
+        chk(y, -1, "y");
+        const long n = y.len, N = n * (long) npar;
+        chk(weights, n, "weights");  chk(mu, n, "mu");
+        chk(sqrtrwt, n, "sqrtrwt");  chk(wtres, n, "wtres");
+        chk(offset, N, "offset");  chk(gamma, N, "gamma");  chk(sqrtXwt, N, "sqrtXwt");
+        *out = new lme4_nlsResp(map(y), map(weights), map(offset), map(mu), map(sqrtXwt),
+                                map(sqrtrwt), map(wtres), map(gamma),
+                                (lme4::nlsModel) model, env, npar);
+    });
+}
+
+void lme4_nlsResp_free(lme4_nlsResp *resp) { delete resp; }
+
+int lme4_nls_Laplace(lme4_nlsResp *resp, double ldL2, double ldRX2, double sqrL, double *out) {
+    return guard([&] { need_ptr(resp); need_ptr(out); *out = resp->Laplace(ldL2, ldRX2, sqrL); });
+}
+
+int lme4_nls_updateMu(lme4_nlsResp *resp, const double *gamma, int n, double *out) {
+    return guard([&] {
+        need_ptr(resp); need_ptr(out);
+        need(n >= 0 && (gamma || n == 0), "gamma: bad vector");
+        *out = resp->updateMu(Eigen::Map<const Eigen::VectorXd>(gamma, n));
+    });
+}
+
+int lme4_nls_wrss(lme4_nlsResp *resp, double *out) {
+    return guard([&] { need_ptr(resp); need_ptr(out); *out = resp->wrss(); });
+}
+
+int lme4_nlmerLaplace(lme4_merPredD *pp, lme4_nlsResp *rp,
+                      const double *theta, int n_theta, const double *u0, int n_u0,
+                      const double *beta0, int n_beta0, int verbose, int uOnly,
+                      double tol, int maxit, double *out) {
+    return guard([&] {
+        need_ptr(pp); need_ptr(rp); need_ptr(out);
+        need(n_theta >= 0 && (theta || n_theta == 0), "theta: bad vector");
+        need(n_u0 >= 0 && (u0 || n_u0 == 0), "u0: bad vector");
+        need(n_beta0 >= 0 && (beta0 || n_beta0 == 0), "beta0: bad vector");
+        pp->setTheta(Eigen::Map<const Eigen::VectorXd>(theta, n_theta));
+        pp->setU0   (Eigen::Map<const Eigen::VectorXd>(u0, n_u0));
+        pp->setBeta0(Eigen::Map<const Eigen::VectorXd>(beta0, n_beta0));
+        prssUpdate(rp, pp, verbose, uOnly, tol, maxit);
+        *out = rp->Laplace(pp->ldL2(), pp->ldRX2(), pp->sqrL(1.));
     });
 }
 

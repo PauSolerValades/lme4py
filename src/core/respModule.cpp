@@ -12,7 +12,12 @@
 //   - constructors: SEXP args -> Eigen::Map (see respModule.h); the
 //     initializer lists copy the Maps (views, no data copied).
 //   - glmResp restored (TRACK_Y1): family passed as (family, link, theta)
-//     strings; nlsResp member functions remain removed (R evaluation).
+//     strings.
+//   - nlsResp restored (Track N1, DESIGN D39): updateMu's R evaluation (copy lp
+//     into the environment, d_nlmod.eval, attr "gradient") is one call of the
+//     nlsModel callback into temporaries, then R's copies into d_mu / d_sqrtXwt;
+//     a failed callback throws runtime_error (R: the evaluation's error). R's
+//     "dimension mismatch" check is the caller's (the callback writes n values).
 
 #include "respModule.h"
 #include <cmath>
@@ -207,5 +212,37 @@ namespace lme4 {
         if (n.size() != d_n.size())
             throw invalid_argument("n size mismatch");
         d_n = n;
+    }
+
+    nlsResp::nlsResp(const MVec& y, const MVec& weights, const MVec& offset, const MVec& mu,
+                     const MVec& sqrtXwt, const MVec& sqrtrwt, const MVec& wtres,
+                     const MVec& gamma, nlsModel mm, void *ee, int pp)
+        : lmResp(y, weights, offset, mu, sqrtXwt, sqrtrwt, wtres),
+          d_gamma(gamma),
+          d_nlenv(ee),
+          d_nlmod(mm),
+          d_npar(pp) {
+    }
+
+    double nlsResp::Laplace(double ldL2, double ldRX2, double sqrL) const {
+        double lnum = 2.* M_PI * (d_wrss + sqrL), n = d_y.size();
+        return ldL2 + n * (1 + std::log(lnum / n));
+    }
+
+    double nlsResp::updateMu(const VectorXd& gamma) {
+        int             n = d_y.size();
+        if (gamma.size() != d_gamma.size())
+            throw invalid_argument("size mismatch in updateMu");
+        std::copy(gamma.data(), gamma.data() + gamma.size(), d_gamma.data());
+        const VectorXd lp(d_gamma + d_offset); // linear predictor
+        const double  *gg = lp.data();
+
+        // R: copy block p of lp into d_nlenv[[d_pnames[p]]], evaluate d_nlmod
+        VectorXd rr(n), gr((Eigen::Index) n * d_npar);
+        if (d_nlmod(d_nlenv, gg, n, d_npar, rr.data(), gr.data()) != 0)
+            throw std::runtime_error("nonlinear model evaluation failed");
+        std::copy(rr.data(), rr.data() + n, d_mu.data());
+        std::copy(gr.data(), gr.data() + gr.size(), d_sqrtXwt.data());
+        return updateWrss();
     }
 }

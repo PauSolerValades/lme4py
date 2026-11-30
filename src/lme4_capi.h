@@ -32,7 +32,9 @@
 extern "C" {
 #endif
 
-#define LME4_CAPI_VERSION 10  /* 10: lme4 2.1-0 (Track M1): + lme4_glm_phi; glmerLaplace/glmerAGQ
+#define LME4_CAPI_VERSION 11  /* 11: + nlmer (Track N1, DESIGN D39): nls_Create (model callback),
+                                    nls_Laplace, nls_updateMu, nls_wrss, nlmerLaplace.
+                                 10: lme4 2.1-0 (Track M1): + lme4_glm_phi; glmerLaplace/glmerAGQ
                                     + dispProfile, maxPhiIter, qEff (R's CALLDEF 9 / 10 args).
                                  9: + lme4_glm_wrss (Track Y3 review). 8: + glmer C++ core (TRACK_Y1): glm_* and glmFamily_*,
                                     pwrssUpdate, glmerLaplace, glmerAGQ
@@ -271,6 +273,39 @@ int lme4_glmerLaplace(lme4_merPredD *pp, lme4_glmResp *rp, int nAGQ,
 int lme4_glmerAGQ(lme4_merPredD *pp, lme4_glmResp *rp, double tol, int maxit,
                   lme4_dmat GQmat, lme4_ivec fac, double verbose,
                   int dispProfile, int maxPhiIter, double qEff, double *out);
+
+/* --- v11 (Track N1, DESIGN D39): nlmer (R: nlsResp class; external.cpp nls_Create,
+ * nls_Laplace, nls_updateMu, nlmerLaplace). Where R evaluates the model call in its
+ * environment (after copying block p of the linear predictor into the variable
+ * pnames[p]), the core calls `model(env, lp, n, npar, mu, gradient)`: lp holds
+ * n * npar values (block p = parameter p, R's pnames order); the callback writes the
+ * model value (n) to `mu` and its gradient (n x npar, column-major = R's "gradient"
+ * attribute) to `gradient`, and returns 0. A nonzero return fails the running call
+ * with LME4_ERR_RUNTIME (R: the evaluation's error stops nlmer); keep your own error
+ * details in `env`. The callback must not unwind through the core (no longjmp, no
+ * C++ exception). --- */
+typedef int (*lme4_nlmod_fn)(void *env, const double *lp, int n, int npar,
+                             double *mu, double *gradient);
+typedef struct lme4_nlsResp lme4_nlsResp;   /* R: nlsResp external pointer */
+
+/* R: nls_Create(y, weights, offset, mu, sqrtXwt, sqrtrwt, wtres, gamma, mod, env, pnms):
+ * mod/env -> model/env, pnms -> npar = length(pnms). Sizes: y, weights, mu, sqrtrwt,
+ * wtres n; offset, gamma, sqrtXwt n * npar. Buffers mapped and mutated as for lmer. */
+int lme4_nls_Create(lme4_dvec y, lme4_dvec weights, lme4_dvec offset, lme4_dvec mu,
+                    lme4_dvec sqrtXwt, lme4_dvec sqrtrwt, lme4_dvec wtres, lme4_dvec gamma,
+                    lme4_nlmod_fn model, void *env, int npar, lme4_nlsResp **out);
+void lme4_nlsResp_free(lme4_nlsResp *resp);
+int lme4_nls_Laplace(lme4_nlsResp *resp, double ldL2, double ldRX2, double sqrL, double *out);
+/* R: nls_updateMu(ptr, gamma), gamma of length n * npar; writes the returned wrss. */
+int lme4_nls_updateMu(lme4_nlsResp *resp, const double *gamma, int n, double *out);
+/* R: resp$wrss() = .Call(lm_wrss, ptr()) on the nls pointer (as lme4_glm_wrss). */
+int lme4_nls_wrss(lme4_nlsResp *resp, double *out);
+/* R: nlmerLaplace(pp, rp, theta, u0, beta0, verbose, uOnly, tol, maxit): setTheta,
+ * setU0, setBeta0, prssUpdate (PRSS iterations, step halving), Laplace. */
+int lme4_nlmerLaplace(lme4_merPredD *pp, lme4_nlsResp *rp,
+                      const double *theta, int n_theta, const double *u0, int n_u0,
+                      const double *beta0, int n_beta0, int verbose, int uOnly,
+                      double tol, int maxit, double *out);
 
 #ifdef __cplusplus
 }

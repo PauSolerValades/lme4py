@@ -14,7 +14,10 @@
 //   - constructors: the 7 SEXP args become Eigen::Map views over the caller's
 //     buffers (what Rcpp::as<MVec> produced in R), same order.
 //   - glmResp restored (TRACK_Y1): its family arg is (family, link, theta)
-//     strings, not an Rcpp::List; nlsResp remains removed (R evaluation).
+//     strings, not an Rcpp::List.
+//   - nlsResp restored (Track N1, DESIGN D39): R's model call + environment
+//     (Rcpp::Language d_nlmod, Rcpp::Environment d_nlenv) and CharacterVector
+//     d_pnames become a C callback, its user data and the parameter count.
 
 #ifndef LME4_RESPMODULE_H
 #define LME4_RESPMODULE_H
@@ -136,6 +139,28 @@ namespace lme4 {
         void               setPhi(const double& nphi) {d_phi = nphi;}
         void             setTheta(const double& ntheta) {d_fam.setTheta(ntheta);}
                                 // negative binomial distribution only
+    };
+
+    /** The nonlinear model, where R evaluates d_nlmod in d_nlenv after copying
+     * block p of the linear predictor into the variable d_pnames[p] (DESIGN D39).
+     * Given lp (n * npar, block p = parameter p), write the model value (n) to
+     * mu and its gradient (n x npar, column-major: R's "gradient" attribute) to
+     * grad; return 0, or nonzero on failure (R: an error in the evaluation). */
+    typedef int (*nlsModel)(void *env, const double *lp, int n, int npar,
+                            double *mu, double *grad);
+
+    class nlsResp : public lmResp {
+    protected:
+        MVec            d_gamma;
+        void           *d_nlenv;   /**< R: Environment d_nlenv (callback user data) */
+        nlsModel        d_nlmod;   /**< R: Language d_nlmod */
+        int             d_npar;    /**< R: d_pnames.size() */
+    public:
+        nlsResp(const MVec&,const MVec&,const MVec&,const MVec&,const MVec&,const MVec&,
+                const MVec&,const MVec&,nlsModel,void*,int);
+
+        double            Laplace(double, double, double) const;
+        double           updateMu(const Eigen::VectorXd&);
     };
 }
 

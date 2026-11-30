@@ -22,7 +22,7 @@ import numpy as np
 
 from .modular import CSC, LmerResp, MerPredD
 
-CAPI_VERSION = 10
+CAPI_VERSION = 11
 
 _P = C.POINTER(C.c_double)
 _PI = C.POINTER(C.c_int)
@@ -73,6 +73,10 @@ class CHMfactor:
 
 def _ints(ptr, n: int) -> np.ndarray:
     return np.ctypeslib.as_array(ptr, shape=(n,)).astype(np.int32) if n else np.empty(0, np.int32)
+
+
+# v11 (Track N1): lme4_nlmod_fn(env, lp, n, npar, mu, gradient) -> status
+_NLMOD = C.CFUNCTYPE(C.c_int, C.c_void_p, _P, C.c_int, C.c_int, _P, _P)
 
 
 class _csc(C.Structure):
@@ -158,6 +162,13 @@ def _load() -> C.CDLL:
         "lme4_glmerAGQ": [C.c_void_p, C.c_void_p, C.c_double, C.c_int, _dmat, _ivec,
                           C.c_double, C.c_int, C.c_int, C.c_double, _P],
         "lme4_glm_phi": [C.c_void_p, _P],
+        # v11 (Track N1): nlmer
+        "lme4_nls_Create": [_dvec] * 8 + [_NLMOD, C.c_void_p, C.c_int, C.POINTER(C.c_void_p)],
+        "lme4_nls_Laplace": [C.c_void_p, C.c_double, C.c_double, C.c_double, _P],
+        "lme4_nls_updateMu": [C.c_void_p, _P, C.c_int, _P],
+        "lme4_nls_wrss": [C.c_void_p, _P],
+        "lme4_nlmerLaplace": [C.c_void_p, C.c_void_p, _P, C.c_int, _P, C.c_int, _P, C.c_int,
+                              C.c_int, C.c_int, C.c_double, C.c_int, _P],
     }
     for name in ("devResid", "muEta", "sqrtWrkWt", "variance", "wrkResids", "wrkResp",
                  "wtWrkResp"):
@@ -178,7 +189,7 @@ def _load() -> C.CDLL:
         f = getattr(lib, name)
         f.argtypes, f.restype = args, C.c_int
     for name in ("lme4_merPredD_free", "lme4_lmerResp_free", "lme4_NelderMead_free",
-                 "lme4_glmResp_free", "lme4_glmFamily_free"):
+                 "lme4_glmResp_free", "lme4_glmFamily_free", "lme4_nlsResp_free"):
         getattr(lib, name).argtypes, getattr(lib, name).restype = [C.c_void_p], None
     return lib
 
@@ -535,4 +546,77 @@ def glmerAGQ(pp, resp, tol, maxit, GQmat, fac, verbose=0, dispProfile=True,
                               _dm(g, "GQmat"), _iv(f, "fac"), float(verbose),
                               int(bool(dispProfile)), int(maxPhiIter), float(qEff),
                               C.byref(out)))
+    return out.value
+
+
+class nlsRespPtr:
+    """R: nlsResp$ptr() (AllClass.R) over the v11 C API (Track N1, DESIGN D39).
+    ``resp`` holds R's fields (y, weights, offset, mu, sqrtXwt, sqrtrwt, wtres, gam),
+    mapped and mutated by the core. ``model(lp)`` replaces R's evaluation of
+    ``nlmod`` in ``nlenv``: given the linear predictor (n * npar values, block p =
+    parameter p) it returns ``(value, gradient)``, shapes (n,) and (n, npar). An
+    exception raised by ``model`` is re-raised by the core call that ran it."""
+
+    def __init__(self, resp, model, npar: int):
+        self.resp, self.model, self.error = resp, model, None
+
+        def cb(env, lp, n, npar_, mu, grad):           # never unwinds into C
+            try:
+                lpa = np.ctypeslib.as_array(lp, shape=(n * npar_,)).copy()
+                val, gr = model(lpa)
+                val = np.asarray(val, dtype=np.float64)
+                gr = np.asarray(gr, dtype=np.float64)
+                if val.shape != (n,):
+                    raise ValueError("dimension mismatch")      # R's invalid_argument
+                if gr.shape != (n, npar_):
+                    raise ValueError(f"model gradient has shape {gr.shape}, "
+                                     f"need ({n}, {npar_})")
+                np.ctypeslib.as_array(mu, shape=(n,))[:] = val
+                np.ctypeslib.as_array(grad, shape=(n * npar_,))[:] = gr.ravel(order="F")
+                return 0
+            except BaseException as e:   # noqa: BLE001 -- carried to the caller
+                self.error = e
+                return 1
+        self._cb = _NLMOD(cb)                           # kept alive with the handle
+        h = C.c_void_p()
+        self._run(_lib.lme4_nls_Create(
+            _dv(resp.y, "y"), _dv(resp.weights, "weights"), _dv(resp.offset, "offset"),
+            _dv(resp.mu, "mu"), _dv(resp.sqrtXwt, "sqrtXwt"), _dv(resp.sqrtrwt, "sqrtrwt"),
+            _dv(resp.wtres, "wtres"), _dv(resp.gam, "gam"), self._cb, None, int(npar),
+            C.byref(h)))
+        self.h = h.value
+        weakref.finalize(self, _lib.lme4_nlsResp_free, self.h)
+        self.updateMu(resp.gam)                         # R: .Call(nls_updateMu, Ptr, gam)
+
+    def _run(self, status: int) -> None:
+        err, self.error = self.error, None
+        try:
+            _check(status)
+        except (ValueError, RuntimeError):
+            if err is not None:
+                raise err from None
+            raise
+
+    def _scalar(self, fn, *args) -> float:
+        out = C.c_double()
+        self._run(fn(self.h, *args, C.byref(out)))
+        return out.value
+
+    def updateMu(self, gamma) -> float:
+        a, p, n = _in(gamma, "gamma")
+        return self._scalar(_lib.lme4_nls_updateMu, p, n)
+
+    def wrss(self) -> float: return self._scalar(_lib.lme4_nls_wrss)
+
+    def Laplace(self, ldL2, ldRX2, sqrL) -> float:
+        return self._scalar(_lib.lme4_nls_Laplace, float(ldL2), float(ldRX2), float(sqrL))
+
+
+def nlmerLaplace(pp, resp: nlsRespPtr, theta, u0, beta0, verbose, uOnly, tol, maxit) -> float:
+    """R: .Call(nlmerLaplace, pp$ptr(), resp$ptr(), theta, u0, beta0, verbose, uOnly,
+    tolPwrss, maxit) (external.cpp; the core copies theta/u0/beta0)."""
+    (t, tp, tn), (u, up, un), (b, bp, bn) = _in(theta, "theta"), _in(u0, "u0"), _in(beta0, "beta0")
+    out = C.c_double()
+    resp._run(_lib.lme4_nlmerLaplace(pp.h, resp.h, tp, tn, up, un, bp, bn, int(verbose),
+                                     int(bool(uOnly)), float(tol), int(maxit), C.byref(out)))
     return out.value
