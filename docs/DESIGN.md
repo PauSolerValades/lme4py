@@ -1035,8 +1035,3 @@ Ported (all bitwise vs genuine R 2.1-0, debug/safe/fast builds; TRACK_M1_NOTES):
   family, unreachable here: unknown families are refused).
 - **M1-5** also fixed: `glmerControl()`'s `check.conv.nparmax` is 20 (was 10, an existing
   deviation from 2.0-6 too).
-
-## D39 — `DESIGN` Track M1 `DECIDED`
-
-Already applied to `docs/DESIGN.md` as **D38** (plus the D4 table rows: lme4 2.1-0;
-RcppEigen 0.3.4.0.2 also builds the 2.1-0 oracle). Text as in DESIGN.md D38.
