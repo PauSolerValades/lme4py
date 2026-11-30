@@ -46,6 +46,9 @@ CASES = {
     # 11 parameters: glmerControl's check.conv.nparmax is 20 (lmerControl's 10)
     "grouseticks_npar11": ("TICKS ~ YEAR * (cHEIGHT + I(cHEIGHT^2)) + (1 | BROOD) + (1 | LOCATION)",
                            dict(family="poisson", nAGQ=1), ()),
+    # lme4 2.1-0: ar1() at zero variance -> rho NA + warning (stage 1 only; and final)
+    "ar1_zero_stage1": ("yb ~ t + ar1(0 + ft | g, hom = TRUE)", dict(family="binomial", nAGQ=1), ()),
+    "ar1_zero_final": ("yb ~ t + ar1(0 + ft | g, hom = TRUE)", dict(family="binomial", nAGQ=1), ()),
 }
 
 
@@ -174,7 +177,7 @@ def test_family_link_as_R(case) -> None:
     fam = m.family
     if case.startswith("grouseticks"):   # (npar11: no prior weights or offset)
         assert (fam.family, fam.link) == ("poisson", "log")
-    elif case.startswith("sleepstudy"):
+    elif case.startswith(("sleepstudy", "ar1")):
         assert (fam.family, fam.link) == tuple(
             line.split("\t")[1] for line in (FIX / case / "facts.txt").read_text().splitlines()[:2])
     else:
@@ -304,3 +307,39 @@ def test_glmerControl_options_as_R() -> None:
         with pytest.raises(ValueError) as e:
             driver.glmerControl(**kw)
         assert str(e.value) == F[key]
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_warnings_as_R(case) -> None:
+    """The fit's R warnings, in order (facts `warnings`; R joins a checkConv list with ;)."""
+    import warnings
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        run(case)
+    F = dict(line.split("\t", 1) for line in (FIX / case / "facts.txt").read_text().splitlines())
+    want = [x.replace("\\n", "\n") for x in F["warnings"].split("\t") if x]
+    got = [str(x.message) for x in w if x.category is UserWarning]
+    assert ";".join(got) == ";".join(want)
+
+
+def test_control_ar1_zero_2_0_6_error(monkeypatch) -> None:
+    """Control: 2.0-6's fallback (an error at zero variance) stops the ar1_zero_stage1 fit;
+    2.0-6's updateStart (stage 2 from mkPar(theta): rho NA) starts stage 2 at rho = NA (fails)."""
+    import sys
+    import lme4python.modular as modular
+    G = sys.modules["lme4python.glmer"]
+    orig = modular._rhoFallback
+
+    def fallback_2_0_6(L, ar1=False):
+        d, rho = orig(L, ar1)
+        if rho != rho:
+            raise ValueError("'rho' is not identifiable as there is no pair of nonzero "
+                             "standard deviations")
+        return d, rho
+    monkeypatch.setattr(modular, "_rhoFallback", fallback_2_0_6)
+    with pytest.raises(ValueError, match="'rho' is not identifiable"):
+        run("ar1_zero_stage1")
+    monkeypatch.setattr(modular, "_rhoFallback", orig)
+    monkeypatch.setattr(G, "_updateStart", lambda start, par: None)
+    with pytest.raises(ValueError, match=r"^all\(x0 >= lower\) is not TRUE$"):
+        run("ar1_zero_stage1")                    # stage 2 would start at rho = NA

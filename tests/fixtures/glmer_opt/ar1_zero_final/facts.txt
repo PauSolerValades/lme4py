@@ -1,0 +1,6 @@
+family	binomial
+link	logit
+optimizer2	Nelder_Mead
+optinfo_message	parameter values converged to within tolerance
+devcomp_dims_names	N	n	p	nmp	q	nth	nAGQ	compDev	useSc	reTrms	spFe	REML	GLMM	NLMM	npar	dispProfile	maxPhiIter	qEff
+warnings	convergence code 3 from bobyqa: bobyqa -- a trust region step failed to reduce q	'rho' is not identifiable as there is no pair of nonzero standard deviations	'rho' is not identifiable as there is no pair of nonzero standard deviations

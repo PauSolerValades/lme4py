@@ -3,3 +3,4 @@ link	log
 optimizer2	Nelder_Mead
 optinfo_message	parameter values converged to within tolerance
 devcomp_dims_names	N	n	p	nmp	q	nth	nAGQ	compDev	useSc	reTrms	spFe	REML	GLMM	NLMM	npar	dispProfile	maxPhiIter	qEff
+warnings	Some predictor variables are on very different scales: consider rescaling. \nYou may also use (g)lmerControl(autoscale = TRUE) to improve numerical stability.	Model failed to converge with max|grad| = 0.178184 (tol = 0.002, component 1)\n  See ?lme4::convergence and ?lme4::troubleshooting.	Model is nearly unidentifiable: very large eigenvalue\n - Rescale variables?;Model is nearly unidentifiable: large eigenvalue ratio\n - Rescale variables?

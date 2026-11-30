@@ -184,7 +184,8 @@ run_model <- function(tag, formula, data, family, nAGQ = 1L, offset = NULL, weig
              paste0("link\t", m@resp$family$link),
              paste0("optimizer2\t", oi$optimizer),
              paste0("optinfo_message\t", oi$message),
-             paste0("devcomp_dims_names\t", paste(names(m@devcomp$dims), collapse = "\t")))
+             paste0("devcomp_dims_names\t", paste(names(m@devcomp$dims), collapse = "\t")),
+             paste0("warnings\t", paste(gsub("\n", "\\\\n", warns), collapse = "\t")))
     writeLines(txt, file.path(out, "facts.txt"))
     writeLines(c(paste0("# glmer fixture: ", tag),
                  paste0("# family=", m@resp$family$family, " link=", m@resp$family$link,
@@ -226,6 +227,19 @@ run_model("sleepstudy_invgauss_log", Reaction ~ Days + (1 | Subject), sleepstudy
 ## derivatives (lmerControl's 10 would not)
 run_model("grouseticks_npar11", TICKS ~ YEAR * (cHEIGHT + I(cHEIGHT^2)) + (1 | BROOD) + (1 | LOCATION),
           grouseticks, poisson, nAGQ = 1L)
+## lme4 2.1-0: an ar1() term at zero variance gives rho NA + a warning (2.0-6: an error),
+## also when only the nAGQ = 0 stage ends there (seed 4); seed 11 ends at theta = 0
+ar1data <- function(seed) {
+    d <- expand.grid(t = 1:4, g = factor(sprintf("g%02d", 1:15)))
+    d$ft <- factor(d$t)
+    set.seed(seed)
+    d$yn <- rnorm(nrow(d)); d$yb <- rbinom(nrow(d), 1, 0.5)
+    d
+}
+run_model("ar1_zero_stage1", yb ~ t + ar1(0 + ft | g, hom = TRUE), ar1data(4), binomial,
+          expect_warning = "'rho' is not identifiable")
+run_model("ar1_zero_final", yb ~ t + ar1(0 + ft | g, hom = TRUE), ar1data(11), binomial,
+          expect_warning = "'rho' is not identifiable")
 
 ## glmerControl()'s 2.1-0 options: defaults and R's errors (key<TAB>value, D8)
 ctl <- glmerControl()
