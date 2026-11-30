@@ -1,0 +1,231 @@
+# Track Z3: R fixtures for lme4's lattice plot methods, from genuine calls.
+# Run: PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_plots.R
+# Out: tests/fixtures/plots/<case>/ (format D8: manifest.txt + .f8/.i4; facts.txt:
+#      key<TAB>v1<TAB>v2..., doubles %.17g, NA as the literal NA).
+#
+# For every plot: the trellis object's labels (xlab/ylab/main; an expression as its
+# deparse), condition levels, factor axis levels, x/y limits, panel.args (x, y) and
+# every drawing call its panel function makes when the object is printed to a null
+# device. The drawing calls are recorded by trace()-ing lattice's primitives
+# (lpoints/llines/lsegments/ltext .default, panel.abline, panel.grid) in lattice's
+# namespace and in lme4's imports; a depth counter keeps only the outermost call
+# (panel.abline's own panel.segments is not recorded twice). Nothing is re-derived.
+# `<k>_dlim<i>`: current.panel.limits()$xlim at panel i's first drawing call.
+suppressMessages(library(lme4)); library(lattice)
+stopifnot(packageVersion("lme4") == "2.0.6", packageVersion("lattice") == "0.22.9",
+          packageVersion("reformulas") == "0.4.4", packageVersion("Matrix") == "1.7.5",
+          packageVersion("splines") == "4.5.3",
+          getOption("width") == 80L, getOption("digits") == 7L)
+OUT <- "tests/fixtures/plots"
+dir.create(OUT, showWarnings = FALSE, recursive = TRUE)
+
+## ---- data (as tools/gen_fixture_confint.R) ------------------------------------------
+rfacts <- function(case) {
+    l <- strsplit(readLines(file.path("tests/fixtures/random", case, "facts.txt")), "\t", fixed = TRUE)
+    setNames(lapply(l, `[`, -1L), vapply(l, `[`, "", 1L))
+}
+loadData <- function(src) {
+    F <- rfacts(src)
+    cls <- unlist(F[startsWith(names(F), "col_class_")])
+    names(cls) <- sub("^col_class_", "", names(cls))
+    read.csv(file.path("tests/data", F$data), colClasses = cls)
+}
+
+## ---- writers ------------------------------------------------------------------------
+W <- new.env()
+open_case <- function(case) {
+    W$out <- file.path(OUT, case); W$manifest <- character(); W$facts <- character()
+    dir.create(W$out, showWarnings = FALSE, recursive = TRUE)
+    unlink(list.files(W$out, full.names = TRUE))
+}
+put <- function(name, v, dims = length(v), type = "f8") {
+    f <- file.path(W$out, paste0(name, ".", type))
+    v <- if (type == "f8") as.double(v) else as.integer(v)
+    writeBin(v, f, size = if (type == "f8") 8 else 4, endian = "little")
+    back <- readBin(f, if (type == "f8") "double" else "integer", n = length(v),
+                    size = if (type == "f8") 8 else 4, endian = "little")
+    stopifnot(identical(back, v))
+    W$manifest <- c(W$manifest, paste(name, type, paste(dims, collapse = " ")))
+}
+fmt <- function(v) if (is.double(v)) ifelse(is.na(v), "NA", sprintf("%.17g", v)) else
+                       ifelse(is.na(v), "NA", as.character(v))
+fact <- function(key, v) {
+    v <- fmt(v); stopifnot(!grepl("[\t\n]", v))
+    W$facts <- c(W$facts, paste(c(key, v), collapse = "\t"))
+}
+close_case <- function(header) {
+    writeLines(c(paste0("# ", header, "; lme4 2.0-6, lattice 0.22-9, R 4.5.3; tools/gen_fixture_plots.R"),
+                 W$manifest), file.path(W$out, "manifest.txt"))
+    writeLines(W$facts, file.path(W$out, "facts.txt"))
+    cat("wrote", W$out, ":", length(W$manifest), "arrays,", length(W$facts), "facts\n")
+}
+
+## ---- recorder: trace lattice's drawing primitives -----------------------------------
+REC <- new.env(); REC$depth <- 0L; REC$calls <- list()
+.rec <- function(fn) {
+    REC$depth <- REC$depth + 1L
+    if (REC$depth > 1L) return(invisible())
+    f <- parent.frame()
+    g <- function(n) if (exists(n, envir = f, inherits = FALSE)) get(n, envir = f) else NULL
+    args <- switch(fn,
+        points = , lines = list(x = g("x"), y = g("y")),
+        text = list(x = g("x"), y = g("y"), labels = g("labels")),
+        segments = list(x0 = g("x0"), y0 = g("y0"), x1 = g("x1"), y1 = g("y1")),
+        abline = list(a = g("a"), b = g("b"), h = g("h"), v = g("v")),
+        grid = list(h = g("h"), v = g("v")))
+    REC$calls[[length(REC$calls) + 1L]] <- list(panel = panel.number(), fn = fn, args = args,
+                                                xlim = current.panel.limits()$xlim)
+}
+.unrec <- function() REC$depth <- REC$depth - 1L
+local({
+    ns <- asNamespace("lattice"); imp <- parent.env(asNamespace("lme4"))
+    T <- c(lpoints.default = "points", llines.default = "lines",
+           lsegments.default = "segments", ltext.default = "text",
+           panel.abline = "abline", panel.grid = "grid")
+    for (nm in names(T)) {
+        tr <- bquote(.rec(.(T[[nm]])))
+        suppressMessages(trace(nm, tracer = tr, exit = quote(.unrec()), where = ns, print = FALSE))
+        if (exists(nm, envir = imp, inherits = FALSE))
+            suppressMessages(trace(nm, tracer = tr, exit = quote(.unrec()),
+                                   where = asNamespace("lme4"), print = FALSE))
+    }
+})
+
+lab <- function(x) if (is.null(x)) NULL else if (is.expression(x) || is.call(x) || is.name(x))
+                       paste(deparse(if (is.expression(x)) x[[1]] else x), collapse = "") else
+                       as.character(x)
+## record one trellis object under key k
+put_trellis <- function(k, p) {
+    REC$calls <- list(); REC$depth <- 0L
+    pdf(NULL); print(p); invisible(dev.off())
+    for (nm in c("xlab", "ylab", "main"))
+        if (!is.null(v <- lab(p[[nm]]))) fact(paste0(k, "_", nm), v)
+    fact(paste0(k, "_npanel"), length(p$panel.args))
+    if (!is.null(names(p$condlevels)))                      # unnamed "1": no conditioning
+        fact(paste0(k, "_condlevels"), as.character(p$condlevels[[1]]))
+    if (!is.null(sl <- environment(p$strip)$args$factor.levels))   # strip.custom(factor.levels=)
+        fact(paste0(k, "_strip"), vapply(sl, function(e) if (is.character(e)) e else
+                                          paste(deparse(e), collapse = ""), ""))
+    for (ax in c("x", "y")) {
+        L <- p[[paste0(ax, ".limits")]]
+        if (is.character(L)) fact(paste0(k, "_", ax, "levels"), L)
+        else if (is.list(L)) for (i in seq_along(L)) {
+            if (is.character(L[[i]])) fact(sprintf("%s_%slevels%d", k, ax, i), L[[i]])
+            else put(sprintf("%s_%slim%d", k, ax, i), L[[i]])
+        } else put(paste0(k, "_", ax, "lim"), L)
+    }
+    for (i in seq_along(p$panel.args)) {
+        pa <- p$panel.args[[i]]
+        put(sprintf("%s_p%d_x", k, i), as.numeric(pa$x))
+        if (!is.null(pa$y)) put(sprintf("%s_p%d_y", k, i), as.numeric(pa$y))
+    }
+    calls <- character()
+    seen <- integer()
+    for (j in seq_along(REC$calls)) {
+        cl <- REC$calls[[j]]
+        if (!(cl$panel %in% seen)) {      # x range the panel sees at draw time (grid units)
+            seen <- c(seen, cl$panel)
+            put(sprintf("%s_dlim%d", k, cl$panel), cl$xlim)
+        }
+        calls <- c(calls, paste0(cl$panel, ":", cl$fn))
+        for (a in names(cl$args)) {
+            v <- cl$args[[a]]
+            if (is.null(v)) next
+            key <- sprintf("%s_c%d_%s", k, j, a)
+            if (is.character(v) || is.factor(v)) fact(key, as.character(v)) else put(key, as.numeric(v))
+        }
+    }
+    fact(paste0(k, "_calls"), calls)
+}
+put_trellis_list <- function(k, L) {
+    fact(paste0(k, "_names"), names(L))
+    for (nm in names(L)) put_trellis(paste0(k, "_", nm), L[[nm]])
+}
+
+## ---- cases ----------------------------------------------------------------------------
+sleepstudy <- loadData("acc_intercept")
+Penicillin <- loadData("acc_penicillin")
+cbpp <- lme4::cbpp
+
+run_lmm_case <- function(case, m, prof = TRUE) {
+    open_case(case)
+    put("fixef", fixef(m)); put("theta", getME(m, "theta"))
+    put_trellis("plot", plot(m))
+    put_trellis("plot_id", plot(m, id = 0.05))
+    put_trellis("plot_idlab", plot(m, id = 0.2, idLabels = paste0("o", seq_len(nobs(m)))))
+    put_trellis("qq", qqmath(m))
+    put_trellis("qq_id", qqmath(m, id = 0.05))
+    re <- ranef(m)
+    put_trellis_list("dot", dotplot(re))
+    put_trellis_list("dot_lev", dotplot(re, level = 0.8, main = FALSE))
+    put_trellis_list("dot_exp", dotplot(re, transf = exp))
+    put_trellis_list("qqre", qqmath(re))
+    put_trellis_list("qqre_nocv", qqmath(ranef(m, condVar = FALSE)))
+    if (prof) {
+        pr <- profile(m)
+        put_trellis("prof", xyplot(pr))
+        put_trellis("prof_abs", xyplot(pr, absVal = TRUE))
+        put_trellis("prof_conf", xyplot(pr, conf = c(0.9, 0.5), which = "theta_"))
+        ## tier 2: densityplot.thpr
+        put_trellis("dens", densityplot(pr))
+        put_trellis("dens_np", densityplot(pr, npts = 51, upper = 0.99))
+    }
+    ## tier 2: dotplot.coef.mer / plot.coef.mer (R fails when one column varies)
+    ## dotplot.coef.mer re-evaluates its call in its own frame: the object must be global
+    assign("cf", coef(m), envir = globalenv())
+    put_trellis_list("dotcoef", dotplot(cf))
+    pc <- tryCatch(plot(cf), error = function(e) e)
+    if (inherits(pc, "error")) fact("plotcoef_error", conditionMessage(pc))
+    else put_trellis_list("plotcoef", pc)
+    m
+}
+
+m <- run_lmm_case("sleepstudy", lmer(Reaction ~ Days + (Days | Subject), sleepstudy))
+put_trellis("plot_form", plot(m, resid(., type = "pearson") ~ fitted(.) | Subject))
+put_trellis_list("plotre", plot(ranef(m)))
+
+## tier 2: lme4:::plot.allFit (ggplot2; unregistered in 2.0-6, so called with :::).
+## ggplot's discrete y scale sorts with the locale's collation: use C (code point,
+## DESIGN D9 B2) so the order is the one lme4python documents.
+af <- suppressMessages(allFit(m, verbose = FALSE))
+stopifnot(identical(names(af), c("bobyqa", "Nelder_Mead", "nlminbwrap",
+                                 "nloptwrap.NLOPT_LN_NELDERMEAD", "nloptwrap.NLOPT_LN_BOBYQA")))
+local({
+    old <- Sys.getlocale("LC_COLLATE"); on.exit(Sys.setlocale("LC_COLLATE", old))
+    Sys.setlocale("LC_COLLATE", "C")
+    suppressPackageStartupMessages(library(ggplot2))   # plot.allFit calls aes() unqualified
+    on.exit(detach("package:ggplot2"), add = TRUE)
+    stopifnot(packageVersion("ggplot2") == "4.0.3")
+    for (abbr in list(16, 4)) {
+        k <- paste0("allfit", abbr)
+        b <- ggplot2::ggplot_build(lme4:::plot.allFit(af, abbr = abbr))
+        d <- b$data[[1]]; lay <- b$layout$layout
+        labs <- ggplot2::get_labs(b$plot)
+        fact(paste0(k, "_xlab"), labs$x); fact(paste0(k, "_ylab"), labs$y)
+        fact(paste0(k, "_strip"), as.character(lay$ind))
+        for (i in seq_len(nrow(lay))) {
+            r <- d$PANEL == lay$PANEL[i]
+            put(sprintf("%s_p%d_x", k, i), d$x[r]); put(sprintf("%s_p%d_y", k, i), as.numeric(d$y[r]))
+            fact(sprintf("%s_ylevels%d", k, i), b$layout$panel_params[[i]]$y$get_labels())
+        }
+    }
+})
+close_case("sleepstudy, lmer REML Reaction ~ Days + (Days | Subject)")
+
+m <- run_lmm_case("penicillin", lmer(diameter ~ 1 + (1 | plate) + (1 | sample), Penicillin))
+put_trellis_list("plotre", plot(ranef(m)))
+close_case("Penicillin, lmer REML diameter ~ 1 + (1 | plate) + (1 | sample)")
+
+m <- run_lmm_case("cbpp", glmer(cbind(incidence, size - incidence) ~ period + (1 | herd),
+                                cbpp, family = binomial), prof = FALSE)
+close_case("cbpp, glmer binomial cbind(incidence, size - incidence) ~ period + (1 | herd)")
+
+## stripExpr labels (profile panels) for every parameter-name pattern
+open_case("strip")
+nms <- c(".sig01", ".lsig02", ".sigsq03", ".sigma", ".lsigma", ".sigmasq", ".sig12",
+         "sd_(Intercept)|Subject", "cor_Days.(Intercept)|Subject", "(Intercept)", "Days")
+sl <- eval(lme4:::stripExpr(list(), nms)$strip)
+fact("names", nms)
+fact("strip", vapply(environment(sl)$args$factor.levels, function(e) if (is.character(e)) e else
+                     paste(deparse(e), collapse = ""), ""))
+close_case("lme4:::stripExpr")

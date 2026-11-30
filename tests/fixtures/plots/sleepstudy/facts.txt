@@ -1,0 +1,108 @@
+plot_xlab	fitted(.)
+plot_ylab	resid(., type = "pearson")
+plot_npanel	1
+plot_calls	1:grid	1:points	1:abline
+plot_id_xlab	fitted(.)
+plot_id_ylab	resid(., type = "pearson")
+plot_id_npanel	1
+plot_id_c3_labels	308	308	332	332	352
+plot_id_calls	1:grid	1:points	1:text	1:abline
+plot_idlab_xlab	fitted(.)
+plot_idlab_ylab	resid(., type = "pearson")
+plot_idlab_npanel	1
+plot_idlab_c3_labels	o3	o6	o8	o10	o31	o49	o57	o60	o93	o114	o115	o117	o122	o128	o131	o156	o157	o167
+plot_idlab_calls	1:grid	1:points	1:text	1:abline
+qq_xlab	Standard normal quantiles
+qq_ylab	Standardized residuals
+qq_npanel	1
+qq_calls	1:abline	1:points
+qq_id_xlab	Standard normal quantiles
+qq_id_ylab	Standardized residuals
+qq_id_npanel	1
+qq_id_c3_labels	308	308	332	332	352
+qq_id_calls	1:abline	1:points	1:text
+dot_names	Subject
+dot_Subject_main	Subject
+dot_Subject_npanel	2
+dot_Subject_condlevels	(Intercept)	Days
+dot_Subject_ylevels	309	310	370	349	350	334	335	371	308	369	351	332	372	333	352	331	330	337
+dot_Subject_calls	1:abline	1:abline	1:segments	1:points	2:abline	2:abline	2:segments	2:points
+dot_lev_names	Subject
+dot_lev_Subject_npanel	2
+dot_lev_Subject_condlevels	(Intercept)	Days
+dot_lev_Subject_ylevels	309	310	370	349	350	334	335	371	308	369	351	332	372	333	352	331	330	337
+dot_lev_Subject_calls	1:abline	1:abline	1:segments	1:points	2:abline	2:abline	2:segments	2:points
+dot_exp_names	Subject
+dot_exp_Subject_main	Subject
+dot_exp_Subject_npanel	2
+dot_exp_Subject_condlevels	(Intercept)	Days
+dot_exp_Subject_ylevels	309	310	370	349	350	334	335	371	308	369	351	332	372	333	352	331	330	337
+dot_exp_Subject_calls	1:abline	1:abline	1:segments	1:points	2:abline	2:abline	2:segments	2:points
+qqre_names	Subject
+qqre_Subject_ylab	Standard normal quantiles
+qqre_Subject_main	Subject
+qqre_Subject_npanel	2
+qqre_Subject_condlevels	(Intercept)	Days
+qqre_Subject_calls	1:grid	1:abline	1:segments	1:points	2:grid	2:abline	2:segments	2:points
+qqre_nocv_names	Subject
+qqre_nocv_Subject_xlab	Standard normal quantiles
+qqre_nocv_Subject_main	Subject
+qqre_nocv_Subject_npanel	2
+qqre_nocv_Subject_condlevels	(Intercept)	Days
+qqre_nocv_Subject_calls	1:points	2:points
+prof_ylab	zeta
+prof_npanel	6
+prof_condlevels	.sig01	.sig02	.sig03	.sigma	(Intercept)	Days
+prof_strip	sigma[1L]	sigma[2L]	sigma[3L]	sigma	(Intercept)	Days
+prof_calls	1:grid	1:segments	1:abline	1:lines	2:grid	2:segments	2:abline	2:lines	3:grid	3:segments	3:abline	3:lines	4:grid	4:segments	4:abline	4:lines	5:grid	5:segments	5:abline	5:lines	6:grid	6:segments	6:abline	6:lines
+prof_abs_ylab	"|" * zeta * "|"
+prof_abs_npanel	6
+prof_abs_condlevels	.sig01	.sig02	.sig03	.sigma	(Intercept)	Days
+prof_abs_strip	sigma[1L]	sigma[2L]	sigma[3L]	sigma	(Intercept)	Days
+prof_abs_calls	1:grid	1:segments	1:segments	1:lines	2:grid	2:segments	2:segments	2:lines	3:grid	3:segments	3:segments	3:lines	4:grid	4:segments	4:segments	4:lines	5:grid	5:segments	5:segments	5:lines	6:grid	6:segments	6:segments	6:lines
+prof_conf_ylab	zeta
+prof_conf_npanel	4
+prof_conf_condlevels	.sig01	.sig02	.sig03	.sigma
+prof_conf_strip	sigma[1L]	sigma[2L]	sigma[3L]	sigma
+prof_conf_calls	1:grid	1:segments	1:abline	1:lines	2:grid	2:segments	2:abline	2:lines	3:grid	3:segments	3:abline	3:lines	4:grid	4:segments	4:abline	4:lines
+dens_ylab	density
+dens_npanel	6
+dens_condlevels	.sig01	.sig02	.sig03	.sigma	(Intercept)	Days
+dens_strip	sigma[1L]	sigma[2L]	sigma[3L]	sigma	(Intercept)	Days
+dens_calls	1:grid	1:lines	2:grid	2:lines	3:grid	3:lines	4:grid	4:lines	5:grid	5:lines	6:grid	6:lines
+dens_np_ylab	density
+dens_np_npanel	6
+dens_np_condlevels	.sig01	.sig02	.sig03	.sigma	(Intercept)	Days
+dens_np_strip	sigma[1L]	sigma[2L]	sigma[3L]	sigma	(Intercept)	Days
+dens_np_calls	1:grid	1:lines	2:grid	2:lines	3:grid	3:lines	4:grid	4:lines	5:grid	5:lines	6:grid	6:lines
+dotcoef_names	Subject
+dotcoef_Subject_main	Subject
+dotcoef_Subject_npanel	2
+dotcoef_Subject_condlevels	(Intercept)	Days
+dotcoef_Subject_ylevels	309	310	370	349	350	334	335	371	308	369	351	332	372	333	352	331	330	337
+dotcoef_Subject_calls	1:abline	1:abline	1:points	2:abline	2:abline	2:points
+plotcoef_names	Subject
+plotcoef_Subject_xlab	Days
+plotcoef_Subject_ylab	(Intercept)
+plotcoef_Subject_npanel	1
+plotcoef_Subject_calls	1:points
+plot_form_xlab	fitted(.)
+plot_form_ylab	resid(., type = "pearson")
+plot_form_npanel	18
+plot_form_condlevels	308	309	310	330	331	332	333	334	335	337	349	350	351	352	369	370	371	372
+plot_form_calls	1:grid	1:points	2:grid	2:points	3:grid	3:points	4:grid	4:points	5:grid	5:points	6:grid	6:points	7:grid	7:points	8:grid	8:points	9:grid	9:points	10:grid	10:points	11:grid	11:points	12:grid	12:points	13:grid	13:points	14:grid	14:points	15:grid	15:points	16:grid	16:points	17:grid	17:points	18:grid	18:points
+plotre_names	Subject
+plotre_Subject_xlab	Days
+plotre_Subject_ylab	(Intercept)
+plotre_Subject_npanel	1
+plotre_Subject_calls	1:points
+allfit16_xlab	values
+allfit16_ylab	opt
+allfit16_strip	(Intercept)	Days
+allfit16_ylevels1	Nelder_Mead	bobyqa	n.NLOPT_LN_BOBYQ	n.NLOPT_LN_NELDE	nlminbwrap
+allfit16_ylevels2	Nelder_Mead	bobyqa	n.NLOPT_LN_BOBYQ	n.NLOPT_LN_NELDE	nlminbwrap
+allfit4_xlab	values
+allfit4_ylab	opt
+allfit4_strip	(Intercept)	Days
+allfit4_ylevels1	Nl_M	bbyq	n.NLOPT_LN_B	n.NLOPT_LN_N	nlmn
+allfit4_ylevels2	Nl_M	bbyq	n.NLOPT_LN_B	n.NLOPT_LN_N	nlmn

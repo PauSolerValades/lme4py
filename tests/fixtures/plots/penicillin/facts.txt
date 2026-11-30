@@ -1,0 +1,122 @@
+plot_xlab	fitted(.)
+plot_ylab	resid(., type = "pearson")
+plot_npanel	1
+plot_calls	1:grid	1:points	1:abline
+plot_id_xlab	fitted(.)
+plot_id_ylab	resid(., type = "pearson")
+plot_id_npanel	1
+plot_id_c3_labels	c.B	w.E
+plot_id_calls	1:grid	1:points	1:text	1:abline
+plot_idlab_xlab	fitted(.)
+plot_idlab_ylab	resid(., type = "pearson")
+plot_idlab_npanel	1
+plot_idlab_c3_labels	o1	o5	o7	o11	o14	o16	o17	o27	o28	o31	o44	o54	o58	o87	o90	o121	o126	o137	o143	o144
+plot_idlab_calls	1:grid	1:points	1:text	1:abline
+qq_xlab	Standard normal quantiles
+qq_ylab	Standardized residuals
+qq_npanel	1
+qq_calls	1:abline	1:points
+qq_id_xlab	Standard normal quantiles
+qq_id_ylab	Standardized residuals
+qq_id_npanel	1
+qq_id_c3_labels	c.B	w.E
+qq_id_calls	1:abline	1:points	1:text
+dot_names	plate	sample
+dot_plate_main	plate
+dot_plate_npanel	1
+dot_plate_condlevels	(Intercept)
+dot_plate_ylevels	g	s	x	u	i	j	w	f	q	r	v	e	p	c	d	l	n	a	b	h	k	o	t	m
+dot_plate_calls	1:abline	1:abline	1:segments	1:points
+dot_sample_main	sample
+dot_sample_npanel	1
+dot_sample_condlevels	(Intercept)
+dot_sample_ylevels	F	B	D	E	C	A
+dot_sample_calls	1:abline	1:abline	1:segments	1:points
+dot_lev_names	plate	sample
+dot_lev_plate_npanel	1
+dot_lev_plate_condlevels	(Intercept)
+dot_lev_plate_ylevels	g	s	x	u	i	j	w	f	q	r	v	e	p	c	d	l	n	a	b	h	k	o	t	m
+dot_lev_plate_calls	1:abline	1:abline	1:segments	1:points
+dot_lev_sample_npanel	1
+dot_lev_sample_condlevels	(Intercept)
+dot_lev_sample_ylevels	F	B	D	E	C	A
+dot_lev_sample_calls	1:abline	1:abline	1:segments	1:points
+dot_exp_names	plate	sample
+dot_exp_plate_main	plate
+dot_exp_plate_npanel	1
+dot_exp_plate_condlevels	(Intercept)
+dot_exp_plate_ylevels	g	s	x	u	i	j	w	f	q	r	v	e	p	c	d	l	n	a	b	h	k	o	t	m
+dot_exp_plate_calls	1:abline	1:abline	1:segments	1:points
+dot_exp_sample_main	sample
+dot_exp_sample_npanel	1
+dot_exp_sample_condlevels	(Intercept)
+dot_exp_sample_ylevels	F	B	D	E	C	A
+dot_exp_sample_calls	1:abline	1:abline	1:segments	1:points
+qqre_names	plate	sample
+qqre_plate_ylab	Standard normal quantiles
+qqre_plate_main	plate
+qqre_plate_npanel	1
+qqre_plate_condlevels	(Intercept)
+qqre_plate_calls	1:grid	1:abline	1:segments	1:points
+qqre_sample_ylab	Standard normal quantiles
+qqre_sample_main	sample
+qqre_sample_npanel	1
+qqre_sample_condlevels	(Intercept)
+qqre_sample_calls	1:grid	1:abline	1:segments	1:points
+qqre_nocv_names	plate	sample
+qqre_nocv_plate_xlab	Standard normal quantiles
+qqre_nocv_plate_main	plate
+qqre_nocv_plate_npanel	1
+qqre_nocv_plate_condlevels	(Intercept)
+qqre_nocv_plate_calls	1:points
+qqre_nocv_sample_xlab	Standard normal quantiles
+qqre_nocv_sample_main	sample
+qqre_nocv_sample_npanel	1
+qqre_nocv_sample_condlevels	(Intercept)
+qqre_nocv_sample_calls	1:points
+prof_ylab	zeta
+prof_npanel	4
+prof_condlevels	.sig01	.sig02	.sigma	(Intercept)
+prof_strip	sigma[1L]	sigma[2L]	sigma	(Intercept)
+prof_calls	1:grid	1:segments	1:abline	1:lines	2:grid	2:segments	2:abline	2:lines	3:grid	3:segments	3:abline	3:lines	4:grid	4:segments	4:abline	4:lines
+prof_abs_ylab	"|" * zeta * "|"
+prof_abs_npanel	4
+prof_abs_condlevels	.sig01	.sig02	.sigma	(Intercept)
+prof_abs_strip	sigma[1L]	sigma[2L]	sigma	(Intercept)
+prof_abs_calls	1:grid	1:segments	1:segments	1:lines	2:grid	2:segments	2:segments	2:lines	3:grid	3:segments	3:segments	3:lines	4:grid	4:segments	4:segments	4:lines
+prof_conf_ylab	zeta
+prof_conf_npanel	3
+prof_conf_condlevels	.sig01	.sig02	.sigma
+prof_conf_strip	sigma[1L]	sigma[2L]	sigma
+prof_conf_calls	1:grid	1:segments	1:abline	1:lines	2:grid	2:segments	2:abline	2:lines	3:grid	3:segments	3:abline	3:lines
+dens_ylab	density
+dens_npanel	4
+dens_condlevels	.sig01	.sig02	.sigma	(Intercept)
+dens_strip	sigma[1L]	sigma[2L]	sigma	(Intercept)
+dens_calls	1:grid	1:lines	2:grid	2:lines	3:grid	3:lines	4:grid	4:lines
+dens_np_ylab	density
+dens_np_npanel	4
+dens_np_condlevels	.sig01	.sig02	.sigma	(Intercept)
+dens_np_strip	sigma[1L]	sigma[2L]	sigma	(Intercept)
+dens_np_calls	1:grid	1:lines	2:grid	2:lines	3:grid	3:lines	4:grid	4:lines
+dotcoef_names	plate	sample
+dotcoef_plate_main	plate
+dotcoef_plate_npanel	1
+dotcoef_plate_condlevels	(Intercept)
+dotcoef_plate_ylevels	g	s	x	u	i	j	w	f	q	r	v	e	p	c	d	l	n	a	b	h	k	o	t	m
+dotcoef_plate_calls	1:abline	1:abline	1:points
+dotcoef_sample_main	sample
+dotcoef_sample_npanel	1
+dotcoef_sample_condlevels	(Intercept)
+dotcoef_sample_ylevels	F	B	D	E	C	A
+dotcoef_sample_calls	1:abline	1:abline	1:points
+plotcoef_error	argument must be coercible to non-negative integer
+plotre_names	plate	sample
+plotre_plate_xlab	qnorm
+plotre_plate_ylab	(Intercept)
+plotre_plate_npanel	1
+plotre_plate_calls	1:points
+plotre_sample_xlab	qnorm
+plotre_sample_ylab	(Intercept)
+plotre_sample_npanel	1
+plotre_sample_calls	1:points

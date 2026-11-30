@@ -87,3 +87,15 @@ Genuine R `profile()` / `confint(method = "profile" | "boot")` / `bootMer()` /
 (`*_conditions`, `*_error`, `*_output`) in facts.txt. Profiles are generated after the
 bootstraps: R's GLMM devfun2 writes into the fit's own Lambdat (Track Z1 notes).
 Generator `tools/gen_fixture_glmm_inference.R` (re-running is byte-identical).
+
+## plots/<case> (Track Z3)
+
+lme4's lattice plot methods (and `lme4:::plot.allFit`, ggplot2) from genuine calls on
+`sleepstudy` (lmer REML), `penicillin` (crossed) and `cbpp` (glmer binomial):
+per plot key `k`, facts `k_xlab/_ylab/_main` (expressions as deparse), `k_condlevels`,
+`k_strip` (strip.custom labels), `k_ylevels` (factor axis), `k_calls` (`panel:fn` of
+every drawing call made when R printed the object, traced lattice primitives) with
+their arguments `k_c<j>_<arg>` (arrays; text labels as facts), `k_p<i>_x/_y`
+(panel.args), `k_xlim[<i>]` (lattice limits), `k_dlim<i>` (`current.panel.limits()$xlim`
+at draw time). `strip/`: `lme4:::stripExpr` labels. Generator
+`tools/gen_fixture_plots.R` (re-running is byte-identical).
