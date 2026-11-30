@@ -26,7 +26,7 @@ import re
 
 import numpy as np
 
-from .accessors import fitted, ranef, residuals
+from .accessors import fitted, residuals
 from .rformat import quantile7
 from .rrng import qnorm
 
@@ -539,8 +539,9 @@ def plot_allFit_data(x, abbr: int | None = 16) -> dict:
 # *_data arrays unchanged; the lattice look is not imitated.
 
 def _mpl(name: str):
+    import importlib
     try:
-        import matplotlib  # noqa: F401
+        importlib.import_module("matplotlib")
     except ImportError:
         raise ImportError(f"install matplotlib to draw; the data is available via {name}_data()") from None
 
