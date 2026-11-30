@@ -167,6 +167,8 @@ runCfg <- function(cs) {
         put_fit("refitML", v); put("refitML_deviance", deviance(v))
     })
     cell("refit", refit(m, simulate(m, seed = 1)), function(v) put_fit("refit", v))
+    ## lme4 2.1-0 (NEWS): a plain vector without na.action, of either length
+    cell("refit_vec", refit(m, simulate(m, seed = 1)[[1]]), function(v) put_fit("refit_vec", v))
     cell("predict", predict(m), function(v) put("predict", v))
     nd <<- dat[21:30, ]
     cell("predict_nd", predict(m, newdata = nd), function(v) put("predict_nd", v))

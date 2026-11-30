@@ -44,6 +44,10 @@ cond_refit
 status_refit	ok
 refit_fixef_names	(Intercept)
 refit_REML	TRUE
+cond_refit_vec
+status_refit_vec	ok
+refit_vec_fixef_names	(Intercept)
+refit_vec_REML	TRUE
 cond_predict
 status_predict	ok
 cond_predict_nd

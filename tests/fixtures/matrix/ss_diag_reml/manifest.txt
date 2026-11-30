@@ -28,6 +28,10 @@ refit_fixef f8 2
 refit_theta f8 2
 refit_sigma f8 1
 refit_logLik f8 1
+refit_vec_fixef f8 2
+refit_vec_theta f8 2
+refit_vec_sigma f8 1
+refit_vec_logLik f8 1
 predict f8 180
 predict_nd f8 10
 predict_nd_fixed f8 10

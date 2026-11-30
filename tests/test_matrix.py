@@ -183,6 +183,12 @@ def c_refit(cfg, m, d):
     chk_fit(d, cfg, "refit", L.refit(m, L.simulate(m, seed=1)))
 
 
+def c_refit_vec(cfg, m, d):
+    """lme4 2.1-0: refit(m, simulate(m, seed = 1)[[1]]), a vector without na.action."""
+    from lme4python.prediction import sim_list
+    chk_fit(d, cfg, "refit_vec", L.refit(m, sim_list(L.simulate(m, seed=1))[0][1]))
+
+
 def c_predict(cfg, m, d):
     d.chk("values", same(L.predict(m), R(cfg)["predict"]))
 
@@ -348,3 +354,21 @@ def test_control_text_and_error(monkeypatch) -> None:
     F["cond_boot"] = F["cond_boot"][:-1]
     monkeypatch.setattr(__import__(__name__), "facts", lambda c: F)
     assert "conditions" in run_cell("ss_reml", "boot")
+
+
+def test_control_refit_vec_2_0_6(monkeypatch) -> None:
+    """Control (Track M1): 2.0-6 dropped the na.action rows from every newresp without
+    the attribute, so refit(m, simulate(m)[[1]]) failed on an na.omit fit."""
+    import numpy as np
+    from lme4python import compare
+
+    def rows_2_0_6(m, newresp, na_attr, nrows):
+        if m.na_action is not None and na_attr is None:
+            newresp = np.delete(newresp, [i for i in m.na_action.omit - 1
+                                          if i < newresp.shape[0]], axis=0)
+        if newresp.shape[0] != nrows:
+            raise ValueError(f"replacement has {newresp.shape[0]} rows, data has {nrows}")
+        return newresp
+    assert run_cell("ss_naomit_ml", "refit_vec") is None
+    monkeypatch.setattr(compare, "refit_newresp_rows", rows_2_0_6)
+    assert run_cell("ss_naomit_ml", "refit_vec") is not None

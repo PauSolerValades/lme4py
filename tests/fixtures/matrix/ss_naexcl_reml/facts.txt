@@ -48,6 +48,10 @@ refitML_REML	FALSE
 cond_refit
 status_refit	error
 error_refit	'newresp' has 180 rows: expected 166 (the number of observations used in the fit), or 180 (also including rows dropped because of missing values)
+cond_refit_vec
+status_refit_vec	ok
+refit_vec_fixef_names	(Intercept)	Days
+refit_vec_REML	TRUE
 cond_predict
 status_predict	ok
 cond_predict_nd
