@@ -1,4 +1,7 @@
 Tests: `/tmp/lme4venv/bin/python -m pytest -q tests/test_helpers_*.py` (140 tests; full suite after merging master: 2207 passed, 22 skipped)
+
+> Integrated into DESIGN, pitfalls and ROADMAP after merge;
+> DESIGN entries are authoritative.
 Repro: `PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_helpers.R` (re-run: byte-identical, `git status` clean); package data: `... Rscript --vanilla tools/gen_gqn_table.R` (byte-identical on re-run)
 
 # Track Z2 — user-facing helpers of lme4 2.0-6: notes

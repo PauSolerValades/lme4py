@@ -855,3 +855,53 @@ under `LC_COLLATE=C` (D9 B2) and keep a control with the en_US order.
 
 panel.abline(a, b) draws via
 panel.segments; tracing both without a depth counter records the line twice.
+
+## 128. R's NA and NaN are different values
+
+lmList's summary prints `NA` for a
+coefficient a group lacks and `NaN` for 0/0 standard errors; one Python `nan`
+loses that. Carry R's NA_real_ bit pattern (low word 1954; a signalling NaN, so
+numpy warns "invalid value" on arithmetic with it: silence at the source).
+
+## 129. C's 0.0/0.0 is a negative NaN on x86-64
+
+nmath's `ML_NAN`, R's `0/0`,
+`colMeans` of an empty column give `0xfff8...`; Python's `math.nan` is `0x7ff8...`.
+**Check:** compare NaN bits, not only positions.
+
+## 130. `x %o% y` is a matrix product
+
+outer(, "*") is tcrossprod: each entry is
+`0 + x[i]*y[j]`, so `-0` becomes `+0` (confint.lm of a zero-variance group).
+
+## 131. `a$x <- a$y <- 0` assigns right to left
+
+summary.lm's intercept-only branch
+creates `adj.r.squared` before `r.squared`: names() order follows.
+
+## 132. `object$slot` on an S4 list is the list element, not the slot
+
+confint.lmList4's `object$pool` is NULL, so the per-group branch is R's default.
+
+## 133. A wrapper can make an argument impossible
+
+`lme4::reOnly(f, doublevert_split
+= FALSE)` errors: lme4 passes it a second time.
+
+## 134. R's deparse breaks lines by width with every argument present
+
+Dropping an
+argument R printed (data =) moves the breaks; compare the call line modulo spaces.
+
+## 135. A method may exist for a subclass only
+
+R has `rstandard.glmerMod` but no
+merMod method (lmer: "no applicable method"), and `rstudent.glmerMod` differs from
+`rstudent.merMod`.
+
+## 136. A package's internal table may not be regenerable
+
+lme4's `GQN` matches
+SparseGrid's sparse-grid nodes exactly but not its weights' bits (Smolyak sums in
+another order): ship R's numbers rather than a "same algorithm" generator.
+**Check:** md5 of every number against R before replacing data by code.

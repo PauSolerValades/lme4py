@@ -954,3 +954,47 @@ trellis objects (traced lattice primitives; fixtures `plots/`, tests
   None/"theta_"/"beta_", no failed-spline fallback, no splom (`splom.thpr`,
   3-term `plot(ranef)`), no lmList plots; `plot(coef)` with one varying column raises
   R's error; plot.allFit labels in code-point order (D9 B2).
+
+## D37 — `DESIGN` Track Z2: user-facing helpers `DECIDED`
+
+Ported (bitwise vs genuine R on sleepstudy, cbpp, grouseticks, Penicillin, Pastes;
+`tests/test_helpers_*.py`, fixtures `helpers/`, generator `tools/gen_fixture_helpers.R`):
+vcconv (`vcconv.py`), formula tools + isNested/factorize (`formula_tools.py`),
+getData/fortify_merMod/rstandard/mkVarCorr/getL/getReCovs/anyStructured/glFormula/GQdk
+(`helpers.py`), lmList with lm/glm fits and its methods (`lmlist.py`, stats subset in
+`lmfit.py`: Cdqrls = LINPACK dqrls/dqrsl, lm.fit, lm.wfit, summary.lm, confint.lm,
+glm.fit, summary.glm), nmath pt/dt/qt + TOMS 708 (`pt.py`).
+- **Z2-1** vcconv: a vector with R's `clen` attribute is `ClenVector` (ndarray +
+  `.clen`); R's element names ("11", "12", ...) dropped; R's list of matrices (names
+  "1", "2", ...) a Python list; a length that is not a triangle number raises
+  ValueError (R recycles with a warning).
+- **Z2-2** formula tools take a formula string or a term string and return R's
+  `deparse1()` of the result (`findbars`: list of str, None = NULL); lme4's one-time
+  "moved to the reformulas package" warning is not issued (no such Python package);
+  `reOnly` has no `doublevert_split` (R errors on it), `bracket=False` not implemented.
+- **Z2-3** `getData(m)` is the object passed as data (`m.call["data"]`);
+  `fortify_merMod` returns a dict: the data's columns plus `.fitted`, `.resid`,
+  `.scresid`, R's "replacement has n rows" error.
+- **Z2-4** `mkVarCorr` returns `VarCorrMerMod` with `useSc = relReCovs` (R: a plain list
+  with attribute `sc`); `cnms` as F2's list of pairs or a dict.
+- **Z2-5** `lmList(formula, data, family, subset, weights, offset, pool, warn)` ->
+  `LmList4(fits, call, pool, groups, origOrder, groupsForm, warningMsg, family)`; fits
+  are `lmfit.LmFit` (None = failed group). `coef`, `ranef` -> `RanefFrame`; `fixef`,
+  `sigma` are properties (as LmerMod); `summary` -> `SummaryLmList` (R's 3-d arrays
+  groups x 4 x coef, cov groups x coef x coef); `confint` -> `LmListConfint(values,
+  dimnames)`; `str()` prints R's text without `data =` (H6; the call line's line breaks
+  then differ from R's only in spaces). The generic `coef`/`summary`/`confint`/`ranef`
+  dispatch on `LmList4`. R's NA is carried as R's NA_real_ bits (`lmfit.NA_REAL`), apart
+  from NaN.
+- **Z2-6** `rstandard` (R: method for glmer only) raises TypeError with R's message
+  for lmer fits; `hatvalues` warns for GLMMs and `rstudent` uses rstudent.glmerMod.
+- **Z2-7** `getL` warns R's deprecation text as a UserWarning (C4), returns getME "L".
+- **Z2-8** `glFormula` returns `GlFormula` (LFormula + `family`); a gaussian-identity
+  family returns `lFormula(...)` (REML TRUE), as R.
+- **Z2-9** `GQN(d, k)` / `GQdk(d, k, GQN=None)`: lme4's GQN table shipped as package
+  data (owner E8): `lme4python/data/GQN.f8.z` + `GQN.index` from
+  `tools/gen_gqn_table.R`, because it cannot be regenerated bitwise (tabulated 1-D
+  rules; SparseGrid's Smolyak sums give other weight bits). R's vector entries are
+  1-D arrays. `GQN=` still accepts a callable.
+- **Z2-10** (owner E9, extends E6 A) lmList tests on scipy-openblas wheels compare with
+  per-quantity measured tolerances (`tests/test_helpers_lmlist.py`); dev builds bitwise.
