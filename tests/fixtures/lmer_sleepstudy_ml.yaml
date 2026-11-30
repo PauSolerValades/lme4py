@@ -6,7 +6,7 @@
 formula: "Reaction ~ Days + (Days|Subject)"
 dataset: sleepstudy
 R_version: "4.5.3"
-lme4_version: "2.0-6"
+lme4_version: "2.1-0"
 REML: false
 nobs: 180
 npar: 6
