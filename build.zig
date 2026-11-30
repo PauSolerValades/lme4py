@@ -64,7 +64,8 @@ pub fn build(b: *std.Build) void {
         // Baseline x86-64, as gcc's generic default that R's build used.
         .default_target = .{ .cpu_arch = .x86_64, .cpu_model = .baseline },
     });
-    const optimize: std.builtin.Optimize = .ReleaseFast;
+    // Owner (2026-11-30): Debug, ReleaseSafe and ReleaseFast must all give R's bits.
+    const optimize = b.option(std.builtin.Optimize, "optimize", "debug, safe, fast (default), small") orelse .fast;
 
     const blas_dir = b.option(
         []const u8,
@@ -83,6 +84,9 @@ pub fn build(b: *std.Build) void {
     const ss_mod = b.createModule(.{
         .target = target,
         .optimize = optimize,
+        // UB checks trap without a runtime: the UBSan runtime pulls in compiler-rt, whose musl
+        // exp/log then displace glibc's (debug builds differed from R by 1 ulp).
+        .sanitize_c = .trap,
         .pic = true,
         .link_libc = true,
     });
@@ -116,6 +120,9 @@ pub fn build(b: *std.Build) void {
     const core_lib_mod = b.createModule(.{
         .target = target,
         .optimize = optimize,
+        // UB checks trap without a runtime: the UBSan runtime pulls in compiler-rt, whose musl
+        // exp/log then displace glibc's (debug builds differed from R by 1 ulp).
+        .sanitize_c = .trap,
         .pic = true,
         .link_libc = true,
         .link_libcpp = true,
@@ -134,6 +141,9 @@ pub fn build(b: *std.Build) void {
     addBlas(so_mod, blas);
     const core_so = b.addLibrary(.{ .name = "lme4core", .linkage = .dynamic, .root_module = so_mod });
     core_so.link_z_defs = true;
+    // Zig's compiler-rt carries musl exp/log; in debug builds they displaced glibc's (1-ulp
+    // differences vs R). Never bundle it: libm calls must resolve to the system libm, as R's do.
+    core_so.bundle_compiler_rt = false;
     core_so.setVersionScript(b.path("src/capi/exports.map"));
     b.installArtifact(core_so);
 
@@ -242,6 +252,9 @@ fn coreModule(
     const m = b.createModule(.{
         .target = target,
         .optimize = optimize,
+        // UB checks trap without a runtime: the UBSan runtime pulls in compiler-rt, whose musl
+        // exp/log then displace glibc's (debug builds differed from R by 1 ulp).
+        .sanitize_c = .trap,
         .pic = true,
         .link_libc = true,
         .link_libcpp = true,
@@ -294,6 +307,9 @@ fn testExec(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.built
     const m = b.createModule(.{
         .target = target,
         .optimize = optimize,
+        // UB checks trap without a runtime: the UBSan runtime pulls in compiler-rt, whose musl
+        // exp/log then displace glibc's (debug builds differed from R by 1 ulp).
+        .sanitize_c = .trap,
         .pic = true,
         .link_libc = true,
         .link_libcpp = true,
@@ -303,7 +319,9 @@ fn testExec(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.built
     m.addCSourceFile(.{ .file = b.path(spec.file), .flags = spec.flags });
     for (spec.libs) |lib| m.linkLibrary(lib);
     addBlas(m, spec.blas);
-    return b.addExecutable(.{ .name = spec.name, .root_module = m });
+    const exe = b.addExecutable(.{ .name = spec.name, .root_module = m });
+    exe.bundle_compiler_rt = false; // as core_so: system libm only
+    return exe;
 }
 
 fn runTest(

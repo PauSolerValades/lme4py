@@ -108,6 +108,13 @@ pip wheel --no-deps -w dist .        # wheel: builds with PyPI ziglang, bundles 
 tools/test_installed.sh <venv-python> -q   # full suite against an INSTALLED copy (not the repo)
 ```
 
+Build modes (owner, 2026-11-30): `zig build -Doptimize=debug|safe|fast` (default
+fast) must **all** be bitwise vs R. Check: `for m in debug safe fast; do zig build
+-Doptimize=$m && zig build test -Doptimize=$m && /tmp/lme4venv/bin/python -m pytest -q; done`.
+Libm calls must resolve to the system libm, as R's: never let Zig's compiler-rt
+(musl `exp`/`log`) in. Hence `sanitize_c = .trap` and `bundle_compiler_rt = false`
+in `build.zig` (a debug build once differed from R by 1 ulp in `plogis`).
+
 System python is externally managed (PEP 668); use a venv.
 Wheel BLAS (scipy-openblas32) differs from dev BLAS (conda OpenBLAS) in last bits for poly/
 contr.poly and nlminb paths only: those tests use `tests/blas_tolerance.py` on wheels and stay
