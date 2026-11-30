@@ -370,7 +370,8 @@ def _mkdevfun(rho: Rho, nAGQ: int) -> Callable:
         def devfun(par) -> float:
             resp.ptr.updateMu(rho.lp0)
             ppPtr.setTheta(mkTheta(np.asarray(par, dtype=np.float64)))
-            p = glmerLaplace(ppPtr, resp.ptr, 0, rho.tolPwrss, rho.maxit, rho.verbose)
+            p = glmerLaplace(ppPtr, resp.ptr, 0, rho.tolPwrss, rho.maxit, rho.verbose,
+                             rho.dispProfile, rho.maxPhiIter, rho.qEff)
             resp.ptr.updateWts()
             return p
     else:
@@ -384,10 +385,11 @@ def _mkdevfun(rho: Rho, nAGQ: int) -> Callable:
             offset = rho.baseOffset if spars.size == 0 else rho.baseOffset + X @ spars
             resp.ptr.setOffset(offset)
             if nAGQ < 2:
-                p = glmerLaplace(ppPtr, resp.ptr, nAGQ, rho.tolPwrss, rho.maxit, rho.verbose)
+                p = glmerLaplace(ppPtr, resp.ptr, nAGQ, rho.tolPwrss, rho.maxit, rho.verbose,
+                                 rho.dispProfile, rho.maxPhiIter, rho.qEff)
             else:
                 p = glmerAGQ(ppPtr, resp.ptr, rho.tolPwrss, rho.maxit, rho.GQmat,
-                             rho.fac, rho.verbose)
+                             rho.fac, rho.verbose, rho.dispProfile, rho.maxPhiIter, rho.qEff)
             resp.ptr.updateWts()
             return p
     devfun.rho = rho
@@ -418,6 +420,25 @@ def updateGlmerDevfun(devfun: Callable, reTrms, nAGQ: int,
     return _mkdevfun(rho, nAGQ)
 
 
+def computeQEff(X: np.ndarray, reTrms, enable: bool, family: GlmerFamily) -> float:
+    """lme4 2.1-0 modular.R computeQEff: rank of [X, Z] (the dispersion's degrees-of-freedom
+    correction, phi = deviance/(n - qEff)); NA (nan) when disabled or for a family without
+    a free dispersion.
+    shortcut: R uses rankMatrix(<sparse>, method = "qr") (Matrix's sparse QR, CSparse, not
+    vendored); numpy's SVD rank with R's tolerance (max(dim) * eps, relative) gives the
+    same integer except at a borderline singular value (as modular.checkZrank); R's
+    fallback warning when its QR fails (out of memory) is not reachable here."""
+    if not enable or hasNoScale(family.family):
+        return math.nan
+    Zt = reTrms.Zt
+    Z = np.zeros((Zt.shape[1], Zt.shape[0]))
+    Z[np.repeat(np.arange(Zt.shape[1]), np.diff(Zt.p)), Zt.i] = Zt.x
+    full = np.hstack([np.asarray(X, dtype=np.float64), Z])
+    sv = np.linalg.svd(full, compute_uv=False)
+    tol = max(full.shape) * np.finfo(float).eps
+    return float(np.sum(sv >= tol * sv[0])) if sv.size and sv[0] > 0 else 0.0
+
+
 def mkGlmerDevfun(lf: LFormula, family: GlmerFamily, nAGQ: int,
                   control: LmerControl, verbose: int = 0, maxit: int = 100,
                   mustart=None, etastart=None) -> Callable:
@@ -432,12 +453,17 @@ def mkGlmerDevfun(lf: LFormula, family: GlmerFamily, nAGQ: int,
     rho = Rho(pp, resp, ppPtr, resp.ptr, mkMkPar(rt.reCovs), mkMkTheta(rt.reCovs))
     rho.tolPwrss = control.tol_pwrss
     rho.compDev = control.compDev
+    # lme4 2.1-0: glmerControl's disp_method / maxPhiIter / disp_dof_correction
+    rho.dispProfile = control.disp_method == "moment"
+    rho.maxPhiIter = int(control.maxPhiIter)
+    rho.qEff = computeQEff(X, rt, control.disp_dof_correction, family)
     rho.verbose = int(verbose)
     rho.maxit = int(maxit)
     if resp.y.size > 0:
         checkResponse(resp.y, control)                 # modular.R:858
         glmerLaplace(ppPtr, resp.ptr, 1 if nAGQ > 0 else 0,
-                     control.tol_pwrss, int(maxit), int(verbose))
+                     control.tol_pwrss, int(maxit), int(verbose),
+                     rho.dispProfile, rho.maxPhiIter, rho.qEff)
         rho.lp0 = ppPtr.linPred(1.0)
     devfun = _mkdevfun(rho, 0)
     if nAGQ > 0:
@@ -491,7 +517,10 @@ def _mkGlmerMod(rho: Rho, opt: dict, lf: LFormula, lme4conv) -> LmerMod:
             "nAGQ": int(rho.nAGQ), "compDev": int(bool(rho.compDev)),
             "useSc": int(not hasNoScale(resp.family.family)),
             "reTrms": len(lf.reTrms.cnms), "spFe": 0, "REML": 0, "GLMM": 1, "NLMM": 0,
-            "npar": len(lf.reTrms.lower)}
+            "npar": len(lf.reTrms.lower),
+            # lme4 2.1-0 (storage.mode integer; NA as nan, TD2)
+            "dispProfile": int(rho.dispProfile), "maxPhiIter": int(rho.maxPhiIter),
+            "qEff": math.nan if math.isnan(rho.qEff) else int(rho.qEff)}
     sqrLenU = pp.sqrL(1.0)
     beta = pp.beta(1.0)
     if int(rho.nAGQ) > 0:
@@ -501,7 +530,13 @@ def _mkGlmerMod(rho: Rho, opt: dict, lf: LFormula, lme4conv) -> LmerMod:
     wrss = resp.ptr.wrss()   # R: resp$wrss() = the core's d_wrss (Eigen squaredNorm order)
     muv = resp.ptr.mu(n)
     pwrss = wrss + sqrLenU
-    sigmaML = pwrss / n
+    # lme4 2.1-0: a free-dispersion family reports the profiled phi (resp$phi()), unless
+    # disp_method = "old/buggy" (phi stays 1 there, pwrss/n is the old estimate)
+    hasFreeDisp = not hasNoScale(resp.family.family)
+    if hasFreeDisp and resp.y.size > 0 and rho.dispProfile:
+        sigmaML = resp.ptr.phi()
+    else:
+        sigmaML = pwrss / n
     useSc = dims["useSc"]
     cmp = {"ldL2": pp.ldL2(), "ldRX2": pp.ldRX2(), "wrss": wrss, "ussq": sqrLenU,
            "pwrss": pwrss, "drsum": resp.resDev(), "REML": nan, "dev": dev,
@@ -616,8 +651,10 @@ def glmer(formula: str, data: Mapping[str, Any], family="gaussian",
 
 def _updateStart(start, par):
     """R ``updateStart(start, par)`` (modular.R:614)."""
-    if start is None or isinstance(start, (int, float, np.number)):
-        return par if _is_numeric_scalar(start) else None
+    # lme4 2.1-0: NULL or numeric -> par itself (theta -> par loses information at the
+    # boundary, e.g. rho NA for a zero-variance ar1()/cs() term)
+    if start is None or driver._is_numeric(start):
+        return par
     if isinstance(start, Mapping):
         out = dict(start)
         if out.get("par") is not None:
@@ -626,7 +663,3 @@ def _updateStart(start, par):
             out["theta"] = par
         return out
     raise ValueError("'start' is not NULL, a numeric vector, or a list")
-
-
-def _is_numeric_scalar(x) -> bool:
-    return isinstance(x, (int, float, np.number)) and not isinstance(x, bool)

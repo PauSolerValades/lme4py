@@ -42,6 +42,12 @@ def _calc_vcov_hess(h: np.ndarray, ntheta: int):
     return h2 + h2.T                          # forceSymmetric(h + t(h)), uplo = "U"
 
 
+def _npar(m: LmerMod) -> int:
+    """lme4 2.1-0 vcov.merMod drops getParLength(object) var-cov parameters from the
+    Hessian (2.0-6: length(theta), wrong for structured covariances, GH #996)."""
+    return sum(len(rc.par) for rc in m.reCovs)
+
+
 def _vcov_merMod(m: LmerMod, sigm: float, correlation: bool, use_hessian: bool | None):
     """vcov.merMod: the RX estimate ``V <- sigm^2 * pp$unsc()``, replaced by the
     finite-difference Hessian when it is available and wanted (a glmer fit),
@@ -49,7 +55,7 @@ def _vcov_merMod(m: LmerMod, sigm: float, correlation: bool, use_hessian: bool |
     Returns (x, corr): x = the dpoMatrix ``@x`` slot (both triangles), corr =
     its ``@factors$correlation@x`` or None."""
     _no_rescale(m, "vcov()")
-    ntheta = len(m.theta)
+    ntheta = _npar(m)                         # lme4 2.1-0: getParLength(object)
     h = m.optinfo.derivs.Hessian if m.optinfo.derivs is not None else None
     hess_avail = h is not None and h.shape[0] > ntheta
     if use_hessian is None:
@@ -104,7 +110,7 @@ def _no_rescale(m: LmerMod, what: str) -> None:
 
 def _check_hessian(m: LmerMod, use_hessian) -> None:
     h = m.optinfo.derivs.Hessian if m.optinfo.derivs is not None else None
-    hess_avail = h is not None and h.shape[0] > len(m.theta)   # never for lmer
+    hess_avail = h is not None and h.shape[0] > _npar(m)   # never for lmer
     if use_hessian and not hess_avail:
         raise ValueError("'use.hessian'=TRUE specified, but Hessian is unavailable")
 

@@ -135,6 +135,10 @@ class LmerControl:
     compDev: bool = True
     nAGQ0initStep: bool = True
     check_response_not_const: str = "stop"
+    # lme4 2.1-0 glmerControl (R: absent from lmerControl(); readers use R's %||% defaults)
+    disp_method: str = "moment"
+    maxPhiIter: int = 100
+    disp_dof_correction: bool = True
     # ---- end Track Y2
 
     def __post_init__(self) -> None:
@@ -163,6 +167,20 @@ def glmerControl(optimizer=("bobyqa", "Nelder_Mead"), **kw) -> LmerControl:
     ``LmerControl``."""
     if isinstance(optimizer, str):
         optimizer = (optimizer, optimizer)              # replicate(2, optimizer)
+    # lme4 2.1-0 merControl (mod.type = "glmer"): disp_method, maxPhiIter, disp_dof_correction
+    dm = kw.pop("disp_method", ("moment", "old/buggy"))
+    if not isinstance(dm, str):
+        dm = dm[0]                                      # match.arg on the default vector
+    if dm not in ("moment", "old/buggy"):
+        raise ValueError("'arg' should be one of \u201cmoment\u201d, \u201cold/buggy\u201d")
+    mpi = kw.pop("maxPhiIter", 100)
+    if (isinstance(mpi, bool) or not isinstance(mpi, (int, float, np.integer, np.floating))
+            or not mpi >= 1):
+        raise ValueError("'maxPhiIter' must be a single positive integer")
+    ddc = kw.pop("disp_dof_correction", True)
+    if not isinstance(ddc, (bool, np.bool_)):
+        raise ValueError("'disp_dof_correction' must be TRUE or FALSE")
+    kw.update(disp_method=dm, maxPhiIter=int(mpi), disp_dof_correction=bool(ddc))
     return LmerControl(optimizer=tuple(optimizer), restart_edge=False,
                        boundary_tol=1e-5, tol_pwrss=1e-7, compDev=True,
                        nAGQ0initStep=True, check_response_not_const="stop", **kw)
@@ -713,25 +731,35 @@ def optwrap(optimizer, fn, par, lower=-np.inf, upper=np.inf, control: Mapping = 
     elif verbose:      # switch's default arm; before withCallingHandlers: not in optinfo
         warnings.warn(f"'verbose' not yet passed to optimizer '{optimizer}'; "
                       "consider fixing optwrap()")
+    # lme4 2.1-0: record the last parameters evaluated, on the scale of 'par' (the
+    # theta -> par map loses information, e.g. rho when sigma = 0)
+    last_par = None
+    fn_opt = fn
+    if use_last_params:
+        def fn_opt(p):
+            nonlocal last_par
+            last_par = np.array(p, dtype=np.float64)       # par + 0: a copy
+            return fn(p)
+        fn_opt.rho = getattr(fn, "rho", None)
     # withCallingHandlers: record warnings raised by the optimizer, let them through
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         _set_phase("optimizer")
         if optimizer == "bobyqa":
             from .minqa import bobyqa
-            opt = bobyqa(par, fn, lower, upper, control)
+            opt = bobyqa(par, fn_opt, lower, upper, control)
             opt["convergence"] = opt["ierr"]
         elif optimizer == "Nelder_Mead":
             from .optimizer import Nelder_Mead
-            opt = Nelder_Mead(fn, par, lower, upper, control)
+            opt = Nelder_Mead(fn_opt, par, lower, upper, control)
             # "Nelder_Mead treats running out of iterations as 'convergence' (!?)"
             if opt["NM_result"] == 4:
                 opt["convergence"] = 4
         elif optimizer == "nlminbwrap":
             from .nlminb import nlminbwrap
-            opt = nlminbwrap(par, fn, lower, upper, control)
+            opt = nlminbwrap(par, fn_opt, lower, upper, control)
         else:
-            opt = nloptwrap(par, fn, lower, upper, control)
+            opt = nloptwrap(par, fn_opt, lower, upper, control)
     # the C3 warning is ours, not R's: keep it out of optinfo$warnings (Track Q:
     # influence()'s converged = no optinfo warnings, R's maxfun option for nloptwrap)
     curWarnings = [str(w.message) for w in caught
@@ -748,19 +776,16 @@ def optwrap(optimizer, fn, par, lower=-np.inf, upper=np.inf, control: Mapping = 
     singular = min(np.min(opt["par"] - lower), np.min(upper - opt["par"])) < getSingTol()
     derivs = None
     if force_calc_derivs or (calc_derivs and not singular):
-        if use_last_params:
-            orig_pars = opt["par"].copy()
-            orig_theta = fn.rho.pp.theta.copy()
-            orig_pars[:orig_theta.size] = orig_theta
         if verbose > 10:
             sys.stdout.write("computing derivatives\n")              # R cat()
         derivs = deriv12(fn, opt["par"], fx=opt.get("value"))   # nloptwrap has no $value
-        if use_last_params:
-            fn(orig_pars)
+        if use_last_params and last_par is not None:
+            fn(last_par)    # reset the devfun's state at the last evaluated value
     _set_phase("reset")
     if not use_last_params:
         fn(opt["par"])
-    opt.update(optimizer=optimizer, control=control, warnings=curWarnings, derivs=derivs)
+    opt.update(optimizer=optimizer, control=control, warnings=curWarnings, derivs=derivs,
+               last_par=last_par)
     return opt
 
 
@@ -802,7 +827,10 @@ def optimizeLmer(devfun, optimizer="nloptwrap", restart_edge=True, boundary_tol=
                   adj=False, verbose=verbose, **kw)
     _set_phase("restart_edge")
     if restart_edge:
-        par0 = rho.mkPar(rho.pp.theta.copy())
+        # lme4 2.1-0: the parameters the model state is left at (use.last.params: the last
+        # evaluated ones, which may be on the boundary even when opt$par is not)
+        par0 = opt.get("last_par")
+        par0 = (opt["par"] if par0 is None else par0).copy()
         wl, wu = np.flatnonzero(par0 == lower), np.flatnonzero(par0 == upper)
         if wl.size > 0 or wu.size > 0:
             d0 = devfun(par0)

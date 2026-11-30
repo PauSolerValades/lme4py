@@ -416,14 +416,23 @@ def refit_glmm(m, control=None, maxit: int = 100, newresp=None, na_attr=None):
                              "length(rr$y) is not TRUE")
     GQmat = GHrule(nAGQ)
     fac = (list(m.flist.values())[0].codes + 1).astype(np.int32)
+    # lme4 2.1-0: the refit control's disp_method/maxPhiIter (qEff: the default NA)
+    dispProfile, maxPhiIter = control.disp_method == "moment", int(control.maxPhiIter)
     if nAGQ <= 1:                                        # glmerPwrssUpdate, compDev
-        glmerLaplace(ppPtr, rr.ptr, GQmat.shape[0], control.tol_pwrss, maxit, 0)
+        glmerLaplace(ppPtr, rr.ptr, GQmat.shape[0], control.tol_pwrss, maxit, 0,
+                     dispProfile, maxPhiIter)
     else:
-        glmerAGQ(ppPtr, rr.ptr, control.tol_pwrss, maxit, GQmat, fac, 0)
+        glmerAGQ(ppPtr, rr.ptr, control.tol_pwrss, maxit, GQmat, fac, 0,
+                 dispProfile, maxPhiIter)
     reCovs = m.reCovs
     rho = Rho(pp, rr, ppPtr, rr.ptr, mkMkPar(reCovs), mkMkTheta(reCovs))
     rho.tolPwrss = m.devcomp.cmp["tolPwrss"]
     rho.compDev = m.devcomp.dims["compDev"]
+    dims = m.devcomp.dims       # lme4 2.1-0: the fit's settings; NA -> R's defaults
+    na = lambda k: dims.get(k, math.nan) != dims.get(k, math.nan)
+    rho.dispProfile = True if na("dispProfile") else bool(dims["dispProfile"])
+    rho.maxPhiIter = 100 if na("maxPhiIter") else int(dims["maxPhiIter"])
+    rho.qEff = math.nan if na("qEff") else float(dims["qEff"])
     rho.nAGQ = nAGQ
     rho.lp0 = ppPtr.linPred(1.0)
     rho.baseOffset = np.array(m.resp.offset, dtype=np.float64)   # forceCopy
