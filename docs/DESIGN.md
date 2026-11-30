@@ -1035,3 +1035,22 @@ Ported (all bitwise vs genuine R 2.1-0, debug/safe/fast builds; TRACK_M1_NOTES):
   family, unreachable here: unknown families are refused).
 - **M1-5** also fixed: `glmerControl()`'s `check.conv.nparmax` is 20 (was 10, an existing
   deviation from 2.0-6 too).
+
+## D39 — nlmer: model evaluation by callback; selfStart models + Python callables `DECIDED` (owner, 2026-11-30)
+
+lme4's `nlsResp::updateMu` evaluates the user's model **by calling back into R**
+(`d_nlmod.eval(d_nlenv)`; value + `"gradient"` attribute) inside the C++
+`nlmerLaplace` loop.
+1. **Callback (A).** The C API gets a model-evaluation callback (C function
+   pointer + user data); the C core calls it where R evaluates `d_nlmod`; the
+   Python side supplies it via ctypes. Rejected: (B) moving `nlmerLaplace`'s loop
+   to Python (breaks D6, the C API mirrors R's `.Call` layer).
+2. **Models (A).** Port R's 10 `stats` selfStart models (`SSasymp`, `SSasympOff`,
+   `SSasympOrig`, `SSbiexp`, `SSfol`, `SSfpl`, `SSgompertz`, `SSlogis`, `SSmicmen`,
+   `SSweibull`) operation for operation (bitwise), and accept a **Python callable**
+   returning `(value, gradient)` for custom models. Not ported: R's `deriv()`
+   (symbolic differentiation, ~1000 lines of C) — revisit only on demand.
+3. **R's unimplemented nlmer features** (lme4 2.1-0: `nAGQ > 1`, `predict(newdata=)`,
+   `simulate`, `profile`/profile `confint`, `bootMer`) raise an error carrying R's
+   message. R's "formula through a variable" failure is an R evaluation artefact and
+   is not reproduced (formulas are strings here).
