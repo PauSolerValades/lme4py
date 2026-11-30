@@ -371,4 +371,5 @@ def test_control_refit_vec_2_0_6(monkeypatch) -> None:
         return newresp
     assert run_cell("ss_naomit_ml", "refit_vec") is None
     monkeypatch.setattr(compare, "refit_newresp_rows", rows_2_0_6)
-    assert run_cell("ss_naomit_ml", "refit_vec") is not None
+    with pytest.raises(ValueError, match="^replacement has 152 rows, data has 166$"):
+        run_cell("ss_naomit_ml", "refit_vec")     # R 2.1-0 refits (status ok)
