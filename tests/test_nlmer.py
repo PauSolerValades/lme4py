@@ -218,3 +218,196 @@ def test_fit_bitwise(case):
         assert oi.derivs is None
     assert warns == [w for w in F["warnings"] if w]
     assert isNLMM(m) and F["isNLMM"] == ["TRUE"]
+
+
+# ---- construction state (R: the stage-1 devfun before its first call) ------------------
+
+PP_ARRAYS = ("X", "RZX", "V", "VtV", "Utr", "Vtr", "Xwts", "beta0", "delb", "delu", "theta",
+             "u0")
+RESP_ARRAYS = ("y", "weights", "offset", "mu", "sqrtXwt", "sqrtrwt", "wtres", "gam")
+
+
+@pytest.mark.parametrize("case", ["orange_Asym", "orange_Asym_xmid", "theoph_nm3",
+                                  "indometh_SSbiexp", "dnase_SSfpl", "orange_deriv"])
+def test_construction_bitwise(case):
+    start, kw = CASES[case]
+    d = FIX / case
+    R = read_fixture(d)
+    kw = {k: v for k, v in kw.items() if k not in ("nAGQ", "control")}
+    devfun = nlmer(facts(d)["formula"][0], load_data(d), start=start, nAGQ=0,
+                   devFunOnly=True, **kw)
+    pp, resp = devfun.rho.pp, devfun.rho.resp
+    for f in PP_ARRAYS:
+        assert bits(getattr(pp, f).ravel(order="F")) == bits(R["init_pp_" + f].ravel(order="F")), f
+    assert bits(pp.Lind.astype(float)) == bits(R["init_pp_Lind"].astype(float))
+    for f in ("Lambdat", "LamtUt", "Ut", "Zt"):
+        a, r = getattr(pp, f), R["init_pp_" + f]
+        assert a.shape == r["shape"], f
+        assert np.array_equal(a.i, r["i"]) and np.array_equal(a.p, r["p"]), f
+        assert bits(a.x) == bits(r["x"]), f
+    for f in RESP_ARRAYS:
+        assert bits(getattr(resp, f)) == bits(R["init_resp_" + f]), f
+    assert pp.Xwts is resp.sqrtXwt            # one R vector (merPredD$new's as.numeric)
+
+
+# ---- controls: each mechanism can fail ---------------------------------------------------
+
+def test_control_perturbed_start():
+    """One ulp in a start value changes R's path (from call 2: the first two PRSS
+    solutions do not keep that bit)."""
+    R = read_fixture(FIX / "orange_Asym")
+    start = dict(O_START, Asym=np.nextafter(200.0, 300.0))
+    d = FIX / "orange_Asym"
+    driver.TRACE = []
+    try:
+        nlmer(facts(d)["formula"][0], load_data(d), start=start)
+        trace = driver.TRACE
+    finally:
+        driver.TRACE = None
+    assert first_trace_diff(trace, R) is not None
+
+
+def test_control_wrong_model():
+    """A model one rounding away from R's (1/scal^2 as 1/scal/scal) diverges."""
+    def logist2(params, data):
+        v, g = _r_logist(params, data)
+        e1 = data["age"] - params["xmid"]
+        e4 = nlmodels.r_exp(-e1 / params["scal"])
+        e5 = 1 + e4
+        g[:, 2] = -(params["Asym"] * (e4 * (e1 / params["scal"] / params["scal"])) / (e5 * e5))
+        return v, g
+    R, F, m, trace, _ = run("orange_deriv", models={"logist": logist2})
+    assert first_trace_diff(trace, R) is not None
+
+
+def test_control_nAGQ():
+    """nAGQ = 0 instead of R's 1: the same first stage, then other calls."""
+    R, F, m, trace, _ = run("orange_Asym", nAGQ=0)
+    k, _ = first_trace_diff(trace, R)
+    assert k > 0
+
+
+def test_control_u0_alias(monkeypatch):
+    """R's rho$u0 is pp$u0 itself (the core updates it in place): a copy changes R's path."""
+    import lme4python.nlmer as nl
+    orig = nl.mkdevfun_nl
+
+    def copied(rho, nAGQ, maxit=300):
+        rho.u0 = np.array(rho.u0)
+        return orig(rho, nAGQ, maxit)
+    monkeypatch.setattr(nl, "mkdevfun_nl", copied)
+    R, F, m, trace, _ = run("orange_Asym")
+    assert first_trace_diff(trace, R) is not None
+
+
+# ---- callback errors surface as the model's Python exception ------------------------------
+
+class _Boom(Exception):
+    pass
+
+
+@pytest.mark.parametrize("when", [1, 2, 40])
+def test_callback_error_propagates(when):
+    """An exception in the model (at its 1st call: in nlformula; 2nd: nls_Create's
+    updateMu; 40th: inside nlmerLaplace's PRSS loop) reaches the caller unchanged; the
+    core is left usable (a second fit works)."""
+    calls = {"n": 0}
+
+    def bad(params, data):
+        calls["n"] += 1
+        if calls["n"] == when:
+            raise _Boom(f"model failed at call {when}")
+        return _r_logist(params, data)
+    with pytest.raises(_Boom, match=f"call {when}"):
+        run("orange_deriv", models={"logist": bad})
+    R, F, m, trace, _ = run_cached("orange_deriv")
+    assert first_trace_diff(trace, R) is None
+
+
+def test_callback_bad_shapes():
+    def short(params, data):
+        v, g = _r_logist(params, data)
+        return v[:-1], g
+    with pytest.raises(ValueError, match="length\\(val\\) == n is not TRUE"):
+        run("orange_deriv", models={"logist": short})
+    calls = {"n": 0}
+
+    def short_later(params, data):      # R's C++ check: "dimension mismatch"
+        calls["n"] += 1
+        v, g = _r_logist(params, data)
+        return (v[:-1], g) if calls["n"] > 1 else (v, g)
+    with pytest.raises(ValueError, match="^dimension mismatch$"):
+        run("orange_deriv", models={"logist": short_later})
+
+
+def test_capi_callback_status():
+    """C API level: a nonzero callback status fails the call with LME4_ERR_RUNTIME."""
+    import ctypes as C
+    from lme4python import _capi
+    n = 3
+    arr = lambda k, v=0.0: np.full(k, v)
+    y, w, mu, sr, wt = arr(n, 1.0), arr(n, 1.0), arr(n), arr(n, 1.0), arr(n, 1.0)
+    off, gam, sx = arr(n), arr(n), arr(n)
+    cb = _capi._NLMOD(lambda env, lp, nn, npar, mu_, g: 7)
+    h = C.c_void_p()
+    st = _capi._lib.lme4_nls_Create(*[_capi._dv(a, "a") for a in (y, w, off, mu, sx, sr, wt, gam)],
+                                    cb, None, 1, C.byref(h))
+    assert st == 0
+    out = C.c_double()
+    st = _capi._lib.lme4_nls_updateMu(h, gam.ctypes.data_as(_capi._P), n, C.byref(out))
+    assert st == -2 and _capi._lib.lme4_last_error() == b"nonlinear model evaluation failed"
+    _capi._lib.lme4_nlsResp_free(h)
+
+
+# ---- R's errors ----------------------------------------------------------------------------
+
+ERRORS = dict(ln.split("\t", 1) for ln in (FIX / "errors" / "errors.txt").read_text().splitlines())
+F1 = "circumference ~ SSlogis(age, Asym, xmid, scal) ~ Asym | Tree"
+F2 = "circumference ~ SSlogis(age, Asym, xmid, scal) ~ Asym + xmid | Tree"
+
+
+def _orange():
+    return load_data(FIX / "orange_Asym")
+
+
+@pytest.mark.parametrize("tag,formula,kw,exc", [
+    ("no_start", F1, {}, ValueError),
+    ("unnamed_start", F1, {"start": [200.0, 725.0, 350.0]}, ValueError),
+    ("start_list_no_nlpars", F1, {"start": {"foo": O_START}}, ValueError),
+    ("start_extra_par", F1, {"start": {**O_START, "foo": 1.0}}, ValueError),
+    ("start_length2", F1, {"start": {"nlpars": {"Asym": [1.0, 2.0], "xmid": 725.0,
+                                                 "scal": 350.0}}}, ValueError),
+    ("one_in_meform", "circumference ~ SSlogis(age, Asym, xmid, scal) ~ 1 + Asym | Tree",
+     {"start": O_START}, ValueError),
+    ("no_gradient", "circumference ~ SSlogis(age, Asym, xmid, 2 * scal) ~ Asym | Tree",
+     {"start": O_START}, ValueError),
+])
+def test_R_errors(tag, formula, kw, exc):
+    with pytest.raises(exc) as e:
+        nlmer(formula, _orange(), **kw)
+    assert str(e.value) == ERRORS[tag]
+
+
+@pytest.mark.parametrize("tag,formula,exc", [("nAGQ2", F1, NotImplementedError),
+                                             ("nAGQ2_vector", F2, ValueError)])
+def test_R_errors_nAGQ2(tag, formula, exc):
+    """R runs the whole first (nAGQ = 0) stage before its nAGQ > 1 error: same calls."""
+    R = read_fixture(FIX / "errors" / tag)
+    driver.TRACE = []
+    try:
+        with pytest.raises(exc) as e:
+            nlmer(formula, _orange(), start=O_START, nAGQ=2)
+        trace = driver.TRACE
+    finally:
+        driver.TRACE = None
+    assert str(e.value) == ERRORS[tag]
+    assert first_trace_diff(trace, R) is None and len(trace) > 1
+
+
+def test_nlmerControl_defaults():
+    c = nlmerControl()
+    assert c.optimizer == ("Nelder_Mead", "Nelder_Mead") and c.tolPwrss == 1e-10 and c.optCtrl == {}
+    assert nlmerControl("bobyqa").optimizer == ("bobyqa", "bobyqa")
+    assert nlmerControl(["bobyqa", "Nelder_Mead"]).optimizer == ("bobyqa", "Nelder_Mead")
+    with pytest.raises(ValueError, match=r"^is.list\(optCtrl\) is not TRUE$"):
+        nlmerControl(optCtrl=[1])
