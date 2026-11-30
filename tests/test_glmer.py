@@ -7,6 +7,7 @@ fit plus the construction arrays and final quantities. The raw data columns are
 also dumped (numeric as f8, factors as 0-based codes + data_levels.txt), so the
 test calls the real glmer(formula, data) rather than re-building core objects.
 """
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -87,6 +88,17 @@ def run(case):
         driver.TRACE = None
 
 
+@lru_cache(maxsize=None)
+def run_cached(case):
+    """run(case) once per session (the Gamma fits take seconds), with its warnings; the
+    controls call run() directly (they monkeypatch)."""
+    import warnings
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        R, m, trace = run(case)
+    return R, m, trace, w
+
+
 def bits(v) -> bytes:
     return np.asarray(v, dtype="<f8").tobytes()
 
@@ -131,7 +143,7 @@ def describe(trace, k, R) -> str:
 
 @pytest.mark.parametrize("case", CASES)
 def test_devfun_trace_bitwise_equal_to_R(case) -> None:
-    R, m, trace = run(case)
+    R, m, trace, _ = run_cached(case)
     k = first_trace_diff(trace, R)
     print(f"{case}: calls ours {len(trace)}, R {len(R['trace_deviance'])}")
     assert k is None, describe(trace, k, R)
@@ -139,7 +151,7 @@ def test_devfun_trace_bitwise_equal_to_R(case) -> None:
 
 @pytest.mark.parametrize("case", CASES)
 def test_lmermod_bitwise_vs_R_fit(case) -> None:
-    R, m, _ = run(case)
+    R, m, _, _ = run_cached(case)
     assert bits(list(m.fixef.values())) == bits(R["fixef"])
     assert bits(m.theta) == bits(R["theta"])
     assert bits(getME(m, "beta")) == bits(R["beta"])
@@ -162,7 +174,7 @@ def test_lmermod_bitwise_vs_R_fit(case) -> None:
 
 @pytest.mark.parametrize("case", CASES)
 def test_optinfo_as_R(case) -> None:
-    R, m, _ = run(case)
+    R, m, _, _ = run_cached(case)
     assert m.optinfo.feval == int(R["optinfo_feval"].ravel()[0])
     assert bits(m.optinfo.val) == bits(R["optinfo_val"])
     facts = dict(line.split("\t", 1)
@@ -173,7 +185,7 @@ def test_optinfo_as_R(case) -> None:
 
 @pytest.mark.parametrize("case", CASES)
 def test_family_link_as_R(case) -> None:
-    R, m, _ = run(case)
+    R, m, _, _ = run_cached(case)
     fam = m.family
     if case.startswith("grouseticks"):   # (npar11: no prior weights or offset)
         assert (fam.family, fam.link) == ("poisson", "log")
@@ -312,10 +324,7 @@ def test_glmerControl_options_as_R() -> None:
 @pytest.mark.parametrize("case", CASES)
 def test_warnings_as_R(case) -> None:
     """The fit's R warnings, in order (facts `warnings`; R joins a checkConv list with ;)."""
-    import warnings
-    with warnings.catch_warnings(record=True) as w:
-        warnings.simplefilter("always")
-        run(case)
+    *_, w = run_cached(case)
     F = dict(line.split("\t", 1) for line in (FIX / case / "facts.txt").read_text().splitlines())
     want = [x.replace("\\n", "\n") for x in F["warnings"].split("\t") if x]
     got = [str(x.message) for x in w if x.category is UserWarning]
