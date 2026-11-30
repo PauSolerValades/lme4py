@@ -21,7 +21,7 @@
 //   - v11 (Track N1, DESIGN D39): merPredDCreate's validation accepts R's nlmer shapes
 //     (N = nrow(X) a multiple of n = nrow(V); Ut, LamtUt q x n; Xwts of length N).
 //     nls_Create/nls_Laplace/nls_updateMu and nlmerLaplace
-//     with its static pwrss/nstepFac/prssUpdate, verbatim (Rprintf -> std::printf);
+//     with its static pwrss/nstepFac/prssUpdate, verbatim (Rprintf -> rprintf: std::cout, flushed);
 //     R's model evaluation is the caller's callback (respModule.h nlsModel).
 //   - v7 (Track V, DESIGN E5): R's CHOLMOD error handler (lme4CholmodDecomposition.h).
 //     guard() resets its messages per call; a CHOLMOD error becomes LME4_ERR_RUNTIME
@@ -34,6 +34,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdarg>
 #include <cstdio>
 #include <iostream>
 #include <limits>
@@ -763,7 +764,18 @@ int lme4_glmerAGQ(lme4_merPredD *pp, lme4_glmResp *rp, double tol, int maxit,
     });
 }
 
-// --- v11 (Track N1): nlmer. external.cpp's static helpers, verbatim (Rprintf -> printf).
+// --- v11 (Track N1): nlmer. external.cpp's static helpers, verbatim (Rprintf -> rprintf).
+// R's Rprintf: printf formatting to the console, visible at once; here std::cout (fd 1,
+// as Track P's Nelder_Mead lines), flushed per call.
+static void rprintf(const char *fmt, ...) {
+    char buf[512];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    std::cout << buf << std::flush;
+}
+
 static inline double pwrss(lmResp *rp, merPredD *pp, double fac) {
     return rp->wrss() + (fac ? pp->sqrL(fac) : pp->u0().squaredNorm());
 }
@@ -773,8 +785,8 @@ static void nstepFac(nlsResp *rp, merPredD *pp, double prss0, int verb) {
     for (double fac = 1.; fac > 0.001; fac /= 2.) {
         double prss1 = rp->updateMu(pp->linPred(fac)) + pp->sqrL(fac);
         if (verb > 3)
-            std::printf("   nstepFac(), fac=%6.4f, prss0-prss1=%10g\n",
-                        fac, prss0 - prss1);
+            rprintf("   nstepFac(), fac=%6.4f, prss0-prss1=%10g\n",
+                    fac, prss0 - prss1);
         if (prss1 < prss0) {
             pp->installPars(fac);
             return;
@@ -794,8 +806,8 @@ static void prssUpdate(nlsResp *rp, merPredD *pp, int verb, bool uOnly,
         double pwrs0(pwrss(rp, pp, 0.)),
             ccrit((uOnly ? pp->solveU() : pp->solve())/pwrs0);
         if (verb > 3)
-            std::printf(" it=%d, pwrs0=%10g, ccrit=%10g, tol=%10g\n",
-                        it, pwrs0, ccrit, tol);
+            rprintf(" it=%d, pwrs0=%10g, ccrit=%10g, tol=%10g\n",
+                    it, pwrs0, ccrit, tol);
         if (ccrit < tol) {
             cvgd = true;
             break;

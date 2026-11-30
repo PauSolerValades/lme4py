@@ -418,3 +418,11 @@ def test_nlmerControl_defaults():
     assert nlmerControl(["bobyqa", "Nelder_Mead"]).optimizer == ("bobyqa", "Nelder_Mead")
     with pytest.raises(ValueError, match=r"^is.list\(optCtrl\) is not TRUE$"):
         nlmerControl(optCtrl=[1])
+
+
+def test_verbose4_text(capfd):
+    """verbose = 4: the core's PRSS lines (R: Rprintf; here printf on fd 1), byte-equal."""
+    want = (FIX / "verbose" / "orange_nAGQ0_verbose4.txt").read_text()
+    capfd.readouterr()
+    nlmer(F1, _orange(), start=O_START, nAGQ=0, verbose=4)
+    assert capfd.readouterr().out == want

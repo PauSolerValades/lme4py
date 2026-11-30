@@ -1,0 +1,493 @@
+ it=0, pwrs0=     18486, ccrit=  0.692098, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=   12770.8
+ it=1, pwrs0=   5715.15, ccrit= 0.0280794, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=   120.736
+ it=2, pwrs0=   5594.41, ccrit=0.00336909, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=   16.5598
+ it=3, pwrs0=   5577.85, ccrit=6.7415e-05, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=  0.314796
+ it=4, pwrs0=   5577.54, ccrit=2.07774e-06, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.00952408
+ it=5, pwrs0=   5577.53, ccrit=6.6009e-08, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.00030209
+ it=6, pwrs0=   5577.53, ccrit=2.1285e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=9.74189e-06
+ it=7, pwrs0=   5577.53, ccrit=6.85034e-11, tol=     1e-10
+ it=0, pwrs0=   5577.53, ccrit=6.85034e-11, tol=     1e-10
+ it=0, pwrs0=   5469.58, ccrit=0.000260408, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=   1.44202
+ it=1, pwrs0=   5468.14, ccrit=1.63515e-06, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.00794463
+ it=2, pwrs0=   5468.13, ccrit=3.66789e-08, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.000166578
+ it=3, pwrs0=   5468.13, ccrit=1.10514e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=4.98321e-06
+ it=4, pwrs0=   5468.13, ccrit=3.41049e-11, tol=     1e-10
+ it=0, pwrs0=   5364.54, ccrit=0.000270082, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=   1.46612
+ it=1, pwrs0=   5363.07, ccrit=1.63734e-06, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.00781901
+ it=2, pwrs0=   5363.07, ccrit=3.53408e-08, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.000158052
+ it=3, pwrs0=   5363.07, ccrit=1.02278e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=4.5425e-06
+ it=4, pwrs0=   5363.07, ccrit=3.03131e-11, tol=     1e-10
+ it=0, pwrs0=   5263.64, ccrit=0.00027929, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=   1.48684
+ it=1, pwrs0=   5262.15, ccrit=1.63592e-06, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.00768152
+ it=2, pwrs0=   5262.14, ccrit=3.39651e-08, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.000149636
+ it=3, pwrs0=   5262.14, ccrit=9.4384e-10, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=4.1302e-06
+ it=4, pwrs0=   5262.14, ccrit=2.68568e-11, tol=     1e-10
+ it=0, pwrs0=    5078.1, ccrit=0.00119612, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=   6.13771
+ it=1, pwrs0=   5071.97, ccrit=6.5083e-06, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1= 0.0296228
+ it=2, pwrs0=   5071.94, ccrit=1.22875e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.000526068
+ it=3, pwrs0=   5071.94, ccrit=3.1426e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=1.33637e-05
+ it=4, pwrs0=   5071.94, ccrit=8.23283e-11, tol=     1e-10
+ it=0, pwrs0=   4902.34, ccrit=0.00125892, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=   6.23084
+ it=1, pwrs0=   4896.11, ccrit=6.41335e-06, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1= 0.0283009
+ it=2, pwrs0=   4896.08, ccrit=1.1168e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.000465063
+ it=3, pwrs0=   4896.08, ccrit=2.62762e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=1.08712e-05
+ it=4, pwrs0=   4896.08, ccrit=6.33386e-11, tol=     1e-10
+ it=0, pwrs0=   4608.39, ccrit=0.00557274, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=   25.8899
+ it=1, pwrs0=    4582.5, ccrit=2.47616e-05, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=  0.103417
+ it=2, pwrs0=    4582.4, ccrit=3.53225e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.00139785
+ it=3, pwrs0=   4582.39, ccrit=6.99507e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=2.74919e-05
+ it=4, pwrs0=   4582.39, ccrit=1.42331e-10, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=5.59052e-07
+ it=5, pwrs0=   4582.39, ccrit=2.90543e-12, tol=     1e-10
+ it=0, pwrs0=   4338.04, ccrit=0.00589949, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=   25.7677
+ it=1, pwrs0=   4312.27, ccrit=2.31766e-05, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1= 0.0918693
+ it=2, pwrs0=   4312.18, ccrit= 2.785e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.00105113
+ it=3, pwrs0=   4312.18, ccrit=4.63752e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=1.73858e-05
+ it=4, pwrs0=   4312.18, ccrit=7.95235e-11, tol=     1e-10
+ it=0, pwrs0=   3979.77, ccrit= 0.0262266, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=   104.894
+ it=1, pwrs0=   3874.87, ccrit=8.18041e-05, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=  0.297189
+ it=2, pwrs0=   3874.58, ccrit=6.45286e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1= 0.0022461
+ it=3, pwrs0=   3874.57, ccrit=7.45916e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=2.57372e-05
+ it=4, pwrs0=   3874.57, ccrit=9.03064e-11, tol=     1e-10
+ it=0, pwrs0=   3637.53, ccrit= 0.0266469, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=   97.2738
+ it=1, pwrs0=   3540.26, ccrit=6.73125e-05, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=  0.226557
+ it=2, pwrs0=   3540.03, ccrit=3.71388e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.00120579
+ it=3, pwrs0=   3540.03, ccrit=2.98132e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=9.58843e-06
+ it=4, pwrs0=   3540.03, ccrit=2.54231e-11, tol=     1e-10
+ it=0, pwrs0=   3440.48, ccrit=  0.106339, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=   366.562
+ it=1, pwrs0=   3073.92, ccrit=0.000196895, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=  0.591192
+ it=2, pwrs0=   3073.33, ccrit=4.82251e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.00141707
+ it=3, pwrs0=   3073.33, ccrit=1.69344e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=4.89202e-06
+ it=4, pwrs0=   3073.33, ccrit=6.9695e-12, tol=     1e-10
+ it=0, pwrs0=   3067.64, ccrit= 0.0959415, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=   294.591
+ it=1, pwrs0=   2773.05, ccrit=0.000129746, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=  0.356869
+ it=2, pwrs0=    2772.7, ccrit=1.84635e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.000504149
+ it=3, pwrs0=   2772.69, ccrit=3.03807e-10, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=8.18137e-07
+ it=4, pwrs0=   2772.69, ccrit=5.79123e-13, tol=     1e-10
+ it=0, pwrs0=   3396.37, ccrit=  0.285828, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=   970.892
+ it=1, pwrs0=   2425.48, ccrit=0.000306047, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=  0.752064
+ it=2, pwrs0=   2424.73, ccrit=3.40673e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.00084574
+ it=3, pwrs0=   2424.73, ccrit=3.45182e-10, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=8.60056e-07
+ it=4, pwrs0=   2424.73, ccrit=3.63421e-13, tol=     1e-10
+ it=0, pwrs0=   2887.46, ccrit=  0.224139, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=    647.02
+ it=1, pwrs0=   2240.44, ccrit=0.000166369, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=  0.379949
+ it=2, pwrs0=   2240.06, ccrit=2.05755e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.000474568
+ it=3, pwrs0=   2240.06, ccrit=2.59736e-10, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=6.01044e-07
+ it=4, pwrs0=   2240.06, ccrit=3.37892e-13, tol=     1e-10
+ it=0, pwrs0=    3907.3, ccrit=  0.472452, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=   1845.12
+ it=1, pwrs0=   2062.18, ccrit=0.000374337, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=  0.788934
+ it=2, pwrs0=   2061.39, ccrit=6.21562e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.00132516
+ it=3, pwrs0=   2061.39, ccrit=1.06934e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=2.29147e-06
+ it=4, pwrs0=   2061.39, ccrit=1.94739e-12, tol=     1e-10
+ it=0, pwrs0=   6578.49, ccrit=  0.577707, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=    3800.4
+ it=1, pwrs0=   2778.09, ccrit=0.00198515, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=   5.37487
+ it=2, pwrs0=   2772.71, ccrit=7.57478e-06, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1= 0.0202217
+ it=3, pwrs0=   2772.69, ccrit=1.45411e-08, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=3.85717e-05
+ it=4, pwrs0=   2772.69, ccrit=3.11178e-11, tol=     1e-10
+ it=0, pwrs0=   11315.6, ccrit=  0.811541, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=    9180.3
+ it=1, pwrs0=    2135.3, ccrit=0.00196712, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=   4.31817
+ it=2, pwrs0=   2130.99, ccrit=4.51575e-06, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.00995037
+ it=3, pwrs0=   2130.98, ccrit=7.05775e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=1.56086e-05
+ it=4, pwrs0=   2130.98, ccrit=1.12516e-11, tol=     1e-10
+ it=0, pwrs0=   2398.98, ccrit=  0.140736, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=   337.447
+ it=1, pwrs0=   2061.53, ccrit=6.99128e-05, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=  0.147128
+ it=2, pwrs0=   2061.39, ccrit=1.00841e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.000214781
+ it=3, pwrs0=   2061.39, ccrit=1.69693e-10, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=3.63415e-07
+ it=4, pwrs0=   2061.39, ccrit=3.06167e-13, tol=     1e-10
+ it=0, pwrs0=   2749.45, ccrit=  0.207472, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=   570.152
+ it=1, pwrs0=    2179.3, ccrit=0.000141901, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=  0.314772
+ it=2, pwrs0=   2178.99, ccrit=1.32124e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.000296065
+ it=3, pwrs0=   2178.99, ccrit=1.68119e-10, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=3.78818e-07
+ it=4, pwrs0=   2178.99, ccrit=2.35587e-13, tol=     1e-10
+ it=0, pwrs0=   2483.23, ccrit=  0.157323, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=    390.48
+ it=1, pwrs0=   2092.75, ccrit=8.40058e-05, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=  0.179511
+ it=2, pwrs0=   2092.57, ccrit=1.18456e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.000255994
+ it=3, pwrs0=   2092.57, ccrit=1.88961e-10, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=4.10326e-07
+ it=4, pwrs0=   2092.57, ccrit=3.19083e-13, tol=     1e-10
+ it=0, pwrs0=   2316.67, ccrit= 0.0703911, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=   162.993
+ it=1, pwrs0=   2153.68, ccrit=3.89118e-05, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1= 0.0853926
+ it=2, pwrs0=   2153.59, ccrit=4.0582e-08, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=9.00159e-05
+ it=3, pwrs0=   2153.59, ccrit=5.56471e-11, tol=     1e-10
+ it=0, pwrs0=   2201.35, ccrit= 0.0101565, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=   22.3481
+ it=1, pwrs0=      2179, ccrit=5.47847e-06, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1= 0.0121601
+ it=2, pwrs0=   2178.99, ccrit=5.79518e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=1.30028e-05
+ it=3, pwrs0=   2178.99, ccrit=7.71578e-12, tol=     1e-10
+ it=0, pwrs0=   2196.53, ccrit= 0.0248391, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=   54.5349
+ it=1, pwrs0=   2141.99, ccrit=1.26177e-05, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1= 0.0275702
+ it=2, pwrs0=   2141.96, ccrit=1.53902e-08, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=3.3995e-05
+ it=3, pwrs0=   2141.96, ccrit=2.22424e-11, tol=     1e-10
+ it=0, pwrs0=    2187.5, ccrit=0.00986445, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=   21.5685
+ it=1, pwrs0=   2165.93, ccrit=5.19779e-06, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1= 0.0114718
+ it=2, pwrs0=   2165.92, ccrit=5.61572e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=1.2529e-05
+ it=3, pwrs0=   2165.92, ccrit=7.64946e-12, tol=     1e-10
+ it=0, pwrs0=   2160.81, ccrit= 0.0060691, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=   13.1082
+ it=1, pwrs0=    2147.7, ccrit=3.06472e-06, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1= 0.0067124
+ it=2, pwrs0=    2147.7, ccrit=3.60993e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=7.99291e-06
+ it=3, pwrs0=    2147.7, ccrit=5.14053e-12, tol=     1e-10
+ it=0, pwrs0=   2165.17, ccrit= 0.0025401, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=   5.49721
+ it=1, pwrs0=   2159.67, ccrit=1.31165e-06, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.00288724
+ it=2, pwrs0=   2159.67, ccrit=1.45447e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=3.23655e-06
+ it=3, pwrs0=   2159.67, ccrit=2.01073e-12, tol=     1e-10
+ it=0, pwrs0=   2153.84, ccrit=0.00149296, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=   3.21411
+ it=1, pwrs0=   2150.63, ccrit=7.55444e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1= 0.0016566
+ it=2, pwrs0=   2150.62, ccrit=8.74598e-10, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=1.93884e-06
+ it=3, pwrs0=   2150.62, ccrit=1.23597e-12, tol=     1e-10
+ it=0, pwrs0=   2148.04, ccrit=0.000161789, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=  0.347369
+ it=1, pwrs0=    2147.7, ccrit=8.14393e-08, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.000178344
+ it=2, pwrs0=    2147.7, ccrit=9.39247e-11, tol=     1e-10
+ it=0, pwrs0=   2152.88, ccrit=0.00035937, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=  0.773311
+ it=1, pwrs0=    2152.1, ccrit=1.82367e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.000400115
+ it=2, pwrs0=    2152.1, ccrit=2.06684e-10, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=4.58428e-07
+ it=3, pwrs0=    2152.1, ccrit=2.90143e-13, tol=     1e-10
+ it=0, pwrs0=    2149.5, ccrit=0.000162389, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=  0.348894
+ it=1, pwrs0=   2149.16, ccrit=8.19313e-08, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.000179537
+ it=2, pwrs0=   2149.15, ccrit=9.42685e-11, tol=     1e-10
+ it=0, pwrs0=   2151.56, ccrit=9.02642e-05, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=  0.194113
+ it=1, pwrs0=   2151.36, ccrit=4.56783e-08, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.000100186
+ it=2, pwrs0=   2151.36, ccrit=5.19692e-11, tol=     1e-10
+ it=0, pwrs0=   2152.13, ccrit=1.01403e-05, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1= 0.0218144
+ it=1, pwrs0=    2152.1, ccrit=5.16473e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=1.13329e-05
+ it=2, pwrs0=    2152.1, ccrit=5.89434e-12, tol=     1e-10
+ it=0, pwrs0=   2151.04, ccrit=2.27993e-05, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1= 0.0490189
+ it=1, pwrs0=   2150.99, ccrit=1.15331e-08, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=2.52924e-05
+ it=2, pwrs0=   2150.99, ccrit=1.31939e-11, tol=     1e-10
+ it=0, pwrs0=   2151.75, ccrit=1.00848e-05, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1= 0.0216893
+ it=1, pwrs0=   2151.73, ccrit=5.10408e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=1.11967e-05
+ it=2, pwrs0=   2151.73, ccrit=5.81498e-12, tol=     1e-10
+ it=0, pwrs0=   2151.19, ccrit=5.68882e-06, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1= 0.0122317
+ it=1, pwrs0=   2151.18, ccrit=2.87644e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=6.3085e-06
+ it=2, pwrs0=   2151.18, ccrit=3.28602e-12, tol=     1e-10
+ it=0, pwrs0=   2151.55, ccrit=2.52297e-06, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.00542562
+ it=1, pwrs0=   2151.55, ccrit=1.27642e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=2.79984e-06
+ it=2, pwrs0=   2151.55, ccrit=1.45536e-12, tol=     1e-10
+ it=0, pwrs0=   2151.27, ccrit=1.4213e-06, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.00305612
+ it=1, pwrs0=   2151.27, ccrit=7.18797e-10, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=1.5765e-06
+ it=2, pwrs0=   2151.27, ccrit=8.20717e-13, tol=     1e-10
+ it=0, pwrs0=   2151.46, ccrit=6.30962e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.00135682
+ it=1, pwrs0=   2151.46, ccrit=3.19156e-10, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=7.00042e-07
+ it=2, pwrs0=   2151.46, ccrit=3.64041e-13, tol=     1e-10
+ it=0, pwrs0=   2151.32, ccrit=3.55213e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.000763801
+ it=1, pwrs0=   2151.32, ccrit=1.7966e-10, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=3.94049e-07
+ it=2, pwrs0=   2151.32, ccrit=2.05081e-13, tol=     1e-10
+ it=0, pwrs0=   2151.41, ccrit=1.57768e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.000339256
+ it=1, pwrs0=   2151.41, ccrit=7.97951e-11, tol=     1e-10
+ it=0, pwrs0=   2151.46, ccrit=3.95167e-08, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=8.51544e-05
+ it=1, pwrs0=   2151.46, ccrit=2.16755e-11, tol=     1e-10
+ it=0, pwrs0=   2151.55, ccrit=1.58172e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.000340337
+ it=1, pwrs0=   2151.55, ccrit=8.18898e-11, tol=     1e-10
+ it=0, pwrs0=   2151.64, ccrit=1.5812e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.000340412
+ it=1, pwrs0=   2151.64, ccrit=8.34707e-11, tol=     1e-10
+ it=0, pwrs0=   2151.83, ccrit=6.32632e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.00136139
+ it=1, pwrs0=   2151.83, ccrit=3.27492e-10, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=7.19006e-07
+ it=2, pwrs0=   2151.83, ccrit=3.77819e-13, tol=     1e-10
+ it=0, pwrs0=   2151.55, ccrit=1.42326e-06, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.00306076
+ it=1, pwrs0=   2151.55, ccrit=7.20731e-10, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=1.58097e-06
+ it=2, pwrs0=   2151.55, ccrit=8.22858e-13, tol=     1e-10
+ it=0, pwrs0=   2151.55, ccrit=8.22858e-13, tol=     1e-10
+ it=0, pwrs0=   2151.64, ccrit=1.57621e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.000338967
+ it=1, pwrs0=   2151.64, ccrit=7.96009e-11, tol=     1e-10
+ it=0, pwrs0=   2151.73, ccrit=1.58062e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.000340298
+ it=1, pwrs0=   2151.73, ccrit=8.33859e-11, tol=     1e-10
+ it=0, pwrs0=   2151.55, ccrit=6.32865e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.00136031
+ it=1, pwrs0=   2151.55, ccrit=3.14198e-10, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=6.88692e-07
+ it=2, pwrs0=   2151.55, ccrit=3.54639e-13, tol=     1e-10
+ it=0, pwrs0=   2151.69, ccrit=3.55242e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.000763996
+ it=1, pwrs0=   2151.69, ccrit=1.79805e-10, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=3.94431e-07
+ it=2, pwrs0=   2151.69, ccrit=2.05055e-13, tol=     1e-10
+ it=0, pwrs0=   2151.69, ccrit=2.05055e-13, tol=     1e-10
+ it=0, pwrs0=   2151.64, ccrit=3.94227e-08, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=8.47791e-05
+ it=1, pwrs0=   2151.64, ccrit=1.99087e-11, tol=     1e-10
+ it=0, pwrs0=   2151.73, ccrit=1.58236e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.000340154
+ it=1, pwrs0=   2151.73, ccrit=7.86449e-11, tol=     1e-10
+ it=0, pwrs0=   2151.78, ccrit=3.95107e-08, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=8.51531e-05
+ it=1, pwrs0=   2151.78, ccrit=2.16615e-11, tol=     1e-10
+ it=0, pwrs0=   2151.87, ccrit=1.58302e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.000340668
+ it=1, pwrs0=   2151.87, ccrit=8.2001e-11, tol=     1e-10
+ it=0, pwrs0=   2151.97, ccrit=1.58251e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.000340746
+ it=1, pwrs0=   2151.96, ccrit=8.35859e-11, tol=     1e-10
+ it=0, pwrs0=   2152.15, ccrit=6.33157e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.00136273
+ it=1, pwrs0=   2152.15, ccrit=3.27947e-10, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=7.20108e-07
+ it=2, pwrs0=   2152.15, ccrit=3.78154e-13, tol=     1e-10
+ it=0, pwrs0=   2151.88, ccrit=1.42444e-06, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.00306376
+ it=1, pwrs0=   2151.87, ccrit=7.21738e-10, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=1.5834e-06
+ it=2, pwrs0=   2151.87, ccrit=8.23596e-13, tol=     1e-10
+ it=0, pwrs0=   2151.97, ccrit=1.57752e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.000339298
+ it=1, pwrs0=   2151.96, ccrit=7.97122e-11, tol=     1e-10
+ it=0, pwrs0=   2151.87, ccrit=1.58522e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.000340621
+ it=1, pwrs0=   2151.87, ccrit=7.72448e-11, tol=     1e-10
+ it=0, pwrs0=   2152.06, ccrit=6.33582e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1= 0.0013622
+ it=1, pwrs0=   2152.06, ccrit=3.1526e-10, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=6.91198e-07
+ it=2, pwrs0=   2152.06, ccrit=3.55604e-13, tol=     1e-10
+ it=0, pwrs0=   2151.87, ccrit=6.32696e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.00136083
+ it=1, pwrs0=   2151.87, ccrit=3.20458e-10, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=7.03038e-07
+ it=2, pwrs0=   2151.87, ccrit=3.65581e-13, tol=     1e-10
+ it=0, pwrs0=   2152.06, ccrit=6.32252e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.00135999
+ it=1, pwrs0=   2152.06, ccrit=3.20349e-10, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=7.02858e-07
+ it=2, pwrs0=   2152.06, ccrit=3.6516e-13, tol=     1e-10
+ it=0, pwrs0=   2151.92, ccrit=3.55759e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.00076519
+ it=1, pwrs0=   2151.92, ccrit=1.80126e-10, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=3.95177e-07
+ it=2, pwrs0=   2151.92, ccrit=2.05422e-13, tol=     1e-10
+ it=0, pwrs0=   2151.96, ccrit=3.94437e-08, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=8.48372e-05
+ it=1, pwrs0=   2151.96, ccrit=1.9931e-11, tol=     1e-10
+ it=0, pwrs0=   2151.92, ccrit=3.96295e-08, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=8.51548e-05
+ it=1, pwrs0=   2151.92, ccrit=1.93123e-11, tol=     1e-10
+ it=0, pwrs0=   2152.01, ccrit=1.58423e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.000340602
+ it=1, pwrs0=   2152.01, ccrit=7.88211e-11, tol=     1e-10
+ it=0, pwrs0=   2152.06, ccrit=3.95395e-08, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=8.52264e-05
+ it=1, pwrs0=   2152.06, ccrit=2.16882e-11, tol=     1e-10
+ it=0, pwrs0=   2151.87, ccrit=6.33182e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.00136154
+ it=1, pwrs0=   2151.87, ccrit=3.17707e-10, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=6.96751e-07
+ it=2, pwrs0=   2151.87, ccrit=3.60494e-13, tol=     1e-10
+ it=0, pwrs0=   2152.01, ccrit=3.55533e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.000764739
+ it=1, pwrs0=   2152.01, ccrit=1.80052e-10, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=3.9503e-07
+ it=2, pwrs0=   2152.01, ccrit=2.05232e-13, tol=     1e-10
+ it=0, pwrs0=   2151.96, ccrit=3.94553e-08, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=8.4862e-05
+ it=1, pwrs0=   2151.96, ccrit=1.99366e-11, tol=     1e-10
+ it=0, pwrs0=   2152.01, ccrit=3.96273e-08, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=8.51538e-05
+ it=1, pwrs0=   2152.01, ccrit=1.93146e-11, tol=     1e-10
+ it=0, pwrs0=   2152.06, ccrit=3.95159e-08, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=8.50867e-05
+ it=1, pwrs0=   2152.06, ccrit=2.08358e-11, tol=     1e-10
+ it=0, pwrs0=   2151.97, ccrit=1.5834e-07, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.000340409
+ it=1, pwrs0=   2151.96, ccrit=7.86718e-11, tol=     1e-10
+ it=0, pwrs0=   2152.03, ccrit=8.92775e-08, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=0.000191786
+ it=1, pwrs0=   2152.03, ccrit=4.29699e-11, tol=     1e-10
+ it=0, pwrs0=   2152.06, ccrit=9.86988e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=2.12955e-05
+ it=1, pwrs0=   2152.06, ccrit=5.60983e-12, tol=     1e-10
+ it=0, pwrs0=   2152.02, ccrit=2.22389e-08, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=4.78026e-05
+ it=1, pwrs0=   2152.02, ccrit=1.09569e-11, tol=     1e-10
+ it=0, pwrs0=   2152.03, ccrit=2.49655e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=5.35468e-06
+ it=1, pwrs0=   2152.03, ccrit=1.12622e-12, tol=     1e-10
+ it=0, pwrs0=   2152.02, ccrit=2.48438e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=5.33891e-06
+ it=1, pwrs0=   2152.02, ccrit=1.21534e-12, tol=     1e-10
+ it=0, pwrs0=   2152.05, ccrit=9.90423e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=2.1294e-05
+ it=1, pwrs0=   2152.05, ccrit=4.92761e-12, tol=     1e-10
+ it=0, pwrs0=   2152.06, ccrit=2.47148e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=5.32722e-06
+ it=1, pwrs0=   2152.06, ccrit=1.35567e-12, tol=     1e-10
+ it=0, pwrs0=   2152.01, ccrit=3.95706e-08, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=8.50947e-05
+ it=1, pwrs0=   2152.01, ccrit=1.98604e-11, tol=     1e-10
+ it=0, pwrs0=   2152.05, ccrit=2.23151e-08, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=4.79374e-05
+ it=1, pwrs0=   2152.05, ccrit=1.07359e-11, tol=     1e-10
+ it=0, pwrs0=   2152.06, ccrit=2.4675e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=5.32393e-06
+ it=1, pwrs0=   2152.06, ccrit=1.40242e-12, tol=     1e-10
+ it=0, pwrs0=   2152.04, ccrit=5.55967e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=1.19506e-05
+ it=1, pwrs0=   2152.04, ccrit=2.7393e-12, tol=     1e-10
+ it=0, pwrs0=   2152.04, ccrit=2.7393e-12, tol=     1e-10
+ it=0, pwrs0=   2152.05, ccrit=6.24166e-10, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=1.33874e-06
+ it=1, pwrs0=   2152.05, ccrit=2.81575e-13, tol=     1e-10
+ it=0, pwrs0=   2152.05, ccrit=6.16257e-10, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=1.32689e-06
+ it=1, pwrs0=   2152.05, ccrit=3.2417e-13, tol=     1e-10
+ it=0, pwrs0=   2152.04, ccrit=2.47394e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=5.31884e-06
+ it=1, pwrs0=   2152.04, ccrit=1.22943e-12, tol=     1e-10
+ it=0, pwrs0=   2152.05, ccrit=1.39528e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=2.99736e-06
+ it=1, pwrs0=   2152.05, ccrit=6.71571e-13, tol=     1e-10
+ it=0, pwrs0=   2152.05, ccrit=1.54224e-10, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=3.32759e-07
+ it=1, pwrs0=   2152.05, ccrit=8.76584e-14, tol=     1e-10
+ it=0, pwrs0=   2152.05, ccrit=3.47471e-10, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=7.46898e-07
+ it=1, pwrs0=   2152.05, ccrit=1.71205e-13, tol=     1e-10
+ it=0, pwrs0=   2152.05, ccrit=3.90112e-11, tol=     1e-10
+ it=0, pwrs0=   2152.05, ccrit=1.71205e-13, tol=     1e-10
+ it=0, pwrs0=   2151.43, ccrit=7.51947e-06, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1= 0.0161702
+ it=1, pwrs0=   2151.41, ccrit= 3.811e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=8.35938e-06
+ it=2, pwrs0=   2151.41, ccrit=4.35639e-12, tol=     1e-10
+ it=0, pwrs0=   2151.39, ccrit=4.22736e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=9.09842e-06
+ it=1, pwrs0=   2151.39, ccrit=2.25841e-12, tol=     1e-10
+ it=0, pwrs0=   2151.42, ccrit=1.61866e-08, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=3.47898e-05
+ it=1, pwrs0=   2151.42, ccrit=8.03105e-12, tol=     1e-10
+ it=0, pwrs0=   2151.41, ccrit=4.06618e-09, tol=     1e-10
+   nstepFac(), fac=1.0000, prss0-prss1=8.72686e-06
+ it=1, pwrs0=   2151.41, ccrit=1.90416e-12, tol=     1e-10

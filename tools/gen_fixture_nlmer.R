@@ -268,6 +268,12 @@ logist <- deriv(~ Asym/(1 + exp(-(input - xmid)/scal)), c("Asym", "xmid", "scal"
 run_case("orange_deriv", list(circumference ~ logist(age, Asym, xmid, scal) ~ Asym | Tree,
                               Orange, start = O.start), "Orange")
 
+## verbose = 4: the core's PRSS lines (Rprintf; captured with capture.output)
+out <- file.path(root, "verbose"); dir.create(out)
+txt <- capture.output(m <- do.call(nlmer, list(circumference ~ SSlogis(age, Asym, xmid, scal) ~ Asym | Tree,
+                                               Orange, start = O.start, nAGQ = 0L, verbose = 4L)))
+writeLines(txt, file.path(out, "orange_nAGQ0_verbose4.txt"))
+
 ## ---- 3. errors ----------------------------------------------------------------------
 out <- file.path(root, "errors"); dir.create(out); mstart <- length(manifest)
 err_txt <- character()
