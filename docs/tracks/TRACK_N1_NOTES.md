@@ -19,7 +19,7 @@ Escalations: none.
 | verbose = 4 | `test_verbose4_text`: the core's PRSS lines byte-equal to R's (failed before the per-line flush) |
 | controls | 1 ulp in a start value (diverges at call 2), a model one rounding away (`1/scal/scal` for `1/scal^2`), nAGQ 0 vs R's 1, a copied instead of aliased `rho$u0` (all four fail the trace) |
 | callback errors | `test_callback_error_propagates[1, 2, 40]`: an exception in the model at its 1st (nlformula), 2nd (`nls_Create`'s updateMu, in C) and 40th (inside `nlmerLaplace`'s PRSS loop) call reaches the caller as the same Python exception; the next fit works; bad shapes -> R's "length(val) == n is not TRUE" / "dimension mismatch"; C level: a nonzero callback status -> `LME4_ERR_RUNTIME` "nonlinear model evaluation failed" |
-| build modes | debug, safe, fast: `zig build test` + full pytest (2381 passed, 22 skipped at the check before step 8; re-run at the end, see final message) |
+| build modes | debug, safe, fast (final commit): `zig build test` 21/21 steps, exit 0; full pytest 2386 passed, 22 skipped in each; pyflakes: no undefined names (4 older unused-variable notes, not N1's); every module imports |
 
 ## Findings
 
