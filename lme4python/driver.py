@@ -181,6 +181,7 @@ def glmerControl(optimizer=("bobyqa", "Nelder_Mead"), **kw) -> LmerControl:
     if not isinstance(ddc, (bool, np.bool_)):
         raise ValueError("'disp_dof_correction' must be TRUE or FALSE")
     kw.update(disp_method=dm, maxPhiIter=int(mpi), disp_dof_correction=bool(ddc))
+    kw.setdefault("check_conv_nparmax", 20)          # formals(glmerControl): 20 (lmer: 10)
     return LmerControl(optimizer=tuple(optimizer), restart_edge=False,
                        boundary_tol=1e-5, tol_pwrss=1e-7, compDev=True,
                        nAGQ0initStep=True, check_response_not_const="stop", **kw)

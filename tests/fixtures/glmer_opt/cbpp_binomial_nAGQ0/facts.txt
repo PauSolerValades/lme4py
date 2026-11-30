@@ -2,3 +2,4 @@ family	binomial
 link	logit
 optimizer2	bobyqa
 optinfo_message	Normal exit from bobyqa
+devcomp_dims_names	N	n	p	nmp	q	nth	nAGQ	compDev	useSc	reTrms	spFe	REML	GLMM	NLMM	npar	dispProfile	maxPhiIter	qEff

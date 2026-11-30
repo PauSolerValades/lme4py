@@ -14,12 +14,14 @@ import pytest
 
 import lme4python.driver as driver
 from fixtures_io import read_fixture
-from lme4python import getME
+from lme4python import getME, vcov
 from lme4python.glmer import GHrule, glmer
 from lme4python.rformula import RFactor
 
 FIX = Path(__file__).parent / "fixtures" / "glmer_opt"
 
+_SS = "Reaction ~ Days + (Days | Subject)"
+_SS1 = "Reaction ~ Days + (1 | Subject)"
 CASES = {
     "cbpp_binomial_nAGQ0": ("cbind(incidence, size - incidence) ~ period + (1 | herd)",
                             dict(family="binomial", nAGQ=0), ()),
@@ -30,6 +32,20 @@ CASES = {
     "grouseticks_poisson_wt": ("TICKS ~ YEAR + (1 | BROOD)",
                                dict(family="poisson", nAGQ=1),
                                ("offset", "weights")),
+    # lme4 2.1-0 (Track M1): free-dispersion families, glmerControl's dispersion options
+    "sleepstudy_gamma_moment": (_SS, dict(family="Gamma", nAGQ=1), ()),
+    "sleepstudy_gamma_oldbuggy": (_SS, dict(family="Gamma", nAGQ=1,
+                                             control=("disp_method", "old/buggy")), ()),
+    "sleepstudy_gamma_nodof": (_SS, dict(family="Gamma", nAGQ=1,
+                                          control=("disp_dof_correction", False)), ()),
+    "sleepstudy_gamma_maxphi2": (_SS, dict(family="Gamma", nAGQ=1,
+                                            control=("maxPhiIter", 2)), ()),
+    "sleepstudy_gamma_nAGQ5": (_SS1, dict(family="Gamma", nAGQ=5), ()),
+    "sleepstudy_gaussian_log": (_SS1, dict(family=["gaussian", "log"], nAGQ=1), ()),
+    "sleepstudy_invgauss_log": (_SS1, dict(family=["inverse.gaussian", "log"], nAGQ=1), ()),
+    # 11 parameters: glmerControl's check.conv.nparmax is 20 (lmerControl's 10)
+    "grouseticks_npar11": ("TICKS ~ YEAR * (cHEIGHT + I(cHEIGHT^2)) + (1 | BROOD) + (1 | LOCATION)",
+                           dict(family="poisson", nAGQ=1), ()),
 }
 
 
@@ -51,6 +67,9 @@ def load_data(d: Path) -> dict:
 
 def run(case):
     formula, kw, extra = CASES[case]
+    kw = dict(kw)
+    if "control" in kw:
+        kw["control"] = driver.glmerControl(**dict([kw["control"]]))
     d = FIX / case
     data = load_data(d)
     if "offset" in extra:
@@ -72,7 +91,7 @@ def bits(v) -> bytes:
 # R's generator phase codes (tools/gen_fixture_glmer.R): 0=pre 1=opt1 2=opt2
 # 3=deriv 4=reset 5=bound. Our inner phase names carry the stage in the trace's
 # nAGQ field: "optimizer" is opt1 for the nAGQ=0 stage and opt2 otherwise.
-PHASE_CODE = {"derivs": 3, "reset": 4}
+PHASE_CODE = {"derivs": 3, "reset": 4, "check_boundary": 5}   # 5: first hit by Track M1
 
 
 def phase_code(phase, nagq) -> int:
@@ -129,6 +148,13 @@ def test_lmermod_bitwise_vs_R_fit(case) -> None:
     assert int(m.devcomp.dims["nAGQ"]) == int(R["nAGQ"].ravel()[0])
     assert m.devcomp.dims["GLMM"] == 1
     assert m.devcomp.dims["useSc"] == (0 if R["family_link_code"][0] in (1, 2) else 1)
+    # lme4 2.1-0: dims (+ dispProfile, maxPhiIter, qEff; integer, NA), resp$phi(), vcov
+    facts = dict(line.split("\t", 1) for line in (FIX / case / "facts.txt").read_text().splitlines())
+    assert list(m.devcomp.dims) == facts["devcomp_dims_names"].split("\t")
+    na = lambda v: [None if x != x else float(x) for x in v]   # R's NA_real_ vs our nan
+    assert na(m.devcomp.dims.values()) == na(R["devcomp_dims"])
+    assert bits([m.resp.ptr.phi()]) == bits(R["phi"])
+    assert bits(vcov(m).ravel(order="F")) == bits(R["vcov"].ravel(order="F"))
 
 
 @pytest.mark.parametrize("case", CASES)
@@ -146,8 +172,11 @@ def test_optinfo_as_R(case) -> None:
 def test_family_link_as_R(case) -> None:
     R, m, _ = run(case)
     fam = m.family
-    if case.startswith("grouseticks"):
+    if case.startswith("grouseticks"):   # (npar11: no prior weights or offset)
         assert (fam.family, fam.link) == ("poisson", "log")
+    elif case.startswith("sleepstudy"):
+        assert (fam.family, fam.link) == tuple(
+            line.split("\t")[1] for line in (FIX / case / "facts.txt").read_text().splitlines()[:2])
     else:
         assert (fam.family, fam.link) == ("binomial", "logit")
 
@@ -234,3 +263,44 @@ def test_wrong_nAGQ_breaks_trace() -> None:
     finally:
         driver.TRACE = None
     assert first_trace_diff(trace, R) is not None
+
+def test_control_gamma_dispersion_settings(monkeypatch) -> None:
+    """Controls (Track M1): the moment case's trace moves with disp_method="old/buggy",
+    with qEff one below R's rank (36), and with maxPhiIter 99 (the loop's cap matters)."""
+    import sys
+    G = sys.modules["lme4python.glmer"]       # the function glmer shadows it (pitfall 22)
+    case = "sleepstudy_gamma_moment"
+    formula, kw, _ = CASES[case]
+    d = FIX / case
+    R, data = read_fixture(d), load_data(d)
+
+    def trace_diff(**over):
+        driver.TRACE = []
+        try:
+            glmer(formula, data, **{**kw, **over})
+            return first_trace_diff(driver.TRACE, R)
+        finally:
+            driver.TRACE = None
+    assert trace_diff() is None
+    assert trace_diff(control=driver.glmerControl(disp_method="old/buggy")) == 0
+    assert trace_diff(control=driver.glmerControl(maxPhiIter=99)) is not None
+    orig = G.computeQEff
+    monkeypatch.setattr(G, "computeQEff", lambda *a: orig(*a) - 1)
+    assert trace_diff() == 0
+
+
+def test_glmerControl_options_as_R() -> None:
+    """lme4 2.1-0 glmerControl(): defaults and R's errors (glmer_opt/glmerControl.txt)."""
+    F = dict(line.split("\t", 1) for line in (FIX / "glmerControl.txt").read_text().splitlines())
+    c = driver.glmerControl()
+    assert c.disp_method == F["default_disp_method"]
+    assert f"{c.maxPhiIter}\tinteger" == F["default_maxPhiIter"] and type(c.maxPhiIter) is int
+    assert str(c.disp_dof_correction).upper() == F["default_disp_dof_correction"]
+    assert c.check_conv_nparmax == float(F["default_check.conv.nparmax"])
+    for kw, key in ((dict(disp_method="x"), "error_disp_method"),
+                    (dict(maxPhiIter=0), "error_maxPhiIter_0"),
+                    (dict(maxPhiIter=[1, 2]), "error_maxPhiIter_len2"),
+                    (dict(disp_dof_correction=None), "error_dof_NA")):
+        with pytest.raises(ValueError) as e:
+            driver.glmerControl(**kw)
+        assert str(e.value) == F[key]

@@ -68,3 +68,6 @@ u f8 15
 resDev f8 1
 pwrss f8 1
 aic f8 1
+devcomp_dims f8 18
+phi f8 1
+vcov f8 4 4

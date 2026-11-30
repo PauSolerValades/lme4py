@@ -107,12 +107,13 @@ dump_data <- function(out, data) {
 }
 
 run_model <- function(tag, formula, data, family, nAGQ = 1L, offset = NULL, weights = NULL,
-                      expect_warning = NULL) {
+                      expect_warning = NULL, control = NULL) {
     out <- file.path(root, tag); dir.create(out, recursive = TRUE)
     mstart <- length(manifest)
     args <- list(formula, data, family = family, nAGQ = nAGQ)
     if (!is.null(offset)) args$offset <- offset
     if (!is.null(weights)) args$weights <- weights
+    if (!is.null(control)) args$control <- control
 
     m0 <- do.call(glmer, args)
     dump_data(out, data)
@@ -133,11 +134,11 @@ run_model <- function(tag, formula, data, family, nAGQ = 1L, offset = NULL, weig
     ## construction arrays: glFormula + the nAGQ=0 / updated devfun environment
     ## do.call with the values, as the glmer() calls above: lme4 2.1-0 no longer copies a
     ## `weights`/`offset` variable of this frame into the formula's environment (NEWS 2.1-0)
-    glmod <- do.call(glFormula, args[names(args) != "nAGQ"])
+    glmod <- do.call(glFormula, args[!names(args) %in% c("nAGQ", "control")])
     rt <- glmod$reTrms
     ## the initial glmerLaplace call in mkGlmerDevfun
     dv0 <- do.call(mkGlmerDevfun, c(glmod[c("fr", "X", "reTrms", "family")],
-                                    list(nAGQ = 0L, control = glmerControl())))
+                                    list(nAGQ = 0L, control = if (is.null(control)) glmerControl() else control)))
     rho0 <- environment(dv0)
     dump_pp(out, "init_pp_", rho0$pp); dump_resp(out, "init_resp_", rho0$resp)
     putvec(out, "init_lp0", rho0$pp$linPred(1))
@@ -175,11 +176,15 @@ run_model <- function(tag, formula, data, family, nAGQ = 1L, offset = NULL, weig
     put(out, "resDev", m@resp$resDev(), "f8")
     put(out, "pwrss", m@devcomp$cmp[["pwrss"]], "f8")
     put(out, "aic", m@resp$aic(), "f8")
+    put(out, "devcomp_dims", m@devcomp$dims, "f8")      # integer with NA: as double
+    put(out, "phi", m@resp$phi(), "f8")
+    put(out, "vcov", as.matrix(vcov(m)), "f8", dim(vcov(m)))
 
     txt <- c(paste0("family\t", m@resp$family$family),
              paste0("link\t", m@resp$family$link),
              paste0("optimizer2\t", oi$optimizer),
-             paste0("optinfo_message\t", oi$message))
+             paste0("optinfo_message\t", oi$message),
+             paste0("devcomp_dims_names\t", paste(names(m@devcomp$dims), collapse = "\t")))
     writeLines(txt, file.path(out, "facts.txt"))
     writeLines(c(paste0("# glmer fixture: ", tag),
                  paste0("# family=", m@resp$family$family, " link=", m@resp$family$link,
@@ -202,5 +207,38 @@ gt <- grouseticks
 gt$wts <- runif(nrow(gt), 0.5, 2)
 run_model("grouseticks_poisson_wt", TICKS ~ YEAR + (1 | BROOD), gt, poisson,
           nAGQ = 1L, offset = log(gt$HEIGHT), weights = gt$wts)
+
+## lme4 2.1-0 (Track M1): free-dispersion families (phi profiled around PIRLS) and
+## glmerControl(disp_method, maxPhiIter, disp_dof_correction)
+run_model("sleepstudy_gamma_moment", Reaction ~ Days + (Days | Subject), sleepstudy, Gamma)
+run_model("sleepstudy_gamma_oldbuggy", Reaction ~ Days + (Days | Subject), sleepstudy, Gamma,
+          control = glmerControl(disp_method = "old/buggy"))
+run_model("sleepstudy_gamma_nodof", Reaction ~ Days + (Days | Subject), sleepstudy, Gamma,
+          control = glmerControl(disp_dof_correction = FALSE))
+run_model("sleepstudy_gamma_maxphi2", Reaction ~ Days + (Days | Subject), sleepstudy, Gamma,
+          control = glmerControl(maxPhiIter = 2))
+run_model("sleepstudy_gamma_nAGQ5", Reaction ~ Days + (1 | Subject), sleepstudy, Gamma, nAGQ = 5L)
+run_model("sleepstudy_gaussian_log", Reaction ~ Days + (1 | Subject), sleepstudy,
+          gaussian(link = "log"))
+run_model("sleepstudy_invgauss_log", Reaction ~ Days + (1 | Subject), sleepstudy,
+          inverse.gaussian(link = "log"))
+## 11 parameters (2 theta + 9 beta): glmerControl's check.conv.nparmax = 20 computes the
+## derivatives (lmerControl's 10 would not)
+run_model("grouseticks_npar11", TICKS ~ YEAR * (cHEIGHT + I(cHEIGHT^2)) + (1 | BROOD) + (1 | LOCATION),
+          grouseticks, poisson, nAGQ = 1L)
+
+## glmerControl()'s 2.1-0 options: defaults and R's errors (key<TAB>value, D8)
+ctl <- glmerControl()
+errs <- vapply(list(quote(glmerControl(disp_method = "x")), quote(glmerControl(maxPhiIter = 0)),
+                    quote(glmerControl(maxPhiIter = c(1, 2))),
+                    quote(glmerControl(disp_dof_correction = NA))),
+               function(e) tryCatch({ eval(e); "no error" }, error = conditionMessage), "")
+writeLines(c(paste0("default_disp_method\t", ctl$disp_method),
+             paste0("default_maxPhiIter\t", ctl$maxPhiIter, "\t", typeof(ctl$maxPhiIter)),
+             paste0("default_disp_dof_correction\t", ctl$disp_dof_correction),
+             paste0("default_check.conv.nparmax\t", ctl$checkConv$check.conv.nparmax),
+             paste0("error_disp_method\t", errs[1]), paste0("error_maxPhiIter_0\t", errs[2]),
+             paste0("error_maxPhiIter_len2\t", errs[3]), paste0("error_dof_NA\t", errs[4])),
+           file.path(root, "glmerControl.txt"))
 
 cat("done\n")
