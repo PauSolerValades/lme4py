@@ -85,9 +85,9 @@ interface, the shim, or the solver was at fault. Correctness over speed.
 
 | what | version | why |
 |---|---|---|
-| lme4 (oracle + source to port) | **2.0-6** (CRAN archive) | what the installed R oracle runs |
+| lme4 (oracle + source to port) | **2.1-0** (CRAN; 2.0-6 until Track M1, D38) | what the installed R oracle runs: built from source with R's Makeconf flags (gcc 15.2) against RcppEigen 0.3.4.0.2 |
 | SuiteSparse / CHOLMOD | 7.6.0 / 5.2.0, from CRAN `Matrix_1.7-5` | bundled by the installed Matrix |
-| Eigen | from CRAN `RcppEigen 0.3.4.0.2` (Eigen 3.4.0) | the conda lme4 2.0-6 build used `r-rcppeigen 0.3.4.0.2` (`info/recipe/meta.yaml`); vendored by `tools/vendor_eigen.sh`, changes listed in `vendor/eigen/VENDORED.md` |
+| Eigen | from CRAN `RcppEigen 0.3.4.0.2` (Eigen 3.4.0) | the conda lme4 2.0-6 build used `r-rcppeigen 0.3.4.0.2` (`info/recipe/meta.yaml`), and the 2.1-0 oracle is built against it (D38); vendored by `tools/vendor_eigen.sh`, changes listed in `vendor/eigen/VENDORED.md` |
 
 GitHub master is lme4 2.1-1 and differs (e.g. `updateL`, `Laplace`). Facts below
 were re-checked against 2.0-6.
@@ -998,3 +998,40 @@ glm.fit, summary.glm), nmath pt/dt/qt + TOMS 708 (`pt.py`).
   1-D arrays. `GQN=` still accepts a callable.
 - **Z2-10** (owner E9, extends E6 A) lmList tests on scipy-openblas wheels compare with
   per-quantity measured tolerances (`tests/test_helpers_lmlist.py`); dev builds bitwise.
+
+## D38 — `DESIGN` Track M1: upstream lme4 2.0-6 -> 2.1-0 `DECIDED`
+
+The oracle and the port follow **lme4 2.1-0** (CRAN, 2026-10-23). The oracle is lme4 2.1-0
+built from the CRAN source in the main conda R library with R's Makeconf flags (gcc 15.2,
+`-O2 -march=nocona -mtune=haswell`, lme4's `-DNDEBUG -DEIGEN_DONT_VECTORIZE`), against
+RcppEigen 0.3.4.0.2 (= D4's Eigen), all other dependencies unchanged. Control: 2.0-6 built
+the same way reproduces every 2.0-6 fixture byte (but the uninitialized p = 0 `ldRX2`, E1),
+so the compiler change (conda-forge used gcc 14.3) moves nothing; every fixture move is
+2.0-6 -> 2.1-0. 2.0-6 stays available as `R_LIBS=/home/psoler/.local/R-lme4-2.0-6`.
+`tools/regen_fixtures.sh` runs every generator; re-running gives identical bytes.
+
+Ported (all bitwise vs genuine R 2.1-0, debug/safe/fast builds; TRACK_M1_NOTES):
+- C++ (`src/core`, `src/capi`, C API v10): `glmResp` dispersion `phi` (working weights
+  `sqrt(w / (phi V))`, deviance `/ phi` in the PIRLS step), `profilePhi` (PIRLS, the moment
+  loop on phi for Gamma/gaussian/inverse.gaussian, then **updateXwts + updateDecomp at the
+  accepted mean** before Laplace/AGQ: every GLMM estimate moved), `Laplace() - 2` for
+  free-dispersion families, AGQ's fit term from `Laplace()`, `glm_phi`;
+  `glmerLaplace`/`glmerAGQ` take `dispProfile, maxPhiIter, qEff` (CALLDEF 9/10 args).
+- R glue: `glmerControl(disp_method = "moment" | "old/buggy", maxPhiIter = 100,
+  disp_dof_correction = TRUE)` (R's validation and messages), `computeQEff`, sigma = the
+  profiled phi, devcomp `dims` + `dispProfile, maxPhiIter, qEff` (NA for lmer), refit's
+  settings from `dims`, `updateStart` (par, not mkPar(theta)), `optwrap`'s `last_par` and
+  restart_edge's `par0`, `vcov` drops `getParLength` (not `length(theta)`) rows,
+  `.rhoFallback` (cs/ar1 zero variance -> rho NA + warning), refit's newresp rows,
+  `profSplines` (monotone Hermite fallback), profile's `shiftpar` at a bound,
+  `confint.thpr` bounds by name.
+- **M1-1** dims NA (integer NA in R) is `math.nan` (TD2); GLMM `qEff` an int or nan.
+- **M1-2** `LmerControl` gains `disp_method`, `maxPhiIter`, `disp_dof_correction` (R has
+  them in glmerControl only; `lmerControl(disp_method=)` is accepted, R: unused argument).
+- **M1-3** `computeQEff` rank: numpy SVD with R's tolerance (shortcut, as checkZrank; R:
+  Matrix's sparse QR). R's out-of-memory fallback warning not ported.
+- **M1-4** not applicable without R environments: the weights/offset scoping changes,
+  `bootMer(call.env=)`, the `...names()` fix; the Tweedie `$dispersion` warning (base C++
+  family, unreachable here: unknown families are refused).
+- **M1-5** also fixed: `glmerControl()`'s `check.conv.nparmax` is 20 (was 10, an existing
+  deviation from 2.0-6 too).

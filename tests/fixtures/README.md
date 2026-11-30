@@ -1,7 +1,8 @@
 # Fixtures
 
-Ground truth from R (lme4 2.0-6, R 4.5.3). Tests never need R; only the
-generators do.
+Ground truth from R (lme4 2.1-0, R 4.5.3; regenerated from 2.0-6 by Track M1, DESIGN
+D38). Tests never need R; only the generators do: `tools/regen_fixtures.sh` runs them all
+(re-running gives identical bytes).
 
 - `lmer_sleepstudy_ml.yaml` — fitted scalars (fixef, sigma, logLik, theta),
   `%.17g`. Generator: `tools/gen_fixture_lmer_sleepstudy.sh` (prints values).

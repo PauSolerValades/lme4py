@@ -10,8 +10,9 @@ We are **not** writing a Python wrapper around R. We port lme4's C++ core
 (statically linked against vendored SuiteSparse/CHOLMOD and Eigen, D4) behind a
 C interface that mirrors R's own `.Call` layer (D6), and port R's glue to Python.
 
-**Pinned upstream: lme4 2.0-6** (CRAN archive) — the version the R oracle runs.
-Never read GitHub master (2.1-1) for facts: it differs. All versions: D4 table.
+**Pinned upstream: lme4 2.1-0** (CRAN) — the version the R oracle runs (Track M1
+migrated from 2.0-6, DESIGN D38). Never read GitHub master (2.1-1) for facts: it
+differs. All versions: D4 table.
 
 ## Source of truth
 
@@ -88,8 +89,10 @@ it, so a later agent can find and revisit the choice.
 - R 4.5.3 (conda) is available for generating fixtures. `Rscript` lives at
   `/home/psoler/.local/miniconda3/lib/R/bin/` and is **not** on PATH by default.
   Use `export PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH`.
-- `lme4` 2.0-6 is installed in that R; fixtures are stored in `tests/fixtures/`
-  (format: `tests/fixtures/README.md`) so tests do not need R.
+- `lme4` 2.1-0 is installed in that R (built from the CRAN source against RcppEigen
+  0.3.4.0.2, D38); fixtures are stored in `tests/fixtures/` (format:
+  `tests/fixtures/README.md`) so tests do not need R. The old 2.0-6 install is kept as a
+  library: `R_LIBS=/home/psoler/.local/R-lme4-2.0-6`.
 
 ## Build and test
 
@@ -102,6 +105,7 @@ python3 -m venv /tmp/lme4venv && /tmp/lme4venv/bin/pip install pytest numpy nlop
 /tmp/lme4venv/bin/python -m pytest -q   # config: pytest.ini
 tools/vendor_suitesparse.sh            # re-vendor SuiteSparse (needs network)
 tools/vendor_eigen.sh                  # re-vendor Eigen (needs network)
+tools/regen_fixtures.sh                # run every tools/gen_*.R (needs R); git status = what moved
 tools/gen_fixture_lmer_sleepstudy.sh   # print R oracle scalars (needs R)
 PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_arrays_sleepstudy.R  # binary arrays
 pip wheel --no-deps -w dist .        # wheel: builds with PyPI ziglang, bundles scipy-openblas32 0.3.33
