@@ -615,7 +615,9 @@ class nlsRespPtr:
 def nlmerLaplace(pp, resp: nlsRespPtr, theta, u0, beta0, verbose, uOnly, tol, maxit) -> float:
     """R: .Call(nlmerLaplace, pp$ptr(), resp$ptr(), theta, u0, beta0, verbose, uOnly,
     tolPwrss, maxit) (external.cpp; the core copies theta/u0/beta0)."""
-    (t, tp, tn), (u, up, un), (b, bp, bn) = _in(theta, "theta"), _in(u0, "u0"), _in(beta0, "beta0")
+    t, tp, tn = _in(theta, "theta")     # t, u, b keep the inputs alive during the call
+    u, up, un = _in(u0, "u0")
+    b, bp, bn = _in(beta0, "beta0")
     out = C.c_double()
     resp._run(_lib.lme4_nlmerLaplace(pp.h, resp.h, tp, tn, up, un, bp, bn, int(verbose),
                                      int(bool(uOnly)), float(tol), int(maxit), C.byref(out)))

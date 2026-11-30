@@ -1,7 +1,7 @@
 """Track N1: ``nlmer()`` (lme4 2.1-0 R/lmer.R ``nlmer``, ``mkdevfun``'s nlsResp branch;
 R/utilities.R ``nlformula``, ``mkRespMod``'s nlmer branch, ``chck1``, ``mkMerMod``;
 R/lmerControl.R ``nlmerControl``; R/AllClass.R ``nlsResp``) over the C core's
-``nlsResp`` / ``nlmerLaplace`` (C API v11).
+``nlsResp`` / ``nlmerLaplace`` (C API v11). Module name ``nlmm``, not ``nlmer`` (pitfall 22).
 
 The model (DESIGN D39, D40): the formula's middle part is a call ``f(arg, ...)``.
 ``f`` is one of R's ten selfStart models (``lme4python.nlmodels``), evaluated as R

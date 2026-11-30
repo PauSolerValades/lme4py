@@ -36,6 +36,8 @@ from .formula_tools import (expandDoubleVerts, factorize, findbars, isNested, no
 from .helpers import (GQN, GQdk, GlFormula, anyStructured, fortify_merMod, getData, getL, getReCovs,
                       glFormula, mkVarCorr, rstandard)
 from .lmlist import LmList4, LmListConfint, SummaryLmList, lmList
+from .nlmm import NlmerControl, nlmer, nlmerControl                       # Track N1
+from . import nlmodels                                                   # Track N1: selfStart models
 
 __all__ = ["CSC", "LFormula", "LmerResp", "MerPredD", "ReTrms", "lFormula", "merPredD",
            "mkLmerConstruction", "mkReTrms", "mkRespMod", "parse_formula",
@@ -78,7 +80,9 @@ __all__ = ["CSC", "LFormula", "LmerResp", "MerPredD", "ReTrms", "lFormula", "mer
            "vec2STlist", "expandDoubleVerts", "factorize", "findbars", "isNested", "nobars",
            "reOnly", "subbars", "GlFormula", "anyStructured", "fortify_merMod", "getData", "getL",
            "getReCovs", "glFormula", "mkVarCorr", "rstandard", "GQN", "GQdk", "LmList4", "LmListConfint",
-           "SummaryLmList", "lmList"]
+           "SummaryLmList", "lmList",
+           # Track N1 (nlmer)
+           "NlmerControl", "nlmer", "nlmerControl", "nlmodels"]
 from .plots import (dotplot_ranef, dotplot_ranef_data, plot_merMod, plot_merMod_data,  # Track Z3
                     plot_ranef_data, qqmath_merMod, qqmath_merMod_data, qqmath_ranef,
                     qqmath_ranef_data, xyplot_profile, xyplot_profile_data)

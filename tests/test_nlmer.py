@@ -65,7 +65,7 @@ import math                                                      # noqa: E402
 
 import lme4python.driver as driver                               # noqa: E402
 from lme4python import isNLMM                                    # noqa: E402
-from lme4python.nlmer import nlmer, nlmerControl                 # noqa: E402
+from lme4python.nlmm import nlmer, nlmerControl                 # noqa: E402
 from lme4python.rformula import RFactor                          # noqa: E402
 
 O_START = {"Asym": 200.0, "xmid": 725.0, "scal": 350.0}
@@ -289,7 +289,7 @@ def test_control_nAGQ():
 
 def test_control_u0_alias(monkeypatch):
     """R's rho$u0 is pp$u0 itself (the core updates it in place): a copy changes R's path."""
-    import lme4python.nlmer as nl
+    import lme4python.nlmm as nl
     orig = nl.mkdevfun_nl
 
     def copied(rho, nAGQ, maxit=300):
