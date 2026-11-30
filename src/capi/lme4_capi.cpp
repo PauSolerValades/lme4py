@@ -18,7 +18,9 @@
 //     dispProfile, maxPhiIter, qEff (CALLDEF 9 / 10 args) and run profilePhi()
 //     (PIRLS refresh, Gamma dispersion loop); internal_glmerWrkIter divides resDev by
 //     phi; glmerAGQ: devcCol(..., phi) and Laplace() for the fit term. Verbatim.
-//   - v11 (Track N1, DESIGN D39): nls_Create/nls_Laplace/nls_updateMu and nlmerLaplace
+//   - v11 (Track N1, DESIGN D39): merPredDCreate's validation accepts R's nlmer shapes
+//     (N = nrow(X) a multiple of n = nrow(V); Ut, LamtUt q x n; Xwts of length N).
+//     nls_Create/nls_Laplace/nls_updateMu and nlmerLaplace
 //     with its static pwrss/nstepFac/prssUpdate, verbatim (Rprintf -> std::printf);
 //     R's model evaluation is the caller's callback (respModule.h nlsModel).
 //   - v7 (Track V, DESIGN E5): R's CHOLMOD error handler (lme4CholmodDecomposition.h).
@@ -158,10 +160,14 @@ int lme4_merPredDCreate(lme4_dmat X, lme4_csc Lambdat, lme4_csc LamtUt,
     return guard([&] {
         need_ptr(out);
         *out = nullptr;
-        need(X.nrow >= 0 && X.ncol >= 0 && Zt.nrow >= 0, "bad dimensions");
-        const long n = X.nrow, p = X.ncol, q = Zt.nrow;
-        chk(X, n, p, "X");
-        chk(Zt, q, n, "Zt");
+        need(X.nrow >= 0 && X.ncol >= 0 && Zt.nrow >= 0 && V.nrow >= 0, "bad dimensions");
+        // N = nrow(X); n = nrow(V) = the number of observations: n == N but for nlmer
+        // (v11), where X stacks one block of n rows per parameter (N = n * s, R's
+        // merPredD$new(n = ...)) and Ut, LamtUt are q x n.
+        const long N = X.nrow, n = V.nrow, p = X.ncol, q = Zt.nrow;
+        need(N == 0 || (n > 0 && N % n == 0), "V: nrow(V) must divide nrow(X)");
+        chk(X, N, p, "X");
+        chk(Zt, q, N, "Zt");
         chk(Ut, q, n, "Ut");
         chk(LamtUt, q, n, "LamtUt");
         chk(Lambdat, q, q, "Lambdat");
@@ -169,7 +175,7 @@ int lme4_merPredDCreate(lme4_dmat X, lme4_csc Lambdat, lme4_csc LamtUt,
         chk(V, n, p, "V");
         chk(VtV, p, p, "VtV");
         chk(Utr, q, "Utr");  chk(Vtr, p, "Vtr");
-        chk(Xwts, -1, "Xwts");         // n, or longer for nlmer (updateXwts)
+        chk(Xwts, N, "Xwts");          // updateXwts multiplies Zt (q x N) by it
         chk(beta0, p, "beta0");  chk(delb, p, "delb");
         chk(delu, q, "delu");  chk(u0, q, "u0");
         chk(theta, -1, "theta");
