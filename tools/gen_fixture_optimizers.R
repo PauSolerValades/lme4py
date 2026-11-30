@@ -14,7 +14,7 @@
 # reset fn(opt$par), 6 optimizeLmer's restart_edge block, 7 check.boundary.
 # Genuineness: the traced fit is identical() (fixef, theta, devcomp, optinfo) to an
 # untraced lmer() call with the same arguments.
-suppressMessages(library(lme4))
+suppressMessages(library(lme4)); stopifnot(packageVersion("lme4") == "2.1.0")  # oracle pin (AGENTS.md)
 stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("nloptr") == "2.2.1",
           packageVersion("minqa") == "1.2.8", getRversion() == "4.5.3")
 OUT <- "tests/fixtures/optimizers"

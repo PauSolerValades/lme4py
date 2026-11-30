@@ -20,7 +20,7 @@
 #  3. kept small: no X/Zt arrays (they are rebuilt from the data); the CHOLMOD
 #     factor's type/perm/colcount/super (+ SHA-256 of L@x and of the lFormula
 #     arrays) are facts, compared bitwise; wall times of the untraced fit.
-suppressMessages(library(lme4))
+suppressMessages(library(lme4)); stopifnot(packageVersion("lme4") == "2.1.0")  # oracle pin (AGENTS.md)
 stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("nloptr") == "2.2.1",
           packageVersion("reformulas") == "0.4.4", packageVersion("Matrix") == "1.7.5")
 stopifnot(Sys.getenv("OPENBLAS_NUM_THREADS") == "1")

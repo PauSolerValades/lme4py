@@ -3,7 +3,7 @@
 # Format D8: manifest.txt + raw little-endian arrays; facts.txt = key<TAB>values
 # (doubles %.17g; newlines escaped as \n).
 # Run: PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_helpers.R
-suppressMessages(library(lme4))
+suppressMessages(library(lme4)); stopifnot(packageVersion("lme4") == "2.1.0")  # oracle pin (AGENTS.md)
 stopifnot(packageVersion("lme4") == "2.1.0", getOption("width") == 80L,
           getOption("digits") == 7L)
 Sys.setenv(OPENBLAS_NUM_THREADS = "1")

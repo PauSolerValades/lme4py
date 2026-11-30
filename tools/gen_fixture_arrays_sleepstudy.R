@@ -5,7 +5,7 @@
 # float64 (.f8) or int32 (.i4), plus manifest.txt: "name dtype dim1 [dim2]".
 # Sparse dgCMatrix M -> M.x (f8), M.i (i4, 0-based rows), M.p (i4, col ptrs),
 # manifest line "M csc nrow ncol".
-suppressMessages(library(lme4))
+suppressMessages(library(lme4)); stopifnot(packageVersion("lme4") == "2.1.0")  # oracle pin (AGENTS.md)
 out <- "tests/fixtures/sleepstudy_ml"
 unlink(out, recursive = TRUE); dir.create(out, recursive = TRUE)
 manifest <- character()

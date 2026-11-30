@@ -16,7 +16,7 @@
 #     its helpers are copied, that script runs its own cases when sourced). The
 #     traced fit is identical() to an untraced one and to a fit on the CSV
 #     read-back data.
-suppressMessages(library(lme4))
+suppressMessages(library(lme4)); stopifnot(packageVersion("lme4") == "2.1.0")  # oracle pin (AGENTS.md)
 stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("nloptr") == "2.2.1",
           packageVersion("reformulas") == "0.4.4")
 OUT <- "tests/fixtures/shapes"

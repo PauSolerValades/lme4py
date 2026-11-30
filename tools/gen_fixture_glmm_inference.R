@@ -6,7 +6,7 @@
 #      newlines in condition messages escaped as \n).
 # Data: lme4's cbpp, grouseticks, sleepstudy and MASS's epil, i.e. the data the Python
 #      tests read from tests/fixtures/glmer_opt, glmer_nb and tests/data/sleepstudy.csv.
-suppressMessages(library(lme4)); library(splines)
+suppressMessages(library(lme4)); stopifnot(packageVersion("lme4") == "2.1.0")  # oracle pin (AGENTS.md); library(splines)
 data(epil, package = "MASS")
 stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("Matrix") == "1.7.5",
           packageVersion("boot") == "1.3.32", packageVersion("MASS") == "7.3.65")

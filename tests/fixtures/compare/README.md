@@ -1,7 +1,7 @@
 # compare — model comparison and multi-term summaries (Track M, WP-CMP)
 
 Generator: `PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla
-tools/gen_fixture_compare.R` (lme4 2.0-6, reformulas 0.4.4, Matrix 1.7-5, nloptr
+tools/gen_fixture_compare.R` (lme4 2.1-0, reformulas 0.4.4, Matrix 1.7-5, nloptr
 2.2.1, minqa 1.2.8, R 4.5.3, width 80 / digits 7, UTF-8 locale). Re-running gives
 identical bytes. Data: `tests/data/*.csv` read with the column classes Track J
 recorded in `tests/fixtures/random/<src>/facts.txt` (the input the tests load).

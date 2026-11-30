@@ -1,6 +1,6 @@
 # sleepstudy_reml — R's default REML lmer(), traced (Track D)
 
-Generator: `tools/gen_fixture_reml.R` (lme4 2.0-6, nloptr 2.2.1 / NLopt 2.11.0,
+Generator: `tools/gen_fixture_reml.R` (lme4 2.1-0, nloptr 2.2.1 / NLopt 2.11.0,
 R 4.5.3). It reuses Track C's tracing (`tools/gen_fixture_opt_sleepstudy.R`:
 every top-level expression except its `run(...)` calls), so trace points and
 phase codes are those of `../sleepstudy_ml_opt/README.md`. `lmer(Reaction ~ Days

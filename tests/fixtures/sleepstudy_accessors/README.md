@@ -1,6 +1,6 @@
 # sleepstudy_accessors — R accessors of a genuine lmer() fit (Track E)
 
-Generator: `tools/gen_fixture_accessors.R` (lme4 2.0-6, R 4.5.3, OpenBLAS 0.3.33).
+Generator: `tools/gen_fixture_accessors.R` (lme4 2.1-0, R 4.5.3, OpenBLAS 0.3.33).
 Re-running it gives identical bytes. Before writing, each fit's fixef and theta
 are checked `identical()` to `../sleepstudy_ml_opt[/singular]` (same model).
 

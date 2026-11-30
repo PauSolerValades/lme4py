@@ -6,7 +6,7 @@
 # shortcut.  Format D8: manifest.txt + raw little-endian arrays; facts.txt;
 # summary.txt/print.txt = capture.output(print(.)) with R's default options.
 # Run: PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_glmer_post.R
-suppressMessages(library(lme4))
+suppressMessages(library(lme4)); stopifnot(packageVersion("lme4") == "2.1.0")  # oracle pin (AGENTS.md)
 stopifnot(packageVersion("lme4") == "2.1.0", getOption("width") == 80L,
           getOption("digits") == 7L)
 

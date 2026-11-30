@@ -1,6 +1,6 @@
 # nlminb/ — Track S (WP-OPT: nlminbwrap, R's PORT nlminb)
 
-Generator: `tools/gen_fixture_nlminb.R` (R 4.5.3, lme4 2.0-6). Re-running it gives
+Generator: `tools/gen_fixture_nlminb.R` (R 4.5.3, lme4 2.1-0). Re-running it gives
 identical bytes (md5sum over this directory). Tests: `tests/test_nlminb.py`,
 `tests/test_nlminb_lmer.py`.
 

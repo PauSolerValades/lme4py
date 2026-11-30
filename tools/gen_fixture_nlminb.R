@@ -166,7 +166,7 @@ for (nm in names(NLM)) {
 ## conditions, console output; traced fit identical() to an untraced one. Also, for
 ## optimizer-phase calls made by nlminb, its live v[6] (NREDUC): the calls where it
 ## is DD7DGB's uninitialised NRED (a positive subnormal) are listed (see part 1).
-suppressMessages(library(lme4))
+suppressMessages(library(lme4)); stopifnot(packageVersion("lme4") == "2.1.0")  # oracle pin (AGENTS.md)
 stopifnot(packageVersion("lme4") == "2.1.0")
 rfacts <- function(case) {
     l <- strsplit(readLines(file.path("tests/fixtures/random", case, "facts.txt")), "\t", fixed = TRUE)

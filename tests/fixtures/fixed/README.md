@@ -1,6 +1,6 @@
 # fixed — fixed-effects formula breadth (Track I, WP-FIX)
 
-Generator: `tools/gen_fixture_fixed.R` (lme4 2.0-6, reformulas 0.4.4, nloptr
+Generator: `tools/gen_fixture_fixed.R` (lme4 2.1-0, reformulas 0.4.4, nloptr
 2.2.1 / NLopt 2.11.0, R 4.5.3, OpenBLAS 0.3.33). Re-running it gives identical
 bytes (fixtures and the new `tests/data/fixed_*.csv`). Tests:
 `tests/test_fixed_formula.py`.

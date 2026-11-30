@@ -8,7 +8,7 @@
 #  - phase markers at deriv12 entry, optwrap's `if (!use.last.params)` step and
 #    check.boundary entry.
 # Genuineness: the traced fit must be identical() to an untraced glmer().
-suppressMessages(library(lme4))
+suppressMessages(library(lme4)); stopifnot(packageVersion("lme4") == "2.1.0")  # oracle pin (AGENTS.md)
 stopifnot(packageVersion("lme4") == "2.1.0")
 
 root <- "tests/fixtures/glmer_opt"

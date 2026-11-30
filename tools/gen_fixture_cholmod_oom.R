@@ -5,7 +5,7 @@
 # line %d"). Writes tests/fixtures/cholmod_handler/oom/facts.txt (key<TAB>value, D8).
 # Usage: PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_cholmod_oom.R
 # Needs util-linux prlimit and ~20 GB of address space (OpenBLAS reserves most of it).
-suppressMessages(library(lme4))
+suppressMessages(library(lme4)); stopifnot(packageVersion("lme4") == "2.1.0")  # oracle pin (AGENTS.md)
 out <- file.path("tests", "fixtures", "cholmod_handler", "oom")
 dir.create(out, recursive = TRUE, showWarnings = FALSE)
 

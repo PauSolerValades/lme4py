@@ -1,6 +1,6 @@
 # branches — lmer() driver branches vs genuine R runs (Track G)
 
-Generator: `tools/gen_fixture_branches.R` (lme4 2.0-6, nloptr 2.2.1 linking
+Generator: `tools/gen_fixture_branches.R` (lme4 2.1-0, nloptr 2.2.1 linking
 NLopt 2.11.0, R 4.5.3). Re-running it gives identical bytes (md5 of all files).
 Test: `tests/test_branches.py`.
 

@@ -8,7 +8,7 @@
 # (lme4 2.0-6 influence.merMod: update() refits without each group), every list
 # element; dfbeta(, "fixed"), dfbeta(, "var.cov"), dfbetas, cooks.distance of the
 # influence object; messages R printed during influence() (in order).
-suppressMessages(library(lme4))
+suppressMessages(library(lme4)); stopifnot(packageVersion("lme4") == "2.1.0")  # oracle pin (AGENTS.md)
 stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("Matrix") == "1.7.5")
 OUT <- "tests/fixtures/followups"
 DATA <- "tests/data"

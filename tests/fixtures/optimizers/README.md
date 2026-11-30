@@ -1,6 +1,6 @@
 # optimizers/ — Track P (WP-OPT)
 
-Generator: `tools/gen_fixture_optimizers.R` (lme4 2.0-6, minqa 1.2.8, nloptr 2.2.1 /
+Generator: `tools/gen_fixture_optimizers.R` (lme4 2.1-0, minqa 1.2.8, nloptr 2.2.1 /
 NLopt 2.11.0, R 4.5.3). Re-running it gives identical bytes (md5sum over this
 directory). Data: `tests/data/<csv>` with Track J's column classes
 (`tests/fixtures/random/<src>/facts.txt`).

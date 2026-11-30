@@ -68,7 +68,7 @@ escaped as `\n`); generator `tools/gen_fixture_branches.R`. Details in each READ
 
 ## glmer_nb/<case> (Track Y4)
 
-Genuine `glmer.nb()` fits (lme4 2.0-6, MASS 7.3-65): `grouseticks`,
+Genuine `glmer.nb()` fits (lme4 2.1-0, MASS 7.3-65): `grouseticks`,
 `grouseticks_initCtrl` (`initCtrl = list(theta = 2)`), `epil`, `epil_nbcontrol`
 (`nb.control = glmerControl(optimizer = "bobyqa")`). Each records every devfun
 call (`trace_*`, with `trace_seg` = optwrap call number), the theta iterations
@@ -80,7 +80,7 @@ post-fit arrays, `summary.txt`/`print.txt`/`simulate.txt` and (grouseticks)
 
 ## helpers/<section> (Track Z2)
 
-User-facing lme4 2.0-6 helpers from genuine R calls (generator
+User-facing lme4 2.1-0 helpers from genuine R calls (generator
 `tools/gen_fixture_helpers.R`; re-running is byte-identical). `vcconv/` (500 random
 Cv/Sv/Vv conversions + safe_chol branches, mlist2vec, vec2mlist, vec2STlist),
 `formulas/` (findbars/nobars/subbars/expandDoubleVerts/reOnly as `deparse1()` and

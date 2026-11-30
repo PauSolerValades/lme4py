@@ -5,7 +5,7 @@
 # Data: tests/data/<file>.csv with the column classes recorded by Track J in
 #      tests/fixtures/random/<src>/facts.txt; Dyestuff2 (lme4's data set, singular
 #      fit) is written to tests/fixtures/confint/Dyestuff2.csv.
-suppressMessages(library(lme4)); library(splines)
+suppressMessages(library(lme4)); stopifnot(packageVersion("lme4") == "2.1.0")  # oracle pin (AGENTS.md); library(splines)
 stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("reformulas") == "0.4.4",
           packageVersion("Matrix") == "1.7.5", packageVersion("nloptr") == "2.2.1",
           packageVersion("minqa") == "1.2.8", packageVersion("boot") == "1.3.32",

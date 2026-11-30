@@ -1,7 +1,7 @@
 # confint — confidence intervals (Track O, WP-CI)
 
 Generator: `PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla
-tools/gen_fixture_confint.R` (lme4 2.0-6, reformulas 0.4.4, Matrix 1.7-5, nloptr
+tools/gen_fixture_confint.R` (lme4 2.1-0, reformulas 0.4.4, Matrix 1.7-5, nloptr
 2.2.1, minqa 1.2.8, boot 1.3-32, R 4.5.3; ~2 min). Re-running gives identical bytes.
 Format D8 (`manifest.txt` + `.f8`/`.i4`); `facts.txt` = `key<TAB>v1<TAB>...`, doubles
 `%.17g`, R `NA` as `NA`, condition texts with newlines written as `\n`.

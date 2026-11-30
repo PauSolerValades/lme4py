@@ -1,7 +1,7 @@
 # Dump lme4 2.0-6's GHrule(ord) for ord = 1..20 as binary fixtures (D8), so the
 # Python port uses R's exact quadrature nodes/weights (from fgq_rules in sysdata.rda).
 # Run: PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_ghrule.R
-suppressMessages(library(lme4))
+suppressMessages(library(lme4)); stopifnot(packageVersion("lme4") == "2.1.0")  # oracle pin (AGENTS.md)
 stopifnot(packageVersion("lme4") == "2.1.0")
 
 root <- "tests/fixtures/glmer_ghrule"

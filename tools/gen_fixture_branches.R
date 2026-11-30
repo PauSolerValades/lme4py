@@ -8,7 +8,7 @@
 # tools/gen_fixture_opt_sleepstudy.R (copied, not sourced: that script writes
 # its own fixture when run). Genuineness: per case, the traced run's fixef,
 # theta, optinfo and conditions are identical() to an untraced run's.
-suppressMessages(library(lme4))
+suppressMessages(library(lme4)); stopifnot(packageVersion("lme4") == "2.1.0")  # oracle pin (AGENTS.md)
 stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("nloptr") == "2.2.1")
 OUT <- "tests/fixtures/branches"
 

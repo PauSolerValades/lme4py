@@ -1,6 +1,6 @@
 # shapes — more lmer model shapes (Track F)
 
-Generator: `tools/gen_fixture_shapes.R` (lme4 2.0-6, reformulas 0.4.4, nloptr
+Generator: `tools/gen_fixture_shapes.R` (lme4 2.1-0, reformulas 0.4.4, nloptr
 2.2.1 / NLopt 2.11.0, R 4.5.3). Re-running it gives identical bytes (fixtures
 and `tests/data/*.csv`). All fits ML (`REML = FALSE`) on the lme4 dataset itself.
 

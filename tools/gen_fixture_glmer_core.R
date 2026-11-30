@@ -9,7 +9,7 @@
 # `.Call(glmerLaplace, ...)` (so Python can rebuild the core objects and call the
 # same entry), the returned deviance, and the post-PIRLS state resp$mu,
 # pp$u(1), pp$beta(1).
-suppressMessages(library(lme4))
+suppressMessages(library(lme4)); stopifnot(packageVersion("lme4") == "2.1.0")  # oracle pin (AGENTS.md)
 root <- "tests/fixtures/glmer_core"
 unlink(root, recursive = TRUE); dir.create(root, recursive = TRUE)
 

@@ -14,7 +14,7 @@
 #     as.data.frame(VarCorr) (both orders), fitted, residuals.
 # Accessor-only cases ("acc_<shape>") reuse the formula/data of
 # tests/fixtures/shapes/<shape> (lFormula and trace are there already).
-suppressMessages(library(lme4))
+suppressMessages(library(lme4)); stopifnot(packageVersion("lme4") == "2.1.0")  # oracle pin (AGENTS.md)
 stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("nloptr") == "2.2.1",
           packageVersion("reformulas") == "0.4.4")
 OUT <- "tests/fixtures/random"

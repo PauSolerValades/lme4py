@@ -1,7 +1,7 @@
 # inference — what users read after an lmer() fit (Track H, WP-INF)
 
 Generator: `PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla
-tools/gen_fixture_inference.R` (lme4 2.0-6, reformulas 0.4.4, Matrix 1.7-5,
+tools/gen_fixture_inference.R` (lme4 2.1-0, reformulas 0.4.4, Matrix 1.7-5,
 R 4.5.3, options width 80 / digits 7). Re-running gives identical bytes.
 
 | dir | R call |

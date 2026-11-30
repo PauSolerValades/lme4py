@@ -1,7 +1,7 @@
 # predict / simulate / RNG fixtures (Track L, WP-PRED)
 
 Generator: `PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_predict.R`
-(lme4 2.0-6, Matrix 1.7-5, R 4.5.3, `LC_COLLATE=C`; re-running gives identical bytes).
+(lme4 2.1-0, Matrix 1.7-5, R 4.5.3, `LC_COLLATE=C`; re-running gives identical bytes).
 Format: DESIGN D8 (binary arrays + `manifest.txt`; text facts in `facts.txt`).
 Test: `tests/test_predict.py`.
 

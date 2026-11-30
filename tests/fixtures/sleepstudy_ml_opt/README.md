@@ -1,6 +1,6 @@
 # sleepstudy_ml_opt — every devfun call of R's lmer() (Track C)
 
-Generator: `tools/gen_fixture_opt_sleepstudy.R` (lme4 2.0-6, nloptr 2.2.1 linking
+Generator: `tools/gen_fixture_opt_sleepstudy.R` (lme4 2.1-0, nloptr 2.2.1 linking
 NLopt 2.11.0, R 4.5.3). `lmer(Reaction ~ Days + (Days|Subject), sleepstudy,
 REML = FALSE)`, traced with `base::trace()` (inserted code only); the traced
 fit's fixef, theta and whole `optinfo` are `identical()` to an untraced fit

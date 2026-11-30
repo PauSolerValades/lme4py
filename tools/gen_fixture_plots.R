@@ -11,7 +11,7 @@
 # namespace and in lme4's imports; a depth counter keeps only the outermost call
 # (panel.abline's own panel.segments is not recorded twice). Nothing is re-derived.
 # `<k>_dlim<i>`: current.panel.limits()$xlim at panel i's first drawing call.
-suppressMessages(library(lme4)); library(lattice)
+suppressMessages(library(lme4)); stopifnot(packageVersion("lme4") == "2.1.0")  # oracle pin (AGENTS.md); library(lattice)
 stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("lattice") == "0.22.9",
           packageVersion("reformulas") == "0.4.4", packageVersion("Matrix") == "1.7.5",
           packageVersion("splines") == "4.5.3",

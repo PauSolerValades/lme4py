@@ -15,7 +15,7 @@
 #            column classes, then genuine predict()/simulate() calls; the
 #            newdata frame is written to newdata.csv (read back, identical).
 #            Errors R raises are recorded as text facts (err_*).
-suppressMessages(library(lme4))
+suppressMessages(library(lme4)); stopifnot(packageVersion("lme4") == "2.1.0")  # oracle pin (AGENTS.md)
 stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("Matrix") == "1.7.5",
           getRversion() == "4.5.3")
 invisible(Sys.setlocale("LC_COLLATE", "C"))      # factor levels as the port (D9 B2)

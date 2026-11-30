@@ -4,7 +4,7 @@
 # Run: PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_accessors.R
 # Cases: the two fits of tools/gen_fixture_opt_sleepstudy.R (sleepstudy; singular).
 # Each fit is checked bitwise against that fixture first (same model underneath).
-suppressMessages(library(lme4))
+suppressMessages(library(lme4)); stopifnot(packageVersion("lme4") == "2.1.0")  # oracle pin (AGENTS.md)
 stopifnot(packageVersion("lme4") == "2.1.0")
 OUT <- "tests/fixtures/sleepstudy_accessors"
 OPT <- "tests/fixtures/sleepstudy_ml_opt"

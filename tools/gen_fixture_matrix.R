@@ -8,7 +8,7 @@
 # messages R signalled, in order) and the values (arrays <cell>_*).
 # Selection (docs/tracks/TRACK_T_NOTES.md): every function on every configuration,
 # except allFit (only configurations whose options allFit must carry over).
-suppressMessages(library(lme4))
+suppressMessages(library(lme4)); stopifnot(packageVersion("lme4") == "2.1.0")  # oracle pin (AGENTS.md)
 stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("Matrix") == "1.7.5",
           packageVersion("nloptr") == "2.2.1", packageVersion("minqa") == "1.2.8",
           packageVersion("boot") == "1.3.32",

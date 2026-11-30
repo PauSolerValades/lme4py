@@ -9,7 +9,7 @@
 #           predict(m, ..., se.fit = TRUE) calls: fit and se.fit (NA kept as R's NA),
 #           or R's error message (err_<call>). newdata frames are written to
 #           <name>.csv and read back identical.
-suppressMessages(library(lme4))
+suppressMessages(library(lme4)); stopifnot(packageVersion("lme4") == "2.1.0")  # oracle pin (AGENTS.md)
 stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("Matrix") == "1.7.5",
           getRversion() == "4.5.3")
 invisible(Sys.setlocale("LC_COLLATE", "C"))      # factor levels as the port (D9 B2)

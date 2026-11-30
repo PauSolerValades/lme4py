@@ -15,7 +15,7 @@
 #  3. the fit, devcomp, logLik(REML = TRUE/FALSE) (devCrit and its ldW), nobs,
 #     weights(), and the accessors (ranef, VarCorr, fitted, residuals with names).
 # Error cases record R's error message only.
-suppressMessages(library(lme4))
+suppressMessages(library(lme4)); stopifnot(packageVersion("lme4") == "2.1.0")  # oracle pin (AGENTS.md)
 stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("nloptr") == "2.2.1",
           packageVersion("reformulas") == "0.4.4")
 OUT <- "tests/fixtures/data"

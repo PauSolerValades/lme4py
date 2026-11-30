@@ -13,7 +13,7 @@
 #  - residuals(m, type) for every lmer type, scaled = TRUE, the "partial" error;
 #  - hatvalues(m), cooks.distance(m), rstudent(m) (with names);
 #  - rePCA(m): per factor sdev, rotation, and summary()'s importance matrix.
-suppressMessages(library(lme4))
+suppressMessages(library(lme4)); stopifnot(packageVersion("lme4") == "2.1.0")  # oracle pin (AGENTS.md)
 stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("Matrix") == "1.7.5")
 OUT <- "tests/fixtures/diagnostics"
 DATA <- "tests/data"

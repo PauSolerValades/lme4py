@@ -8,7 +8,7 @@
 #      facts.txt: key<TAB>v1<TAB>v2..., doubles %.17g; summary.txt / print.txt:
 #      capture.output() of print(summary(m)) and print(m), R's default options
 #      (width 80, digits 7)).
-suppressMessages(library(lme4))
+suppressMessages(library(lme4)); stopifnot(packageVersion("lme4") == "2.1.0")  # oracle pin (AGENTS.md)
 stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("reformulas") == "0.4.4",
           packageVersion("Matrix") == "1.7.5", getOption("width") == 80L,
           getOption("digits") == 7L)

@@ -93,6 +93,10 @@ it, so a later agent can find and revisit the choice.
   0.3.4.0.2, D38); fixtures are stored in `tests/fixtures/` (format:
   `tests/fixtures/README.md`) so tests do not need R. The old 2.0-6 install is kept as a
   library: `R_LIBS=/home/psoler/.local/R-lme4-2.0-6`.
+- Oracle guards (2026-11-30): every `tools/*.R` generator stops unless
+  `packageVersion("lme4") == "2.1.0"`; conda records r-lme4 2.0_6 for those files and
+  `miniconda3/conda-meta/pinned` pins that record (no version change by conda; a forced
+  reinstall would still overwrite the files, which the generator guard then catches).
 
 ## Build and test
 

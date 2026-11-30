@@ -1,7 +1,7 @@
 # matrix/<config> (Track T)
 
 Combination matrix: post-fit functions (cells) x fit configurations, from genuine R
-calls (lme4 2.0-6, R 4.5.3). Generator: `tools/gen_fixture_matrix.R` (~5 min;
+calls (lme4 2.1-0, R 4.5.3). Generator: `tools/gen_fixture_matrix.R` (~5 min;
 identical bytes on re-run). Test: `tests/test_matrix.py` (profile cells: `-m slow`).
 
 One directory per fit configuration (`lmer(<formula>, data = dat, REML, <args>)` on

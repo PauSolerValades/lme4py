@@ -15,7 +15,7 @@
 #    check.boundary entry.
 # Genuineness: the traced fit's fixef/theta must be identical() to an untraced
 # lmer() in a fresh session state (checked below, before writing).
-suppressMessages(library(lme4))
+suppressMessages(library(lme4)); stopifnot(packageVersion("lme4") == "2.1.0")  # oracle pin (AGENTS.md)
 stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("nloptr") == "2.2.1")
 OUT <- "tests/fixtures/sleepstudy_ml_opt"
 

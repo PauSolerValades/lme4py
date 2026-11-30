@@ -12,7 +12,7 @@
 #  - refitNB(): theta at entry, -2*logLik(result) at exit (= optTheta's NBfun dev).
 #  - est_theta(): its value (theta.ml) and attr "SE".
 # Genuineness: the traced fit must be identical() to an untraced glmer.nb().
-suppressMessages(library(lme4))
+suppressMessages(library(lme4)); stopifnot(packageVersion("lme4") == "2.1.0")  # oracle pin (AGENTS.md)
 stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("MASS") == "7.3.65",
           getOption("width") == 80L, getOption("digits") == 7L)
 data(epil, package = "MASS")

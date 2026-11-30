@@ -8,7 +8,7 @@
 #        lme4python/data/GQN.index (d k nrow ncol offset, one line per entry; nrow = 0
 #                                   marks an R vector of length ncol)
 # Run: PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_gqn_table.R
-suppressMessages(library(lme4))
+suppressMessages(library(lme4)); stopifnot(packageVersion("lme4") == "2.1.0")  # oracle pin (AGENTS.md)
 stopifnot(packageVersion("lme4") == "2.1.0")
 G <- lme4:::GQN
 vals <- numeric(); idx <- character(); off <- 0
