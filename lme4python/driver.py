@@ -996,7 +996,9 @@ def mkMerMod(rho: Rho, opt: dict, lf: LFormula, lme4conv) -> LmerMod:
     reml = int(rho.resp.REML[0])       # resp$REML: p for REML, 0 for ML
     dims = {"N": rho.pp.X.shape[0], "n": n, "p": p, "nmp": n - p, "q": rho.pp.Zt.shape[0],
             "nth": len(rho.pp.theta), "useSc": 1, "reTrms": len(lf.reTrms.cnms), "spFe": 0,
-            "REML": reml, "GLMM": 0, "NLMM": 0, "npar": len(lf.reTrms.lower)}
+            "REML": reml, "GLMM": 0, "NLMM": 0, "npar": len(lf.reTrms.lower),
+            # lme4 2.1-0: glmerControl's dispProfile/maxPhiIter/qEff, NA for lmer (TD2: nan)
+            "dispProfile": math.nan, "maxPhiIter": math.nan, "qEff": math.nan}
     sqrLenU = pp.sqrL(1.0)
     wrss = resp.wrss()
     pwrss = wrss + sqrLenU

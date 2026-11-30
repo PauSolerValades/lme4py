@@ -27,3 +27,17 @@ def read_fixture(directory: str | Path) -> dict:
             raise ValueError(f"{name}: {a.size} values, manifest says {shape}")
         out[name] = a.reshape(shape, order="F")
     return out
+
+
+NA_INTEGER = -2147483648   # R's NA_integer_ as stored in an .i4 fixture
+
+
+def dims_as_R(dims: dict) -> list:
+    """devcomp dims values as R's integer vector: NA (nan, DESIGN TD2) -> NA_integer_.
+    lme4 2.1-0's dispProfile/maxPhiIter/qEff are NA for lmer fits (Track M1)."""
+    return [NA_INTEGER if v != v else v for v in dims.values()]
+
+
+def dims_as_R_text(dims: dict) -> list[str]:
+    """devcomp dims values as R's as.character (NA -> "NA")."""
+    return ["NA" if v != v else str(v) for v in dims.values()]

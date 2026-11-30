@@ -20,7 +20,7 @@ import numpy as np
 import pytest
 
 import lme4python.driver as driver
-from fixtures_io import read_fixture
+from fixtures_io import dims_as_R_text, read_fixture
 from lme4python import lmer, lmerControl
 from test_compare_refit import nan_bits
 from test_lmer_sleepstudy import bits, describe, first_trace_diff
@@ -164,7 +164,7 @@ def mismatches(case: str, m, trace, conds) -> list[str]:
     chk("logLik", bits(m.logLik) == bits(R["logLik"]))
     chk("cmp", list(m.devcomp.cmp) == T["cmp_names"]
         and nan_bits(list(m.devcomp.cmp.values())) == nan_bits(R["cmp"]))
-    chk("dims", [str(v) for v in m.devcomp.dims.values()] == T["dims"])
+    chk("dims", dims_as_R_text(m.devcomp.dims) == T["dims"])
     oi = m.optinfo
     chk("optimizer", oi.optimizer == (T["optimizer"] or [None])[0])
     chk(f"feval {oi.feval}", str(oi.feval if oi.feval is not None else "NA") == T["feval"][0])

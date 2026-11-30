@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 
 import lme4python.driver as driver
-from fixtures_io import read_fixture
+from fixtures_io import dims_as_R, read_fixture
 from lme4python import fitted, lFormula, lmer, lmerControl, residuals
 from lme4python import inference as inf
 from test_fixed_formula import Categorical
@@ -206,7 +206,7 @@ def test_fit_bitwise_equal_to_R(fits, case) -> None:
     assert list(m.devcomp.cmp) == F["devcomp_cmp_names"]
     assert nanbits(list(m.devcomp.cmp.values())) == nanbits(R["devcomp_cmp"])
     assert list(m.devcomp.dims) == F["devcomp_dims_names"]
-    assert list(m.devcomp.dims.values()) == R["devcomp_dims"].tolist()
+    assert dims_as_R(m.devcomp.dims) == R["devcomp_dims"].tolist()
     oi = m.optinfo
     assert oi.feval == int(R["optinfo_feval"][0])
     assert oi.conv.opt == int(R["optinfo_conv_opt"][0])

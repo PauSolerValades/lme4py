@@ -12,7 +12,7 @@ import pytest
 
 import lme4python.driver as driver
 import lme4python.inference as inf
-from fixtures_io import read_fixture
+from fixtures_io import dims_as_R_text, read_fixture
 from lme4python import lmer
 from lme4python.compare import refitML
 from test_lmer_sleepstudy import bits, describe, first_trace_diff
@@ -62,7 +62,7 @@ def check_mod(m, R, T, prefix="") -> None:
     assert list(m.devcomp.cmp) == T[prefix + "cmp_names"]
     assert nan_bits(list(m.devcomp.cmp.values())) == nan_bits(R[prefix + "cmp"])
     assert list(m.devcomp.dims) == T[prefix + "dims_names"]
-    assert [str(v) for v in m.devcomp.dims.values()] == T[prefix + "dims"]
+    assert dims_as_R_text(m.devcomp.dims) == T[prefix + "dims"]
     oi = m.optinfo
     assert [oi.optimizer, str(oi.feval), str(oi.conv.opt), oi.message,
             str(oi.conv.lme4 is None).upper()] == T[prefix + "optinfo"]

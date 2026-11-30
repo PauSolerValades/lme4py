@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 import lme4python.driver as driver
+from fixtures_io import dims_as_R
 from test_glue_sleepstudy import load_sleepstudy
 from test_lmer_sleepstudy import FORMULA, _load, bits, describe, first_trace_diff
 from lme4python import REMLcrit, devCrit, lFormula, lmer, mkLmerConstruction
@@ -20,7 +21,8 @@ RS, RSTXT = _load(D / "singular")
 CASES = {"sleepstudy": (FORMULA, None, R, RTXT, 43),
          "singular": ("y ~ Days + (Days|Subject)", RS["y"], RS, RSTXT, 52)}
 CMP_NAMES = ["ldL2", "ldRX2", "wrss", "ussq", "pwrss", "drsum", "REML", "dev", "sigmaML", "sigmaREML"]
-DIMS_NAMES = ["N", "n", "p", "nmp", "q", "nth", "useSc", "reTrms", "spFe", "REML", "GLMM", "NLMM", "npar"]
+DIMS_NAMES = ["N", "n", "p", "nmp", "q", "nth", "useSc", "reTrms", "spFe", "REML", "GLMM", "NLMM", "npar",
+              "dispProfile", "maxPhiIter", "qEff"]   # lme4 2.1-0
 
 
 def fit_traced(formula=FORMULA, y=None, **kw):
@@ -90,7 +92,7 @@ def test_reml_fit_bitwise_vs_R(case) -> None:
     assert bits(m.devcomp.cmp["ldRX2"]) == bits(R["ldRX2"])
     assert_cmp_bitwise(m.devcomp.cmp, R["devcomp_cmp"])
     assert list(m.devcomp.dims) == DIMS_NAMES
-    assert list(m.devcomp.dims.values()) == R["devcomp_dims"].tolist()
+    assert dims_as_R(m.devcomp.dims) == R["devcomp_dims"].tolist()
 
 
 @pytest.mark.parametrize("case", CASES)
