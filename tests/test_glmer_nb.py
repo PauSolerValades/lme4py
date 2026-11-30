@@ -242,15 +242,17 @@ def _poisson_fit(name):
 
 
 def test_control_theta_ml_log_and_sum() -> None:
-    """theta.ml: numpy's SIMD log (not libm) changes epil's estimate; numpy's
-    pairwise sum (not R's long double loop) changes its SE."""
+    """theta.ml: its log one ulp off changes epil's estimate; numpy's pairwise sum (not
+    R's long double loop) changes its SE. (Track M1: under lme4 2.1-0's poisson start
+    fit, numpy's SIMD log equals libm on every theta.ml input of epil, so the original
+    `_vlog = np.log` control no longer moved a bit; libm stays R's, pitfall 115.)"""
     R = read_fixture(FX / "epil")
     g0 = _poisson_fit("epil")
     th = glmernb.est_theta(g0, limit=20, eps=1e-4)
     assert bits(float(th)) == bits(R["est_theta"]) and bits(th.SE) == bits(R["est_theta_SE"])
     orig_log, orig_sum = glmernb._vlog, glmernb._r_sum
     try:
-        glmernb._vlog = np.log
+        glmernb._vlog = lambda x: orig_log(x) * (1 + 2.0 ** -52)
         assert bits(float(glmernb.est_theta(g0, limit=20, eps=1e-4))) != bits(R["est_theta"])
         glmernb._vlog = orig_log
         glmernb._r_sum = lambda x: float(np.sum(np.asarray(x)))
