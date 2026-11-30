@@ -819,3 +819,39 @@ takes another branch (the fit's optimizer control). Storing the default made eve
 nAGQ 0 bootstrap replicate differ by ~1e-7.
 **Check:** `x@call$control` in R for a default fit; bootMer with an optimizer whose stored
 control is not its default (bobyqa).
+
+## 122. A drawing function may read limits through a unit conversion
+
+lattice's
+`current.panel.limits()` is grid's npc → native conversion: the upper end is
+`lo + (hi - lo)`, not `hi`. Code computing from it (panel.thpr's spline grid) sees
+that value. **Check:** record `current.panel.limits()` inside the panel, compare
+with `trellis$x.limits`.
+
+## 123. A selection can be by name in one order and applied in another
+
+xyplot.thpr
+matches `which` names against `levels(.par)` (locale-sorted) but indexes splines
+kept in parameter order. **Check:** `which = "<name>"` in R vs the panel shown.
+
+## 124. `df[, keep]` with one TRUE drops to a vector
+
+plot.coef.mer then fails.
+**Check:** a model where only one coefficient varies by level.
+
+## 125. A plot method may exist but not be registered
+
+`plot.allFit` and
+`plot.summary.mer` are not `S3method`s in 2.0-6; `plot(x)` reaches plot.default.
+**Check:** NAMESPACE, not the R/ sources.
+
+## 126. Discrete axes sort with the locale's collation
+
+(ggplot2, `factor()`):
+`Nelder_Mead`/`bobyqa` swap between C and en_US. **Check:** generate the fixture
+under `LC_COLLATE=C` (D9 B2) and keep a control with the en_US order.
+
+## 127. A tracer must not record nested calls twice
+
+panel.abline(a, b) draws via
+panel.segments; tracing both without a depth counter records the line twice.

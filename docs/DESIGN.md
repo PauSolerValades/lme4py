@@ -931,3 +931,26 @@ uniform, `var()`'s long double deviations, glmer's `call$control` (only when giv
 - **Z1-2** binomial matrix simulations: `prediction.sim_list(sf)` = R's `ss[[k]]`.
 - **Z1-3** not ported: factor `newresp`, `newweights`, two-column `newresp` with prior
   weights (needs C API `lm_setWeights`).
+
+## D36 — `DESIGN` Track Z3 `DECIDED`
+
+### D35 — `DESIGN` Plot data structure + renderers (Track Z3) `DECIDED`
+
+`lme4python/plots.py`: `plot_merMod_data`, `qqmath_merMod_data`,
+`dotplot_ranef_data`, `qqmath_ranef_data`, `plot_ranef_data`, `xyplot_profile_data`,
+`densityplot_profile_data`, `dotplot_coef_data`, `plot_coef_data`, `plot_allFit_data`;
+renderers (D34) `plot_merMod`, `qqmath_merMod`, `dotplot_ranef`, `qqmath_ranef`,
+`xyplot_profile`. Bitwise / byte-equal vs the drawing calls R makes when printing the
+trellis objects (traced lattice primitives; fixtures `plots/`, tests
+`tests/test_plots*.py`) on sleepstudy, Penicillin, cbpp.
+- **Z1** plot = `{"xlab", "ylab", "main", "panels": [{"strip", "x", "y", "draw"}]}`
+  (+ `ylevels`, profile `xlim`/`name`); `draw` = R's primitives in order: grid,
+  points, lines, segments, text, abline (a, b), hline, vline. R lists of plots → dict.
+- **Z2** expression labels = R's deparse; recycled scalars = full arrays; NA = NaN.
+- **Z3** renderers: single panel `ax`, multi `axes` (flat, one per R panel); plot_merMod
+  takes the one matching its panel count. matplotlib never imported at module level.
+- **Z4** lattice's draw-time range = `lo + (hi - lo)` (grid units), not `x.limits`.
+- **Z5** limits of the port: numeric `id`, default form (+ `| var`), profile `which`
+  None/"theta_"/"beta_", no failed-spline fallback, no splom (`splom.thpr`,
+  3-term `plot(ranef)`), no lmList plots; `plot(coef)` with one varying column raises
+  R's error; plot.allFit labels in code-point order (D9 B2).

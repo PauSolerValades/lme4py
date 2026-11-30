@@ -1,4 +1,7 @@
 Tests: `/tmp/lme4venv/bin/python -m pytest -q tests/test_plots.py tests/test_plots_render.py`
+
+> Integrated into DESIGN, pitfalls and ROADMAP after merge;
+> DESIGN entries are authoritative.
 Repro: `PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_plots.R`
 
 # Track Z3 — plot data (bitwise vs R) + tier-1 matplotlib renderers
