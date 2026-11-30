@@ -1,5 +1,7 @@
 nAGQ2	nAGQ > 1  not yet implemented for nlmer models
 nAGQ2_vector	nAGQ > 1 is only available for models with a single, scalar random-effects term
+weights_step_factor	step factor reduced below 0.001 without reducing pwrss
+offset_length_n	length(offset) == N is not TRUE
 no_start	is.numeric(nlpars <- start$nlpars) is not TRUE
 unnamed_start	length(pnames <- names(nlpars)) == length(nlpars) is not TRUE
 start_list_no_nlpars	is.numeric(nlpars <- start$nlpars) is not TRUE

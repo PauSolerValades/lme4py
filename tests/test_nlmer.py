@@ -95,6 +95,7 @@ CASES = {
     "orange_bobyqa": (O_START, {"control": ("optimizer", "bobyqa")}),
     "orange_startlist": ({"nlpars": O_START}, {}),
     "orange_deriv": (O_START, {"models": {"logist": _r_logist}}),
+    "orange_na_subset": (O_START, {"subset": "age > 118"}),      # + an NA response row
     "theoph_nm2": (TH_START, TOL8),
     "theoph_nm3": (TH_START, {}),
     "theoph_nm4": (TH_START, TOL8),
@@ -372,6 +373,7 @@ def _orange():
 
 @pytest.mark.parametrize("tag,formula,kw,exc", [
     ("no_start", F1, {}, ValueError),
+    ("offset_length_n", F1, {"start": O_START, "offset": np.full(35, 0.1)}, ValueError),
     ("unnamed_start", F1, {"start": [200.0, 725.0, 350.0]}, ValueError),
     ("start_list_no_nlpars", F1, {"start": {"foo": O_START}}, ValueError),
     ("start_extra_par", F1, {"start": {**O_START, "foo": 1.0}}, ValueError),
@@ -388,20 +390,25 @@ def test_R_errors(tag, formula, kw, exc):
     assert str(e.value) == ERRORS[tag]
 
 
-@pytest.mark.parametrize("tag,formula,exc", [("nAGQ2", F1, NotImplementedError),
-                                             ("nAGQ2_vector", F2, ValueError)])
-def test_R_errors_nAGQ2(tag, formula, exc):
-    """R runs the whole first (nAGQ = 0) stage before its nAGQ > 1 error: same calls."""
+@pytest.mark.parametrize("tag,formula,kw,exc", [
+    ("nAGQ2", F1, {"nAGQ": 2}, NotImplementedError),
+    ("nAGQ2_vector", F2, {"nAGQ": 2}, ValueError),
+    # prior weights: R's C++ PRSS step halving fails (runtime_error -> RuntimeError)
+    ("weights_step_factor", F1, {"weights": np.resize([1.0, 2.0, 0.5], 35)}, RuntimeError)])
+def test_R_errors_traced(tag, formula, kw, exc):
+    """R's errors after devfun calls (nAGQ > 1: R runs the whole first stage first; the
+    weights case fails inside the core): the same calls, then R's message."""
     R = read_fixture(FIX / "errors" / tag)
     driver.TRACE = []
     try:
         with pytest.raises(exc) as e:
-            nlmer(formula, _orange(), start=O_START, nAGQ=2)
+            nlmer(formula, load_data(FIX / "errors" / tag), start=O_START, **kw)
         trace = driver.TRACE
     finally:
         driver.TRACE = None
     assert str(e.value) == ERRORS[tag]
-    assert first_trace_diff(trace, R) is None and len(trace) > 1
+    assert first_trace_diff(trace, R) is None
+    assert len(trace) > 1 if tag.startswith("nAGQ") else len(trace) == 0   # fails in call 1
 
 
 def test_nlmerControl_defaults():

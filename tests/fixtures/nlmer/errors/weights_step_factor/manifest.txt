@@ -1,0 +1,8 @@
+# devfun calls before R's error: weights_step_factor
+data_Tree_code i4 35
+data_age f8 35
+data_circumference f8 35
+trace_par f8 0
+trace_npar i4 0
+trace_deviance f8 0
+trace_phase i4 0

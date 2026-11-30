@@ -240,6 +240,11 @@ run_case("theoph_nm5", list(conc ~ SSfol(Dose, Time, lKe, lKa, lCl) ~ (lKa | Sub
                             Theoph, start = Th.start, control = nlmerControl(tolPwrss = 1e-8)), "Theoph")
 run_case("theoph_conv_nm2", list(conc ~ SSfol(Dose, Time, lKe, lKa, lCl) ~ lKe + lKa + lCl | Subject,
                                  Theoph, start = Th.start), "Theoph")
+## data arguments: an NA response row (na.omit) and subset (an expression); prior weights
+## make R's PRSS fail ("step factor ..."): an error case below
+O.na <- Orange; O.na$circumference[3] <- NA
+run_case("orange_na_subset", list(circumference ~ SSlogis(age, Asym, xmid, scal) ~ Asym | Tree,
+                                  O.na, start = O.start, subset = quote(age > 118)), "O.na")
 ## other selfStart models on datasets R ships
 run_case("loblolly_SSasymp", list(height ~ SSasymp(age, Asym, R0, lrc) ~ Asym | Seed, Loblolly,
                                   start = c(Asym = 103, R0 = -8.5, lrc = -3.3)), "Loblolly")
@@ -283,6 +288,10 @@ f1 <- circumference ~ SSlogis(age, Asym, xmid, scal) ~ Asym | Tree
 run_error("nAGQ2", list(f1, Orange, start = O.start, nAGQ = 2L), traced = TRUE)
 run_error("nAGQ2_vector", list(circumference ~ SSlogis(age, Asym, xmid, scal) ~ Asym + xmid | Tree,
                                Orange, start = O.start, nAGQ = 2L), traced = TRUE)
+run_error("weights_step_factor", list(f1, O.na, start = O.start,
+                                     weights = rep(c(1, 2, 0.5), length.out = 35)), traced = TRUE)
+## an offset of the frame's length fails mkRespMod's length(offset) == N (N = n * s)
+run_error("offset_length_n", list(f1, Orange, start = O.start, offset = rep(0.1, 35)))
 run_error("no_start", list(f1, Orange))
 run_error("unnamed_start", list(f1, Orange, start = c(200, 725, 350)))
 run_error("start_list_no_nlpars", list(f1, Orange, start = list(foo = O.start)))
