@@ -131,7 +131,9 @@ run_model <- function(tag, formula, data, family, nAGQ = 1L, offset = NULL, weig
     th <- if (length(tr$par)) unlist(tr$par) else numeric(0)
     plen <- vapply(tr$par, length, 1L)
     ## construction arrays: glFormula + the nAGQ=0 / updated devfun environment
-    glmod <- glFormula(formula, data, family = family, offset = offset, weights = weights)
+    ## do.call with the values, as the glmer() calls above: lme4 2.1-0 no longer copies a
+    ## `weights`/`offset` variable of this frame into the formula's environment (NEWS 2.1-0)
+    glmod <- do.call(glFormula, args[names(args) != "nAGQ"])
     rt <- glmod$reTrms
     ## the initial glmerLaplace call in mkGlmerDevfun
     dv0 <- do.call(mkGlmerDevfun, c(glmod[c("fr", "X", "reTrms", "family")],

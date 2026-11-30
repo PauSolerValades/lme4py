@@ -345,10 +345,28 @@ stopifnot(nrow(lf$reTrms$Zt) == nrow(ss_x))
 err <- tryCatch(lFormula(Reaction ~ Days + (0 + fDays|Subject), ss_x), error = conditionMessage)
 stopifnot(startsWith(err, "number of observations (=180) <= number of random effects (=180) for term (0 + fDays | Subject)"))
 
-## ar1 setTheta fallback with rho < 0 (rows 1 and 3 kept, NaN^(1/2)): R errors
-o2 <- new("Covariance.ar1", nc = 4L, hom = FALSE)
-err <- tryCatch(L$setTheta(o2, L$getTheta(L$setPar(o2, c(1, 0, 1, 2, -0.5))))@par, error = conditionMessage)
-stopifnot(identical(err, "missing value where TRUE/FALSE needed"))
+## setTheta fallback (sigma[2] == 0), lme4 2.1-0 .rhoFallback: the closest pair of nonzero
+## rows (ar1: signed k-th root, so rho < 0 over two lags works; 2.0-6 gave NaN^(1/2) and
+## an error), and NA + a warning when no pair of nonzero sds exists (2.0-6: an error).
+## Written to cov/fallback.txt: key<TAB>value (D8), values %.17g, NA as "NA".
+fb <- character()
+for (cs in list(list("ar1", 4L, c(1, 0, 1, 2, -0.5)), list("ar1", 4L, c(1, 0, 0, 2, -0.5)),
+                list("ar1", 4L, c(0, 0, 0, 2, 0.3)), list("ar1", 3L, c(1, 0, 2, -0.7)),
+                list("cs", 3L, c(0, 0, 1, 0.5)), list("cs", 4L, c(1, 0, 2, 0, -0.2)),
+                list("cs", 4L, c(0, 0, 0, 0, 0.4)))) {
+    o <- new(paste0("Covariance.", cs[[1]]), nc = cs[[2]], hom = FALSE)
+    key <- paste0(cs[[1]], "_nc", cs[[2]], "_", paste(cs[[3]], collapse = "_"))
+    th <- L$getTheta(L$setPar(o, cs[[3]]))
+    ws <- character()
+    pb <- withCallingHandlers(L$setTheta(o, th)@par,
+                              warning = function(w) { ws <<- c(ws, conditionMessage(w))
+                                                      invokeRestart("muffleWarning") })
+    fmt <- function(v) paste(ifelse(is.na(v), "NA", sprintf("%.17g", v)), collapse = " ")
+    fb <- c(fb, paste0(key, "_par\t", fmt(cs[[3]])), paste0(key, "_theta\t", fmt(th)),
+            paste0(key, "_parback\t", fmt(pb)), paste0(key, "_warnings\t", paste(ws, collapse = "\\n")))
+}
+writeLines(c("# setTheta fallback (sigma[2] == 0), lme4 2.1-0; tools/gen_fixture_random.R", fb),
+           file.path(out, "fallback.txt"))
 
 ## deparse() of calls in random terms (the column names R gives transforms)
 ex <- c("log(x+1)", "I(x^2)", "exp(x/2)", "sqrt( x )", "I(x*2-1)", "I(-x)", "I(x - (1+x))",
