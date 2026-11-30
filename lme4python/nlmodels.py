@@ -94,6 +94,15 @@ def _f(x) -> np.ndarray:
     return np.asarray(x, dtype=np.float64)
 
 
+def _quiet(f):
+    """R's arithmetic is silent on inf/NaN results; numpy's would warn (pitfall 93)."""
+    def g(*args):
+        with np.errstate(all="ignore"):
+            return f(*args)
+    g.__name__, g.__doc__ = f.__name__, f.__doc__
+    return g
+
+
 def _grad(value: np.ndarray, *cols) -> np.ndarray:
     """``.grad <- array(0, c(length(.value), k)); .grad[, j] <- col_j`` (recycled)."""
     g = np.zeros((np.size(value), len(cols)))
@@ -104,6 +113,7 @@ def _grad(value: np.ndarray, *cols) -> np.ndarray:
 
 # ---- the ten models (R 4.5.3 deparse; comments: R's statements) ---------------------
 
+@_quiet
 def SSasymp(input, Asym, R0, lrc):
     input, Asym, R0, lrc = map(_f, (input, Asym, R0, lrc))
     e1 = R0 - Asym                                   # .expr1 <- R0 - Asym
@@ -113,6 +123,7 @@ def SSasymp(input, Asym, R0, lrc):
     return value, _grad(value, 1 - e5, e5, -(e1 * (e5 * (e2 * input))))
 
 
+@_quiet
 def SSasympOff(input, Asym, lrc, c0):
     input, Asym, lrc, c0 = map(_f, (input, Asym, lrc, c0))
     e1 = r_exp(lrc)
@@ -123,6 +134,7 @@ def SSasympOff(input, Asym, lrc, c0):
     return value, _grad(value, e6, Asym * (e5 * (e1 * e3)), -(Asym * (e5 * e1)))
 
 
+@_quiet
 def SSasympOrig(input, Asym, lrc):
     input, Asym, lrc = map(_f, (input, Asym, lrc))
     e1 = r_exp(lrc)
@@ -132,6 +144,7 @@ def SSasympOrig(input, Asym, lrc):
     return value, _grad(value, e5, Asym * (e4 * (e1 * input)))
 
 
+@_quiet
 def SSbiexp(input, A1, lrc1, A2, lrc2):
     input, A1, lrc1, A2, lrc2 = map(_f, (input, A1, lrc1, A2, lrc2))
     e1 = r_exp(lrc1)
@@ -143,6 +156,7 @@ def SSbiexp(input, A1, lrc1, A2, lrc2):
                         -(A2 * (e9 * (e6 * input))))
 
 
+@_quiet
 def SSfol(Dose, input, lKe, lKa, lCl):
     Dose, input, lKe, lKa, lCl = map(_f, (Dose, input, lKe, lKa, lCl))
     e4 = Dose * r_exp((lKe + lKa) - lCl)
@@ -161,6 +175,7 @@ def SSfol(Dose, input, lKe, lKa, lCl):
                         -e16)
 
 
+@_quiet
 def SSfpl(input, A, B, xmid, scal):
     input, A, B, xmid, scal = map(_f, (input, A, B, xmid, scal))
     e1 = B - A
@@ -175,6 +190,7 @@ def SSfpl(input, A, B, xmid, scal):
     return value, _grad(value, 1 - e8, e8, -xm, xm * e_2)
 
 
+@_quiet
 def SSgompertz(x, Asym, b2, b3):
     x, Asym, b2, b3 = map(_f, (x, Asym, b2, b3))
     e2 = r_pow(b3, x)
@@ -184,6 +200,7 @@ def SSgompertz(x, Asym, b2, b3):
                         -Asym * (e4 * (b2 * (r_pow(b3, x - 1) * x))))
 
 
+@_quiet
 def SSlogis(input, Asym, xmid, scal):
     input, Asym, xmid, scal = map(_f, (input, Asym, xmid, scal))
     e1 = xmid - input
@@ -196,6 +213,7 @@ def SSlogis(input, Asym, xmid, scal):
     return value, _grad(value, 1 / e4, -xm, xm * e_2)
 
 
+@_quiet
 def SSmicmen(input, Vm, K):
     input, Vm, K = map(_f, (input, Vm, K))
     e1 = Vm * input
@@ -204,6 +222,7 @@ def SSmicmen(input, Vm, K):
     return value, _grad(value, input / e2, -(e1 / r_pow(e2, 2.0)))
 
 
+@_quiet
 def SSweibull(x, Asym, Drop, lrc, pwr):
     x, Asym, Drop, lrc, pwr = map(_f, (x, Asym, Drop, lrc, pwr))
     e1 = r_exp(lrc)
