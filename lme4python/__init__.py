@@ -71,3 +71,7 @@ from .plots import (dotplot_ranef, dotplot_ranef_data, plot_merMod, plot_merMod_
 __all__ += ["dotplot_ranef", "dotplot_ranef_data", "plot_merMod", "plot_merMod_data",  # Track Z3
             "plot_ranef_data", "qqmath_merMod", "qqmath_merMod_data", "qqmath_ranef",
             "qqmath_ranef_data", "xyplot_profile", "xyplot_profile_data"]
+from .plots import (densityplot_profile_data, dotplot_coef_data, plot_allFit_data,  # Track Z3
+                    plot_coef_data)
+__all__ += ["densityplot_profile_data", "dotplot_coef_data", "plot_allFit_data",  # Track Z3
+            "plot_coef_data"]
