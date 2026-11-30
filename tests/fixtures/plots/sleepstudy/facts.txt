@@ -65,6 +65,27 @@ prof_conf_npanel	4
 prof_conf_condlevels	.sig01	.sig02	.sig03	.sigma
 prof_conf_strip	sigma[1L]	sigma[2L]	sigma[3L]	sigma
 prof_conf_calls	1:grid	1:segments	1:abline	1:lines	2:grid	2:segments	2:abline	2:lines	3:grid	3:segments	3:abline	3:lines	4:grid	4:segments	4:abline	4:lines
+dens_ylab	density
+dens_npanel	6
+dens_condlevels	.sig01	.sig02	.sig03	.sigma	(Intercept)	Days
+dens_strip	sigma[1L]	sigma[2L]	sigma[3L]	sigma	(Intercept)	Days
+dens_calls	1:grid	1:lines	2:grid	2:lines	3:grid	3:lines	4:grid	4:lines	5:grid	5:lines	6:grid	6:lines
+dens_np_ylab	density
+dens_np_npanel	6
+dens_np_condlevels	.sig01	.sig02	.sig03	.sigma	(Intercept)	Days
+dens_np_strip	sigma[1L]	sigma[2L]	sigma[3L]	sigma	(Intercept)	Days
+dens_np_calls	1:grid	1:lines	2:grid	2:lines	3:grid	3:lines	4:grid	4:lines	5:grid	5:lines	6:grid	6:lines
+dotcoef_names	Subject
+dotcoef_Subject_main	Subject
+dotcoef_Subject_npanel	2
+dotcoef_Subject_condlevels	(Intercept)	Days
+dotcoef_Subject_ylevels	309	310	370	349	350	334	335	371	308	369	351	332	372	333	352	331	330	337
+dotcoef_Subject_calls	1:abline	1:abline	1:points	2:abline	2:abline	2:points
+plotcoef_names	Subject
+plotcoef_Subject_xlab	Days
+plotcoef_Subject_ylab	(Intercept)
+plotcoef_Subject_npanel	1
+plotcoef_Subject_calls	1:points
 plot_form_xlab	fitted(.)
 plot_form_ylab	resid(., type = "pearson")
 plot_form_npanel	18
@@ -75,3 +96,13 @@ plotre_Subject_xlab	Days
 plotre_Subject_ylab	(Intercept)
 plotre_Subject_npanel	1
 plotre_Subject_calls	1:points
+allfit16_xlab	values
+allfit16_ylab	opt
+allfit16_strip	(Intercept)	Days
+allfit16_ylevels1	Nelder_Mead	bobyqa	n.NLOPT_LN_BOBYQ	n.NLOPT_LN_NELDE	nlminbwrap
+allfit16_ylevels2	Nelder_Mead	bobyqa	n.NLOPT_LN_BOBYQ	n.NLOPT_LN_NELDE	nlminbwrap
+allfit4_xlab	values
+allfit4_ylab	opt
+allfit4_strip	(Intercept)	Days
+allfit4_ylevels1	Nl_M	bbyq	n.NLOPT_LN_B	n.NLOPT_LN_N	nlmn
+allfit4_ylevels2	Nl_M	bbyq	n.NLOPT_LN_B	n.NLOPT_LN_N	nlmn

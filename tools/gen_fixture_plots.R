@@ -166,13 +166,50 @@ run_lmm_case <- function(case, m, prof = TRUE) {
         put_trellis("prof", xyplot(pr))
         put_trellis("prof_abs", xyplot(pr, absVal = TRUE))
         put_trellis("prof_conf", xyplot(pr, conf = c(0.9, 0.5), which = "theta_"))
+        ## tier 2: densityplot.thpr
+        put_trellis("dens", densityplot(pr))
+        put_trellis("dens_np", densityplot(pr, npts = 51, upper = 0.99))
     }
+    ## tier 2: dotplot.coef.mer / plot.coef.mer (R fails when one column varies)
+    ## dotplot.coef.mer re-evaluates its call in its own frame: the object must be global
+    assign("cf", coef(m), envir = globalenv())
+    put_trellis_list("dotcoef", dotplot(cf))
+    pc <- tryCatch(plot(cf), error = function(e) e)
+    if (inherits(pc, "error")) fact("plotcoef_error", conditionMessage(pc))
+    else put_trellis_list("plotcoef", pc)
     m
 }
 
 m <- run_lmm_case("sleepstudy", lmer(Reaction ~ Days + (Days | Subject), sleepstudy))
 put_trellis("plot_form", plot(m, resid(., type = "pearson") ~ fitted(.) | Subject))
 put_trellis_list("plotre", plot(ranef(m)))
+
+## tier 2: lme4:::plot.allFit (ggplot2; unregistered in 2.0-6, so called with :::).
+## ggplot's discrete y scale sorts with the locale's collation: use C (code point,
+## DESIGN D9 B2) so the order is the one lme4python documents.
+af <- suppressMessages(allFit(m, verbose = FALSE))
+stopifnot(identical(names(af), c("bobyqa", "Nelder_Mead", "nlminbwrap",
+                                 "nloptwrap.NLOPT_LN_NELDERMEAD", "nloptwrap.NLOPT_LN_BOBYQA")))
+local({
+    old <- Sys.getlocale("LC_COLLATE"); on.exit(Sys.setlocale("LC_COLLATE", old))
+    Sys.setlocale("LC_COLLATE", "C")
+    suppressPackageStartupMessages(library(ggplot2))   # plot.allFit calls aes() unqualified
+    on.exit(detach("package:ggplot2"), add = TRUE)
+    stopifnot(packageVersion("ggplot2") == "4.0.3")
+    for (abbr in list(16, 4)) {
+        k <- paste0("allfit", abbr)
+        b <- ggplot2::ggplot_build(lme4:::plot.allFit(af, abbr = abbr))
+        d <- b$data[[1]]; lay <- b$layout$layout
+        labs <- ggplot2::get_labs(b$plot)
+        fact(paste0(k, "_xlab"), labs$x); fact(paste0(k, "_ylab"), labs$y)
+        fact(paste0(k, "_strip"), as.character(lay$ind))
+        for (i in seq_len(nrow(lay))) {
+            r <- d$PANEL == lay$PANEL[i]
+            put(sprintf("%s_p%d_x", k, i), d$x[r]); put(sprintf("%s_p%d_y", k, i), as.numeric(d$y[r]))
+            fact(sprintf("%s_ylevels%d", k, i), b$layout$panel_params[[i]]$y$get_labels())
+        }
+    }
+})
 close_case("sleepstudy, lmer REML Reaction ~ Days + (Days | Subject)")
 
 m <- run_lmm_case("penicillin", lmer(diameter ~ 1 + (1 | plate) + (1 | sample), Penicillin))
@@ -182,3 +219,13 @@ close_case("Penicillin, lmer REML diameter ~ 1 + (1 | plate) + (1 | sample)")
 m <- run_lmm_case("cbpp", glmer(cbind(incidence, size - incidence) ~ period + (1 | herd),
                                 cbpp, family = binomial), prof = FALSE)
 close_case("cbpp, glmer binomial cbind(incidence, size - incidence) ~ period + (1 | herd)")
+
+## stripExpr labels (profile panels) for every parameter-name pattern
+open_case("strip")
+nms <- c(".sig01", ".lsig02", ".sigsq03", ".sigma", ".lsigma", ".sigmasq", ".sig12",
+         "sd_(Intercept)|Subject", "cor_Days.(Intercept)|Subject", "(Intercept)", "Days")
+sl <- eval(lme4:::stripExpr(list(), nms)$strip)
+fact("names", nms)
+fact("strip", vapply(environment(sl)$args$factor.levels, function(e) if (is.character(e)) e else
+                     paste(deparse(e), collapse = ""), ""))
+close_case("lme4:::stripExpr")

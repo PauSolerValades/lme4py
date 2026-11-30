@@ -423,6 +423,117 @@ def xyplot_profile_data(pr, levels=None, conf=(0.5, 0.8, 0.9, 0.95, 0.99),
             "panels": panels}
 
 
+
+# ---- tier 2 (data only) -------------------------------------------------------------------
+
+_M_1_SQRT_2PI = 0.398942280401432677939946059934
+
+
+def _dnorm(x: float) -> float:
+    """nmath dnorm4(x, 0, 1, FALSE) (R 4.5.3, not MATHLIB_FAST_dnorm), libm exp."""
+    if math.isnan(x):
+        return x
+    x = abs(x)
+    if x >= 2 * math.sqrt(1.7976931348623157e308):
+        return 0.0
+    if x < 5:
+        return _M_1_SQRT_2PI * math.exp(-0.5 * x * x) / 1.0
+    if x > math.sqrt(-2 * math.log(2) * (-1021 + 1 - 53)):
+        return 0.0
+    x1 = math.ldexp(float(round(math.ldexp(x, 16))), -16)   # R_forceint: nearbyint (even)
+    x2 = x - x1
+    return _M_1_SQRT_2PI / 1.0 * (math.exp(-0.5 * x1 * x1) * math.exp((-0.5 * x2 - x1) * x2))
+
+
+def densityplot_profile_data(pr, npts: int = 201, upper: float = 0.999) -> dict:
+    """R ``densityplot(profile(m), npts, upper)`` (densityplot.thpr via profile.R's
+    ``dens``): per parameter, the profile-based density ``dnorm(zeta(x)) * zeta'(x)``
+    on ``npts`` points between the backward spline at -+qnorm(upper); drawn as a
+    line with a grid (lattice type = c("l", "g"))."""
+    import warnings
+    from . import splines
+    from .modular import _r_pow
+    npts = int(npts)
+    names = list(pr.forward)
+    if not (npts > 0 and 0.5 < upper < 1 and names == list(pr.backward)):
+        raise ValueError("npts > 0, 0.5 < upper < 1 and matching splines are required")
+    q = qnorm(upper)
+    zeta = np.array([-1 * q, 1 * q])
+    bad, rng = [], {}
+    for nm in names:
+        bs = pr.backward[nm]
+        if not isinstance(bs, splines.PolySpline):
+            rng[nm] = np.full(npts, math.nan)
+            bad.append(nm)
+            continue
+        r0 = splines.predict(bs, zeta)
+        if math.isnan(r0[0]):
+            r0[0] = 0.0
+        if math.isnan(r0[1]):
+            for e in _seq_len_out(-4.0, -1.0, 21):
+                r0[1] = splines.predict(bs, [qnorm(1 - _r_pow(10.0, float(e)))])[0]
+                if not math.isnan(r0[1]):
+                    break
+            if math.isnan(r0[1]):         # R then fails building its data frame (gl length)
+                raise NotImplementedError(f"densityplot: no upper bound for the profile of {nm}")
+        rng[nm] = _seq_len_out(float(r0[0]), float(r0[1]), npts)
+    panels = []
+    for nm in names:
+        spl, x = pr.forward[nm], rng[nm]
+        if isinstance(spl, splines.PolySpline):
+            zz = splines.predict(spl, x)
+            dens = np.array([_dnorm(float(z)) for z in zz]) * splines.predict(spl, x, deriv=1)
+        else:
+            dens = np.full(npts, math.nan)
+        panels.append({"strip": _strip_expr(nm), "name": nm, "x": x, "y": dens,
+                       "draw": [("grid", {"h": -1, "v": -1}), ("lines", {"x": x, "y": dens})]})
+    if bad:
+        warnings.warn("unreliable profiles for some variables skipped: " + ", ".join(bad))
+    return {"xlab": None, "ylab": "density", "main": None, "panels": panels}
+
+
+def dotplot_coef_data(cf: dict, main: bool = True, transf=None, level: float = 0.95) -> dict:
+    """R ``dotplot(coef(m))`` (dotplot.coef.mer = dotplot.ranef.mer on the
+    coefficients; no intervals, ``coef`` has no conditional variances)."""
+    return dotplot_ranef_data(cf, main, transf, level)
+
+
+def plot_coef_data(cf: dict) -> dict:
+    """R ``plot(coef(m))`` (plot.coef.mer): drop the columns constant over levels,
+    then ``plot(ranef)``'s layout. With one varying column R's ``[, j]`` drops the
+    frame to a vector and lme4 2.0-6 fails; so does this (ValueError, R's message)."""
+    from .accessors import RanefFrame
+    reduced = {}
+    for nx, f in cf.items():
+        keep = {k: v for k, v in f.columns.items() if not np.all(v == v[0])}
+        if len(keep) == 1:
+            raise ValueError("argument must be coercible to non-negative integer "
+                             "(lme4 2.0-6 plot.coef.mer: one varying coefficient)")
+        reduced[nx] = RanefFrame(keep, list(f.row_names))
+    return plot_ranef_data(reduced)
+
+
+def plot_allFit_data(x, abbr: int | None = 16) -> dict:
+    """lme4 2.0-6 ``plot.allFit(x, abbr)`` (internal, not registered as a method;
+    ggplot2): one panel per fixed effect, each optimizer's estimate (x) against the
+    optimizer's (abbreviated) name; ``ylevels`` = the names sorted in code-point order
+    (R's ggplot sorts with the locale's collation; the fixture uses C, DESIGN D9 B2),
+    drawn at y = 1..n."""
+    from .allfit import summary_allFit
+    from .rformat import abbreviate
+    ss = summary_allFit(x)
+    opt = list(ss.fit_names)
+    if abbr is not None:
+        opt = abbreviate(opt, minlength=abbr)
+    lev = sorted(set(opt))
+    y = np.array([float(lev.index(o) + 1) for o in opt])
+    panels = []
+    for j, nm in enumerate(ss.fixef_names):
+        v = np.asarray(ss.fixef[:, j], dtype=np.float64)
+        panels.append({"strip": nm, "x": v, "y": y, "draw": [("points", {"x": v, "y": y})]})
+    return {"xlab": "values", "ylab": "opt", "main": None, "ylevels": lev, "panels": panels}
+
+
 # ---- matplotlib renderers (tier 1; DESIGN D34) --------------------------------------------
 # matplotlib is imported inside the functions and is not a dependency. Artists hold the
 # *_data arrays unchanged; the lattice look is not imitated.

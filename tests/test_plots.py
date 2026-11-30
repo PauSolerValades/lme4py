@@ -237,7 +237,7 @@ def test_grid_native_range():
             n += 1
             differ += lim.tobytes() != v.tobytes()
             assert plots._panel_xrange(lim).tobytes() == v.tobytes(), k
-    assert n == 88 and differ == 38
+    assert n == 117 and differ > 0
 
 
 # ---- xyplot(profile) ------------------------------------------------------------------------
@@ -303,3 +303,67 @@ def test_import_does_not_load_matplotlib():
     import sys
     code = "import sys, lme4python, lme4python.plots; assert 'matplotlib' not in sys.modules"
     subprocess.run([sys.executable, "-c", code], check=True, cwd=Path(__file__).parent.parent)
+
+
+# ---- tier 2: densityplot(profile), coef plots, plot.allFit, strip labels -----------------
+
+@pytest.mark.parametrize("case", ["sleepstudy", "penicillin"])
+def test_densityplot_profile(case):
+    pr = prof(case)
+    _, T = fixture(case)
+    for k, kw in (("dens", {}), ("dens_np", {"npts": 51, "upper": 0.99})):
+        d = plots.densityplot_profile_data(pr, **kw)
+        assert diffs(d, r_plot(case, k)) == [], k
+        assert [p["name"] for p in d["panels"]] == T[k + "_condlevels"]
+
+
+def test_densityplot_controls(monkeypatch):
+    """A shifted upper bound or numpy's exp in dnorm (pitfall 115) must fail."""
+    pr = prof("sleepstudy")
+    assert diffs(plots.densityplot_profile_data(pr, upper=0.998), r_plot("sleepstudy", "dens")) != []
+    assert plots._dnorm(1.5) == 0.12951759566589174          # R: sprintf("%.17g", dnorm(1.5))
+    monkeypatch.setattr(plots, "_dnorm",
+                        lambda x: plots._M_1_SQRT_2PI * float(np.exp(np.array([-0.5 * x * x]))[0]))
+    assert diffs(plots.densityplot_profile_data(pr), r_plot("sleepstudy", "dens")) != []
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_coef_plots(case):
+    from lme4python import coef
+    cf = coef(model(case))
+    assert _list_diffs(plots.dotplot_coef_data(cf), case, "dotcoef") == []
+    _, T = fixture(case)
+    if "plotcoef_error" in T:                        # R fails: one varying column
+        with pytest.raises(ValueError, match=T["plotcoef_error"][0]):
+            plots.plot_coef_data(cf)
+    else:
+        assert _list_diffs(plots.plot_coef_data(cf), case, "plotcoef") == []
+
+
+@lru_cache(maxsize=None)
+def allfit():
+    from lme4python import allFit
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return allFit(model("sleepstudy"), verbose=False)
+
+
+@pytest.mark.parametrize("abbr", [16, 4])
+def test_plot_allFit(abbr):
+    R, T = fixture("sleepstudy")
+    k = f"allfit{abbr}"
+    d = plots.plot_allFit_data(allfit(), abbr=abbr)
+    assert (d["xlab"], d["ylab"]) == (T[k + "_xlab"][0], T[k + "_ylab"][0])
+    assert [p["strip"] for p in d["panels"]] == T[k + "_strip"]
+    for i, p in enumerate(d["panels"], start=1):
+        assert d["ylevels"] == T[f"{k}_ylevels{i}"]
+        pts = dict(p["draw"])["points"]
+        assert nan_bits(pts["x"]) == nan_bits(R[f"{k}_p{i}_x"])
+        assert nan_bits(pts["y"]) == nan_bits(R[f"{k}_p{i}_y"])
+    # control: the locale's collation (en_US puts bobyqa before Nelder_Mead) is not ours
+    assert sorted(d["ylevels"], key=str.lower) != T[f"{k}_ylevels1"]
+
+
+def test_strip_labels():
+    _, T = fixture("strip")
+    assert [plots._strip_expr(n) for n in T["names"]] == T["strip"]

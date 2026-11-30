@@ -89,6 +89,28 @@ prof_conf_npanel	3
 prof_conf_condlevels	.sig01	.sig02	.sigma
 prof_conf_strip	sigma[1L]	sigma[2L]	sigma
 prof_conf_calls	1:grid	1:segments	1:abline	1:lines	2:grid	2:segments	2:abline	2:lines	3:grid	3:segments	3:abline	3:lines
+dens_ylab	density
+dens_npanel	4
+dens_condlevels	.sig01	.sig02	.sigma	(Intercept)
+dens_strip	sigma[1L]	sigma[2L]	sigma	(Intercept)
+dens_calls	1:grid	1:lines	2:grid	2:lines	3:grid	3:lines	4:grid	4:lines
+dens_np_ylab	density
+dens_np_npanel	4
+dens_np_condlevels	.sig01	.sig02	.sigma	(Intercept)
+dens_np_strip	sigma[1L]	sigma[2L]	sigma	(Intercept)
+dens_np_calls	1:grid	1:lines	2:grid	2:lines	3:grid	3:lines	4:grid	4:lines
+dotcoef_names	plate	sample
+dotcoef_plate_main	plate
+dotcoef_plate_npanel	1
+dotcoef_plate_condlevels	(Intercept)
+dotcoef_plate_ylevels	g	s	x	u	i	j	w	f	q	r	v	e	p	c	d	l	n	a	b	h	k	o	t	m
+dotcoef_plate_calls	1:abline	1:abline	1:points
+dotcoef_sample_main	sample
+dotcoef_sample_npanel	1
+dotcoef_sample_condlevels	(Intercept)
+dotcoef_sample_ylevels	F	B	D	E	C	A
+dotcoef_sample_calls	1:abline	1:abline	1:points
+plotcoef_error	argument must be coercible to non-negative integer
 plotre_names	plate	sample
 plotre_plate_xlab	qnorm
 plotre_plate_ylab	(Intercept)
