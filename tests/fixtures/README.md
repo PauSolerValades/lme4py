@@ -76,3 +76,14 @@ post-fit arrays, `summary.txt`/`print.txt`/`simulate.txt` and (grouseticks)
 `verbose.txt`. `nmath/`: R's `digamma`/`trigamma` on 527 points and
 `negative.binomial(theta)$family` names. Generator `tools/gen_fixture_glmer_nb.R`
 (re-running is byte-identical).
+
+## glmm_inference/<case> (Track Z1)
+
+Genuine R `profile()` / `confint(method = "profile" | "boot")` / `bootMer()` /
+`refit(m, simulate(m, seed = 7))` / `getME(m, "devfun")` on glmer fits: `cbpp_nAGQ1`,
+`cbpp_nAGQ0` (R's profile error), `cbpp_weights` (proportion + weights), `grouseticks`
+(poisson), `epil_nb` (glmer.nb), `sleep_gamma` (R's profile error for a scale family);
+`rng_var`: R's `rpois` (mu >= 10) and `var()` on random input. Conditions
+(`*_conditions`, `*_error`, `*_output`) in facts.txt. Profiles are generated after the
+bootstraps: R's GLMM devfun2 writes into the fit's own Lambdat (Track Z1 notes).
+Generator `tools/gen_fixture_glmm_inference.R` (re-running is byte-identical).

@@ -528,6 +528,15 @@ class SimFrame:
     na_action: Any = None
 
 
+def sim_list(sf: SimFrame) -> list[tuple[str, Any]]:
+    """R's ``ss[[i]]`` (Track Z1): the data.frame's columns, a binomial two-column
+    simulation (``sim_k.<a>``, ``sim_k.<b>``) joined back into one n x 2 matrix."""
+    out: dict[str, list] = {}
+    for k, v in sf.columns.items():
+        out.setdefault(k.split(".", 1)[0], []).append(v)
+    return [(k, v[0] if len(v) == 1 else np.column_stack(v)) for k, v in out.items()]
+
+
 _MISSING = object()
 
 

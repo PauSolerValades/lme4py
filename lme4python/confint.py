@@ -122,7 +122,9 @@ def confint(m, parm=None, level: float = 0.95, method: str = "profile", zeta=Non
         from .profiling import convParToProfPar
 
         def FUN(x):
-            ss = convParToProfPar(x.optinfo.val, x.reCovs, "sdcor", sc=x.sigma)
+            from .glmer import hasNoScale                # Track Z1: GLMM without scale
+            useSc = not (getattr(x, "GLMM", False) and hasNoScale(x.family.family))
+            ss = convParToProfPar(x.optinfo.val, x.reCovs, "sdcor", sc=x.sigma if useSc else None)
             return {**dict(zip(vn, ss.tolist())), **x.fixef}
     bb = bootMer(m, FUN=FUN, nsim=nsim, **kw)
     if np.all(np.isnan(bb.t)):

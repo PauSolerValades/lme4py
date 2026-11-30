@@ -548,6 +548,7 @@ def glmer(formula: str, data: Mapping[str, Any], family="gaussian",
         return lmer(formula, data, control=control, start=start, verbose=verbose,
                     contrasts=contrasts, subset=subset, weights=weights,
                     na_action=na_action, offset=offset)
+    control_arg = control                  # R's call$control: NULL unless given (Track Z1)
     control = control if control is not None else driver.glmerControl()
     lf = lFormula(formula, data, REML=False, contrasts=contrasts, subset=subset,
                   weights=weights, na_action=na_action, offset=offset,
@@ -603,7 +604,7 @@ def glmer(formula: str, data: Mapping[str, Any], family="gaussian",
         frame["(weights)"] = lf.weights
     m.frame, m.call = frame, {"formula": formula, "family": fam, "nAGQ": nAGQ}
     m.call["data"] = data
-    m.call.update({k: v for k, v in (("control", control), ("contrasts", contrasts),
+    m.call.update({k: v for k, v in (("control", control_arg), ("contrasts", contrasts),
                                      ("subset", subset), ("weights", weights),
                                      ("offset", offset), ("start", start)) if v is not None})
     if verbose:
