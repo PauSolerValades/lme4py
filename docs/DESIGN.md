@@ -914,3 +914,20 @@ create them with `matplotlib.pyplot.subplots` (as scipy/statsmodels do), else
 never touch pyplot. Return the Axes (a list for multi-panel).
 Renderers are tested by data (artists hold the `*_data` output, labels = R's
 strings), never by pixels. Lattice look is not imitated.
+
+## D35 — `DESIGN` Track Z1: GLMM inference (profile, bootMer, confint, refit newresp) `DECIDED`
+
+`profile`, `confint(method = "profile" | "boot")`, `bootMer` and `refit(m, newresp)`
+for glmer / glmer.nb fits port lme4 2.0-6's GLMM branches: devfun2 over
+`getME(m, "devfun")` (= a fresh `mkGlmerDevfun` at the fitted theta; nAGQ 0 gives R's
+`theta size mismatch` error), fixed effects profiled in the main loop, the fit's stage-2
+optimizer; refit's `newresp` path incl. the two-column binomial branch; bootFun without
+sigma for no-scale families. Bitwise vs R (tests/test_glmm_inference.py, fixtures
+glmm_inference/, tools/gen_fixture_glmm_inference.R): cbpp nAGQ 0/1/2, weighted
+proportions, grouseticks poisson, epil glmer.nb. Fixed on the way: `rpois` Step Q
+uniform, `var()`'s long double deviations, glmer's `call$control` (only when given).
+- **Z1-1** R's GLMM devfun2 writes into the fit's own `Lambdat` (after `confint(m)`,
+  R's `ranef(m)` is 0); Python copies (D9) — ESCALATION_Z1, owner to confirm.
+- **Z1-2** binomial matrix simulations: `prediction.sim_list(sf)` = R's `ss[[k]]`.
+- **Z1-3** not ported: factor `newresp`, `newweights`, two-column `newresp` with prior
+  weights (needs C API `lm_setWeights`).

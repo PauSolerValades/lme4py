@@ -792,3 +792,30 @@ refit() starts PIRLS from `object@pp$copy()`; a fresh merPredD gives the same
 bits on the Y4 fits (PIRLS re-converges to the same fixed point). A passing
 fixture then says nothing about that step. **Check:** mutate the step; if the
 fixture still passes, record it as untested instead of verified.
+
+## 118. A getter can hand the C++ the fit's own buffer
+
+`getME(m, "devfun")` of a glmer fit builds a new merPredD on `getME(m, "Lambdat")`
+uncopied; every `setTheta` of `profile()`/`confint()` writes into the fit, and R's
+`ranef(m)` is then 0. A fixture taken after a profile records the corrupted state.
+**Check:** `ranef(m)` before and after `profile(m, which = "theta_")` in R.
+
+## 119. An LDOUBLE variable makes the subtraction long double too
+
+cov.c declares the mean `xxm` LDOUBLE, so `var()`'s `(xx[k] - xxm)` is a long double
+subtraction, not a double one squared in long double: 1 ulp in boot's `norm` CI.
+**Check:** `var()` on hundreds of random vectors (n = 2..40) vs R.
+
+## 120. A rejection step can reuse an earlier draw
+
+`rpois` (mu >= 10) Step Q tests the uniform drawn in Step S; a port passing 0 matches
+R until the first rejection, then the counts (not the stream position) differ.
+**Check:** `rpois` on thousands of mu in [10, 60] vs R.
+
+## 121. A stored call must hold what the user typed, not the defaults
+
+R's `x@call$control` is NULL when control was not given; `refit(control = <given>)`
+takes another branch (the fit's optimizer control). Storing the default made every
+nAGQ 0 bootstrap replicate differ by ~1e-7.
+**Check:** `x@call$control` in R for a default fit; bootMer with an optimizer whose stored
+control is not its default (bobyqa).
