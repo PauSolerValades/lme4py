@@ -114,3 +114,16 @@ their arguments `k_c<j>_<arg>` (arrays; text labels as facts), `k_p<i>_x/_y`
 (panel.args), `k_xlim[<i>]` (lattice limits), `k_dlim<i>` (`current.panel.limits()$xlim`
 at draw time). `strip/`: `lme4:::stripExpr` labels. Generator
 `tools/gen_fixture_plots.R` (re-running is byte-identical).
+
+## nlmer/<case> (Track N1)
+
+Genuine lme4 2.1-0 `nlmer()` fits (generator `tools/gen_fixture_nlmer.R`; re-running is
+byte-identical): `models/` (R 4.5.3's ten selfStart model functions on a 200-point grid:
+arguments, value, gradient; formals/pnames/gradient column names in `facts.txt`); one
+directory per fit (Orange, Theoph = lme4's tests/nlmer*.R, Loblolly, Puromycin, CO2,
+Indometh, DNase, ChickWeight, a `deriv()` model, NA + subset): data columns (factors as
+codes + `data_levels.txt` with the ordered flag), every devfun call (`trace_*`, phase
+codes in the manifest), the construction state before the first call (`init_pp_*`,
+`init_resp_*`, from `devFunOnly = TRUE`), the fit and its conditions (`facts.txt`);
+`errors/` (R's messages in `errors.txt`; the devfun calls before an error for nAGQ = 2
+and prior weights); `verbose/` (R's `verbose = 4` console text).
