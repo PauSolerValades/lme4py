@@ -1,5 +1,8 @@
 # Track M1 notes — lme4 2.0-6 -> 2.1-0
 
+> Integrated into DESIGN, pitfalls and ROADMAP after merge;
+> DESIGN entries are authoritative.
+
 Tests: `/tmp/lme4venv/bin/python -m pytest -q` (and `zig build test`), in `-Doptimize=debug|safe|fast`
 Repro: `tools/regen_fixtures.sh` (every `tools/gen_*.R`, lme4 2.1-0 now in the main R library)
 
