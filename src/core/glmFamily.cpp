@@ -5,7 +5,9 @@
 //
 // This file is part of lme4.
 //
-// lme4python port of lme4 2.0-6 src/glmFamily.cpp (GPL >= 2).
+// lme4python port of lme4 2.1-0 src/glmFamily.cpp (GPL >= 2; was 2.0-6 until
+// Track M1: 2.1-0 only adds the $dispersion members of the R-list constructor,
+// not ported, see glmFamily.h).
 // Changes from upstream, and nothing else:
 //   - Rcpp/R headers dropped; <Rmath.h> -> "Rmath.h" (src/compat, ported
 //     nmath, D27), <R.h>/<Rinternals.h> gone. Rcpp::Rcout debug blocks that
@@ -394,5 +396,9 @@ namespace glm {
 
     void   glmDist::setTheta(const double& theta) {
         throw std::invalid_argument("setTheta applies only to negative binomial");
+    }
+
+    bool   glmDist::hasFreeDispersion() const {
+        throw std::runtime_error("family not supported");
     }
 }

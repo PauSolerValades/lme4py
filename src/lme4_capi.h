@@ -32,7 +32,9 @@
 extern "C" {
 #endif
 
-#define LME4_CAPI_VERSION 9   /* 9: + lme4_glm_wrss (Track Y3 review). 8: + glmer C++ core (TRACK_Y1): glm_* and glmFamily_*,
+#define LME4_CAPI_VERSION 10  /* 10: lme4 2.1-0 (Track M1): + lme4_glm_phi; glmerLaplace/glmerAGQ
+                                    + dispProfile, maxPhiIter, qEff (R's CALLDEF 9 / 10 args).
+                                 9: + lme4_glm_wrss (Track Y3 review). 8: + glmer C++ core (TRACK_Y1): glm_* and glmFamily_*,
                                     pwrssUpdate, glmerLaplace, glmerAGQ
                                  7: + lme4_last_warning_count, lme4_last_warning;
                                     CHOLMOD errors -> LME4_ERR_RUNTIME (Track V)
@@ -237,6 +239,8 @@ int lme4_glm_updateMu(lme4_glmResp *resp, const double *gamma, int n, double *ou
 int lme4_glm_setOffset(lme4_glmResp *resp, const double *offset, int n);
 int lme4_glm_mu(lme4_glmResp *resp, double *out);
 int lme4_glm_eta(lme4_glmResp *resp, double *out);
+/* v10, R: glm_phi (2.1-0): the profiled dispersion (1 unless profiled). */
+int lme4_glm_phi(lme4_glmResp *resp, double *out);
 
 /* R: glmFamily_Create(fam) + its methods. */
 int lme4_glmFamily_Create(const char *family, const char *link, double theta,
@@ -259,10 +263,14 @@ int lme4_glmFamily_variance(lme4_glmFamily *fam, const double *mu, int n, double
  * a status. glmerAGQ's `fac` is 1-based (R's mapped grouping factor). */
 int lme4_pwrssUpdate(lme4_merPredD *pp, lme4_glmResp *rp, int uOnly,
                      double tol, int maxit, int verbose);
+/* v10 (lme4 2.1-0): dispProfile (R: glmerControl(disp_method) == "moment"), maxPhiIter,
+ * qEff (NaN = no degrees-of-freedom correction, R's NA). A failed phi loop gives 1e10. */
 int lme4_glmerLaplace(lme4_merPredD *pp, lme4_glmResp *rp, int nAGQ,
-                      double tol, int maxit, int verbose, double *out);
+                      double tol, int maxit, int verbose,
+                      int dispProfile, int maxPhiIter, double qEff, double *out);
 int lme4_glmerAGQ(lme4_merPredD *pp, lme4_glmResp *rp, double tol, int maxit,
-                  lme4_dmat GQmat, lme4_ivec fac, double verbose, double *out);
+                  lme4_dmat GQmat, lme4_ivec fac, double verbose,
+                  int dispProfile, int maxPhiIter, double qEff, double *out);
 
 #ifdef __cplusplus
 }

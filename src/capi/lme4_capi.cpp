@@ -14,6 +14,10 @@
 //   - v5 (Track P): NelderMead_* entries of the CALLDEF table, verbatim switch /
 //     setter calls (incl. upstream's NelderMead_setFtol_abs -> setFtol_rel);
 //     Rf_asReal/asInteger/asLogical done by the caller.
+//   - v10 (Track M1): lme4 2.1-0's glmer entries: glm_phi; glmerLaplace/glmerAGQ take
+//     dispProfile, maxPhiIter, qEff (CALLDEF 9 / 10 args) and run profilePhi()
+//     (PIRLS refresh, Gamma dispersion loop); internal_glmerWrkIter divides resDev by
+//     phi; glmerAGQ: devcCol(..., phi) and Laplace() for the fit term. Verbatim.
 //   - v7 (Track V, DESIGN E5): R's CHOLMOD error handler (lme4CholmodDecomposition.h).
 //     guard() resets its messages per call; a CHOLMOD error becomes LME4_ERR_RUNTIME
 //     with R's text (R: Rf_error), warnings stay readable via lme4_last_warning().
@@ -573,7 +577,12 @@ static double internal_glmerWrkIter(merPredD *pp, glmResp *rp, bool uOnly) {
         if (uOnly) pp->solveU();
         else pp->solve();
         rp->updateMu(pp->linPred(1.));
-        return rp->resDev() + pp->sqrL(1.);
+                                // deviance/data-fit term reweighted by
+                                // 1/phi (phi==1 reproduces the original
+                                // formula exactly); the ||u||^2 penalty
+                                // (sqrL) is untouched -- see
+                                // misc/README_Gamma_GLMMs.md
+        return rp->resDev() / rp->phi() + pp->sqrL(1.);
 }
 
 static void pwrssUpdate(glmResp *rp, merPredD *pp, bool uOnly,
@@ -619,35 +628,99 @@ int lme4_pwrssUpdate(lme4_merPredD *pp, lme4_glmResp *rp, int uOnly,
     });
 }
 
+// external.cpp (2.1-0) profilePhi, verbatim (comments shortened): PIRLS, with a nested
+// fixed-point loop on phi for free-dispersion families when dispProfile; then the
+// factorization is rebuilt at the accepted mean. false: even the fallback failed.
+static bool profilePhi(glmResp *rp, merPredD *pp, bool uOnly, double tol,
+                        int maxit, int verb, bool dispProfile, int maxPhiIter,
+                        double qEff) {
+    if (rp->hasFreeDispersion() && dispProfile) {
+        double phi = 1.;
+        double lastGoodPhi = 1.;
+        double n = rp->weights().sum();
+        if (std::isfinite(qEff)) n -= qEff;
+        double phiTol = 1e-8;
+        for (int outer = 0; outer < maxPhiIter; ++outer) {
+            rp->setPhi(phi);
+            try {
+                pwrssUpdate(rp, pp, uOnly, tol, maxit, verb);
+            } catch (std::runtime_error&) {
+                // discard delu/delb and retry once at the last phi that succeeded
+                pp->setDelu(Eigen::VectorXd::Zero(pp->u0().size()));
+                pp->setDelb(Eigen::VectorXd::Zero(pp->beta0().size()));
+                rp->updateMu(pp->linPred(1.));
+                phi = lastGoodPhi;
+                rp->setPhi(phi);
+                try {
+                    pwrssUpdate(rp, pp, uOnly, tol, maxit, verb);
+                } catch (std::runtime_error&) {
+                    return false;   // caller reports a flat sentinel deviance
+                }
+                break;
+            }
+            double phiNew = rp->resDev() / n;
+            bool cvgd = std::abs(phiNew - phi) / phi < phiTol;
+            lastGoodPhi = phi;
+            // damped update in log space
+            phi = std::exp(0.9 * std::log(phi) + 0.1 * std::log(phiNew));
+            if (cvgd) break;
+        }
+        rp->setPhi(phi);
+    } else {
+        // fixed-dispersion family (phi stays 1), or disp_method="old/buggy"
+        pwrssUpdate(rp, pp, uOnly, tol, maxit, verb);
+    }
+    // PIRLS updates mu after forming the working factorization. Rebuild
+    // it at the accepted mean and final phi before Laplace or AGQ uses it.
+    pp->updateXwts(rp->sqrtWrkWt());
+    pp->updateDecomp();
+    return true;
+}
+
 int lme4_glmerLaplace(lme4_merPredD *pp, lme4_glmResp *rp, int nAGQ,
-                      double tol, int maxit, int verbose, double *out) {
+                      double tol, int maxit, int verbose,
+                      int dispProfile, int maxPhiIter, double qEff, double *out) {
     return guard([&] {
         need_ptr(pp); need_ptr(rp); need_ptr(out);
-        pwrssUpdate(rp, pp, nAGQ, tol, maxit, verbose);
+        bool    uOnly(nAGQ);
+        if (!profilePhi(rp, pp, uOnly, tol, maxit, verbose, dispProfile, maxPhiIter, qEff)) {
+            *out = 1e10;
+            return;
+        }
         *out = rp->Laplace(pp->ldL2(), pp->ldRX2(), pp->sqrL(1.));
     });
 }
 
+int lme4_glm_phi(lme4_glmResp *resp, double *out) {
+    return guard([&] { need_ptr(resp); need_ptr(out); *out = resp->phi(); });
+}
+
 static Eigen::ArrayXd devcCol(const Eigen::VectorXi& fac,
-                              const Eigen::ArrayXd& u, const Eigen::ArrayXd& devRes) {
+                              const Eigen::ArrayXd& u, const Eigen::ArrayXd& devRes,
+                              double phi) {
     Eigen::ArrayXd ans(u.square());
-    for (int i = 0; i < devRes.size(); ++i) ans[fac[i] - 1] += devRes[i];
+    for (int i = 0; i < devRes.size(); ++i) ans[fac[i] - 1] += devRes[i] / phi;
     return ans;
 }
 
 static double sqrt2pi = std::sqrt(2. * M_PI);
 
 int lme4_glmerAGQ(lme4_merPredD *pp, lme4_glmResp *rp, double tol, int maxit,
-                  lme4_dmat GQmat, lme4_ivec fac, double verbose, double *out) {
+                  lme4_dmat GQmat, lme4_ivec fac, double verbose,
+                  int dispProfile, int maxPhiIter, double qEff, double *out) {
     return guard([&] {
         need_ptr(pp); need_ptr(rp); need_ptr(out);
         const MiVec ff(map(fac));
         if (ff.size() != rp->mu().size())
             throw std::invalid_argument("size of fac must match dimension of response vector");
 
-        pwrssUpdate(rp, pp, true, tol, maxit, (int) verbose); // should be a no-op
+        if (!profilePhi(rp, pp, true, tol, maxit, (int) verbose, dispProfile, maxPhiIter, qEff)) {
+            *out = 1e10;
+            return;
+        }
+        double phi(rp->phi());
 
-        const Eigen::ArrayXd devc0(devcCol(ff, pp->u(1.).array(), rp->devResid()));
+        const Eigen::ArrayXd devc0(devcCol(ff, pp->u(1.).array(), rp->devResid(), phi));
         const unsigned int q(pp->u0().size());
         if (pp->L().factor()->nzmax != (int) q)
             throw std::invalid_argument("AGQ only defined for a single scalar random-effects term");
@@ -664,13 +737,16 @@ int lme4_glmerAGQ(lme4_merPredD *pp, lme4_glmResp *rp, double tol, int maxit,
             else {
                 pp->setU0(zknot * sd.matrix()); // to be added to current delu
                 rp->updateMu(pp->linPred(1.));
-                mult += (-0.5 * (devcCol(ff, pp->u(1.).array(), rp->devResid()) - devc0) -
+                mult += (-0.5 * (devcCol(ff, pp->u(1.).array(), rp->devResid(), phi) - devc0) -
                          GQm(i, 2)).exp() * GQm(i, 1)/sqrt2pi;
             }
         }
         pp->setU0(Eigen::VectorXd::Zero(q)); // restore settings from pwrssUpdate
         rp->updateMu(pp->linPred(1.));
-        *out = devc0.sum() + pp->ldL2() - 2 * std::log(mult.prod());
+        // the density-based fit term of glmerLaplace (includes the phi-dependent
+        // normalizing constant via aic()), not the bare deviance sum devc0.sum()
+        *out = rp->Laplace(pp->ldL2(), 0., pp->sqrL(1.)) -
+               2 * std::log(mult.prod());
     });
 }
 

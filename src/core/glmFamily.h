@@ -6,7 +6,8 @@
 //
 // This file is part of lme4.
 //
-// lme4python port of lme4 2.0-6 src/glmFamily.h (GPL >= 2).
+// lme4python port of lme4 2.1-0 src/glmFamily.h (GPL >= 2; was 2.0-6 until
+// Track M1, which ported 2.1-0's hasFreeDispersion()).
 // Changes from upstream, and nothing else:
 //   - <RcppEigen.h> replaced by <Eigen/Dense>; Rcpp members (d_devRes,
 //     d_variance, d_aic, d_linkFun, d_linkInv, d_muEta, d_rho) removed: the
@@ -14,7 +15,11 @@
 //   - glmFamily's Rcpp::List constructor replaced by (family, link, theta)
 //     strings; an unsupported family/link throws std::runtime_error, so the C
 //     API reports "family/link not supported" (TRACK_Y1).
-//   - base glmDist/glmLink methods throw instead of Rf_eval-ing an R closure.
+//   - base glmDist/glmLink methods throw instead of Rf_eval-ing an R closure;
+//     so does base glmDist::hasFreeDispersion() (2.1-0 reads the R family's
+//     $dispersion there, with a one-time warning, and keeps d_familyName,
+//     d_hasDispersionField, d_dispersionField, d_warnedNoDispersion for it:
+//     dropped, the base glmDist is never constructed here).
 
 #ifndef LME4_GLMFAMILY_H
 #define LME4_GLMFAMILY_H
@@ -38,6 +43,11 @@ namespace glm {
          *   the value of aic is the deviance */
         virtual double           theta() const;
         virtual void          setTheta(const double&);
+        /**< whether this family has a free/estimated dispersion parameter
+         *   (Gamma, gaussian, inverse.gaussian) vs. a fixed one (poisson,
+         *   binomial, negative binomial) -- mirrors hasNoScale() in
+         *   R/utilities.R. */
+        virtual bool  hasFreeDispersion() const;
     };
 
     class binomialDist : public glmDist {
@@ -47,6 +57,7 @@ namespace glm {
         const ArrayXd devResid(const ArrayXd&, const ArrayXd&, const ArrayXd&) const;
         double             aic(const ArrayXd&, const ArrayXd&, const ArrayXd&,
                                const ArrayXd&, double) const;
+        bool  hasFreeDispersion() const {return false;}
     };
 
     class gammaDist : public glmDist {
@@ -56,6 +67,7 @@ namespace glm {
         const ArrayXd devResid(const ArrayXd&, const ArrayXd&, const ArrayXd&) const;
         double             aic(const ArrayXd&, const ArrayXd&, const ArrayXd&,
                                const ArrayXd&, double) const;
+        bool  hasFreeDispersion() const {return true;}
     };
 
     class GaussianDist : public glmDist {
@@ -65,6 +77,7 @@ namespace glm {
         const ArrayXd devResid(const ArrayXd&, const ArrayXd&, const ArrayXd&) const;
         double             aic(const ArrayXd&, const ArrayXd&, const ArrayXd&,
                                const ArrayXd&, double) const;
+        bool  hasFreeDispersion() const {return true;}
     };
 
     class inverseGaussianDist : public glmDist {
@@ -74,6 +87,7 @@ namespace glm {
         const ArrayXd devResid(const ArrayXd&, const ArrayXd&, const ArrayXd&) const;
         double             aic(const ArrayXd&, const ArrayXd&, const ArrayXd&,
                                const ArrayXd&, double) const;
+        bool  hasFreeDispersion() const {return true;}
     };
 
     class negativeBinomialDist : public glmDist {
@@ -87,6 +101,7 @@ namespace glm {
                                const ArrayXd&, double) const;
         double           theta() const {return d_theta;}
         void          setTheta(const double& ntheta) {d_theta = ntheta;}
+        bool  hasFreeDispersion() const {return false;}
     };
 
     class PoissonDist : public glmDist {
@@ -96,6 +111,7 @@ namespace glm {
         const ArrayXd devResid(const ArrayXd&, const ArrayXd&, const ArrayXd&) const;
         double             aic(const ArrayXd&, const ArrayXd&, const ArrayXd&,
                                const ArrayXd&, double) const;
+        bool  hasFreeDispersion() const {return false;}
     };
 
     class glmLink {
@@ -184,6 +200,7 @@ namespace glm {
                                const ArrayXd& wt, double dev) const {return d_dist->aic(y, n, mu, wt, dev);}
         double           theta() const {return d_dist->theta();}
         void          setTheta(const double& theta) {d_dist->setTheta(theta);}
+        bool  hasFreeDispersion() const {return d_dist->hasFreeDispersion();}
         //@}
     };
 

@@ -11,6 +11,7 @@ the C object.
 from __future__ import annotations
 
 import ctypes as C
+import math
 import os
 import warnings
 import weakref
@@ -21,7 +22,7 @@ import numpy as np
 
 from .modular import CSC, LmerResp, MerPredD
 
-CAPI_VERSION = 9
+CAPI_VERSION = 10
 
 _P = C.POINTER(C.c_double)
 _PI = C.POINTER(C.c_int)
@@ -153,9 +154,10 @@ def _load() -> C.CDLL:
                                    C.POINTER(C.c_void_p)],
         "lme4_pwrssUpdate": [C.c_void_p, C.c_void_p, C.c_int, C.c_double, C.c_int, C.c_int],
         "lme4_glmerLaplace": [C.c_void_p, C.c_void_p, C.c_int, C.c_double, C.c_int,
-                              C.c_int, _P],
+                              C.c_int, C.c_int, C.c_int, C.c_double, _P],
         "lme4_glmerAGQ": [C.c_void_p, C.c_void_p, C.c_double, C.c_int, _dmat, _ivec,
-                          C.c_double, _P],
+                          C.c_double, C.c_int, C.c_int, C.c_double, _P],
+        "lme4_glm_phi": [C.c_void_p, _P],
     }
     for name in ("devResid", "muEta", "sqrtWrkWt", "variance", "wrkResids", "wrkResp",
                  "wtWrkResp"):
@@ -484,6 +486,7 @@ class glmRespPtr:
     def resDev(self) -> float: return self._scalar(_lib.lme4_glm_resDev)
     def wrss(self) -> float: return self._scalar(_lib.lme4_glm_wrss)
     def aic(self) -> float: return self._scalar(_lib.lme4_glm_aic)
+    def phi(self) -> float: return self._scalar(_lib.lme4_glm_phi)      # v10 (lme4 2.1-0)
     def Laplace(self, ldL2, ldRX2, sqrL) -> float:
         return self._scalar(_lib.lme4_glm_Laplace, float(ldL2), float(ldRX2), float(sqrL))
 
@@ -510,20 +513,26 @@ class glmFamilyPtr:
     def variance(self, mu): return self._arr("variance", mu)
 
 
-def glmerLaplace(pp, resp, nAGQ, tol, maxit, verbose=0) -> float:
-    """R: .Call(glmerLaplace, pp$ptr(), resp$ptr(), nAGQ, tol, maxit, verbose)."""
+def glmerLaplace(pp, resp, nAGQ, tol, maxit, verbose=0, dispProfile=True,
+                 maxPhiIter=100, qEff=math.nan) -> float:
+    """R (2.1-0): .Call(glmerLaplace, pp$ptr(), resp$ptr(), nAGQ, tol, maxit, verbose,
+    dispProfile, maxPhiIter, qEff); defaults as glmerLaplaceHandle's (qEff NA = nan)."""
     out = C.c_double()
     _check(_lib.lme4_glmerLaplace(pp.h, resp.h, int(nAGQ), float(tol), int(maxit),
-                                  int(verbose), C.byref(out)))
+                                  int(verbose), int(bool(dispProfile)), int(maxPhiIter),
+                                  float(qEff), C.byref(out)))
     return out.value
 
 
-def glmerAGQ(pp, resp, tol, maxit, GQmat, fac, verbose=0) -> float:
-    """R: .Call(glmerAGQ, pp$ptr(), resp$ptr(), tol, maxit, GQmat, grpFac, verbose).
-    ``GQmat`` dense column-major; ``fac`` 1-based grouping factor codes."""
+def glmerAGQ(pp, resp, tol, maxit, GQmat, fac, verbose=0, dispProfile=True,
+             maxPhiIter=100, qEff=math.nan) -> float:
+    """R (2.1-0): .Call(glmerAGQ, pp$ptr(), resp$ptr(), tol, maxit, GQmat, grpFac, verbose,
+    dispProfile, maxPhiIter, qEff). ``GQmat`` dense column-major; ``fac`` 1-based codes."""
     g = np.asfortranarray(GQmat, dtype=np.float64)
     f = np.ascontiguousarray(fac, dtype="<i4").ravel()
     out = C.c_double()
     _check(_lib.lme4_glmerAGQ(pp.h, resp.h, float(tol), int(maxit),
-                              _dm(g, "GQmat"), _iv(f, "fac"), float(verbose), C.byref(out)))
+                              _dm(g, "GQmat"), _iv(f, "fac"), float(verbose),
+                              int(bool(dispProfile)), int(maxPhiIter), float(qEff),
+                              C.byref(out)))
     return out.value

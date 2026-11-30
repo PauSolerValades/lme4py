@@ -6,7 +6,8 @@
 //
 // This file is part of lme4.
 //
-// lme4python port of lme4 2.0-6 src/respModule.h (GPL >= 2).
+// lme4python port of lme4 2.1-0 src/respModule.h (GPL >= 2; was 2.0-6 until
+// Track M1, which ported 2.1-0's glmResp d_phi/phi()/setPhi()/hasFreeDispersion()).
 // Changes from upstream, and nothing else:
 //   - "glmFamily.h" (Rcpp) replaced by our ported "glmFamily.h"; Rcpp
 //     using-declarations and `using glm::glmFamily` removed.
@@ -91,6 +92,16 @@ namespace lme4 {
     protected:
         glm::glmFamily d_fam;
         MVec           d_eta, d_n;
+        double     d_phi = 1.0;
+                                /**< dispersion multiplier for the working
+                                 * weights/precision (deviance term only,
+                                 * not the random-effects prior penalty);
+                                 * 1.0 reproduces the original disp-blind
+                                 * behaviour. Profiled via a nested
+                                 * fixed-point loop in glmerLaplace() for
+                                 * families with an estimated dispersion
+                                 * (currently just Gamma); see
+                                 * misc/README_Gamma_GLMMs.md */
     public:
         glmResp(const std::string& family, const std::string& link, double theta,
                 const MVec& y, const MVec& weights, const MVec& offset,
@@ -110,16 +121,19 @@ namespace lme4 {
 
         const std::string& family() const {return d_fam.fam();}
         const std::string&   link() const {return d_fam.lnk();}
+        bool     hasFreeDispersion() const {return d_fam.hasFreeDispersion();}
 
         double                aic() const;
         double            Laplace(double,double,double) const;
         double             resDev() const;
         double              theta() const {return d_fam.theta();}
                                 //< negative binomial distribution only
+        double                phi() const {return d_phi;}
         double           updateMu(const Eigen::VectorXd&);
         double          updateWts();
 
         void                 setN(const Eigen::VectorXd&);
+        void               setPhi(const double& nphi) {d_phi = nphi;}
         void             setTheta(const double& ntheta) {d_fam.setTheta(ntheta);}
                                 // negative binomial distribution only
     };
