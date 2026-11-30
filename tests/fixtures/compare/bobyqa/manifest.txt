@@ -1,4 +1,4 @@
-# minqa::bobyqa on test problems; lme4 2.0-6, R 4.5.3; tools/gen_fixture_compare.R
+# minqa::bobyqa on test problems; lme4 2.1-0, R 4.5.3; tools/gen_fixture_compare.R
 rosen3_trace f8 4 776
 rosen3_par f8 3
 rosen3_fval f8 1

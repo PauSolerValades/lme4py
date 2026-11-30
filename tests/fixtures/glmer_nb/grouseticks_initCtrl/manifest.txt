@@ -1,5 +1,5 @@
-# glmer.nb(TICKS ~ YEAR + scale(HEIGHT) + (1 | BROOD), data = grouseticks, ; lme4 2.0-6, MASS 7.3-65, R 4.5.3; tools/gen_fixture_glmer_nb.R
-#     initCtrl = list(theta = 2)); lme4 2.0-6, MASS 7.3-65, R 4.5.3; tools/gen_fixture_glmer_nb.R
+# glmer.nb(TICKS ~ YEAR + scale(HEIGHT) + (1 | BROOD), data = grouseticks, ; lme4 2.1-0, MASS 7.3-65, R 4.5.3; tools/gen_fixture_glmer_nb.R
+#     initCtrl = list(theta = 2)); lme4 2.1-0, MASS 7.3-65, R 4.5.3; tools/gen_fixture_glmer_nb.R
 # trace_phase codes: 1=opt 3=deriv 4=reset 5=bound; trace_seg: optwrap call #
 data_INDEX_code i4 403
 data_TICKS f8 403
@@ -12,11 +12,11 @@ est_theta f8 1
 est_theta_SE f8 1
 nb_theta f8 21
 nb_dev f8 21
-trace_par f8 31943
-trace_npar i4 6419
-trace_deviance f8 6419
-trace_phase i4 6419
-trace_seg i4 6419
+trace_par f8 31263
+trace_npar i4 6283
+trace_deviance f8 6283
+trace_phase i4 6283
+trace_seg i4 6283
 fixef f8 4
 theta f8 1
 beta f8 4

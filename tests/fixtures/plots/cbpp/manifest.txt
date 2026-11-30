@@ -1,4 +1,4 @@
-# cbpp, glmer binomial cbind(incidence, size - incidence) ~ period + (1 | herd); lme4 2.0-6, lattice 0.22-9, R 4.5.3; tools/gen_fixture_plots.R
+# cbpp, glmer binomial cbind(incidence, size - incidence) ~ period + (1 | herd); lme4 2.1-0, lattice 0.22-9, R 4.5.3; tools/gen_fixture_plots.R
 fixef f8 4
 theta f8 1
 plot_xlim f8 2

@@ -3,8 +3,8 @@ formula	Reaction ~ Days + (Days | Subject)
 REML	TRUE
 ctrl	optimizer="bobyqa"
 cmp_names	ldL2	ldRX2	wrss	ussq	pwrss	drsum	REML	dev	sigmaML	sigmaREML
-dims	180	180	2	178	36	3	1	1	0	2	0	0	3
-dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM	npar
+dims	180	180	2	178	36	3	1	1	0	2	0	0	3	NA	NA	NA
+dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM	npar	dispProfile	maxPhiIter	qEff
 optimizer	bobyqa
 feval	100
 conv_opt	0

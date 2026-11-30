@@ -1,8 +1,8 @@
-# y ~ Days + (Days | Subject), REML (default), lme4 2.0-6, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_reml.R
+# y ~ Days + (Days | Subject), REML (default), lme4 2.1-0, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_reml.R
 # trace_*: one entry per devfun call of a genuine lmer(), in call order; trace_theta column k = call k
 # trace_phase codes: 1=init 2=nloptr_x0 3=optimizer 4=derivs 5=reset 6=restart_edge 7=check_boundary
 # devcomp_cmp names: ldL2 ldRX2 wrss ussq pwrss drsum REML dev sigmaML sigmaREML
-# devcomp_dims names: N n p nmp q nth useSc reTrms spFe REML GLMM NLMM npar
+# devcomp_dims names: N n p nmp q nth useSc reTrms spFe REML GLMM NLMM npar dispProfile maxPhiIter qEff
 # ML_devcomp_cmp names: ldL2 ldRX2 wrss ussq pwrss drsum REML dev sigmaML sigmaREML
 # ML_*: the same model fitted with REML = FALSE
 y f8 180
@@ -22,7 +22,7 @@ deviance f8 1
 deviance_REML_FALSE f8 1
 logLik_REML_FALSE f8 1
 devcomp_cmp f8 10
-devcomp_dims i4 13
+devcomp_dims i4 16
 ldRX2 f8 1
 ML_REMLcrit f8 1
 ML_logLik_REML_TRUE f8 1

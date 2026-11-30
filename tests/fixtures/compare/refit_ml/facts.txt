@@ -5,16 +5,16 @@ refitml	FALSE
 warnings
 messages
 orig_cmp_names	ldL2	ldRX2	wrss	ussq	pwrss	drsum	REML	dev	sigmaML	sigmaREML
-orig_dims	180	180	2	178	36	3	1	1	0	0	0	0	3
-orig_dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM	npar
+orig_dims	180	180	2	178	36	3	1	1	0	0	0	0	3	NA	NA	NA
+orig_dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM	npar	dispProfile	maxPhiIter	qEff
 orig_optinfo	nloptwrap	53	0	NLOPT_SUCCESS: Generic success return value.	FALSE
 orig_optinfo_control	print_level=0
 orig_optinfo_warnings
 orig_call_REML	FALSE
 orig_isREML	FALSE
 cmp_names	ldL2	ldRX2	wrss	ussq	pwrss	drsum	REML	dev	sigmaML	sigmaREML
-dims	180	180	2	178	36	3	1	1	0	0	0	0	3
-dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM	npar
+dims	180	180	2	178	36	3	1	1	0	0	0	0	3	NA	NA	NA
+dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM	npar	dispProfile	maxPhiIter	qEff
 optinfo	nloptwrap	44	0	NLOPT_FTOL_REACHED: Optimization stopped because ftol_rel or ftol_abs (above) was reached.	FALSE
 optinfo_control	print_level=0
 optinfo_warnings

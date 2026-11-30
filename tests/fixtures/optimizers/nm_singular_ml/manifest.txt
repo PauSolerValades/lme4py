@@ -1,4 +1,4 @@
-# lmer(y ~ Days + (Days | Subject), REML = FALSE, Nelder_Mead); lme4 2.0-6, R 4.5.3; tools/gen_fixture_optimizers.R
+# lmer(y ~ Days + (Days | Subject), REML = FALSE, Nelder_Mead); lme4 2.1-0, R 4.5.3; tools/gen_fixture_optimizers.R
 y f8 180
 trace_phase i4 255
 trace_theta f8 3 255

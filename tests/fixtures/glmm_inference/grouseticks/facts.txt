@@ -1,13 +1,13 @@
 fit_fixef_names	(Intercept)	YEAR96	YEAR97
-fit_feval	157
+fit_feval	186
 fit_lme4_messages
 boot_conditions
 boot_error
 boot_output
 boot_nsim	20
 boot_names	(Intercept)	YEAR96	YEAR97	BROOD.(Intercept)
-boot_mle_beta	0.35144503129903593	1.3449308775985358	-0.90417933743634049
-boot_mle_theta	1.2664977363846153
+boot_mle_beta	0.35144987061453742	1.3449207258166003	-0.90419869378299889
+boot_mle_theta	1.2664953428041308
 boot_msgs_message
 boot_counts_message
 boot_msgs_warning
@@ -42,7 +42,7 @@ refit_conditions
 refit_error
 refit_output
 refit_fixef_names	(Intercept)	YEAR96	YEAR97
-refit_feval	208
+refit_feval	209
 refit_lme4_messages
 prof_conditions
 prof_error

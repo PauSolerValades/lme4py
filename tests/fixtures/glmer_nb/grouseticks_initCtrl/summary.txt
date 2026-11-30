@@ -13,13 +13,13 @@ Scaled residuals:
 
 Random effects:
  Groups Name        Variance Std.Dev.
- BROOD  (Intercept) 0.8119   0.9011  
+ BROOD  (Intercept) 0.8119   0.901   
 Number of obs: 403, groups:  BROOD, 118
 
 Fixed effects:
               Estimate Std. Error z value Pr(>|z|)    
 (Intercept)     0.5285     0.1883   2.808  0.00499 ** 
-YEAR96          1.1318     0.2439   4.640 3.49e-06 ***
+YEAR96          1.1319     0.2439   4.640 3.49e-06 ***
 YEAR97         -0.9938     0.2706  -3.672  0.00024 ***
 scale(HEIGHT)  -0.8595     0.1084  -7.930 2.20e-15 ***
 ---

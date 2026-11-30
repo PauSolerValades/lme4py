@@ -4,7 +4,7 @@ Generalized linear mixed model fit by maximum likelihood (Adaptive
 Formula: cbind(incidence, size - incidence) ~ period + (1 | herd)
    Data: cbpp
       AIC       BIC    logLik -2*log(L)  df.resid 
- 194.1087  204.2355  -92.0543  184.1087        51 
+ 194.1086  204.2353  -92.0543  184.1086        51 
 Random effects:
  Groups Name        Std.Dev.
  herd   (Intercept) 0.6418  

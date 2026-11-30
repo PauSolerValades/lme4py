@@ -1,4 +1,4 @@
-# section data/ss_w; lme4 2.0-6, R 4.5.3; tools/gen_fixture_helpers.R
+# section data/ss_w; lme4 2.1-0, R 4.5.3; tools/gen_fixture_helpers.R
 data_Reaction f8 180
 data_Days f8 180
 data_Subject i4 180

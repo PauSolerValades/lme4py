@@ -1,4 +1,4 @@
-# drop1(m, scope = "temp", test = "Chisq"); lme4 2.0-6, R 4.5.3; tools/gen_fixture_compare.R
+# drop1(m, scope = "temp", test = "Chisq"); lme4 2.1-0, R 4.5.3; tools/gen_fixture_compare.R
 col_npar f8 2
 col_AIC f8 2
 col_LRT f8 2

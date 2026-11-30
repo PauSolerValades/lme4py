@@ -1,4 +1,4 @@
-# lmer(y ~ Days + (Days | Subject), REML = FALSE, nlminbwrap); R 4.5.3, lme4 2.0-6; tools/gen_fixture_nlminb.R
+# lmer(y ~ Days + (Days | Subject), REML = FALSE, nlminbwrap); R 4.5.3, lme4 2.1-0; tools/gen_fixture_nlminb.R
 y f8 180
 trace_phase i4 93
 trace_theta f8 3 93

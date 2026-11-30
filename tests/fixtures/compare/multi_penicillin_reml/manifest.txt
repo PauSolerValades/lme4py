@@ -1,4 +1,4 @@
-# diameter ~ 1 + (1 | plate) + (1 | sample) REML = TRUE; lme4 2.0-6, R 4.5.3; tools/gen_fixture_compare.R
+# diameter ~ 1 + (1 | plate) + (1 | sample) REML = TRUE; lme4 2.1-0, R 4.5.3; tools/gen_fixture_compare.R
 fixef f8 1
 theta f8 2
 sigma f8 1

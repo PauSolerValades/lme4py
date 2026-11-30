@@ -1,4 +1,4 @@
-# glmer.nb(y ~ trt + V4 + (1 | subject), data = epil); lme4 2.0-6, MASS 7.3-65, R 4.5.3; tools/gen_fixture_glmer_nb.R
+# glmer.nb(y ~ trt + V4 + (1 | subject), data = epil); lme4 2.1-0, MASS 7.3-65, R 4.5.3; tools/gen_fixture_glmer_nb.R
 # trace_phase codes: 1=opt 3=deriv 4=reset 5=bound; trace_seg: optwrap call #
 data_y f8 236
 data_trt_code i4 236
@@ -13,11 +13,11 @@ est_theta f8 1
 est_theta_SE f8 1
 nb_theta f8 11
 nb_dev f8 11
-trace_par f8 9759
-trace_npar i4 2472
-trace_deviance f8 2472
-trace_phase i4 2472
-trace_seg i4 2472
+trace_par f8 9788
+trace_npar i4 2474
+trace_deviance f8 2474
+trace_phase i4 2474
+trace_seg i4 2474
 fixef f8 3
 theta f8 1
 beta f8 3

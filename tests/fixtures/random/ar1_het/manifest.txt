@@ -1,4 +1,4 @@
-# ar1_het: Reaction ~ Days + ar1(0 + Phase | Subject, hom = FALSE) on sleepstudy_x, ML, lme4 2.0-6, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_random.R
+# ar1_het: Reaction ~ Days + ar1(0 + Phase | Subject, hom = FALSE) on sleepstudy_x, ML, lme4 2.1-0, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_random.R
 X f8 180 2
 y f8 180
 Zt.x f8 180

@@ -1,4 +1,4 @@
-# section data/grouseticks; lme4 2.0-6, R 4.5.3; tools/gen_fixture_helpers.R
+# section data/grouseticks; lme4 2.1-0, R 4.5.3; tools/gen_fixture_helpers.R
 data_INDEX i4 403
 data_TICKS f8 403
 data_BROOD i4 403

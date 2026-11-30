@@ -1,4 +1,4 @@
-# section models/cbpp; lme4 2.0-6, R 4.5.3; tools/gen_fixture_helpers.R
+# section models/cbpp; lme4 2.1-0, R 4.5.3; tools/gen_fixture_helpers.R
 theta f8 1
 fixef f8 4
 sigma f8 1

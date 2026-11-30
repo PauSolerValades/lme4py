@@ -1,4 +1,4 @@
-# scale: Reaction ~ scale(Days) + (Days | Subject) on tests/data/sleepstudy.csv, ML, lme4 2.0-6, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_fixed.R
+# scale: Reaction ~ scale(Days) + (Days | Subject) on tests/data/sleepstudy.csv, ML, lme4 2.1-0, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_fixed.R
 # X, y (model.response), offset (model.offset, if any), theta0: lFormula(); trace_*: every devfun call of a genuine lmer(); reml_*: lmer() with REML (default), untraced
 # trace_phase codes: 1=init 2=nloptr_x0 3=optimizer 4=derivs 5=reset 6=restart_edge 7=check_boundary
 X f8 180 2

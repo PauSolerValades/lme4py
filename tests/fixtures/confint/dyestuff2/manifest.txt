@@ -1,4 +1,4 @@
-# Yield ~ 1 + (1 | Batch) REML = TRUE; lme4 2.0-6, R 4.5.3; tools/gen_fixture_confint.R
+# Yield ~ 1 + (1 | Batch) REML = TRUE; lme4 2.1-0, R 4.5.3; tools/gen_fixture_confint.R
 fixef f8 1
 theta f8 1
 wald1 f8 3 2

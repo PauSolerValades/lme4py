@@ -1,1 +1,1 @@
-# rankdef_stop: lmer(Reaction ~ Days2 + Days + half + half2 + (1 | Subject), data = sleepstudy_r, REML = FALSE, control = lmerControl(check.rankX = "stop.deficient")); lme4 2.0-6, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_data.R
+# rankdef_stop: lmer(Reaction ~ Days2 + Days + half + half2 + (1 | Subject), data = sleepstudy_r, REML = FALSE, control = lmerControl(check.rankX = "stop.deficient")); lme4 2.1-0, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_data.R

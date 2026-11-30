@@ -1,4 +1,4 @@
-# ss_ml: lmer(Reaction ~ Days + (Days | Subject), data = d, REML = FALSE) on sleepstudy.csv, lme4 2.0-6, Matrix 1.7-5, R 4.5.3; tools/gen_fixture_diagnostics.R
+# ss_ml: lmer(Reaction ~ Days + (Days | Subject), data = d, REML = FALSE) on sleepstudy.csv, lme4 2.1-0, Matrix 1.7-5, R 4.5.3; tools/gen_fixture_diagnostics.R
 fixef f8 2
 theta f8 3
 sigma f8 1

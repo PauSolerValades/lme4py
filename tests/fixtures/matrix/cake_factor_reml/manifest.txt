@@ -1,4 +1,4 @@
-# lmer(angle ~ recipe + temp + (1 | replicate), data = dat, REML = TRUE); lme4 2.0-6, R 4.5.3; tools/gen_fixture_matrix.R
+# lmer(angle ~ recipe + temp + (1 | replicate), data = dat, REML = TRUE); lme4 2.1-0, R 4.5.3; tools/gen_fixture_matrix.R
 fit_fixef f8 4
 fit_theta f8 1
 fit_sigma f8 1

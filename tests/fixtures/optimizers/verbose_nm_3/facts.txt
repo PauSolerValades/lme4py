@@ -3,8 +3,8 @@ formula	diameter ~ 1 + (1 | plate) + (1 | sample)
 REML	TRUE
 ctrl	optimizer="Nelder_Mead"
 cmp_names	ldL2	ldRX2	wrss	ussq	pwrss	drsum	REML	dev	sigmaML	sigmaREML
-dims	144	144	1	143	30	2	1	2	0	1	0	0	2
-dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM	npar
+dims	144	144	1	143	30	2	1	2	0	1	0	0	2	NA	NA	NA
+dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM	npar	dispProfile	maxPhiIter	qEff
 optimizer	Nelder_Mead
 feval	91
 conv_opt	0

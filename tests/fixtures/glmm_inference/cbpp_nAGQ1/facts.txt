@@ -1,13 +1,13 @@
 fit_fixef_names	(Intercept)	period2	period3	period4
-fit_feval	285
+fit_feval	238
 fit_lme4_messages
 boot_conditions
 boot_error
 boot_output
 boot_nsim	20
 boot_names	(Intercept)	period2	period3	period4	herd.(Intercept)
-boot_mle_beta	-1.398342864471197	-0.99192497497569931	-1.1282162159432789	-1.5797454136491389
-boot_mle_theta	0.64206992772944282
+boot_mle_beta	-1.3985320428291539	-0.99231588089888612	-1.1286641474967385	-1.5803155984078265
+boot_mle_theta	0.6422698850286499
 boot_msgs_message
 boot_counts_message
 boot_msgs_warning
@@ -28,8 +28,8 @@ bootu_error
 bootu_output
 bootu_nsim	5
 bootu_names	(Intercept)	period2	period3	period4	herd.(Intercept)
-bootu_mle_beta	-1.398342864471197	-0.99192497497569931	-1.1282162159432789	-1.5797454136491389
-bootu_mle_theta	0.64206992772944282
+bootu_mle_beta	-1.3985320428291539	-0.99231588089888612	-1.1286641474967385	-1.5803155984078265
+bootu_mle_theta	0.6422698850286499
 bootu_msgs_message
 bootu_counts_message
 bootu_msgs_warning
@@ -64,7 +64,7 @@ refit_conditions
 refit_error
 refit_output
 refit_fixef_names	(Intercept)	period2	period3	period4
-refit_feval	429
+refit_feval	474
 refit_lme4_messages
 prof_conditions
 prof_error

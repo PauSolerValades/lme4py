@@ -1,4 +1,4 @@
-# lmer(Reaction ~ Days + (Days | Subject), REML = FALSE, ); lme4 2.0-6, R 4.5.3; tools/gen_fixture_optimizers.R
+# lmer(Reaction ~ Days + (Days | Subject), REML = FALSE, ); lme4 2.1-0, R 4.5.3; tools/gen_fixture_optimizers.R
 trace_phase i4 74
 trace_theta f8 3 74
 trace_deviance f8 74

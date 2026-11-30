@@ -1,4 +1,4 @@
-# section data/Pastes; lme4 2.0-6, R 4.5.3; tools/gen_fixture_helpers.R
+# section data/Pastes; lme4 2.1-0, R 4.5.3; tools/gen_fixture_helpers.R
 data_strength f8 60
 data_batch i4 60
 data_cask i4 60

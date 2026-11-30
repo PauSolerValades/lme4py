@@ -1,4 +1,4 @@
-# Reaction ~ Days + (Days | Subject) REML = TRUE; lme4 2.0-6, R 4.5.3; tools/gen_fixture_confint.R
+# Reaction ~ Days + (Days | Subject) REML = TRUE; lme4 2.1-0, R 4.5.3; tools/gen_fixture_confint.R
 fixef f8 2
 theta f8 3
 wald1 f8 6 2
@@ -35,6 +35,26 @@ ci_prof f8 6 2
 ci_prof90 f8 6 2
 ci_prof_m f8 6 2
 ci_prof_parm f8 2 2
+var_prof f8 117 7
+var_fc1 f8 21 4
+var_bk1 f8 21
+var_bc1 f8 21 4
+var_fc2 f8 20 4
+var_bk2 f8 20
+var_bc2 f8 20 4
+var_fc3 f8 19 4
+var_bk3 f8 0
+var_bc3 f8 
+var_fc4 f8 19 4
+var_bk4 f8 19
+var_bc4 f8 19 4
+var_fc5 f8 19 4
+var_bk5 f8 19
+var_bc5 f8 19 4
+var_fc6 f8 19 4
+var_bk6 f8 19
+var_bc6 f8 19 4
+var_ci f8 6 2
 log_prof f8 75 7
 log_fc1 f8 21 4
 log_bk1 f8 21

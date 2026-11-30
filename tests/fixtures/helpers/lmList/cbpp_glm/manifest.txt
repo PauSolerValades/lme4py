@@ -1,4 +1,4 @@
-# section lmList/cbpp_glm; lme4 2.0-6, R 4.5.3; tools/gen_fixture_helpers.R
+# section lmList/cbpp_glm; lme4 2.1-0, R 4.5.3; tools/gen_fixture_helpers.R
 groups_codes i4 56
 coef f8 15 4
 fixef f8 4

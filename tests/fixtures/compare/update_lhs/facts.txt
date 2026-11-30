@@ -4,8 +4,8 @@ REML	TRUE
 update_call	update(m, log(.) ~ .)
 new_formula	log(Reaction) ~ Days + (1 | Subject)
 cmp_names	ldL2	ldRX2	wrss	ussq	pwrss	drsum	REML	dev	sigmaML	sigmaREML
-dims	180	180	2	178	18	1	1	1	0	2	0	0	1
-dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM	npar
+dims	180	180	2	178	18	1	1	1	0	2	0	0	1	NA	NA	NA
+dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM	npar	dispProfile	maxPhiIter	qEff
 optinfo	nloptwrap	14	0	NLOPT_XTOL_REACHED: Optimization stopped because xtol_rel or xtol_abs (above) was reached.	FALSE
 optinfo_control	print_level=0
 optinfo_warnings

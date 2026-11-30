@@ -1,4 +1,4 @@
-# section nmath_t; lme4 2.0-6, R 4.5.3; tools/gen_fixture_helpers.R
+# section nmath_t; lme4 2.1-0, R 4.5.3; tools/gen_fixture_helpers.R
 pt_x f8 9265
 pt_df f8 9265
 pt_lower f8 9265

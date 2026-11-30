@@ -1,4 +1,4 @@
-# Reaction ~ Days + diag(Days | Subject) REML = FALSE; lme4 2.0-6, R 4.5.3; tools/gen_fixture_confint.R
+# Reaction ~ Days + diag(Days | Subject) REML = FALSE; lme4 2.1-0, R 4.5.3; tools/gen_fixture_confint.R
 fixef f8 2
 theta f8 2
 wald1 f8 5 2

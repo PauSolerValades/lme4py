@@ -1,4 +1,4 @@
-# hess_negative: y ~ Days + (Days|Subject), ML, lme4 2.0-6, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_branches.R
+# hess_negative: y ~ Days + (Days|Subject), ML, lme4 2.1-0, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_branches.R
 # trace_*: one entry per devfun call, in call order; trace_theta column k = call k
 # trace_phase codes: 1=init 2=nloptr_x0 3=optimizer 4=derivs 5=reset 6=restart_edge 7=check_boundary
 y f8 180

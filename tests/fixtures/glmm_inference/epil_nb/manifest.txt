@@ -1,4 +1,4 @@
-# glmer.nb y ~ trt + V4 + (1 | subject); lme4 2.0-6, R 4.5.3; tools/gen_fixture_glmm_inference.R
+# glmer.nb y ~ trt + V4 + (1 | subject); lme4 2.1-0, R 4.5.3; tools/gen_fixture_glmm_inference.R
 fit_fixef f8 3
 fit_theta f8 1
 fit_beta f8 3

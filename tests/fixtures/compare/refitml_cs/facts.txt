@@ -2,8 +2,8 @@ src	cs_slope
 formula	Reaction ~ Days + cs(Days | Subject)
 warnings
 reml_cmp_names	ldL2	ldRX2	wrss	ussq	pwrss	drsum	REML	dev	sigmaML	sigmaREML
-reml_dims	180	180	2	178	36	3	1	1	0	2	0	0	3
-reml_dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM	npar
+reml_dims	180	180	2	178	36	3	1	1	0	2	0	0	3	NA	NA	NA
+reml_dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM	npar	dispProfile	maxPhiIter	qEff
 reml_optinfo	nloptwrap	70	0	NLOPT_XTOL_REACHED: Optimization stopped because xtol_rel or xtol_abs (above) was reached.	FALSE
 reml_optinfo_control	print_level=0
 reml_optinfo_warnings

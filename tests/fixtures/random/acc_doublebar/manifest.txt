@@ -1,4 +1,4 @@
-# acc_doublebar: Reaction ~ Days + (Days || Subject) on sleepstudy, ML, lme4 2.0-6, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_random.R
+# acc_doublebar: Reaction ~ Days + (Days || Subject) on sleepstudy, ML, lme4 2.1-0, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_random.R
 ranef_1 f8 18 2
 VarCorr_sc f8 1
 VarCorr_1_cov f8 1 1

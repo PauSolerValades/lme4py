@@ -1,4 +1,4 @@
-# lmer(Reaction ~ Days + (Days | Subject), sleepstudy); lme4 2.0-6, R 4.5.3; tools/gen_fixture_inference.R
+# lmer(Reaction ~ Days + (Days | Subject), sleepstudy); lme4 2.1-0, R 4.5.3; tools/gen_fixture_inference.R
 fixef f8 2
 theta f8 3
 sigma f8 1

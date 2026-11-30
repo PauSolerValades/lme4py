@@ -4,11 +4,11 @@ Generalized linear mixed model fit by maximum likelihood (Laplace
 Formula: TICKS ~ YEAR + scale(HEIGHT) + (1 | BROOD)
    Data: grouseticks
       AIC       BIC    logLik -2*log(L)  df.resid 
- 1791.944  1815.938  -889.972  1779.944       397 
+1791.9438 1815.9374 -889.9719 1779.9438       397 
 Random effects:
  Groups Name        Std.Dev.
- BROOD  (Intercept) 0.9011  
+ BROOD  (Intercept) 0.901   
 Number of obs: 403, groups:  BROOD, 118
 Fixed Effects:
   (Intercept)         YEAR96         YEAR97  scale(HEIGHT)  
-       0.5285         1.1318        -0.9938        -0.8595  
+       0.5285         1.1319        -0.9938        -0.8595  

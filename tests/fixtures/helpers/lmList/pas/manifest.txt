@@ -1,4 +1,4 @@
-# section lmList/pas; lme4 2.0-6, R 4.5.3; tools/gen_fixture_helpers.R
+# section lmList/pas; lme4 2.1-0, R 4.5.3; tools/gen_fixture_helpers.R
 groups_codes i4 60
 coef f8 10 3
 fixef f8 3

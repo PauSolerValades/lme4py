@@ -50,10 +50,10 @@ GQmat f8 2 3
 fac i4 56
 baseOffset f8 56
 dpars i4 1
-trace_par f8 1396
-trace_npar i4 296
-trace_deviance f8 296
-trace_phase i4 296
+trace_par f8 1376
+trace_npar i4 292
+trace_deviance f8 292
+trace_phase i4 292
 optinfo_feval i4 1
 optinfo_val f8 5
 fixef f8 4

@@ -1,14 +1,14 @@
 call	glmer.nb(y ~ trt + V4 + (1 | subject), data = epil)
 warnings
 nevals	11
-call_family_theta	7.4601800846281741
+call_family_theta	7.4599784641576958
 logLik_df	5
 optimizer	Nelder_Mead
-optinfo_feval	153
+optinfo_feval	141
 optinfo_message	parameter values converged to within tolerance
 optinfo_warnings
 optinfo_control_names	verbose
 conv_lme4_messages
-family	Negative Binomial(7.4602)	log
+family	Negative Binomial(7.46)	log
 AICtab_names	AIC	BIC	logLik	-2*log(L)	df.resid
 df_residual	231

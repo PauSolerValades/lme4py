@@ -1,4 +1,4 @@
-# y ~ Days + (Days | Subject), ML, lme4 2.0-6, R 4.5.3; tools/gen_fixture_accessors.R
+# y ~ Days + (Days | Subject), ML, lme4 2.1-0, R 4.5.3; tools/gen_fixture_accessors.R
 # ranef_<g>: as.matrix(ranef(m, condVar=FALSE)[[g]]) (levels x terms); VarCorr_<g>_*: VarCorr(m)[[g]] and its attributes
 ranef_Subject f8 18 2
 VarCorr_sc f8 1

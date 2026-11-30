@@ -1,4 +1,4 @@
-# nlminb test problem scale_init; R 4.5.3, lme4 2.0-6; tools/gen_fixture_nlminb.R
+# nlminb test problem scale_init; R 4.5.3, lme4 2.1-0; tools/gen_fixture_nlminb.R
 trace_x f8 3 178
 trace_f f8 178
 trace_iv i4 87 178

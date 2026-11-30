@@ -1,4 +1,4 @@
-# Penicillin, lmer REML diameter ~ 1 + (1 | plate) + (1 | sample); lme4 2.0-6, lattice 0.22-9, R 4.5.3; tools/gen_fixture_plots.R
+# Penicillin, lmer REML diameter ~ 1 + (1 | plate) + (1 | sample); lme4 2.1-0, lattice 0.22-9, R 4.5.3; tools/gen_fixture_plots.R
 fixef f8 1
 theta f8 2
 plot_xlim f8 2

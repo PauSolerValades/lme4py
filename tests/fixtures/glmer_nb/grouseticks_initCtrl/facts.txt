@@ -1,10 +1,10 @@
 call	glmer.nb(TICKS ~ YEAR + scale(HEIGHT) + (1 | BROOD), data = grouseticks, 	    initCtrl = list(theta = 2))
 warnings
 nevals	11
-call_family_theta	3.3075164323784665
+call_family_theta	3.3075216738747861
 logLik_df	6
 optimizer	Nelder_Mead
-optinfo_feval	199
+optinfo_feval	187
 optinfo_message	parameter values converged to within tolerance
 optinfo_warnings
 optinfo_control_names	verbose

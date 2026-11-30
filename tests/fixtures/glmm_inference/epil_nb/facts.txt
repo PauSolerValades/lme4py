@@ -1,13 +1,13 @@
 fit_fixef_names	(Intercept)	trtprogabide	V4
-fit_feval	153
+fit_feval	141
 fit_lme4_messages
 boot_conditions
 boot_error
 boot_output
 boot_nsim	5
 boot_names	(Intercept)	trtprogabide	V4	subject.(Intercept)
-boot_mle_beta	1.8014483333463125	-0.28997347198526202	-0.11138450867392016
-boot_mle_theta	0.91564803675537687
+boot_mle_beta	1.801450735956994	-0.28995590161130336	-0.11138497149481884
+boot_mle_theta	0.91563363256417429
 boot_msgs_message
 boot_counts_message
 boot_msgs_warning
@@ -27,7 +27,7 @@ refit_conditions
 refit_error
 refit_output
 refit_fixef_names	(Intercept)	trtprogabide	V4
-refit_feval	245
+refit_feval	235
 refit_lme4_messages
 prof_conditions
 prof_error

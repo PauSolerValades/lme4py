@@ -1,6 +1,6 @@
 Generalized linear mixed model fit by maximum likelihood (Laplace
   Approximation) [glmerMod]
- Family: Negative Binomial(7.4602)  ( log )
+ Family: Negative Binomial(7.46)  ( log )
 Formula: y ~ trt + V4 + (1 | subject)
    Data: epil
 
@@ -9,17 +9,17 @@ Formula: y ~ trt + V4 + (1 | subject)
 
 Scaled residuals: 
      Min       1Q   Median       3Q      Max 
--1.97699 -0.58891 -0.03671  0.45387  3.10310 
+-1.97697 -0.58891 -0.03671  0.45386  3.10309 
 
 Random effects:
  Groups  Name        Variance Std.Dev.
- subject (Intercept) 0.8384   0.9157  
+ subject (Intercept) 0.8384   0.9156  
 Number of obs: 236, groups:  subject, 59
 
 Fixed effects:
              Estimate Std. Error z value Pr(>|z|)    
 (Intercept)   1.80145    0.18318   9.834   <2e-16 ***
-trtprogabide -0.28997    0.25259  -1.148    0.251    
+trtprogabide -0.28996    0.25259  -1.148    0.251    
 V4           -0.11139    0.08639  -1.289    0.197    
 ---
 Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1

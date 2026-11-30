@@ -1,4 +1,4 @@
-# refit(< diameter ~ 1 + (1 | plate) + (1 | sample) >, newresp); lme4 2.0-6, R 4.5.3; tools/gen_fixture_compare.R
+# refit(< diameter ~ 1 + (1 | plate) + (1 | sample) >, newresp); lme4 2.1-0, R 4.5.3; tools/gen_fixture_compare.R
 newresp f8 144
 orig_fixef f8 1
 orig_theta f8 2

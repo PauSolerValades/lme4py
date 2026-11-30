@@ -5,8 +5,8 @@ ctrl	optimizer="nlminbwrap"
 start
 nreduc_uninitialised_calls
 cmp_names	ldL2	ldRX2	wrss	ussq	pwrss	drsum	REML	dev	sigmaML	sigmaREML
-dims	180	180	2	178	46	4	1	2	0	0	0	0	4
-dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM	npar
+dims	180	180	2	178	46	4	1	2	0	0	0	0	4	NA	NA	NA
+dims_names	N	n	p	nmp	q	nth	useSc	reTrms	spFe	REML	GLMM	NLMM	npar	dispProfile	maxPhiIter	qEff
 optimizer	nlminbwrap
 feval	NA
 conv_opt	0

@@ -1,4 +1,4 @@
-# lme4:::semichol on correlation matrices (upper triangle); lme4 2.0-6, R 4.5.3; tools/gen_fixture_confint.R
+# lme4:::semichol on correlation matrices (upper triangle); lme4 2.1-0, R 4.5.3; tools/gen_fixture_confint.R
 S1 f8 2 2
 R1 f8 2 2
 S2 f8 2 2

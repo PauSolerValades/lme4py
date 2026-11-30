@@ -20,7 +20,7 @@ Number of obs: 403, groups:  BROOD, 118
 
 Fixed effects:
             Estimate Std. Error z value Pr(>|z|)    
-(Intercept)  -5.8567     0.2504 -23.393  < 2e-16 ***
+(Intercept)  -5.8567     0.2504 -23.392  < 2e-16 ***
 YEAR96        1.3853     0.3329   4.161 3.16e-05 ***
 YEAR97       -0.9205     0.3579  -2.572   0.0101 *  
 ---

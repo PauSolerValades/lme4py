@@ -1,21 +1,21 @@
-theta.ml: iter 0 'theta = 1.099580'
-theta.ml: iter1 theta =1.73717
-theta.ml: iter2 theta =2.60964
-theta.ml: iter3 theta =3.66906
-theta.ml: iter4 theta =4.73007
-theta.ml: iter5 theta =5.48075
-theta.ml: iter6 theta =5.75043
-theta.ml: iter7 theta =5.77679
-theta.ml: iter8 theta =5.77701
-theta.ml: iter9 theta =5.77701
-th := est_theta(glmer(..)) = 5.777011 --> dev.= -2*logLik(.) = 1789.446 
- 1: th=    2.845339724, dev= 1780.72240278, beta[1]=    0.53220848
- 2: th=    11.72930412, dev= 1821.72012858, beta[1]=    0.51402198
- 3: th=    1.185653701, dev= 1820.04166393, beta[1]=    0.57541373
- 4: th=    3.687062306, dev= 1780.33408286, beta[1]=    0.52628627
- 5: th=    3.303009253, dev= 1779.94410831, beta[1]=    0.52857154
- 6: th=    3.311534831, dev= 1779.94409535, beta[1]=    0.52850830
- 7: th=    3.307520824, dev= 1779.94404584, beta[1]=    0.52854455
- 8: th=    3.307465640, dev= 1779.94404585, beta[1]=    0.52854264
- 9: th=    3.307576009, dev= 1779.94404585, beta[1]=    0.52854264
-10: th=    3.307520824, dev= 1779.94404584, beta[1]=    0.52854264
+theta.ml: iter 0 'theta = 1.099570'
+theta.ml: iter1 theta =1.73716
+theta.ml: iter2 theta =2.60963
+theta.ml: iter3 theta =3.66905
+theta.ml: iter4 theta =4.73006
+theta.ml: iter5 theta =5.48074
+theta.ml: iter6 theta =5.75042
+theta.ml: iter7 theta =5.77678
+theta.ml: iter8 theta =5.777
+theta.ml: iter9 theta =5.777
+th := est_theta(glmer(..)) = 5.777005 --> dev.= -2*logLik(.) = 1789.444 
+ 1: th=    2.845336739, dev= 1780.72212190, beta[1]=    0.53220916
+ 2: th=    11.72929182, dev= 1821.71897184, beta[1]=    0.51402594
+ 3: th=    1.185652457, dev= 1820.04165928, beta[1]=    0.57539402
+ 4: th=    3.687087021, dev= 1780.33390943, beta[1]=    0.52628175
+ 5: th=    3.302998051, dev= 1779.94386759, beta[1]=    0.52857189
+ 6: th=    3.311523061, dev= 1779.94385559, beta[1]=    0.52850870
+ 7: th=    3.307490663, dev= 1779.94380605, beta[1]=    0.52854003
+ 8: th=    3.307435480, dev= 1779.94380607, beta[1]=    0.52853907
+ 9: th=    3.307545847, dev= 1779.94380606, beta[1]=    0.52853907
+10: th=    3.307490663, dev= 1779.94380606, beta[1]=    0.52854085

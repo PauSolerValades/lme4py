@@ -1,5 +1,5 @@
-# glmer(TICKS ~ YEAR + (1 | BROOD), gt, poisson, nAGQ = 1L, offset = log(gt$HEIGHT), ; lme4 2.0-6, R 4.5.3; tools/gen_fixture_glmer_post.R
-#     weights = gt$wts); lme4 2.0-6, R 4.5.3; tools/gen_fixture_glmer_post.R
+# glmer(TICKS ~ YEAR + (1 | BROOD), gt, poisson, nAGQ = 1L, offset = log(gt$HEIGHT), ; lme4 2.1-0, R 4.5.3; tools/gen_fixture_glmer_post.R
+#     weights = gt$wts); lme4 2.1-0, R 4.5.3; tools/gen_fixture_glmer_post.R
 fixef f8 3
 theta f8 1
 sigma f8 1

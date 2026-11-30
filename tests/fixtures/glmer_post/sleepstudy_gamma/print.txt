@@ -4,13 +4,13 @@ Generalized linear mixed model fit by maximum likelihood (Laplace
 Formula: Reaction ~ Days + (Days | Subject)
    Data: sleepstudy
       AIC       BIC    logLik -2*log(L)  df.resid 
-1704.8852 1724.0430 -846.4426 1692.8852       174 
+1744.5473 1763.7050 -866.2736 1732.5473       174 
 Random effects:
  Groups  Name        Std.Dev.  Corr  
- Subject (Intercept) 0.0033994       
-         Days        0.0005179 -0.54 
+ Subject (Intercept) 4.104e-04       
+         Days        5.303e-05 -0.13 
 Number of obs: 180, groups:  Subject, 18
 Fixed Effects:
 (Intercept)         Days  
-  0.0040293   -0.0001025  
-optimizer (Nelder_Mead) convergence code: 0 (OK) ; 0 optimizer warnings; 2 lme4 warnings 
+  0.0039414   -0.0001106  
+optimizer (Nelder_Mead) convergence code: 0 (OK) ; 0 optimizer warnings; 1 lme4 warnings 

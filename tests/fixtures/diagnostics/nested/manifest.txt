@@ -1,4 +1,4 @@
-# nested: lmer(strength ~ 1 + (1 | batch/cask), data = d, REML = TRUE) on Pastes.csv, lme4 2.0-6, Matrix 1.7-5, R 4.5.3; tools/gen_fixture_diagnostics.R
+# nested: lmer(strength ~ 1 + (1 | batch/cask), data = d, REML = TRUE) on Pastes.csv, lme4 2.1-0, Matrix 1.7-5, R 4.5.3; tools/gen_fixture_diagnostics.R
 fixef f8 1
 theta f8 2
 sigma f8 1

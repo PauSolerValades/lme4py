@@ -1,4 +1,4 @@
-# refitML(lmer( strength ~ 1 + (1 | batch/cask) )); lme4 2.0-6, R 4.5.3; tools/gen_fixture_compare.R
+# refitML(lmer( strength ~ 1 + (1 | batch/cask) )); lme4 2.1-0, R 4.5.3; tools/gen_fixture_compare.R
 reml_fixef f8 1
 reml_theta f8 2
 reml_sigma f8 1

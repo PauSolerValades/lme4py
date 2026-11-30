@@ -1,4 +1,4 @@
-# lme4 2.0-6 GQN: d k nrow ncol offset (nrow 0 = vector); tools/gen_gqn_table.R
+# lme4 2.1-0 GQN: d k nrow ncol offset (nrow 0 = vector); tools/gen_gqn_table.R
 1 1 0 2 0
 1 2 0 2 2
 1 3 2 2 4

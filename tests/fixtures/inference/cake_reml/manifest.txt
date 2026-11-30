@@ -1,4 +1,4 @@
-# lmer(angle ~ recipe + temp + (1 | replicate), cake); lme4 2.0-6, R 4.5.3; tools/gen_fixture_inference.R
+# lmer(angle ~ recipe + temp + (1 | replicate), cake); lme4 2.1-0, R 4.5.3; tools/gen_fixture_inference.R
 fixef f8 4
 theta f8 1
 sigma f8 1

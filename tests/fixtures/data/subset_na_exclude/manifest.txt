@@ -1,4 +1,4 @@
-# subset_na_exclude: lmer(Reaction ~ Days + (Days | Subject), data = sleepstudy_na, REML = FALSE, subset = obs > 15, na.action = na.exclude); lme4 2.0-6, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_data.R
+# subset_na_exclude: lmer(Reaction ~ Days + (Days | Subject), data = sleepstudy_na, REML = FALSE, subset = obs > 15, na.action = na.exclude); lme4 2.1-0, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_data.R
 X f8 157 2
 y f8 157
 Zt.x f8 298
@@ -27,7 +27,7 @@ logLik f8 1
 logLik_ML f8 1
 logLik_REML f8 1
 devcomp_cmp f8 10
-devcomp_dims i4 13
+devcomp_dims i4 16
 weights_prior f8 165
 frame_y f8 157
 ranef_1 f8 16 2

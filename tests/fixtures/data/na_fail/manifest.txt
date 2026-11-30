@@ -1,1 +1,1 @@
-# na_fail: lmer(Reaction ~ Days + (Days | Subject), data = sleepstudy_na, REML = FALSE, na.action = na.fail); lme4 2.0-6, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_data.R
+# na_fail: lmer(Reaction ~ Days + (Days | Subject), data = sleepstudy_na, REML = FALSE, na.action = na.fail); lme4 2.1-0, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_data.R

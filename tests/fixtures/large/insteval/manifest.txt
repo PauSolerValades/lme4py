@@ -1,4 +1,4 @@
-# insteval: y ~ service + (1 | s) + (1 | d) + (1 | dept:service) on InstEval, ML, lme4 2.0-6, reformulas 0.4.4, Matrix 1.7-5, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_large.R
+# insteval: y ~ service + (1 | s) + (1 | d) + (1 | dept:service) on InstEval, ML, lme4 2.1-0, reformulas 0.4.4, Matrix 1.7-5, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_large.R
 # trace_*: every devfun call of a genuine lmer(); L_*: getME(m, "L") slots (0-based perm)
 # trace_phase codes: 1=init 2=nloptr_x0 3=optimizer 4=derivs 5=reset 6=restart_edge 7=check_boundary
 trace_theta f8 3 83

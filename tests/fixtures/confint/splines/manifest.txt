@@ -1,4 +1,4 @@
-# interpSpline/backSpline/predict on random monotone data; lme4 2.0-6, R 4.5.3; tools/gen_fixture_confint.R
+# interpSpline/backSpline/predict on random monotone data; lme4 2.1-0, R 4.5.3; tools/gen_fixture_confint.R
 x1 f8 4
 y1 f8 4
 fk1 f8 4

@@ -1,4 +1,4 @@
-# lmer(Reaction ~ Days + (Days | Subject), data = dat, REML = TRUE, offset = off); lme4 2.0-6, R 4.5.3; tools/gen_fixture_matrix.R
+# lmer(Reaction ~ Days + (Days | Subject), data = dat, REML = TRUE, offset = off); lme4 2.1-0, R 4.5.3; tools/gen_fixture_matrix.R
 fit_fixef f8 2
 fit_theta f8 3
 fit_sigma f8 1

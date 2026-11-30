@@ -19,7 +19,7 @@ ngrps_names	herd
 df_residual	51
 logLik_df	5
 logLik_nobs	56
-logLik_print	'log Lik.' -92.02657 (df=5)
+logLik_print	'log Lik.' -92.02628 (df=5)
 llikAIC_AICtab_names	AIC	BIC	logLik	-2*log(L)	df.resid
 isGLMM	TRUE
 isLMM	FALSE

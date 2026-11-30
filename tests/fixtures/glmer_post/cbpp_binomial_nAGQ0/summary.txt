@@ -9,11 +9,11 @@ Formula: cbind(incidence, size - incidence) ~ period + (1 | herd)
 
 Scaled residuals: 
     Min      1Q  Median      3Q     Max 
--2.3837 -0.7987 -0.2207  0.4862  2.8330 
+-2.3837 -0.7986 -0.2207  0.4862  2.8331 
 
 Random effects:
  Groups Name        Variance Std.Dev.
- herd   (Intercept) 0.412    0.6418  
+ herd   (Intercept) 0.4119   0.6418  
 Number of obs: 56, groups:  herd, 15
 
 Fixed effects:
@@ -28,5 +28,5 @@ Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’
 Correlation of Fixed Effects:
         (Intr) perid2 perid3
 period2 -0.353              
-period3 -0.330  0.270       
+period3 -0.331  0.270       
 period4 -0.251  0.204  0.189

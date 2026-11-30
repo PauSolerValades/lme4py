@@ -1,4 +1,4 @@
-# rpois(n, mu) and var(x) on random input; lme4 2.0-6, R 4.5.3; tools/gen_fixture_glmm_inference.R
+# rpois(n, mu) and var(x) on random input; lme4 2.1-0, R 4.5.3; tools/gen_fixture_glmm_inference.R
 rpois_mu f8 3100
 rpois f8 3100
 var_n i4 400

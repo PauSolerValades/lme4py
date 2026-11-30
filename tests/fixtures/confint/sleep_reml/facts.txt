@@ -36,7 +36,11 @@ ci_prof_m_rownames	.sig01	.sig02	.sig03	.sigma	(Intercept)	Days
 ci_prof_m_colnames	2.5 %	97.5 %
 ci_prof_parm_rownames	.sigma	(Intercept)
 ci_prof_parm_colnames	5 %	95 %
-var_error	spline must be monotone
+var_colnames	.zeta	.sigsq01	.sigsq02	.sigsq03	.sigmasq	(Intercept)	Days
+var_par	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq03	.sigsq03	.sigsq03	.sigsq03	.sigsq03	.sigsq03	.sigsq03	.sigsq03	.sigsq03	.sigsq03	.sigsq03	.sigsq03	.sigsq03	.sigsq03	.sigsq03	.sigsq03	.sigsq03	.sigsq03	.sigsq03	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days
+var_spline_names	.sigsq01	.sigsq02	.sigsq03	.sigmasq	(Intercept)	Days
+var_ci_rownames	.sigsq01	.sigsq02	.sigsq03	.sigmasq	(Intercept)	Days
+var_ci_colnames	2.5 %	97.5 %
 log_colnames	.zeta	.lsig01	.lsig02	.lsig03	.lsigma	(Intercept)	Days
 log_par	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig03	.lsig03	.lsig03	.lsig03	.lsig03	.lsig03	.lsig03	.lsig03	.lsig03	.lsig03	.lsig03	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days
 log_spline_names	.lsig01	.lsig02	.lsig03	.lsigma	(Intercept)	Days

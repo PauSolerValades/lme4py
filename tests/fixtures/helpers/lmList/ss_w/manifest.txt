@@ -1,4 +1,4 @@
-# section lmList/ss_w; lme4 2.0-6, R 4.5.3; tools/gen_fixture_helpers.R
+# section lmList/ss_w; lme4 2.1-0, R 4.5.3; tools/gen_fixture_helpers.R
 groups_codes i4 180
 coef f8 18 2
 fixef f8 2

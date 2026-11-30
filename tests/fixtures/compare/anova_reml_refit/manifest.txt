@@ -1,4 +1,4 @@
-# REML fits refitted with ML (refitML, minqa bobyqa) + message; lme4 2.0-6, R 4.5.3; tools/gen_fixture_compare.R
+# REML fits refitted with ML (refitML, minqa bobyqa) + message; lme4 2.1-0, R 4.5.3; tools/gen_fixture_compare.R
 col_npar f8 2
 col_AIC f8 2
 col_BIC f8 2

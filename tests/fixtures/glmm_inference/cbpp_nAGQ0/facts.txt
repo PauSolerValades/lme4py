@@ -12,8 +12,8 @@ boot_error
 boot_output
 boot_nsim	10
 boot_names	(Intercept)	period2	period3	period4	herd.(Intercept)
-boot_mle_beta	-1.3604757276263537	-0.97617323609383921	-1.1110727836429739	-1.5596756837729053
-boot_mle_theta	0.64183855534917211
+boot_mle_beta	-1.3604717545893485	-0.97617747156105017	-1.1110768939024263	-1.5596805162000322
+boot_mle_theta	0.64181506637813923
 boot_msgs_message
 boot_counts_message
 boot_msgs_warning
@@ -38,5 +38,5 @@ refit_conditions
 refit_error
 refit_output
 refit_fixef_names	(Intercept)	period2	period3	period4
-refit_feval	15
+refit_feval	14
 refit_lme4_messages
