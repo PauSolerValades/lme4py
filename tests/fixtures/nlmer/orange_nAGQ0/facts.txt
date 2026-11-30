@@ -1,0 +1,13 @@
+formula	circumference ~ SSlogis(age, Asym, xmid, scal) ~ Asym | Tree
+data	Orange
+start	Asym=200	xmid=725	scal=350
+fixef_names	Asym	xmid	scal
+resp_pnames	Asym	xmid	scal
+cmp_names	ldL2	ldRX2	wrss	ussq	pwrss	drsum	REML	dev	sigmaML	sigmaREML	tolPwrss
+dims_names	N	n	p	nmp	q	nth	nAGQ	useSc	reTrms	spFe	REML	GLMM	NLMM	npar	dispProfile	maxPhiIter	qEff
+optimizer	Nelder_Mead
+optinfo_message	parameter values converged to within tolerance
+optinfo_warnings	
+warnings	
+isNLMM	TRUE
+class	nlmerMod

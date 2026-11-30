@@ -1,0 +1,63 @@
+# nlmer fixture: indometh_SSbiexp
+# trace_phase codes: 0=init 1=opt1 2=opt2 3=deriv 4=reset
+data_Subject_code i4 66
+data_time f8 66
+data_conc f8 66
+trace_par f8 18904
+trace_npar i4 4004
+trace_deviance f8 4004
+trace_phase i4 4004
+init_pp_X f8 264 4
+init_pp_Lambdat.x f8 18
+init_pp_Lambdat.i i4 18
+init_pp_Lambdat.p i4 13
+init_pp_Lambdat csc 12 12
+init_pp_LamtUt.x f8 132
+init_pp_LamtUt.i i4 132
+init_pp_LamtUt.p i4 67
+init_pp_LamtUt csc 12 66
+init_pp_Ut.x f8 132
+init_pp_Ut.i i4 132
+init_pp_Ut.p i4 67
+init_pp_Ut csc 12 66
+init_pp_Zt.x f8 132
+init_pp_Zt.i i4 132
+init_pp_Zt.p i4 265
+init_pp_Zt csc 12 264
+init_pp_Lind i4 18
+init_pp_RZX f8 12 4
+init_pp_V f8 66 4
+init_pp_VtV f8 4 4
+init_pp_Utr f8 12
+init_pp_Vtr f8 4
+init_pp_Xwts f8 264
+init_pp_beta0 f8 4
+init_pp_delb f8 4
+init_pp_delu f8 12
+init_pp_theta f8 3
+init_pp_u0 f8 12
+init_resp_y f8 66
+init_resp_weights f8 66
+init_resp_offset f8 264
+init_resp_mu f8 66
+init_resp_sqrtXwt f8 264
+init_resp_sqrtrwt f8 66
+init_resp_wtres f8 66
+init_resp_gam f8 264
+fixef f8 4
+beta f8 4
+theta f8 3
+u f8 12
+b f8 12
+sigma f8 1
+logLik f8 1
+deviance f8 1
+devcomp_cmp f8 11
+devcomp_dims f8 17
+resp_mu f8 66
+resp_wrss f8 1
+optinfo_feval i4 1
+optinfo_val f8 7
+optinfo_conv_opt i4 1
+optinfo_gradient f8 7
+optinfo_Hessian f8 7 7

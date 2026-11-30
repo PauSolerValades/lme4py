@@ -1,0 +1,9 @@
+nAGQ2	nAGQ > 1  not yet implemented for nlmer models
+nAGQ2_vector	nAGQ > 1 is only available for models with a single, scalar random-effects term
+no_start	is.numeric(nlpars <- start$nlpars) is not TRUE
+unnamed_start	length(pnames <- names(nlpars)) == length(nlpars) is not TRUE
+start_list_no_nlpars	is.numeric(nlpars <- start$nlpars) is not TRUE
+start_extra_par	pnames %in% all.vars(nlmod <- as.call(nlform[[lnl <- length(nlform)]])) are not all TRUE
+start_length2	is.numeric(nlpars <- start$nlpars) is not TRUE
+one_in_meform	1 is not meaningful in a nonlinear model formula
+no_gradient	is.matrix(gr <- attr(val, "gradient")) is not TRUE

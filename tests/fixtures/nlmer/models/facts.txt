@@ -1,0 +1,30 @@
+SSasymp	Asym	R0	lrc
+SSasymp_formals	input	Asym	R0	lrc
+SSasymp_pnames	Asym	R0	lrc
+SSasympOff	Asym	lrc	c0
+SSasympOff_formals	input	Asym	lrc	c0
+SSasympOff_pnames	Asym	lrc	c0
+SSasympOrig	Asym	lrc
+SSasympOrig_formals	input	Asym	lrc
+SSasympOrig_pnames	Asym	lrc
+SSbiexp	A1	lrc1	A2	lrc2
+SSbiexp_formals	input	A1	lrc1	A2	lrc2
+SSbiexp_pnames	A1	lrc1	A2	lrc2
+SSfol	lKe	lKa	lCl
+SSfol_formals	Dose	input	lKe	lKa	lCl
+SSfol_pnames	lKe	lKa	lCl
+SSfpl	A	B	xmid	scal
+SSfpl_formals	input	A	B	xmid	scal
+SSfpl_pnames	A	B	xmid	scal
+SSgompertz	Asym	b2	b3
+SSgompertz_formals	x	Asym	b2	b3
+SSgompertz_pnames	Asym	b2	b3
+SSlogis	Asym	xmid	scal
+SSlogis_formals	input	Asym	xmid	scal
+SSlogis_pnames	Asym	xmid	scal
+SSmicmen	Vm	K
+SSmicmen_formals	input	Vm	K
+SSmicmen_pnames	Vm	K
+SSweibull	Asym	Drop	lrc	pwr
+SSweibull_formals	x	Asym	Drop	lrc	pwr
+SSweibull_pnames	Asym	Drop	lrc	pwr

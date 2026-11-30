@@ -1,0 +1,63 @@
+# nlmer fixture: puromycin_SSmicmen
+# trace_phase codes: 0=init 1=opt1 2=opt2 3=deriv 4=reset
+data_conc f8 23
+data_rate f8 23
+data_state_code i4 23
+trace_par f8 427
+trace_npar i4 183
+trace_deviance f8 183
+trace_phase i4 183
+init_pp_X f8 46 2
+init_pp_Lambdat.x f8 2
+init_pp_Lambdat.i i4 2
+init_pp_Lambdat.p i4 3
+init_pp_Lambdat csc 2 2
+init_pp_LamtUt.x f8 23
+init_pp_LamtUt.i i4 23
+init_pp_LamtUt.p i4 24
+init_pp_LamtUt csc 2 23
+init_pp_Ut.x f8 23
+init_pp_Ut.i i4 23
+init_pp_Ut.p i4 24
+init_pp_Ut csc 2 23
+init_pp_Zt.x f8 23
+init_pp_Zt.i i4 23
+init_pp_Zt.p i4 47
+init_pp_Zt csc 2 46
+init_pp_Lind i4 2
+init_pp_RZX f8 2 2
+init_pp_V f8 23 2
+init_pp_VtV f8 2 2
+init_pp_Utr f8 2
+init_pp_Vtr f8 2
+init_pp_Xwts f8 46
+init_pp_beta0 f8 2
+init_pp_delb f8 2
+init_pp_delu f8 2
+init_pp_theta f8 1
+init_pp_u0 f8 2
+init_resp_y f8 23
+init_resp_weights f8 23
+init_resp_offset f8 46
+init_resp_mu f8 23
+init_resp_sqrtXwt f8 46
+init_resp_sqrtrwt f8 23
+init_resp_wtres f8 23
+init_resp_gam f8 46
+fixef f8 2
+beta f8 2
+theta f8 1
+u f8 2
+b f8 2
+sigma f8 1
+logLik f8 1
+deviance f8 1
+devcomp_cmp f8 11
+devcomp_dims f8 17
+resp_mu f8 23
+resp_wrss f8 1
+optinfo_feval i4 1
+optinfo_val f8 3
+optinfo_conv_opt i4 1
+optinfo_gradient f8 3
+optinfo_Hessian f8 3 3

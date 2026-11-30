@@ -1,0 +1,13 @@
+formula	density ~ SSfpl(log(conc), A, B, xmid, scal) ~ xmid | Run
+data	DNase
+start	A=-0.0079	B=2.37	xmid=1.5	scal=1.04
+fixef_names	A	B	xmid	scal
+resp_pnames	A	B	xmid	scal
+cmp_names	ldL2	ldRX2	wrss	ussq	pwrss	drsum	REML	dev	sigmaML	sigmaREML	tolPwrss
+dims_names	N	n	p	nmp	q	nth	nAGQ	useSc	reTrms	spFe	REML	GLMM	NLMM	npar	dispProfile	maxPhiIter	qEff
+optimizer	Nelder_Mead
+optinfo_message	parameter values converged to within tolerance
+optinfo_warnings	
+warnings	failure to converge in 10000 evaluations	convergence code 4 from Nelder_Mead: failure to converge in 10000 evaluations
+isNLMM	TRUE
+class	nlmerMod

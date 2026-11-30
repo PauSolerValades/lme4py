@@ -1,0 +1,13 @@
+formula	conc ~ SSbiexp(time, A1, lrc1, A2, lrc2) ~ A1 + A2 | Subject
+data	Indometh
+start	A1=2.8	lrc1=0.8	A2=0.6	lrc2=-1.3
+fixef_names	A1	lrc1	A2	lrc2
+resp_pnames	A1	lrc1	A2	lrc2
+cmp_names	ldL2	ldRX2	wrss	ussq	pwrss	drsum	REML	dev	sigmaML	sigmaREML	tolPwrss
+dims_names	N	n	p	nmp	q	nth	nAGQ	useSc	reTrms	spFe	REML	GLMM	NLMM	npar	dispProfile	maxPhiIter	qEff
+optimizer	Nelder_Mead
+optinfo_message	parameter values converged to within tolerance
+optinfo_warnings	
+warnings	
+isNLMM	TRUE
+class	nlmerMod

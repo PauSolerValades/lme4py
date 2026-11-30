@@ -1,0 +1,13 @@
+formula	height ~ SSasymp(age, Asym, R0, lrc) ~ Asym | Seed
+data	Loblolly
+start	Asym=103	R0=-8.5	lrc=-3.3
+fixef_names	Asym	R0	lrc
+resp_pnames	Asym	R0	lrc
+cmp_names	ldL2	ldRX2	wrss	ussq	pwrss	drsum	REML	dev	sigmaML	sigmaREML	tolPwrss
+dims_names	N	n	p	nmp	q	nth	nAGQ	useSc	reTrms	spFe	REML	GLMM	NLMM	npar	dispProfile	maxPhiIter	qEff
+optimizer	Nelder_Mead
+optinfo_message	parameter values converged to within tolerance
+optinfo_warnings	
+warnings	
+isNLMM	TRUE
+class	nlmerMod

@@ -1,0 +1,63 @@
+# R 4.5.3 selfStart models: <model>_<arg>, _value, _gradient (n x k)
+SSasymp_input f8 200
+SSasymp_Asym f8 200
+SSasymp_R0 f8 200
+SSasymp_lrc f8 200
+SSasymp_value f8 200
+SSasymp_gradient f8 200 3
+SSasympOff_input f8 200
+SSasympOff_Asym f8 200
+SSasympOff_lrc f8 200
+SSasympOff_c0 f8 200
+SSasympOff_value f8 200
+SSasympOff_gradient f8 200 3
+SSasympOrig_input f8 200
+SSasympOrig_Asym f8 200
+SSasympOrig_lrc f8 200
+SSasympOrig_value f8 200
+SSasympOrig_gradient f8 200 2
+SSbiexp_input f8 200
+SSbiexp_A1 f8 200
+SSbiexp_lrc1 f8 200
+SSbiexp_A2 f8 200
+SSbiexp_lrc2 f8 200
+SSbiexp_value f8 200
+SSbiexp_gradient f8 200 4
+SSfol_Dose f8 200
+SSfol_input f8 200
+SSfol_lKe f8 200
+SSfol_lKa f8 200
+SSfol_lCl f8 200
+SSfol_value f8 200
+SSfol_gradient f8 200 3
+SSfpl_input f8 200
+SSfpl_A f8 200
+SSfpl_B f8 200
+SSfpl_xmid f8 200
+SSfpl_scal f8 200
+SSfpl_value f8 200
+SSfpl_gradient f8 200 4
+SSgompertz_x f8 200
+SSgompertz_Asym f8 200
+SSgompertz_b2 f8 200
+SSgompertz_b3 f8 200
+SSgompertz_value f8 200
+SSgompertz_gradient f8 200 3
+SSlogis_input f8 200
+SSlogis_Asym f8 200
+SSlogis_xmid f8 200
+SSlogis_scal f8 200
+SSlogis_value f8 200
+SSlogis_gradient f8 200 3
+SSmicmen_input f8 200
+SSmicmen_Vm f8 200
+SSmicmen_K f8 200
+SSmicmen_value f8 200
+SSmicmen_gradient f8 200 2
+SSweibull_x f8 200
+SSweibull_Asym f8 200
+SSweibull_Drop f8 200
+SSweibull_lrc f8 200
+SSweibull_pwr f8 200
+SSweibull_value f8 200
+SSweibull_gradient f8 200 4

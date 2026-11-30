@@ -1,0 +1,13 @@
+formula	uptake ~ SSasympOff(conc, Asym, lrc, c0) ~ Asym | Plant
+data	CO2
+start	Asym=32	lrc=-4.6	c0=43
+fixef_names	Asym	lrc	c0
+resp_pnames	Asym	lrc	c0
+cmp_names	ldL2	ldRX2	wrss	ussq	pwrss	drsum	REML	dev	sigmaML	sigmaREML	tolPwrss
+dims_names	N	n	p	nmp	q	nth	nAGQ	useSc	reTrms	spFe	REML	GLMM	NLMM	npar	dispProfile	maxPhiIter	qEff
+optimizer	Nelder_Mead
+optinfo_message	parameter values converged to within tolerance
+optinfo_warnings	
+warnings	failure to converge in 10000 evaluations	convergence code 4 from Nelder_Mead: failure to converge in 10000 evaluations
+isNLMM	TRUE
+class	nlmerMod

@@ -1,0 +1,13 @@
+formula	rate ~ SSmicmen(conc, Vm, K) ~ Vm | state
+data	Puromycin
+start	Vm=200	K=0.05
+fixef_names	Vm	K
+resp_pnames	Vm	K
+cmp_names	ldL2	ldRX2	wrss	ussq	pwrss	drsum	REML	dev	sigmaML	sigmaREML	tolPwrss
+dims_names	N	n	p	nmp	q	nth	nAGQ	useSc	reTrms	spFe	REML	GLMM	NLMM	npar	dispProfile	maxPhiIter	qEff
+optimizer	Nelder_Mead
+optinfo_message	parameter values converged to within tolerance
+optinfo_warnings	
+warnings	
+isNLMM	TRUE
+class	nlmerMod
