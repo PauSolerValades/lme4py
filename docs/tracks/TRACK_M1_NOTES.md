@@ -104,7 +104,7 @@ the YAML's `lme4_version` set to "2.1-0".
 
 | change (2.0-6 -> 2.1-0) | where | evidence |
 |---|---|---|
-| devcomp `dims` + `dispProfile, maxPhiIter, qEff` (NA for lmer) | `driver.mkMerMod`, `glmer._mkGlmerMod` | 79 LMM fixtures' `devcomp_dims` (i4 NA / facts "NA"); glmer `devcomp_dims` (new, 16 cases) |
+| devcomp `dims` + `dispProfile, maxPhiIter, qEff` (NA for lmer) | `driver.mkMerMod`, `glmer._mkGlmerMod` | the LMM fixtures listed in Step 2 (`devcomp_dims` i4 NA / facts "NA"); glmer `devcomp_dims` (new, 16 glmer_opt cases) |
 | C++: `glmResp` `d_phi`, `phi()`, `setPhi()`, `hasFreeDispersion()`; `sqrtWrkWt` `/ (phi V)`; `Laplace() - 2` (free dispersion) | `src/core/respModule.{h,cpp}`, `glmFamily.{h,cpp}` | glmer_post sleepstudy_gamma, glmer_opt Gamma/gaussian/inverse.gaussian cases |
 | C++: `profilePhi` (PIRLS, phi moment loop, **updateXwts + updateDecomp at the accepted mean**), `internal_glmerWrkIter` `resDev / phi`, AGQ `devcCol(..., phi)` + fit term `Laplace(ldL2, 0, sqrL)`, `glm_phi`; C API v10 (`glmerLaplace`/`glmerAGQ` + 3 args, R's CALLDEF 9/10) | `src/capi/lme4_capi.cpp`, `src/lme4_capi.h`, `_capi.py` | glmer_core (4 tests failed before), every GLMM fixture (traces bitwise) |
 | `.rhoFallback` (closest nonzero pair, signed ar1 root, NA + warning); setTheta `sigma = d` when NA | `modular._rhoFallback`, `Covariance.setTheta` | random/covariance (cs/ar1 het nc4) + new `fallback.txt` (7 cases) |
@@ -113,12 +113,12 @@ the YAML's `lme4_version` set to "2.1-0".
 | profile `shiftpar` at a bound | `profiling.profile` | new confint case `cor1_ml` (correlation estimated at 1; 2.0-6 errored) |
 | `confint.thpr` bounds by name | `confint.confint_profile` | confint cases (no case distinguishes positional vs named; ported verbatim) |
 | `glmerControl(disp_method, maxPhiIter, disp_dof_correction)`, R's messages | `driver.LmerControl`, `driver.glmerControl` | new `glmer_opt/glmerControl.txt` |
-| `computeQEff` (rank [X, Z]) | `glmer.computeQEff` | qEff 36 / 19 / NA equal to R's dims in 16 glmer cases |
+| `computeQEff` (rank [X, Z]) | `glmer.computeQEff` | qEff 36 / 19 / NA equal to R's dims in the 16 glmer_opt cases |
 | sigma = profiled phi (unless old/buggy) | `glmer._mkGlmerMod` | `sigma`, `phi` of Gamma/gaussian/IG cases |
 | refit: settings from dims; initial PIRLS with the refit control (qEff default NA) | `glmernb.refit_glmm` | glmm_inference refit/boot cases |
 | `updateStart`: NULL/numeric start -> par | `glmer._updateStart` | `ar1_zero_stage1` (2.0-6 rule: stage 2 starts at rho NA, control) |
 | `optwrap` `last_par` (use.last.params), restart_edge `par0` | `driver.optwrap`, `driver.optimizeLmer` | branches/use_last_params, restart cases (unchanged, still bitwise) |
-| `vcov`: drop `getParLength` rows | `inference._npar` | glmer_opt `vcov` (16 cases; structured: ar1 cases) |
+| `vcov`: drop `getParLength` rows | `inference._npar` | glmer_opt `vcov` (16 cases; `cbpp_cs_hom`: Hessian 6 x 6, theta 7, par 2) + control |
 | not applicable (no R environments / C callbacks): weights/offset scoping, simulate's formula env, `bootMer(call.env=)`, `...names()`, Tweedie `$dispersion` warning, `as_dpoMatrix` (Matrix < 1.8: same as before), anova's removed GHQ-vs-glm stop (never ported) | — | — |
 
 Also fixed (not a 2.1-0 change): **`glmerControl()`'s `check.conv.nparmax` is 20** in R (2.0-6
@@ -130,7 +130,8 @@ derivatives. New fixture `glmer_opt/grouseticks_npar11` failed before the fix (t
 New fixtures (genuine R 2.1-0 calls) for behaviours the old ones did not exercise:
 - `glmer_opt/`: `sleepstudy_gamma_{moment,oldbuggy,nodof,maxphi2,nAGQ5}`,
   `sleepstudy_{gaussian,invgauss}_log`, `grouseticks_npar11`, `ar1_zero_{stage1,final}`
-  (rho NA + warning; stage 1 at zero variance), `glmerControl.txt`; every case now also
+  (rho NA + warning; stage 1 at zero variance), `cs_zero_grouseticks`, `cbpp_cs_hom`
+  (structured vcov), `glmerControl.txt`; every case now also
   records `devcomp_dims`, `phi`, `vcov`, warnings in order.
 - `random/covariance/fallback.txt`; `confint/cor1_ml` (+ `sleepstudy_cor1.csv`);
   matrix cell `refit_vec`; `confint/*` `var_bw_error<i>` (R keeps the error object).
@@ -138,7 +139,8 @@ New fixtures (genuine R 2.1-0 calls) for behaviours the old ones did not exercis
 Controls (each new check fails when the port is wrong): disp_method old/buggy, qEff - 1,
 maxPhiIter 99 change the Gamma trace; 2.0-6 fallback/updateStart break `ar1_zero_stage1`;
 2.0-6 refit rows raise on `refit_vec`; no shiftpar rule changes `cor1_ml`'s profile; rho one
-ulp off / long-double squares break `fallback.txt`; nparmax 10 breaks `grouseticks_npar11`.
+ulp off / long-double squares break `fallback.txt`; nparmax 10 breaks `grouseticks_npar11`;
+2.0-6's `length(theta)` changes `cbpp_cs_hom`'s vcov.
 
 ## Tests changed (and why)
 
@@ -193,7 +195,7 @@ ulp off / long-double squares break `fallback.txt`; nparmax 10 breaks `grousetic
 
 - `profilePhi`'s exception branch (a PIRLS failure inside the phi loop -> retry at the last
   good phi -> 1e10 sentinel): no genuine R case found; never run.
-- `computeQEff` rank by SVD vs R's sparse QR: equal on 4 designs (36, 19); borderline ranks
+- `computeQEff` rank by SVD vs R's sparse QR: equal on 2 designs (rank 36 and 19, 7 fits); borderline ranks
   unchecked; R's QR-failure warning not ported.
 - `confint.thpr` named bounds: no fixture where names and positions differ.
 - xyplot/densityplot of a profile with Hermite splines (plot data functions read them;

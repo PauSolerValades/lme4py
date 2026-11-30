@@ -240,6 +240,12 @@ run_model("ar1_zero_stage1", yb ~ t + ar1(0 + ft | g, hom = TRUE), ar1data(4), b
           expect_warning = "'rho' is not identifiable")
 run_model("ar1_zero_final", yb ~ t + ar1(0 + ft | g, hom = TRUE), ar1data(11), binomial,
           expect_warning = "'rho' is not identifiable")
+## cs() at zero variance (rho NA + warnings); a structured term with a Hessian: vcov drops
+## getParLength (2) rows, not length(theta) (7; 2.0-6 then used the RX estimate, GH #996)
+run_model("cs_zero_grouseticks", TICKS ~ YEAR + cs(1 + cHEIGHT | BROOD), grouseticks, poisson,
+          expect_warning = "'rho' is not identifiable")
+run_model("cbpp_cs_hom", cbind(incidence, size - incidence) ~ period + cs(0 + period | herd, hom = TRUE),
+          cbpp, binomial)
 
 ## glmerControl()'s 2.1-0 options: defaults and R's errors (key<TAB>value, D8)
 ctl <- glmerControl()

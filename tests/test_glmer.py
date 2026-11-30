@@ -50,6 +50,10 @@ CASES = {
     # lme4 2.1-0: ar1() at zero variance -> rho NA + warning (stage 1 only; and final)
     "ar1_zero_stage1": ("yb ~ t + ar1(0 + ft | g, hom = TRUE)", dict(family="binomial", nAGQ=1), ()),
     "ar1_zero_final": ("yb ~ t + ar1(0 + ft | g, hom = TRUE)", dict(family="binomial", nAGQ=1), ()),
+    "cs_zero_grouseticks": ("TICKS ~ YEAR + cs(1 + cHEIGHT | BROOD)", dict(family="poisson", nAGQ=1), ()),
+    # vcov from the Hessian: drops getParLength (2) rows, not length(theta) (7)
+    "cbpp_cs_hom": ("cbind(incidence, size - incidence) ~ period + cs(0 + period | herd, hom = TRUE)",
+                    dict(family="binomial", nAGQ=1), ()),
 }
 
 
@@ -189,7 +193,7 @@ def test_family_link_as_R(case) -> None:
     fam = m.family
     if case.startswith("grouseticks"):   # (npar11: no prior weights or offset)
         assert (fam.family, fam.link) == ("poisson", "log")
-    elif case.startswith(("sleepstudy", "ar1")):
+    elif case.startswith(("sleepstudy", "ar1", "cs_", "cbpp_cs")):
         assert (fam.family, fam.link) == tuple(
             line.split("\t")[1] for line in (FIX / case / "facts.txt").read_text().splitlines()[:2])
     else:
@@ -352,3 +356,13 @@ def test_control_ar1_zero_2_0_6_error(monkeypatch) -> None:
     monkeypatch.setattr(G, "_updateStart", lambda start, par: None)
     with pytest.raises(ValueError, match=r"^all\(x0 >= lower\) is not TRUE$"):
         run("ar1_zero_stage1")                    # stage 2 would start at rho = NA
+
+
+def test_control_vcov_getParLength(monkeypatch) -> None:
+    """Control: 2.0-6's length(theta) (7 > nrow(Hessian) = 6) drops the Hessian: R 2.1-0's
+    vcov of cbpp_cs_hom (getParLength = 2) is not reproduced."""
+    from lme4python import inference
+    R, m, _, _ = run_cached("cbpp_cs_hom")
+    assert bits(vcov(m).ravel(order="F")) == bits(R["vcov"].ravel(order="F"))
+    monkeypatch.setattr(inference, "_npar", lambda mm: len(mm.theta))
+    assert bits(vcov(m).ravel(order="F")) != bits(R["vcov"].ravel(order="F"))
