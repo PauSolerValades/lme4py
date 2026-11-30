@@ -1,5 +1,8 @@
 # ESCALATION Z2 — Track Z2 (user-facing helpers)
 
+Resolved: E8, E9 (owner 2026-11-30). E8: GQN shipped as package data (not
+regenerable bitwise, TRACK_Z2_NOTES); E9: measured wheel tolerances for lmList tests.
+
 ## 1. Ship lme4's `GQN` quadrature table (for `GQdk`)?
 
 **Question.** `GQdk(d, k)` (exported by lme4 2.0-6) builds sparse-grid quadrature
