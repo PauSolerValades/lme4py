@@ -459,13 +459,9 @@ def profile(fitted, which=None, alphamax: float = 0.01, maxpts: int = 100, delta
     forspl: dict[str, Any] = {}
     bakspl: dict[str, Any] = {}
 
-    def splines_for(pname, x, z, na_omit):
-        f = b = None
-        try:
-            f = splines.interpSpline(x, z, na_omit=na_omit)
-            b = splines.backSpline(f)
-        except Exception as e:                         # R: tryCatch(error = function(e) e)
-            b = e
+    def splines_for(pname, x, z):
+        f, b = profSplines(x, z)
+        if isinstance(b, Exception):
             warnings.warn(f"non-monotonic profile for {pname}")
         return f, b
 
@@ -504,6 +500,12 @@ def profile(fitted, which=None, alphamax: float = 0.01, maxpts: int = 100, delta
 
         pres, nres = res.copy(), res.copy()
         shiftpar = 1e-3 if pw == 0 else pw * 1.01
+        # lme4 2.1-0: pw*1.01 can fall outside the bounds: step halfway to the bound
+        # instead, or away from the bound if pw is on it
+        if shiftpar >= upcut:
+            shiftpar = (pw + upcut) / 2 if pw < upcut else 2 * pw - shiftpar
+        elif shiftpar <= lowcut:
+            shiftpar = (pw + lowcut) / 2 if pw > lowcut else 2 * pw - shiftpar
         nres[0, :] = pres[1, :] = zeta(shiftpar, np.delete(opt[:npar1], w))
         upperf = fillmat(pres, lowcut, upcut, zeta, w + 1)
         lowerf = fillmat(nres, lowcut, upcut, zeta, w + 1) if pw > lowcut else nres
@@ -511,7 +513,7 @@ def profile(fitted, which=None, alphamax: float = 0.01, maxpts: int = 100, delta
         pname = names[w]
         bres = bres[np.argsort(bres[:, w + 1], kind="stable")]
         ans[pname] = bres
-        forspl[pname], bakspl[pname] = splines_for(pname, bres[:, w + 1], bres[:, 0], True)
+        forspl[pname], bakspl[pname] = splines_for(pname, bres[:, w + 1], bres[:, 0])
 
     # fixed effects, profiled separately (LMM)
     reCovs_f = fitted.reCovs
@@ -560,7 +562,7 @@ def profile(fitted, which=None, alphamax: float = 0.01, maxpts: int = 100, delta
         bres = _unique_rows(np.vstack([upperf, lowerf]))
         nj = names[nvp + j]
         ans[nj] = bres[np.argsort(bres[:, poff], kind="stable")]
-        forspl[nj], bakspl[nj] = splines_for(nj, bres[:, poff], bres[:, 0], False)
+        forspl[nj], bakspl[nj] = splines_for(nj, bres[:, poff], bres[:, 0])
 
     allrows = np.vstack(list(ans.values())) if ans else np.zeros((0, ncol))
     par = [k for k, v in ans.items() for _ in range(v.shape[0])]
@@ -578,9 +580,118 @@ def _rename(pr: Profile, sig: list[str], new: dict[str, str]) -> Profile:
 
 
 def _refit_splines(x: Profile, nm: str, rows) -> None:
-    isp = splines.interpSpline(x.columns[nm][rows], x.columns[".zeta"][rows])
-    x.forward[nm] = isp
-    x.backward[nm] = splines.backSpline(isp)
+    x.forward[nm], x.backward[nm] = profSplines(x.columns[nm][rows], x.columns[".zeta"][rows])
+
+
+# ---- lme4 2.1-0 profSplines: monotone Hermite fallback (profile.R) -----------------------
+
+def _r_all(v: np.ndarray):
+    """R all() of a logical vector with NA (nan in ``v``'s source): False / None (NA) / True."""
+    v = list(v)
+    if any(x is False for x in v):
+        return False
+    return None if any(x is None for x in v) else True
+
+
+def _r_cmp(a: np.ndarray, op) -> list:
+    """Elementwise R comparison: NA (nan) operands give NA (None)."""
+    return [None if math.isnan(x) else bool(op(x)) for x in a]
+
+
+def _r_or(a, b):
+    """R ``a || b`` (b evaluated lazily)."""
+    if a is True:
+        return True
+    bv = b()
+    return bv if a is False else (True if bv is True else None)
+
+
+def _r_and(a, b):
+    """R ``a && b`` (b evaluated lazily)."""
+    if a is False:
+        return False
+    bv = b()
+    return bv if a is True else (False if bv is False else None)
+
+
+def splineDerivRange(sp) -> tuple[np.ndarray, np.ndarray]:
+    """profile.R splineDerivRange: exact (lo, hi) of the first derivative of a cubic
+    polySpline on each interval between knots."""
+    kn = sp.knots
+    cf = sp.coefficients
+    h = np.diff(kn)
+    k = len(h)
+    c1, c2, c3 = cf[:k, 1], cf[:k, 2], cf[:k, 3]
+    qh = c1 + 2 * c2 * h + 3 * c3 * (h * h)                # R: h^2 = h * h
+    with np.errstate(invalid="ignore"):
+        lo = np.minimum(c1, qh)                             # pmin/pmax: NA propagates
+        hi = np.maximum(c1, qh)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        ds = -c2 / (3 * c3)
+        # shortcut: an NA in `inside` (NaN coefficients) is FALSE here; R would stop
+        # ("NAs are not allowed in subscripted assignments"); unreachable for profiles
+        inside = (c3 != 0) & (ds > 0) & (ds < h)
+        qs = (c1 - (c2 * c2) / (3 * c3))[inside]
+    lo[inside] = np.minimum(lo[inside], qs)
+    hi[inside] = np.maximum(hi[inside], qs)
+    return lo, hi
+
+
+def isMonotoneSpline(sp):
+    """profile.R isMonotoneSpline (R's NA as None)."""
+    if sp is None or isinstance(sp, Exception):
+        return False
+    lo, hi = splineDerivRange(sp)
+    return _r_or(_r_all(_r_cmp(lo, lambda x: x >= 0)),
+                 lambda: _r_all(_r_cmp(hi, lambda x: x <= 0)))
+
+
+def monoHermiteSpline(x: np.ndarray, y: np.ndarray) -> "splines.PolySpline":
+    """profile.R monoHermiteSpline: the monotone cubic Hermite interpolant (Fritsch-Butland
+    slopes, as PCHIP) as a polySpline (NA outside the knots, not natural)."""
+    o = np.argsort(x, kind="stable")                        # order(x)
+    x, y = x[o], y[o]
+    n = len(x)
+    h = np.diff(x)
+    s = np.diff(y) / h
+    m = np.zeros(n)
+    m[0] = s[0]
+    m[n - 1] = s[n - 2]
+    if n > 2:
+        k = np.arange(1, n - 1)
+        w1 = 2 * h[k] + h[k - 1]
+        w2 = h[k] + 2 * h[k - 1]
+        m[k] = (w1 + w2) / (w1 / s[k - 1] + w2 / s[k])
+    i = np.arange(n - 1)
+    coeff = np.column_stack([y, m, np.r_[(3 * s - 2 * m[i] - m[i + 1]) / h, 0.0],
+                             np.r_[(m[i] + m[i + 1] - 2 * s) / (h * h), 0.0]])
+    return splines.PolySpline(x.copy(), np.asfortranarray(coeff))
+
+
+def profSplines(x: np.ndarray, z: np.ndarray):
+    """lme4 2.1-0 profile.R profSplines(.zeta ~ <par>, data): (forward, backward) splines;
+    an error object (Exception) where R's tryCatch keeps one. When the natural splines are
+    not monotone but the profile points are, monotone Hermite splines instead."""
+    x = np.asarray(x, dtype=np.float64)
+    z = np.asarray(z, dtype=np.float64)
+    forspl = None
+    try:
+        forspl = splines.interpSpline(x, z, na_omit=True)
+        bakspl = splines.backSpline(forspl)
+    except Exception as e:                             # R: tryCatch(error = function(e) e)
+        bakspl = e
+    mono = _r_and(isMonotoneSpline(forspl), lambda: isMonotoneSpline(bakspl))
+    if mono is None:
+        raise ValueError("missing value where TRUE/FALSE needed")
+    if not mono:
+        keep = ~(np.isnan(x) | np.isnan(z))                # na.omit(data[, c(pname, ".zeta")])
+        o = np.argsort(x[keep], kind="stable")
+        dx, dzeta = x[keep][o], z[keep][o]
+        dz = np.diff(dzeta)
+        if len(dx) >= 2 and len(np.unique(dx)) == len(dx) and (np.all(dz > 0) or np.all(dz < 0)):
+            forspl = monoHermiteSpline(dx, dzeta)
+            bakspl = monoHermiteSpline(dzeta, dx)
+    return forspl, bakspl
 
 
 def varianceProf(pr: Profile, ranef: bool = True) -> Profile:

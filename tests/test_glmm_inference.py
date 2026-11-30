@@ -389,21 +389,15 @@ def test_control_bootmer_call_control():
 
 
 def test_control_confint_norm_var(monkeypatch):
-    """Control: boot.ci's var() with double deviations gives another 'norm' interval."""
+    """Control: the 'norm' interval reads boot.ci's var() bits (one ulp off changes it).
+    Track M1: with lme4 2.1-0's replicates, double deviations (the pre-Z1 var, still
+    checked by test_var_control) no longer move these intervals' bits."""
     from lme4python import bootmer
     from lme4python.bootmer import confint_bootMer
-    from lme4python.driver import _LD, _r_mean
-
-    def var_double(x):
-        xm = np.float64(_r_mean(x))
-        s = _LD(0)
-        for v in x:
-            d = v - xm
-            s += _LD(d) * d
-        return float(s / (len(x) - 1))
     m, R, T = case("epil_nb")
     bb, _, _ = boot("epil_nb", "boot")
-    monkeypatch.setattr(bootmer, "_r_var", var_double)
+    orig = bootmer._r_var
+    monkeypatch.setattr(bootmer, "_r_var", lambda x: orig(x) * (1 + 2.0 ** -52))
     ci = confint_bootMer(bb, type="norm")
     assert nan_bits(ci.values.ravel(order="F")) != nan_bits(R["boot_ci_norm"].ravel(order="F"))
 

@@ -261,6 +261,10 @@ def test_variance_log_prof(name, tr):
     assert list(q.forward) == T[f"{tr}_spline_names"]
     for i, nm in enumerate(T[f"{tr}_spline_names"], 1):
         assert nan_bits(q.forward[nm].coefficients.ravel(order="F")) == nan_bits(R[f"{tr}_fc{i}"].ravel(order="F"))
+        if f"{tr}_bw_error{i}" in T:              # lme4 2.1-0: profSplines keeps R's error
+            assert isinstance(q.backward[nm], Exception)
+            assert str(q.backward[nm]) == T[f"{tr}_bw_error{i}"][0]
+            continue
         assert nan_bits(q.backward[nm].knots) == nan_bits(R[f"{tr}_bk{i}"])
         assert nan_bits(q.backward[nm].coefficients.ravel(order="F")) == nan_bits(R[f"{tr}_bc{i}"].ravel(order="F"))
     check_ci(confint_profile(q), R, T, f"{tr}_ci")

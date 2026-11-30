@@ -133,7 +133,9 @@ run_case <- function(cs) {
         fact(paste0(tr, "_spline_names"), names(fw))
         for (i in seq_along(fw)) {
             put(paste0(tr, "_fc", i), coef(fw[[i]]), dim(coef(fw[[i]])))
-            put(paste0(tr, "_bk", i), bw[[i]]$knots); put(paste0(tr, "_bc", i), coef(bw[[i]]), dim(coef(bw[[i]])))
+            if (inherits(bw[[i]], "error")) fact(paste0(tr, "_bw_error", i), conditionMessage(bw[[i]])) else {
+                put(paste0(tr, "_bk", i), bw[[i]]$knots); put(paste0(tr, "_bc", i), coef(bw[[i]]), dim(coef(bw[[i]])))
+            }
         }
         put_ci(paste0(tr, "_ci"), confint(q))
     }

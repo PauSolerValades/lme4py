@@ -168,7 +168,8 @@ def confint_profile(pr, parm=None, level: float = 0.95, zeta=None,
                     non_mono_tol: float = 1e-2) -> ConfInt:
     """R ``confint(<profile>, parm, level, zeta)`` (confint.thpr): the backward
     spline at -/+ qnorm((1 - level)/2); NA (outside the profile) becomes the
-    parameter's bound (``pr.lower``/``pr.upper``, R's positional indexing)."""
+    parameter's bound (``pr.lower``/``pr.upper``: the first profiled parameters, looked
+    up by the parameter's position in ``names(backward)``, lme4 2.1-0)."""
     from .splines import predict
     bak = pr.backward
     bnms = list(bak)
@@ -210,10 +211,11 @@ def confint_profile(pr, parm=None, level: float = 0.95, zeta=None,
             else:
                 warnings.warn(f"bad spline fit for {nm}: falling back to linear interpolation")
                 p = np.array([_approx(z, x, float(v)) for v in zeta])
-        if not badprof:
+        if not badprof:   # lme4 2.1-0: bounds looked up by name (position in names(bak))
+            j = bnms.index(nm)
             if math.isnan(p[0]):
-                p[0] = lower[i] if i < len(lower) else math.nan
+                p[0] = lower[j] if j < len(lower) else math.nan
             if math.isnan(p[1]):
-                p[1] = upper[i] if i < len(upper) else math.nan
+                p[1] = upper[j] if j < len(upper) else math.nan
         ci[i] = p
     return ConfInt(ci, parm, cn)
