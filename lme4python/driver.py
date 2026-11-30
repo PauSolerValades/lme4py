@@ -735,13 +735,14 @@ def optwrap(optimizer, fn, par, lower=-np.inf, upper=np.inf, control: Mapping = 
     # lme4 2.1-0: record the last parameters evaluated, on the scale of 'par' (the
     # theta -> par map loses information, e.g. rho when sigma = 0)
     last_par = None
-    fn_opt = fn
     if use_last_params:
         def fn_opt(p):
             nonlocal last_par
             last_par = np.array(p, dtype=np.float64)       # par + 0: a copy
             return fn(p)
         fn_opt.rho = getattr(fn, "rho", None)
+    else:
+        fn_opt = fn
     # withCallingHandlers: record warnings raised by the optimizer, let them through
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
