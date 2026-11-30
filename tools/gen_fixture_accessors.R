@@ -5,7 +5,7 @@
 # Cases: the two fits of tools/gen_fixture_opt_sleepstudy.R (sleepstudy; singular).
 # Each fit is checked bitwise against that fixture first (same model underneath).
 suppressMessages(library(lme4))
-stopifnot(packageVersion("lme4") == "2.0.6")
+stopifnot(packageVersion("lme4") == "2.1.0")
 OUT <- "tests/fixtures/sleepstudy_accessors"
 OPT <- "tests/fixtures/sleepstudy_ml_opt"
 
@@ -69,7 +69,7 @@ run <- function(form, data, out, opt) {
     fact("residuals_names", names(rs))
 
     writeLines(c(
-        paste0("# ", deparse(form), ", ML, lme4 2.0-6, R 4.5.3; tools/gen_fixture_accessors.R"),
+        paste0("# ", deparse(form), ", ML, lme4 2.1-0, R 4.5.3; tools/gen_fixture_accessors.R"),
         "# ranef_<g>: as.matrix(ranef(m, condVar=FALSE)[[g]]) (levels x terms); VarCorr_<g>_*: VarCorr(m)[[g]] and its attributes",
         W$manifest), file.path(out, "manifest.txt"))
     writeLines(txt, file.path(out, "accessors.txt"))

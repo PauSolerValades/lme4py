@@ -6,7 +6,7 @@
 #      tests/fixtures/random/<src>/facts.txt; Dyestuff2 (lme4's data set, singular
 #      fit) is written to tests/fixtures/confint/Dyestuff2.csv.
 suppressMessages(library(lme4)); library(splines)
-stopifnot(packageVersion("lme4") == "2.0.6", packageVersion("reformulas") == "0.4.4",
+stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("reformulas") == "0.4.4",
           packageVersion("Matrix") == "1.7.5", packageVersion("nloptr") == "2.2.1",
           packageVersion("minqa") == "1.2.8", packageVersion("boot") == "1.3.32",
           getOption("width") == 80L, getOption("digits") == 7L)
@@ -55,7 +55,7 @@ fact <- function(key, v) {
     W$facts <- c(W$facts, paste(c(key, v), collapse = "\t"))
 }
 close_case <- function(header) {
-    writeLines(c(paste0("# ", header, "; lme4 2.0-6, R 4.5.3; tools/gen_fixture_confint.R"),
+    writeLines(c(paste0("# ", header, "; lme4 2.1-0, R 4.5.3; tools/gen_fixture_confint.R"),
                  W$manifest), file.path(W$out, "manifest.txt"))
     writeLines(W$facts, file.path(W$out, "facts.txt"))
     cat("wrote", W$out, ":", length(W$manifest), "arrays,", length(W$facts), "facts\n")

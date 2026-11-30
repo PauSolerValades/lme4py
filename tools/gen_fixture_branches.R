@@ -9,7 +9,7 @@
 # its own fixture when run). Genuineness: per case, the traced run's fixef,
 # theta, optinfo and conditions are identical() to an untraced run's.
 suppressMessages(library(lme4))
-stopifnot(packageVersion("lme4") == "2.0.6", packageVersion("nloptr") == "2.2.1")
+stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("nloptr") == "2.2.1")
 OUT <- "tests/fixtures/branches"
 
 PHASES <- c(init = 1L, nloptr_x0 = 2L, optimizer = 3L, derivs = 4L, reset = 5L,
@@ -137,7 +137,7 @@ run <- function(case, y, control, ctrl_src, note) {
     txt <- c(txt, paste0("conditions_count\t", length(r$conds)),
              if (length(r$conds)) paste0("condition_", seq_along(r$conds), "\t", esc(r$conds)))
     writeLines(c(
-        paste0("# ", case, ": y ~ Days + (Days|Subject), ML, lme4 2.0-6, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_branches.R"),
+        paste0("# ", case, ": y ~ Days + (Days|Subject), ML, lme4 2.1-0, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_branches.R"),
         "# trace_*: one entry per devfun call, in call order; trace_theta column k = call k",
         paste0("# trace_phase codes: ", paste(PHASES, names(PHASES), sep = "=", collapse = " ")),
         manifest), file.path(out, "manifest.txt"))

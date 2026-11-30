@@ -38,7 +38,7 @@ fact <- function(key, v) {
     W$facts <- c(W$facts, paste(c(key, gsub("\n", "\\\\n", v)), collapse = "\t"))
 }
 close_case <- function(header) {
-    writeLines(c(paste0("# ", header, "; R 4.5.3, lme4 2.0-6; tools/gen_fixture_nlminb.R"),
+    writeLines(c(paste0("# ", header, "; R 4.5.3, lme4 2.1-0; tools/gen_fixture_nlminb.R"),
                  W$manifest), file.path(W$out, "manifest.txt"))
     writeLines(W$facts, file.path(W$out, "facts.txt"))
     cat("wrote", W$out, ":", length(W$manifest), "arrays,", length(W$facts), "facts\n")
@@ -167,7 +167,7 @@ for (nm in names(NLM)) {
 ## optimizer-phase calls made by nlminb, its live v[6] (NREDUC): the calls where it
 ## is DD7DGB's uninitialised NRED (a positive subnormal) are listed (see part 1).
 suppressMessages(library(lme4))
-stopifnot(packageVersion("lme4") == "2.0.6")
+stopifnot(packageVersion("lme4") == "2.1.0")
 rfacts <- function(case) {
     l <- strsplit(readLines(file.path("tests/fixtures/random", case, "facts.txt")), "\t", fixed = TRUE)
     setNames(lapply(l, `[`, -1L), vapply(l, `[`, "", 1L))

@@ -9,7 +9,7 @@
 #                                   marks an R vector of length ncol)
 # Run: PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_gqn_table.R
 suppressMessages(library(lme4))
-stopifnot(packageVersion("lme4") == "2.0.6")
+stopifnot(packageVersion("lme4") == "2.1.0")
 G <- lme4:::GQN
 vals <- numeric(); idx <- character(); off <- 0
 for (d in seq_along(G)) for (k in seq_along(G[[d]])) {
@@ -25,6 +25,6 @@ z <- memCompress(raw, "gzip")               # zlib format, no timestamp: reprodu
 stopifnot(identical(readBin(memDecompress(z, "gzip"), "double", length(vals), 8, endian = "little"),
                     vals))
 writeBin(z, "lme4python/data/GQN.f8.z")
-writeLines(c("# lme4 2.0-6 GQN: d k nrow ncol offset (nrow 0 = vector); tools/gen_gqn_table.R",
+writeLines(c("# lme4 2.1-0 GQN: d k nrow ncol offset (nrow 0 = vector); tools/gen_gqn_table.R",
              idx), "lme4python/data/GQN.index")
 cat("wrote", length(vals), "values,", length(idx), "entries,", length(z), "bytes\n")

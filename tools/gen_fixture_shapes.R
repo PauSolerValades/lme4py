@@ -17,7 +17,7 @@
 #     traced fit is identical() to an untraced one and to a fit on the CSV
 #     read-back data.
 suppressMessages(library(lme4))
-stopifnot(packageVersion("lme4") == "2.0.6", packageVersion("nloptr") == "2.2.1",
+stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("nloptr") == "2.2.1",
           packageVersion("reformulas") == "0.4.4")
 OUT <- "tests/fixtures/shapes"
 DATA <- "tests/data"
@@ -174,7 +174,7 @@ run <- function(cs) {
     put("deviance", deviance(m), "f8")
     writeLines(c(
         paste0("# ", cs$case, ": ", deparse(form), " on ", cs$data,
-               ", ML, lme4 2.0-6, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_shapes.R"),
+               ", ML, lme4 2.1-0, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_shapes.R"),
         "# X, y, Zt, Lambdat, Lind, theta0, lower: lFormula(); trace_*: every devfun call of a genuine lmer()",
         paste0("# trace_phase codes: ", paste(PHASES, names(PHASES), sep = "=", collapse = " ")),
         w$manifest()), file.path(out, "manifest.txt"))

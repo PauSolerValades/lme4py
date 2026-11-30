@@ -12,7 +12,7 @@
 # (panel.abline's own panel.segments is not recorded twice). Nothing is re-derived.
 # `<k>_dlim<i>`: current.panel.limits()$xlim at panel i's first drawing call.
 suppressMessages(library(lme4)); library(lattice)
-stopifnot(packageVersion("lme4") == "2.0.6", packageVersion("lattice") == "0.22.9",
+stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("lattice") == "0.22.9",
           packageVersion("reformulas") == "0.4.4", packageVersion("Matrix") == "1.7.5",
           packageVersion("splines") == "4.5.3",
           getOption("width") == 80L, getOption("digits") == 7L)
@@ -54,7 +54,7 @@ fact <- function(key, v) {
     W$facts <- c(W$facts, paste(c(key, v), collapse = "\t"))
 }
 close_case <- function(header) {
-    writeLines(c(paste0("# ", header, "; lme4 2.0-6, lattice 0.22-9, R 4.5.3; tools/gen_fixture_plots.R"),
+    writeLines(c(paste0("# ", header, "; lme4 2.1-0, lattice 0.22-9, R 4.5.3; tools/gen_fixture_plots.R"),
                  W$manifest), file.path(W$out, "manifest.txt"))
     writeLines(W$facts, file.path(W$out, "facts.txt"))
     cat("wrote", W$out, ":", length(W$manifest), "arrays,", length(W$facts), "facts\n")

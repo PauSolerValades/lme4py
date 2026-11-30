@@ -16,7 +16,7 @@
 #     weights(), and the accessors (ranef, VarCorr, fitted, residuals with names).
 # Error cases record R's error message only.
 suppressMessages(library(lme4))
-stopifnot(packageVersion("lme4") == "2.0.6", packageVersion("nloptr") == "2.2.1",
+stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("nloptr") == "2.2.1",
           packageVersion("reformulas") == "0.4.4")
 OUT <- "tests/fixtures/data"
 DATA <- "tests/data"
@@ -373,7 +373,7 @@ run <- function(cs) {
     }
     writeLines(c(
         paste0("# ", cs$case, ": ", deparse1(mkcall("lmer", cs, cs$data), collapse = " "),
-               "; lme4 2.0-6, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_data.R"),
+               "; lme4 2.1-0, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_data.R"),
         w$manifest()), file.path(out, "manifest.txt"))
     writeLines(txt, file.path(out, "facts.txt"))
 }

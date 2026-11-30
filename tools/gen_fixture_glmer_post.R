@@ -7,7 +7,7 @@
 # summary.txt/print.txt = capture.output(print(.)) with R's default options.
 # Run: PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_glmer_post.R
 suppressMessages(library(lme4))
-stopifnot(packageVersion("lme4") == "2.0.6", getOption("width") == 80L,
+stopifnot(packageVersion("lme4") == "2.1.0", getOption("width") == 80L,
           getOption("digits") == 7L)
 
 OUT <- "tests/fixtures/glmer_post"
@@ -127,7 +127,7 @@ run <- function(case, expr, nd = NULL) {
     fact("simulate_u_names", names(su))
     for (k in names(su)) put(paste0("simu_", k), su[[k]])
 
-    writeLines(c(paste0("# ", deparse(expr), "; lme4 2.0-6, R 4.5.3; tools/gen_fixture_glmer_post.R"),
+    writeLines(c(paste0("# ", deparse(expr), "; lme4 2.1-0, R 4.5.3; tools/gen_fixture_glmer_post.R"),
                  W$manifest), file.path(W$out, "manifest.txt"))
     writeLines(W$facts, file.path(W$out, "facts.txt"))
     cat("wrote", case, ":", length(W$manifest), "arrays,", length(W$facts), "facts\n")

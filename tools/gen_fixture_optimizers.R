@@ -15,7 +15,7 @@
 # Genuineness: the traced fit is identical() (fixef, theta, devcomp, optinfo) to an
 # untraced lmer() call with the same arguments.
 suppressMessages(library(lme4))
-stopifnot(packageVersion("lme4") == "2.0.6", packageVersion("nloptr") == "2.2.1",
+stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("nloptr") == "2.2.1",
           packageVersion("minqa") == "1.2.8", getRversion() == "4.5.3")
 OUT <- "tests/fixtures/optimizers"
 
@@ -54,7 +54,7 @@ fact <- function(key, v) {
     W$facts <- c(W$facts, paste(c(key, gsub("\n", "\\\\n", v)), collapse = "\t"))
 }
 close_case <- function(header) {
-    writeLines(c(paste0("# ", header, "; lme4 2.0-6, R 4.5.3; tools/gen_fixture_optimizers.R"),
+    writeLines(c(paste0("# ", header, "; lme4 2.1-0, R 4.5.3; tools/gen_fixture_optimizers.R"),
                  W$manifest), file.path(W$out, "manifest.txt"))
     writeLines(W$facts, file.path(W$out, "facts.txt"))
     cat("wrote", W$out, ":", length(W$manifest), "arrays,", length(W$facts), "facts\n")

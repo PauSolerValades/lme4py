@@ -4,7 +4,7 @@
 # (doubles %.17g; newlines escaped as \n).
 # Run: PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_helpers.R
 suppressMessages(library(lme4))
-stopifnot(packageVersion("lme4") == "2.0.6", getOption("width") == 80L,
+stopifnot(packageVersion("lme4") == "2.1.0", getOption("width") == 80L,
           getOption("digits") == 7L)
 Sys.setenv(OPENBLAS_NUM_THREADS = "1")
 
@@ -17,7 +17,7 @@ start <- function(section) {
     unlink(list.files(W$out, pattern = "[.](f8|i4|txt)$", full.names = TRUE))
 }
 finish <- function(section) {
-    writeLines(c(paste0("# section ", section, "; lme4 2.0-6, R 4.5.3; tools/gen_fixture_helpers.R"),
+    writeLines(c(paste0("# section ", section, "; lme4 2.1-0, R 4.5.3; tools/gen_fixture_helpers.R"),
                  W$manifest), file.path(W$out, "manifest.txt"))
     writeLines(W$facts, file.path(W$out, "facts.txt"))
     cat("wrote", section, ":", length(W$manifest), "arrays,", length(W$facts), "facts\n")

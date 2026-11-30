@@ -13,7 +13,7 @@
 #  - est_theta(): its value (theta.ml) and attr "SE".
 # Genuineness: the traced fit must be identical() to an untraced glmer.nb().
 suppressMessages(library(lme4))
-stopifnot(packageVersion("lme4") == "2.0.6", packageVersion("MASS") == "7.3.65",
+stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("MASS") == "7.3.65",
           getOption("width") == 80L, getOption("digits") == 7L)
 data(epil, package = "MASS")
 
@@ -173,7 +173,7 @@ run <- function(case, expr, data, verbose_expr = NULL) {
         stopifnot(identical(fixef(mv), fixef(m0)))
         writeLines(txt, file.path(W$out, "verbose.txt"))
     }
-    writeLines(c(paste0("# ", deparse(expr), "; lme4 2.0-6, MASS 7.3-65, R 4.5.3; ",
+    writeLines(c(paste0("# ", deparse(expr), "; lme4 2.1-0, MASS 7.3-65, R 4.5.3; ",
                         "tools/gen_fixture_glmer_nb.R"),
                  "# trace_phase codes: 1=opt 3=deriv 4=reset 5=bound; trace_seg: optwrap call #",
                  W$manifest), file.path(W$out, "manifest.txt"))

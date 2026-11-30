@@ -8,7 +8,7 @@
 #      tests read from tests/fixtures/glmer_opt, glmer_nb and tests/data/sleepstudy.csv.
 suppressMessages(library(lme4)); library(splines)
 data(epil, package = "MASS")
-stopifnot(packageVersion("lme4") == "2.0.6", packageVersion("Matrix") == "1.7.5",
+stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("Matrix") == "1.7.5",
           packageVersion("boot") == "1.3.32", packageVersion("MASS") == "7.3.65")
 OUT <- "tests/fixtures/glmm_inference"
 dir.create(OUT, showWarnings = FALSE, recursive = TRUE)
@@ -36,7 +36,7 @@ fact <- function(key, v) {
     W$facts <- c(W$facts, paste(c(key, v), collapse = "\t"))
 }
 close_case <- function(header) {
-    writeLines(c(paste0("# ", header, "; lme4 2.0-6, R 4.5.3; tools/gen_fixture_glmm_inference.R"),
+    writeLines(c(paste0("# ", header, "; lme4 2.1-0, R 4.5.3; tools/gen_fixture_glmm_inference.R"),
                  W$manifest), file.path(W$out, "manifest.txt"))
     writeLines(W$facts, file.path(W$out, "facts.txt"))
     cat("wrote", W$out, ":", length(W$manifest), "arrays,", length(W$facts), "facts\n")

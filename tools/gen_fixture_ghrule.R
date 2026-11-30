@@ -2,7 +2,7 @@
 # Python port uses R's exact quadrature nodes/weights (from fgq_rules in sysdata.rda).
 # Run: PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_ghrule.R
 suppressMessages(library(lme4))
-stopifnot(packageVersion("lme4") == "2.0.6")
+stopifnot(packageVersion("lme4") == "2.1.0")
 
 root <- "tests/fixtures/glmer_ghrule"
 unlink(root, recursive = TRUE); dir.create(root, recursive = TRUE)

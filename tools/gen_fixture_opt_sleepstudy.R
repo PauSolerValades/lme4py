@@ -16,7 +16,7 @@
 # Genuineness: the traced fit's fixef/theta must be identical() to an untraced
 # lmer() in a fresh session state (checked below, before writing).
 suppressMessages(library(lme4))
-stopifnot(packageVersion("lme4") == "2.0.6", packageVersion("nloptr") == "2.2.1")
+stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("nloptr") == "2.2.1")
 OUT <- "tests/fixtures/sleepstudy_ml_opt"
 
 PHASES <- c(init = 1L, nloptr_x0 = 2L, optimizer = 3L, derivs = 4L, reset = 5L,
@@ -116,7 +116,7 @@ put("sigma", sigma(m), "f8")
 put("logLik", as.numeric(logLik(m)), "f8")
 put("deviance", deviance(m), "f8")
 writeLines(c(
-    paste0("# ", deparse(form), ", ML, lme4 2.0-6, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_opt_sleepstudy.R"),
+    paste0("# ", deparse(form), ", ML, lme4 2.1-0, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_opt_sleepstudy.R"),
     "# trace_*: one entry per devfun call of a genuine lmer(), in call order; trace_theta column k = call k",
     paste0("# trace_phase codes: ", paste(PHASES, names(PHASES), sep = "=", collapse = " ")),
     manifest), file.path(out, "manifest.txt"))

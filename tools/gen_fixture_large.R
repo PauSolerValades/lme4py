@@ -21,7 +21,7 @@
 #     factor's type/perm/colcount/super (+ SHA-256 of L@x and of the lFormula
 #     arrays) are facts, compared bitwise; wall times of the untraced fit.
 suppressMessages(library(lme4))
-stopifnot(packageVersion("lme4") == "2.0.6", packageVersion("nloptr") == "2.2.1",
+stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("nloptr") == "2.2.1",
           packageVersion("reformulas") == "0.4.4", packageVersion("Matrix") == "1.7.5")
 stopifnot(Sys.getenv("OPENBLAS_NUM_THREADS") == "1")
 OUT <- "tests/fixtures/large"
@@ -191,7 +191,7 @@ run <- function(cs) {
     put("L_perm", L@perm, "i4")
     writeLines(c(
         paste0("# ", cs$case, ": ", deparse(form), " on ", cs$data,
-               if (REML) ", REML" else ", ML", ", lme4 2.0-6, reformulas 0.4.4, Matrix 1.7-5, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_large.R"),
+               if (REML) ", REML" else ", ML", ", lme4 2.1-0, reformulas 0.4.4, Matrix 1.7-5, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_large.R"),
         "# trace_*: every devfun call of a genuine lmer(); L_*: getME(m, \"L\") slots (0-based perm)",
         paste0("# trace_phase codes: ", paste(PHASES, names(PHASES), sep = "=", collapse = " ")),
         wr$manifest()), file.path(out, "manifest.txt"))

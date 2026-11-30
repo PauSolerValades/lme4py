@@ -9,7 +9,7 @@
 # Selection (docs/tracks/TRACK_T_NOTES.md): every function on every configuration,
 # except allFit (only configurations whose options allFit must carry over).
 suppressMessages(library(lme4))
-stopifnot(packageVersion("lme4") == "2.0.6", packageVersion("Matrix") == "1.7.5",
+stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("Matrix") == "1.7.5",
           packageVersion("nloptr") == "2.2.1", packageVersion("minqa") == "1.2.8",
           packageVersion("boot") == "1.3.32",
           getOption("width") == 80L, getOption("digits") == 7L)
@@ -94,7 +94,7 @@ fact <- function(key, v) {
 }
 text <- function(name, lines) writeLines(lines, file.path(W$out, paste0(name, ".txt")))
 close_case <- function(header) {
-    writeLines(c(paste0("# ", header, "; lme4 2.0-6, R 4.5.3; tools/gen_fixture_matrix.R"),
+    writeLines(c(paste0("# ", header, "; lme4 2.1-0, R 4.5.3; tools/gen_fixture_matrix.R"),
                  W$manifest), file.path(W$out, "manifest.txt"))
     writeLines(W$facts, file.path(W$out, "facts.txt"))
     cat("wrote", W$out, ":", length(W$manifest), "arrays,", length(W$facts), "facts\n")

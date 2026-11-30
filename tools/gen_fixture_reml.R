@@ -74,7 +74,7 @@ put("ML_logLik_REML_TRUE", as.numeric(logLik(mML, REML = TRUE)), "f8")
 put("ML_deviance", deviance(mML), "f8")
 put("ML_devcomp_cmp", mML@devcomp$cmp, "f8")
 writeLines(c(
-    paste0("# ", deparse(form), ", REML (default), lme4 2.0-6, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_reml.R"),
+    paste0("# ", deparse(form), ", REML (default), lme4 2.1-0, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_reml.R"),
     "# trace_*: one entry per devfun call of a genuine lmer(), in call order; trace_theta column k = call k",
     paste0("# trace_phase codes: ", paste(PHASES, names(PHASES), sep = "=", collapse = " ")),
     paste0("# devcomp_cmp names: ", paste(names(cmp), collapse = " ")),

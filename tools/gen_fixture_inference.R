@@ -9,7 +9,7 @@
 #      capture.output() of print(summary(m)) and print(m), R's default options
 #      (width 80, digits 7)).
 suppressMessages(library(lme4))
-stopifnot(packageVersion("lme4") == "2.0.6", packageVersion("reformulas") == "0.4.4",
+stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("reformulas") == "0.4.4",
           packageVersion("Matrix") == "1.7.5", getOption("width") == 80L,
           getOption("digits") == 7L)
 OUT <- "tests/fixtures/inference"
@@ -185,7 +185,7 @@ run <- function(case, call) {
         put(paste0("sdcor2cov_", g), sdcor2cov(sc), dim(sc))
     }
 
-    writeLines(c(paste0("# ", deparse(call), "; lme4 2.0-6, R 4.5.3; tools/gen_fixture_inference.R"),
+    writeLines(c(paste0("# ", deparse(call), "; lme4 2.1-0, R 4.5.3; tools/gen_fixture_inference.R"),
                  W$manifest), file.path(W$out, "manifest.txt"))
     writeLines(W$facts, file.path(W$out, "facts.txt"))
     cat("wrote", case, ":", length(W$manifest), "arrays,", length(W$facts), "facts\n")

@@ -12,7 +12,7 @@
 #     from that file, not copied); the traced fit is identical() to an untraced one
 #     and to a fit on the CSV read-back data.
 suppressMessages(library(lme4))
-stopifnot(packageVersion("lme4") == "2.0.6", packageVersion("nloptr") == "2.2.1",
+stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("nloptr") == "2.2.1",
           packageVersion("reformulas") == "0.4.4", getRversion() == "4.5.3")
 OUT <- "tests/fixtures/fixed"
 DATA <- "tests/data"
@@ -184,7 +184,7 @@ run <- function(cs) {
     put("reml_REMLcrit", REMLcrit(mr), "f8")
     writeLines(c(
         paste0("# ", cs$case, ": ", deparse1(form), " on ", rb$csv,
-               ", ML, lme4 2.0-6, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_fixed.R"),
+               ", ML, lme4 2.1-0, reformulas 0.4.4, nloptr 2.2.1 (NLopt 2.11.0), R 4.5.3; tools/gen_fixture_fixed.R"),
         "# X, y (model.response), offset (model.offset, if any), theta0: lFormula(); trace_*: every devfun call of a genuine lmer(); reml_*: lmer() with REML (default), untraced",
         paste0("# trace_phase codes: ", paste(PHASES, names(PHASES), sep = "=", collapse = " ")),
         w$manifest()), file.path(out, "manifest.txt"))

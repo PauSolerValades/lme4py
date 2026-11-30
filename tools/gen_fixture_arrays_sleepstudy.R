@@ -68,6 +68,6 @@ for (k in list(list("t0", rt$theta), list("hat", getME(m, "theta")))) {
 }
 stopifnot(isTRUE(all.equal(-2 * as.numeric(logLik(m)), dv(getME(m, "theta")),
                            tolerance = 1e-12)))
-writeLines(c("# sleepstudy ML, lme4 2.0-6, R 4.5.3; written by tools/gen_fixture_arrays_sleepstudy.R",
+writeLines(c("# sleepstudy ML, lme4 2.1-0, R 4.5.3; written by tools/gen_fixture_arrays_sleepstudy.R",
              manifest), file.path(out, "manifest.txt"))
 cat("wrote", length(manifest), "entries to", out, "\n")

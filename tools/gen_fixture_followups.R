@@ -9,7 +9,7 @@
 # element; dfbeta(, "fixed"), dfbeta(, "var.cov"), dfbetas, cooks.distance of the
 # influence object; messages R printed during influence() (in order).
 suppressMessages(library(lme4))
-stopifnot(packageVersion("lme4") == "2.0.6", packageVersion("Matrix") == "1.7.5")
+stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("Matrix") == "1.7.5")
 OUT <- "tests/fixtures/followups"
 DATA <- "tests/data"
 
@@ -89,7 +89,7 @@ startCase <- function(cs, d, call) {
 
 finish <- function(cs, st, call, txt) {
     writeLines(c(paste0("# ", cs$case, ": ", deparse1(call, collapse = " "), " on ", cs$data,
-                        ".csv, lme4 2.0-6, Matrix 1.7-5, R 4.5.3; tools/gen_fixture_followups.R"),
+                        ".csv, lme4 2.1-0, Matrix 1.7-5, R 4.5.3; tools/gen_fixture_followups.R"),
                  st$w$manifest()), file.path(st$out, "manifest.txt"))
     writeLines(txt, file.path(st$out, "facts.txt"))
     cat(cs$case, "ok\n")

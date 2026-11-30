@@ -14,7 +14,7 @@
 #  - hatvalues(m), cooks.distance(m), rstudent(m) (with names);
 #  - rePCA(m): per factor sdev, rotation, and summary()'s importance matrix.
 suppressMessages(library(lme4))
-stopifnot(packageVersion("lme4") == "2.0.6", packageVersion("Matrix") == "1.7.5")
+stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("Matrix") == "1.7.5")
 OUT <- "tests/fixtures/diagnostics"
 DATA <- "tests/data"
 
@@ -146,7 +146,7 @@ run <- function(cs) {
         fact(paste0("rePCA_", i, "_importance_colnames"), colnames(imp))
     }
     writeLines(c(paste0("# ", cs$case, ": ", deparse1(call, collapse = " "), " on ", basename(csv),
-                        ", lme4 2.0-6, Matrix 1.7-5, R 4.5.3; tools/gen_fixture_diagnostics.R"),
+                        ", lme4 2.1-0, Matrix 1.7-5, R 4.5.3; tools/gen_fixture_diagnostics.R"),
                  w$manifest()), file.path(out, "manifest.txt"))
     writeLines(txt, file.path(out, "facts.txt"))
     cat(cs$case, "ok\n")

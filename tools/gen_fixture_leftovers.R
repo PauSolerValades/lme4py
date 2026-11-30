@@ -10,7 +10,7 @@
 #           or R's error message (err_<call>). newdata frames are written to
 #           <name>.csv and read back identical.
 suppressMessages(library(lme4))
-stopifnot(packageVersion("lme4") == "2.0.6", packageVersion("Matrix") == "1.7.5",
+stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("Matrix") == "1.7.5",
           getRversion() == "4.5.3")
 invisible(Sys.setlocale("LC_COLLATE", "C"))      # factor levels as the port (D9 B2)
 stopifnot(Sys.getenv("OPENBLAS_NUM_THREADS") == "1")   # D21 R1: pin R's own bits

@@ -6,7 +6,7 @@
 # Data: tests/data/<file>.csv read with the column classes recorded by Track J in
 #      tests/fixtures/random/<case>/facts.txt (the same input the Python tests load).
 suppressMessages(library(lme4))
-stopifnot(packageVersion("lme4") == "2.0.6", packageVersion("reformulas") == "0.4.4",
+stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("reformulas") == "0.4.4",
           packageVersion("Matrix") == "1.7.5", packageVersion("nloptr") == "2.2.1",
           packageVersion("minqa") == "1.2.8",
           getOption("width") == 80L, getOption("digits") == 7L)
@@ -48,7 +48,7 @@ fact <- function(key, v) {
 }
 text <- function(name, expr) writeLines(capture.output(expr), file.path(W$out, paste0(name, ".txt")))
 close_case <- function(header) {
-    writeLines(c(paste0("# ", header, "; lme4 2.0-6, R 4.5.3; tools/gen_fixture_compare.R"),
+    writeLines(c(paste0("# ", header, "; lme4 2.1-0, R 4.5.3; tools/gen_fixture_compare.R"),
                  W$manifest), file.path(W$out, "manifest.txt"))
     writeLines(W$facts, file.path(W$out, "facts.txt"))
     cat("wrote", W$out, ":", length(W$manifest), "arrays,", length(W$facts), "facts\n")
