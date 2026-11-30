@@ -27,3 +27,40 @@ A if the owner wants export parity.
 **Evidence.** `tools/gen_fixture_helpers.R` section `gqdk()` (R's `GQN` entries +
 `GQdk` output); `tests/test_helpers_gqdk.py` (bitwise, R's errors, control: exact
 row uniqueness instead of R's 15-digit `unique.matrix` keeps different rows).
+
+## 2. lmList on installed wheels (scipy-openblas32): tolerance or not?
+
+**Question.** On the dev build (conda OpenBLAS) every lmList quantity is bitwise
+equal to R. On an installed wheel (scipy-openblas32 0.3.33.0.0, `blas_kind() ==
+"scipy-openblas"`) 26 of the 138 Track Z2 tests fail: lmList fits go through
+LINPACK `dqrdc2`/`dqrsl` (BLAS `ddot`/`daxpy`/`dnrm2`) and glm's `x %*% beta`
+(`dgemv`) — the same `ddot` tail difference as DESIGN E6. Extend E6 option A
+(measured tolerances on wheels only) to the lmList tests?
+
+**Why a human is needed.** BLAS-build differences are outside the port; COMMON.md
+says the owner decides whether a tolerance is acceptable. The tests are left
+bitwise (they fail on wheels) until then.
+
+**Evidence** (wheel built by `pip wheel --no-deps --no-build-isolation`, installed in
+a fresh venv, `tools/test_installed.sh <venv-python> tests/test_helpers_*.py`:
+112 passed, 26 failed, all in `tests/test_helpers_lmlist.py`). Measured vs R:
+
+| quantity | lm lists (ss, ss_w, ss_off, ss_subset, pas, gt_rank) | gt_fail | cbpp_glm (separation) |
+|---|---|---|---|
+| coef | rel <= 9.3e-15, abs <= 3.5e-13 | abs <= 4.7e-15 (rel 1.5 on values ~1e-15) | abs <= 2.3e-9 (rel 25 on values ~1e-17) |
+| summary coefficients | rel <= 7.2e-14, abs <= 3.4e-13 | abs <= 4.7e-15 | abs <= 2.0e-5 (SEs ~5e4) |
+| cov.unscaled | rel <= 2.8e-16 | abs <= 8.9e-16 | rel <= 7.5e-10 (entries ~1e9) |
+| confint | rel <= 1.4e-14, abs <= 4.6e-13 | — (R errors) | — |
+| sigma | rel <= 6.6e-15 | rel 6.4e-16 | — |
+
+pen (intercept only: no `ddot` with n > 1 left to differ) is bitwise on the wheel.
+Printed text differs only where a last digit moves (cbpp_glm, gt_fail print).
+
+**Options.**
+- **A. Extend E6 A**: in `tests/test_helpers_lmlist.py`, when `blas_tolerance.IS_SCIPY`,
+  compare with `atol = 1e-12 + rtol = 1e-12` for lm lists and `atol = 1e-8, rtol = 1e-9`
+  (values) / skip text for the two separated glm cases; dev build stays bitwise.
+- **B. Keep bitwise**: the wheel suite stays red for these 26 tests.
+- **C. Mark them `blas`-dependent and skip on wheels.**
+
+**Recommendation.** A (same rule as E6; tolerances >= 10x the measured maxima).
