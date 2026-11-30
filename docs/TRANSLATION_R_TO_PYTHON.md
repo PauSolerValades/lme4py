@@ -905,3 +905,39 @@ lme4's `GQN` matches
 SparseGrid's sparse-grid nodes exactly but not its weights' bits (Smolyak sums in
 another order): ship R's numbers rather than a "same algorithm" generator.
 **Check:** md5 of every number against R before replacing data by code.
+
+## 137. `_LD(x) * x` squares in long double; `rowSums(L * L)` squares in double
+
+R evaluates `L * L` as a double matrix first, then `rowSums` accumulates in long double.
+Promoting before the multiplication rounds differently (Track M1: one cs() fallback case
+off by one ulp, unnoticed under 2.0-6's fixtures). **Check:** promote the sum's terms,
+never the factors, unless R's C does.
+
+## 138. An upstream refresh changes every bit without changing any formula
+
+lme4 2.1-0 re-forms the working factorization (`updateXwts` + `updateDecomp`) at the
+accepted PIRLS mean before the Laplace approximation: no formula changed, yet every GLMM
+estimate moved. **Check:** diff the sequence of calls in the core, not only expressions.
+
+## 139. A data-dependent control can stop biting when the oracle changes
+
+"numpy's log changes epil's estimate" and "double deviations change the norm interval"
+were true for 2.0-6's numbers and false for 2.1-0's (numpy's log equals libm on every new
+input). A control must fail by construction (e.g. one ulp of the quantity), or be
+re-checked whenever its fixture is regenerated.
+
+## 140. A test's lookup table may be incomplete until a fixture needs the missing entry
+
+test_glmer's phase map had no `check_boundary` code: no glmer fixture moved a parameter
+there until a 2.1-0 case did (a phase mismatch with identical par and deviance).
+
+## 141. R's `match.arg` error quotes with curly double quotes
+
+R 4.5: `'arg' should be one of “moment”, “old/buggy”` (dQuote), not sQuote's ‘ ’.
+
+## 142. A from-source rebuild of the oracle needs its own control
+
+Before blaming a new upstream version for moved fixtures, rebuild the old version the same
+way (compiler, flags, LinkingTo versions) and regenerate: Track M1's gcc 15.2 rebuild of
+2.0-6 reproduced every byte, so every move was the version's. Values read from
+uninitialized memory (pitfall 87) are the exception.
