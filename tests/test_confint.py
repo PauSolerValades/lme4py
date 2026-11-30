@@ -32,6 +32,12 @@ def nan_bits(a) -> bytes:
 
 
 def load_src(src: str) -> dict:
+    if src == "sleepstudy_cor1":                  # Track M1 (written by the generator)
+        with open(FX / "sleepstudy_cor1.csv", newline="") as fh:
+            rows = list(csv.DictReader(fh))
+        return {"y": np.array([float(r["y"]) for r in rows]),
+                "Days": np.array([float(r["Days"]) for r in rows]),
+                "Subject": np.array([r["Subject"] for r in rows])}
     if src != "Dyestuff2":
         return load(src)
     with open(FX / "Dyestuff2.csv", newline="") as fh:
@@ -375,3 +381,21 @@ def test_norm_inter_control():
     bb, _ = boot("penicillin")
     alt = np.array([np.percentile(bb.t[:, i], [2.5, 97.5]) for i in range(bb.t.shape[1])])
     assert nan_bits(alt.ravel(order="F")) != nan_bits(R["bootci_perc_95"].ravel(order="F"))
+
+
+def test_control_profile_shiftpar_on_bound(monkeypatch):
+    """Control (Track M1): without lme4 2.1-0's shiftpar rule (pw*1.01 past the bound of
+    a correlation estimated at 1), cor1_ml's profile differs (R 2.0-6 stopped there, ours continues)."""
+    import inspect
+    from lme4python import profiling
+    m, R, T = fit("cor1_ml")
+    src = inspect.getsource(profiling.profile)
+    assert "if shiftpar >= upcut:" in src
+    old = src.replace("if shiftpar >= upcut:", "if False:", 1)
+    ns = dict(vars(profiling))
+    exec(old, ns)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        pr = ns["profile"](m)
+    M = np.column_stack(list(pr.columns.values()))
+    assert nan_bits(M.ravel(order="F")) != nan_bits(R["prof"].ravel(order="F"))

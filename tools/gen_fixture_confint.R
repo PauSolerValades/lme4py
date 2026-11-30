@@ -26,6 +26,18 @@ loadData <- function(src) {
         stopifnot(identical(d$Yield, Dyestuff2$Yield))
         return(d)
     }
+    if (src == "sleepstudy_cor1") {   # Track M1: a fit at correlation 1 (profile's shiftpar)
+        d <- sleepstudy
+        set.seed(16)
+        z <- rnorm(18); b0 <- 25 * z; b1 <- 6 * z + rnorm(18, sd = 0.3)
+        i <- as.integer(d$Subject)
+        d$y <- round(250 + 10 * d$Days + b0[i] + b1[i] * d$Days + rnorm(nrow(d), sd = 25), 4)
+        f <- file.path(OUT, "sleepstudy_cor1.csv")
+        write.csv(d[, c("y", "Days", "Subject")], f, row.names = FALSE)
+        r <- read.csv(f, colClasses = c(y = "numeric", Days = "numeric", Subject = "factor"))
+        stopifnot(identical(r$y, d$y))
+        return(r)
+    }
     F <- rfacts(src)
     cls <- unlist(F[startsWith(names(F), "col_class_")])
     names(cls) <- sub("^col_class_", "", names(cls))
@@ -80,7 +92,11 @@ CASES <- list(
     list(case = "dyestuff2", src = "Dyestuff2", REML = TRUE,
          form = Yield ~ 1 + (1 | Batch)),
     list(case = "diag_ml", src = "diag_slope", REML = FALSE,
-         form = Reaction ~ Days + diag(Days | Subject))
+         form = Reaction ~ Days + diag(Days | Subject)),
+    ## lme4 2.1-0: the correlation's estimate is on its bound (1): profile steps away from it
+    ## (2.0-6: "missing value where TRUE/FALSE needed")
+    list(case = "cor1_ml", src = "sleepstudy_cor1", REML = FALSE,
+         form = y ~ Days + (Days | Subject))
 )
 
 ## Wald: confint(m, method = "Wald") and parm/level variants

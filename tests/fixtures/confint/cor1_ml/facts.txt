@@ -1,0 +1,79 @@
+src	sleepstudy_cor1
+formula	y ~ Days + (Days | Subject)
+REML	FALSE
+wald_n	5
+wald1_level	0.94999999999999996
+wald1_parm
+wald1_rownames	.sig01	.sig02	.sig03	.sigma	(Intercept)	Days
+wald1_colnames	2.5 %	97.5 %
+wald2_level	0.90000000000000002
+wald2_parm
+wald2_rownames	.sig01	.sig02	.sig03	.sigma	(Intercept)	Days
+wald2_colnames	5 %	95 %
+wald3_level	0.94999999999999996
+wald3_parm	beta_
+wald3_rownames	(Intercept)	Days
+wald3_colnames	2.5 %	97.5 %
+wald4_level	0.94999999999999996
+wald4_parm	theta_
+wald4_rownames	.sig01	.sig02	.sig03	.sigma
+wald4_colnames	2.5 %	97.5 %
+wald5_level	0.98999999999999999
+wald5_parm	.sigma	(Intercept)
+wald5_rownames	.sigma	(Intercept)
+wald5_colnames	0.5 %	99.5 %
+profile_conditions
+prof_colnames	.zeta	.sig01	.sig02	.sig03	.sigma	(Intercept)	Days
+prof_par	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig02	.sig02	.sig02	.sig02	.sig02	.sig02	.sig02	.sig02	.sig02	.sig02	.sig02	.sig02	.sig02	.sig02	.sig02	.sig02	.sig02	.sig02	.sig02	.sig02	.sig03	.sig03	.sig03	.sig03	.sig03	.sig03	.sig03	.sig03	.sig03	.sig03	.sig03	.sig03	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	.sigma	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days
+prof_lower	0	0	-1	0
+prof_upper	Inf	Inf	1	Inf
+spline_names	.sig01	.sig02	.sig03	.sigma	(Intercept)	Days
+ci_prof_rownames	.sig01	.sig02	.sig03	.sigma	(Intercept)	Days
+ci_prof_colnames	2.5 %	97.5 %
+ci_prof90_rownames	.sig01	.sig02	.sig03	.sigma	(Intercept)	Days
+ci_prof90_colnames	5 %	95 %
+ci_prof_m_rownames	.sig01	.sig02	.sig03	.sigma	(Intercept)	Days
+ci_prof_m_colnames	2.5 %	97.5 %
+ci_prof_parm_rownames	.sigma	(Intercept)
+ci_prof_parm_colnames	5 %	95 %
+var_colnames	.zeta	.sigsq01	.sigsq02	.sigsq03	.sigmasq	(Intercept)	Days
+var_par	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq02	.sigsq03	.sigsq03	.sigsq03	.sigsq03	.sigsq03	.sigsq03	.sigsq03	.sigsq03	.sigsq03	.sigsq03	.sigsq03	.sigsq03	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	.sigmasq	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days
+var_spline_names	.sigsq01	.sigsq02	.sigsq03	.sigmasq	(Intercept)	Days
+var_bw_error3	spline must be monotone
+var_ci_rownames	.sigsq01	.sigsq02	.sigsq03	.sigmasq	(Intercept)	Days
+var_ci_colnames	2.5 %	97.5 %
+log_colnames	.zeta	.lsig01	.lsig02	.lsig03	.lsigma	(Intercept)	Days
+log_par	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig02	.lsig03	.lsig03	.lsig03	.lsig03	.lsig03	.lsig03	.lsig03	.lsig03	.lsig03	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	.lsigma	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days	Days
+log_spline_names	.lsig01	.lsig02	.lsig03	.lsigma	(Intercept)	Days
+log_ci_rownames	.lsig01	.lsig02	.lsig03	.lsigma	(Intercept)	Days
+log_ci_colnames	2.5 %	97.5 %
+boot_nsim	40
+boot_conditions
+boot_names	(Intercept)	Days	sigma
+boot_msgs_message	boundary (singular) fit: see help('isSingular')
+boot_counts_message	29
+boot_msgs_warning
+boot_counts_warning
+boot_msgs_error
+boot_counts_error
+bootci_perc_95_rownames	(Intercept)	Days	sigma
+bootci_perc_95_colnames	2.5 %	97.5 %
+bootci_perc_95_warnings
+bootci_perc_90_rownames	(Intercept)	Days	sigma
+bootci_perc_90_colnames	5 %	95 %
+bootci_perc_90_warnings
+bootci_norm_95_rownames	(Intercept)	Days	sigma
+bootci_norm_95_colnames	2.5 %	97.5 %
+bootci_norm_95_warnings
+bootci_norm_90_rownames	(Intercept)	Days	sigma
+bootci_norm_90_colnames	5 %	95 %
+bootci_norm_90_warnings
+bootci_basic_95_rownames	(Intercept)	Days	sigma
+bootci_basic_95_colnames	2.5 %	97.5 %
+bootci_basic_95_warnings
+bootci_basic_90_rownames	(Intercept)	Days	sigma
+bootci_basic_90_colnames	5 %	95 %
+bootci_basic_90_warnings
+ci_boot_rownames	.sig01	.sig02	.sig03	.sigma	(Intercept)	Days
+ci_boot_colnames	2.5 %	97.5 %
+ci_boot_conditions	M: Computing bootstrap confidence intervals ...\n	M: \n29 message(s): boundary (singular) fit: see help('isSingular')\n\n
