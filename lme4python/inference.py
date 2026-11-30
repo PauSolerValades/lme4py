@@ -515,6 +515,9 @@ def _devfun(m: LmerMod):
     """getME(m, "devfun") for an lmer fit (mkdevfun, lmerResp): ``devfun(par) =
     lmer_Deviance(pp$ptr(), resp$ptr(), mkTheta(par))`` on the fit's own C objects,
     so a call changes the fit's live state (getME(m, "u"), ...) exactly as in R."""
+    if getattr(m, "GLMM", False):                    # Track Z1: mkGlmerDevfun (a fresh devfun)
+        from .profiling import glmer_devfun
+        return glmer_devfun(m)
     from ._capi import lmer_Deviance
     from .modular import mkMkTheta
     mkTheta = mkMkTheta(m.reCovs)

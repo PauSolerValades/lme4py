@@ -110,3 +110,23 @@ and the orchestrator's recommendation. Nothing here blocks other work unless not
   R's bits, slower.
 - Orchestrator: (A).
 
+
+## E7 — GLMM profile/confint overwrite the fit's Lambdat in R (Track Z1) `DECIDED: A` (owner, 2026-11-30)
+
+R's `devfun2()` GLMM branch builds the profile's merPredD on the fit's own
+`Lambdat` (`getME(object, "Lambdat")` is not copied), so after `profile(m)` /
+`confint(m)` / `getME(m, "devfun")` the fit's live `pp` holds the last theta tried
+(`ranef(m)` returns zeros). **A: keep the copy** (as D9): every value profile/
+confint/bootMer return is R's bitwise; later calls on `m` stay correct, unlike R.
+Reported upstream: `docs/upstream/lme4-issue-glmm-profile-lambdat.md`.
+
+## E8 — Ship lme4's `GQN` table for `GQdk` (Track Z2) `DECIDED: A` (owner, 2026-11-30)
+
+Ship it (~0.6 MB compressed), full `GQdk` parity. Preferred, if stable: generate
+the table at build time (Zig comptime/build step) instead of shipping data —
+only if the generated table is **bitwise** R's `GQN`; otherwise ship the data file.
+
+## E9 — lmList on wheels (scipy-openblas32) (Track Z2) `DECIDED: A` (owner, 2026-11-30)
+
+Extend E6 A: measured tolerances (>= 10x the observed maxima) for the
+BLAS-dependent lmList tests on wheels only; dev builds stay bitwise.

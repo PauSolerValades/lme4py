@@ -1,0 +1,138 @@
+fit_fixef_names	(Intercept)	period2	period3	period4
+fit_feval	285
+fit_lme4_messages
+boot_conditions
+boot_error
+boot_output
+boot_nsim	20
+boot_names	(Intercept)	period2	period3	period4	herd.(Intercept)
+boot_mle_beta	-1.398342864471197	-0.99192497497569931	-1.1282162159432789	-1.5797454136491389
+boot_mle_theta	0.64206992772944282
+boot_msgs_message
+boot_counts_message
+boot_msgs_warning
+boot_counts_warning
+boot_msgs_error
+boot_counts_error
+boot_ci_perc_rownames	(Intercept)	period2	period3	period4	herd.(Intercept)
+boot_ci_perc_colnames	2.5 %	97.5 %
+boot_ci_perc_conditions	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints
+boot_ci_norm_rownames	(Intercept)	period2	period3	period4	herd.(Intercept)
+boot_ci_norm_colnames	2.5 %	97.5 %
+boot_ci_norm_conditions
+boot_ci_basic_rownames	(Intercept)	period2	period3	period4	herd.(Intercept)
+boot_ci_basic_colnames	2.5 %	97.5 %
+boot_ci_basic_conditions	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints
+bootu_conditions
+bootu_error
+bootu_output
+bootu_nsim	5
+bootu_names	(Intercept)	period2	period3	period4	herd.(Intercept)
+bootu_mle_beta	-1.398342864471197	-0.99192497497569931	-1.1282162159432789	-1.5797454136491389
+bootu_mle_theta	0.64206992772944282
+bootu_msgs_message
+bootu_counts_message
+bootu_msgs_warning
+bootu_counts_warning
+bootu_msgs_error
+bootu_counts_error
+bootu_ci_perc_rownames	(Intercept)	period2	period3	period4	herd.(Intercept)
+bootu_ci_perc_colnames	2.5 %	97.5 %
+bootu_ci_perc_conditions	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints
+bootu_ci_norm_rownames	(Intercept)	period2	period3	period4	herd.(Intercept)
+bootu_ci_norm_colnames	2.5 %	97.5 %
+bootu_ci_norm_conditions
+bootu_ci_basic_rownames	(Intercept)	period2	period3	period4	herd.(Intercept)
+bootu_ci_basic_colnames	2.5 %	97.5 %
+bootu_ci_basic_conditions	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints
+ci_boot_perc_conditions	M: Computing bootstrap confidence intervals ...\n	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints
+ci_boot_perc_error
+ci_boot_perc_output
+ci_boot_perc_rownames	.sig01	(Intercept)	period2	period3	period4
+ci_boot_perc_colnames	2.5 %	97.5 %
+ci_boot_basic_conditions	M: Computing bootstrap confidence intervals ...\n	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints	W: extreme order statistics used as endpoints
+ci_boot_basic_error
+ci_boot_basic_output
+ci_boot_basic_rownames	.sig01	(Intercept)	period2	period3	period4
+ci_boot_basic_colnames	2.5 %	97.5 %
+ci_boot_norm_conditions	M: Computing bootstrap confidence intervals ...\n
+ci_boot_norm_error
+ci_boot_norm_output
+ci_boot_norm_rownames	.sig01	(Intercept)	period2	period3	period4
+ci_boot_norm_colnames	2.5 %	97.5 %
+refit_conditions
+refit_error
+refit_output
+refit_fixef_names	(Intercept)	period2	period3	period4
+refit_feval	429
+refit_lme4_messages
+prof_conditions
+prof_error
+prof_output
+prof_colnames	.zeta	.sig01	(Intercept)	period2	period3	period4
+prof_par	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4
+prof_lower	0	-Inf	-Inf	-Inf	-Inf
+prof_upper	Inf	Inf	Inf	Inf	Inf
+prof_spline_names	.sig01	(Intercept)	period2	period3	period4
+prof_ci_rownames	.sig01	(Intercept)	period2	period3	period4
+prof_ci_colnames	2.5 %	97.5 %
+var_prof_conditions
+var_prof_error
+var_prof_output
+var_prof_colnames	.zeta	.sigsq01	(Intercept)	period2	period3	period4
+var_prof_par	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01	.sigsq01
+var_prof_lower	0
+var_prof_upper	Inf
+var_prof_spline_names	.sigsq01
+var_prof_ci_rownames	.sigsq01
+var_prof_ci_colnames	2.5 %	97.5 %
+log_prof_conditions
+log_prof_error
+log_prof_output
+log_prof_colnames	.zeta	.lsig01	(Intercept)	period2	period3	period4
+log_prof_par	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01	.lsig01
+log_prof_lower	0
+log_prof_upper	Inf
+log_prof_spline_names	.lsig01
+log_prof_ci_rownames	.lsig01
+log_prof_ci_colnames	2.5 %	97.5 %
+prof_beta_conditions
+prof_beta_error
+prof_beta_output
+prof_beta_colnames	.zeta	.sig01	(Intercept)	period2	period3	period4
+prof_beta_par	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	(Intercept)	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period2	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4	period4
+prof_beta_lower	-Inf	-Inf	-Inf	-Inf
+prof_beta_upper	Inf	Inf	Inf	Inf
+prof_beta_spline_names	(Intercept)	period2	period3	period4
+prof_beta_ci_rownames	(Intercept)	period2	period3	period4
+prof_beta_ci_colnames	2.5 %	97.5 %
+prof_theta_conditions
+prof_theta_error
+prof_theta_output
+prof_theta_colnames	.zeta	.sig01	(Intercept)	period2	period3	period4
+prof_theta_par	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01
+prof_theta_lower	0
+prof_theta_upper	Inf
+prof_theta_spline_names	.sig01
+prof_theta_ci_rownames	.sig01
+prof_theta_ci_colnames	2.5 %	97.5 %
+prof_names_conditions
+prof_names_error
+prof_names_output
+prof_names_colnames	.zeta	.sig01	(Intercept)	period2	period3	period4
+prof_names_par	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	.sig01	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3	period3
+prof_names_lower	0	-Inf
+prof_names_upper	Inf	Inf
+prof_names_spline_names	.sig01	period3
+prof_names_ci_rownames	.sig01	period3
+prof_names_ci_colnames	2.5 %	97.5 %
+ci_prof_m_conditions	M: Computing profile confidence intervals ...\n
+ci_prof_m_error
+ci_prof_m_output
+ci_prof_m_rownames	.sig01	(Intercept)	period2	period3	period4
+ci_prof_m_colnames	2.5 %	97.5 %
+ci_prof_parm_conditions	M: Computing profile confidence intervals ...\n
+ci_prof_parm_error
+ci_prof_parm_output
+ci_prof_parm_rownames	(Intercept)	period2	period3	period4
+ci_prof_parm_colnames	5 %	95 %

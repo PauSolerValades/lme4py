@@ -12,6 +12,7 @@ accumulation), ``Brent_fmin`` and ``optimize``'s final ``f(val)`` call.
 """
 from __future__ import annotations
 
+import dataclasses
 import math
 import sys
 import warnings
@@ -359,12 +360,14 @@ def _pp_copy(pp):
     return new, ptr
 
 
-def refit_glmm(m, control=None, maxit: int = 100):
-    """R ``refit(object, control = control)`` for a ``glmer`` fit, no new response:
-    same model, the fit's (theta, beta) as the start, the fit's optimizer (or
+def refit_glmm(m, control=None, maxit: int = 100, newresp=None, na_attr=None):
+    """R ``refit(object, newresp, control = control)`` for a ``glmer`` fit: same
+    model, the fit's (theta, beta) as the start, the fit's optimizer (or
     ``control.optimizer[-1]``), PIRLS restarted from the fit's ``pp`` state.
-    (shortcut: newresp/newweights not ported; mustart/etastart from the frame
-    not reused -- add when a GLMM refit with them is needed.)"""
+    ``newresp``: a vector, or an n x 2 matrix for a two-column binomial response
+    (Track Z1); ``na_attr`` = attr(newresp, "na.action").
+    (shortcut: newweights and factor responses not ported; mustart/etastart from
+    the frame not reused -- add when a GLMM refit with them is needed.)"""
     from . import driver
     from .driver import Rho
     from .glmer import GHrule, _mk_glm_resp, _mkdevfun, _mkGlmerMod
@@ -374,7 +377,6 @@ def refit_glmm(m, control=None, maxit: int = 100):
     ctrl_arg = control
     if ctrl_arg is not None:
         if not ctrl_arg.optCtrl:                         # use the object's optimizer control
-            import dataclasses
             ctrl_arg = dataclasses.replace(ctrl_arg, optCtrl={
                 k: v for k, v in m.optinfo.control.items() if k not in ("xst", "xt")})
         control = ctrl_arg
@@ -385,7 +387,34 @@ def refit_glmm(m, control=None, maxit: int = 100):
     fam = m.family                                       # family(object)
     lf = m.lf
     famPtr = glmFamilyPtr(fam.family, fam.link, fam.theta if fam.theta is not None else 1.0)
+    frame = m.frame
+    if newresp is not None:                              # Track Z1
+        from .rformula import RFactor, RMatrix
+        if isinstance(newresp, (RFactor, str)) or np.asarray(newresp).dtype.kind not in "biuf":
+            raise NotImplementedError("refit(<glmer>, newresp = <factor>) not implemented")
+        newresp = np.array(newresp.x if isinstance(newresp, RMatrix) else newresp, dtype=np.float64)
+        if m.na_action is not None and na_attr is None:  # newresp[-na.act(, )]
+            newresp = np.delete(newresp, [i for i in m.na_action.omit - 1
+                                          if i < newresp.shape[0]], axis=0)
+        rcol = next(iter(frame))                         # object@frame[[rcol]] <- newresp
+        old = frame[rcol]
+        frame = dict(frame)
+        frame[rcol] = (RMatrix(newresp.copy(), old.colnames) if isinstance(old, RMatrix)
+                       else newresp.copy())
+        lf = dataclasses.replace(lf, y=newresp)
     rr = _mk_glm_resp(fam, famPtr, lf.y, lf.weights, lf.offset, None, None)
+    if newresp is not None:
+        if fam.family == "binomial" and newresp.ndim == 2 and newresp.shape[1] == 2:
+            ntot = newresp[:, 0] + newresp[:, 1]         # rowSums (exact for 2 columns)
+            newresp = newresp[:, 0] / ntot
+            # rr$setWeights(ntot): weights, sqrtrwt, ldW. shortcut: equal to mkRespMod's
+            # prior weights * n unless prior weights were given (needs lm_setWeights, C API)
+            if bits_differ(rr.weights, ntot):
+                raise NotImplementedError("refit of a two-column binomial response with "
+                                          "prior weights (rr$setWeights) not implemented")
+        if newresp.ravel().size != rr.y.size:
+            raise ValueError("length(newresp <- as.numeric(as.vector(newresp))) == "
+                             "length(rr$y) is not TRUE")
     GQmat = GHrule(nAGQ)
     fac = (list(m.flist.values())[0].codes + 1).astype(np.int32)
     if nAGQ <= 1:                                        # glmerPwrssUpdate, compDev
@@ -432,8 +461,12 @@ def refit_glmm(m, control=None, maxit: int = 100):
     if nAGQ > 0:
         rr.ptr.setOffset(rho.baseOffset)
     out = _mkGlmerMod(rho, opt, lf, lme4conv=cc)
-    out.frame, out.call = m.frame, dict(m.call)
+    out.frame, out.call = frame, dict(m.call)
     return out
+
+
+def bits_differ(a, b) -> bool:
+    return np.asarray(a, "<f8").tobytes() != np.asarray(b, "<f8").tobytes()
 
 
 # ---- glmer.nb (lme4 2.0-6 R/nbinom.R) ----------------------------------------------

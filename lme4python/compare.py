@@ -316,10 +316,10 @@ def refit(m: LmerMod, newresp=None, control=None, verbose: int = 0, **kw) -> Lme
         warnings.warn("additional arguments to refit.merMod ignored")
     if verbose:
         raise NotImplementedError("refit(verbose > 0)")
-    from .prediction import SimFrame
+    from .prediction import SimFrame, sim_list
     na_attr = None                              # attr(newresp, "na.action")
     if isinstance(newresp, SimFrame):           # a data.frame is an R list (Track T)
-        na_attr, newresp = newresp.na_action, newresp.columns
+        na_attr, newresp = newresp.na_action, dict(sim_list(newresp))   # (Z1: matrix columns)
     if isinstance(newresp, dict) or (isinstance(newresp, (list, tuple)) and newresp
                                      and np.ndim(newresp[0]) > 0):
         vals = list(newresp.values()) if isinstance(newresp, dict) else list(newresp)
@@ -327,6 +327,9 @@ def refit(m: LmerMod, newresp=None, control=None, verbose: int = 0, **kw) -> Lme
             raise ValueError("refit not implemented for 'newresp' lists of length > 1: "
                              "consider 'lapply(object,refit)'")
         newresp = vals[0]                       # refit(fit, simulate(fit)): one column
+    if getattr(m, "GLMM", False):               # Track Z1: refit.merMod's haveGLMM branch
+        from .glmernb import refit_glmm
+        return refit_glmm(m, control=control, newresp=newresp, na_attr=na_attr)
     if control is not None and not control.optCtrl:   # use the object's optimizer control
         control = driver.LmerControl(**{**control.__dict__, "optCtrl": {
             k: v for k, v in m.optinfo.control.items() if k not in ("xst", "xt")}})

@@ -1,0 +1,2 @@
+names	.sig01	.lsig02	.sigsq03	.sigma	.lsigma	.sigmasq	.sig12	sd_(Intercept)|Subject	cor_Days.(Intercept)|Subject	(Intercept)	Days
+strip	sigma[1L]	log(sigma[2L])	{    sigma[3L]}^2	sigma	log(sigma)	sigma^2	sigma[12L]	sd_(Intercept)|Subject	cor_Days.(Intercept)|Subject	(Intercept)	Days

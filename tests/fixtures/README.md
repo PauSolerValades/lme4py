@@ -90,3 +90,26 @@ Penicillin, Pastes, a mixed-type frame, `ss_w`: columns with R's classes in
 as.data.frame(VarCorr), rstandard/rstudent, mkVarCorr, getL, getReCovs on 6 lmer/
 glmer fits), `glFormula/<case>`, `lmList/<case>` (fits, coef/fixef/ranef/sigma,
 summary, confint, printed text, warnings, R's errors).
+
+## glmm_inference/<case> (Track Z1)
+
+Genuine R `profile()` / `confint(method = "profile" | "boot")` / `bootMer()` /
+`refit(m, simulate(m, seed = 7))` / `getME(m, "devfun")` on glmer fits: `cbpp_nAGQ1`,
+`cbpp_nAGQ0` (R's profile error), `cbpp_weights` (proportion + weights), `grouseticks`
+(poisson), `epil_nb` (glmer.nb), `sleep_gamma` (R's profile error for a scale family);
+`rng_var`: R's `rpois` (mu >= 10) and `var()` on random input. Conditions
+(`*_conditions`, `*_error`, `*_output`) in facts.txt. Profiles are generated after the
+bootstraps: R's GLMM devfun2 writes into the fit's own Lambdat (Track Z1 notes).
+Generator `tools/gen_fixture_glmm_inference.R` (re-running is byte-identical).
+
+## plots/<case> (Track Z3)
+
+lme4's lattice plot methods (and `lme4:::plot.allFit`, ggplot2) from genuine calls on
+`sleepstudy` (lmer REML), `penicillin` (crossed) and `cbpp` (glmer binomial):
+per plot key `k`, facts `k_xlab/_ylab/_main` (expressions as deparse), `k_condlevels`,
+`k_strip` (strip.custom labels), `k_ylevels` (factor axis), `k_calls` (`panel:fn` of
+every drawing call made when R printed the object, traced lattice primitives) with
+their arguments `k_c<j>_<arg>` (arrays; text labels as facts), `k_p<i>_x/_y`
+(panel.args), `k_xlim[<i>]` (lattice limits), `k_dlim<i>` (`current.panel.limits()$xlim`
+at draw time). `strip/`: `lme4:::stripExpr` labels. Generator
+`tools/gen_fixture_plots.R` (re-running is byte-identical).

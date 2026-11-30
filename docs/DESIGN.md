@@ -890,3 +890,67 @@ takes the defaults for missing keys (R would fail). GLMM refit is
 tests/fixtures/glmer_nb (tools/gen_fixture_glmer_nb.R), tests/test_glmer_nb.py
 (29 tests; devfun traces, theta iterations, fit, summary/print text, accessors,
 simulate, verbose text: 0 ulps / byte-exact on grouseticks and MASS::epil).
+
+## D34 — Plots: plot-data functions + thin optional renderers `DECIDED` (owner, 2026-11-29)
+
+Question: lme4 draws with lattice (12 methods). Do we ship plotting, and how?
+Facts (2026-11-29): scipy 1.18.1 and statsmodels 0.15.0 do **not** depend on
+matplotlib (only `doc`/`dev` extras); scipy computes and returns data, its few
+plotting functions import matplotlib inside the function, take `ax=None` and
+return the Axes (`stats.probplot` returns the data and draws only if given a
+`plot` object); statsmodels keeps plots in `statsmodels.graphics`, and its
+`MixedLM` has no plot methods. A matplotlib artist stores its data exactly
+(`get_xydata()` bitwise), pixels are not portable (fonts/versions).
+Options: (a) no plots; (b) data functions only; (c) (b) + thin renderers;
+(d) a full lattice-like graphics package.
+Choice: **(c), scipy-style.** For each lme4 plot, a pure-numpy `*_data`
+function returning exactly the numbers R's trellis object holds / its panel
+draws, graded **bitwise** vs R. Tier-1 renderers only (`plot(model)`,
+`qqmath(model)`, `dotplot(ranef)`, `qqmath(ranef)`, `xyplot(profile)`): import
+matplotlib inside the function, **matplotlib is not a declared dependency (not
+even an extra)**, clear ImportError message if missing. Single-panel: `ax=None`;
+multi-panel: `axes=None` (a sequence, one per R panel); only when not given,
+create them with `matplotlib.pyplot.subplots` (as scipy/statsmodels do), else
+never touch pyplot. Return the Axes (a list for multi-panel).
+Renderers are tested by data (artists hold the `*_data` output, labels = R's
+strings), never by pixels. Lattice look is not imitated.
+
+## D35 — `DESIGN` Track Z1: GLMM inference (profile, bootMer, confint, refit newresp) `DECIDED`
+
+`profile`, `confint(method = "profile" | "boot")`, `bootMer` and `refit(m, newresp)`
+for glmer / glmer.nb fits port lme4 2.0-6's GLMM branches: devfun2 over
+`getME(m, "devfun")` (= a fresh `mkGlmerDevfun` at the fitted theta; nAGQ 0 gives R's
+`theta size mismatch` error), fixed effects profiled in the main loop, the fit's stage-2
+optimizer; refit's `newresp` path incl. the two-column binomial branch; bootFun without
+sigma for no-scale families. Bitwise vs R (tests/test_glmm_inference.py, fixtures
+glmm_inference/, tools/gen_fixture_glmm_inference.R): cbpp nAGQ 0/1/2, weighted
+proportions, grouseticks poisson, epil glmer.nb. Fixed on the way: `rpois` Step Q
+uniform, `var()`'s long double deviations, glmer's `call$control` (only when given).
+- **Z1-1** R's GLMM devfun2 writes into the fit's own `Lambdat` (after `confint(m)`,
+  R's `ranef(m)` is 0); Python copies (D9) — ESCALATION_Z1, owner to confirm.
+- **Z1-2** binomial matrix simulations: `prediction.sim_list(sf)` = R's `ss[[k]]`.
+- **Z1-3** not ported: factor `newresp`, `newweights`, two-column `newresp` with prior
+  weights (needs C API `lm_setWeights`).
+
+## D36 — `DESIGN` Track Z3 `DECIDED`
+
+### D35 — `DESIGN` Plot data structure + renderers (Track Z3) `DECIDED`
+
+`lme4python/plots.py`: `plot_merMod_data`, `qqmath_merMod_data`,
+`dotplot_ranef_data`, `qqmath_ranef_data`, `plot_ranef_data`, `xyplot_profile_data`,
+`densityplot_profile_data`, `dotplot_coef_data`, `plot_coef_data`, `plot_allFit_data`;
+renderers (D34) `plot_merMod`, `qqmath_merMod`, `dotplot_ranef`, `qqmath_ranef`,
+`xyplot_profile`. Bitwise / byte-equal vs the drawing calls R makes when printing the
+trellis objects (traced lattice primitives; fixtures `plots/`, tests
+`tests/test_plots*.py`) on sleepstudy, Penicillin, cbpp.
+- **Z1** plot = `{"xlab", "ylab", "main", "panels": [{"strip", "x", "y", "draw"}]}`
+  (+ `ylevels`, profile `xlim`/`name`); `draw` = R's primitives in order: grid,
+  points, lines, segments, text, abline (a, b), hline, vline. R lists of plots → dict.
+- **Z2** expression labels = R's deparse; recycled scalars = full arrays; NA = NaN.
+- **Z3** renderers: single panel `ax`, multi `axes` (flat, one per R panel); plot_merMod
+  takes the one matching its panel count. matplotlib never imported at module level.
+- **Z4** lattice's draw-time range = `lo + (hi - lo)` (grid units), not `x.limits`.
+- **Z5** limits of the port: numeric `id`, default form (+ `| var`), profile `which`
+  None/"theta_"/"beta_", no failed-spline fallback, no splom (`splom.thpr`,
+  3-term `plot(ranef)`), no lmList plots; `plot(coef)` with one varying column raises
+  R's error; plot.allFit labels in code-point order (D9 B2).

@@ -1,0 +1,3 @@
+prof_conditions
+prof_error	can't (yet) profile GLMMs with non-fixed scale parameters
+prof_output
