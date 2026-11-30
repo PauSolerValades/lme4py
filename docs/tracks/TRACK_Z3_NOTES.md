@@ -47,8 +47,7 @@ off, other `conf`, `upper`, numpy exp in dnorm, a 1e-12 shift of drawn points, a
 changed axis label, en_US collation of the allFit labels.
 
 Acceptance commands (end of track):
-- `/tmp/lme4venv/bin/python -m pytest -q` → `2009 passed, 22 skipped` (before the
-  last export commit; plot tests re-run after it: 43 passed).
+- `/tmp/lme4venv/bin/python -m pytest -q` → `2009 passed, 22 skipped` (re-run on the final commit: same).
 - `zig build test` → PASS.
 - `/tmp/lme4venv/bin/python -m pyflakes lme4python/` → no undefined names (4 old
   unused-variable/import notices in driver/rformat/rformula, not this track's).
