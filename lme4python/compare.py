@@ -304,6 +304,26 @@ def refitML(m: LmerMod, optimizer: str = "bobyqa") -> LmerMod:
 
 # ---- refit -----------------------------------------------------------------------------
 
+def refit_newresp_rows(m, newresp: np.ndarray, na_attr, nrows: int) -> np.ndarray:
+    """lme4 2.1-0 refit.merMod: drop the fit's na.action rows from a ``newresp`` (vector or
+    matrix rows) without an na.action attribute only when it has one value per original
+    row; then it must have nrow(object@frame) rows, else R's error."""
+    na = m.na_action                            # attr(object@frame, "na.action")
+    nna = len(na.omit) if na is not None else 0
+    nr = newresp.shape[0] if newresp.ndim else 1                # NROW(newresp)
+    if na is not None and na_attr is None and nr == nrows + nna:
+        newresp = np.delete(newresp, na.omit - 1, axis=0)     # newresp[-na.act(, )]
+        nr = newresp.shape[0]
+    if nr != nrows:
+        raise ValueError(
+            f"'newresp' has {nr} rows: expected {nrows} (the number of observations used in "
+            f"the fit), or {nrows + nna} (also including rows dropped because of missing "
+            "values)" if nna > 0 else
+            f"'newresp' has {nr} rows: expected {nrows} (the number of observations used in "
+            "the fit)")
+    return newresp
+
+
 def refit(m: LmerMod, newresp=None, control=None, verbose: int = 0, **kw) -> LmerMod:
     """R ``refit(object, newresp, control, verbose)`` (refit.merMod) for an lmer
     fit: the same model (structure, optimizer, theta as the start) refitted to
@@ -340,14 +360,11 @@ def refit(m: LmerMod, newresp=None, control=None, verbose: int = 0, **kw) -> Lme
     n = xpp.X.shape[0]
     pp = merPredD(xpp.X, xpp.Zt, xpp.Lambdat, xpp.Lind, xpp.theta, n=n)   # object@pp$copy()
     pp.Xwts[:] = xpp.Xwts                       # the copy keeps the fit's Xwts (sqrt(weights))
-    y = rr.y if newresp is None else np.asarray(newresp, dtype=np.float64).ravel()
+    y = rr.y
     if newresp is not None:
-        if m.na_action is not None and na_attr is None:       # newresp[-na.act]
-            y = np.delete(y, [i for i in m.na_action.omit - 1 if i < y.size])
-        N, nrows = y.size, rr.y.size                           # object@frame[[rcol]] <- newresp
-        if N > nrows or (N < nrows and not (N > 0 and nrows % N == 0)):
-            raise ValueError(f"replacement has {N} row{'' if N == 1 else 's'}, data has {nrows}")
-        if N != nrows:
+        y = refit_newresp_rows(m, np.asarray(newresp, dtype=np.float64), na_attr, rr.y.size)
+        y = y.ravel(order="F")
+        if y.size != rr.y.size:
             raise ValueError("length(newresp <- as.numeric(as.vector(newresp))) == "
                              "length(rr$y) is not TRUE")
     resp = mkRespMod(y, REML=int(rr.REML[0]), offset=rr.offset, weights=rr.weights)

@@ -393,9 +393,8 @@ def refit_glmm(m, control=None, maxit: int = 100, newresp=None, na_attr=None):
         if isinstance(newresp, (RFactor, str)) or np.asarray(newresp).dtype.kind not in "biuf":
             raise NotImplementedError("refit(<glmer>, newresp = <factor>) not implemented")
         newresp = np.array(newresp.x if isinstance(newresp, RMatrix) else newresp, dtype=np.float64)
-        if m.na_action is not None and na_attr is None:  # newresp[-na.act(, )]
-            newresp = np.delete(newresp, [i for i in m.na_action.omit - 1
-                                          if i < newresp.shape[0]], axis=0)
+        from .compare import refit_newresp_rows        # lme4 2.1-0 row check
+        newresp = refit_newresp_rows(m, newresp, na_attr, len(m.resp.y))
         rcol = next(iter(frame))                         # object@frame[[rcol]] <- newresp
         old = frame[rcol]
         frame = dict(frame)

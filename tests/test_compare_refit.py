@@ -172,6 +172,8 @@ def test_refit_control() -> None:
         assert first_trace_diff(driver.TRACE, R) is not None
     finally:
         driver.TRACE = None
-    # R's message (checked in R 4.5.3 / lme4 2.0-6; Track T): the frame column assignment
-    with pytest.raises(ValueError, match="^replacement has 179 rows, data has 180$"):
+    # R's message (checked in R 4.5.3 / lme4 2.1-0, Track M1; 2.0-6 failed later, in the
+    # frame column assignment: "replacement has 179 rows, data has 180")
+    with pytest.raises(ValueError, match=r"^'newresp' has 179 rows: expected 180 \(the number "
+                       r"of observations used in the fit\)$"):
         refit(m, y[:-1])
