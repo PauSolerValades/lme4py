@@ -33,7 +33,7 @@ from .vcconv import (ClenVector, Cv_to_Sv, Cv_to_Vv, Sv_to_Cv, Vv_to_Cv, mlist2v
                      vec2STlist)
 from .formula_tools import (expandDoubleVerts, factorize, findbars, isNested, nobars, reOnly,
                             subbars)
-from .helpers import (GQdk, GlFormula, anyStructured, fortify_merMod, getData, getL, getReCovs,
+from .helpers import (GQN, GQdk, GlFormula, anyStructured, fortify_merMod, getData, getL, getReCovs,
                       glFormula, mkVarCorr, rstandard)
 from .lmlist import LmList4, LmListConfint, SummaryLmList, lmList
 
@@ -77,7 +77,7 @@ __all__ = ["CSC", "LFormula", "LmerResp", "MerPredD", "ReTrms", "lFormula", "mer
            "ClenVector", "Cv_to_Sv", "Cv_to_Vv", "Sv_to_Cv", "Vv_to_Cv", "mlist2vec", "vec2mlist",
            "vec2STlist", "expandDoubleVerts", "factorize", "findbars", "isNested", "nobars",
            "reOnly", "subbars", "GlFormula", "anyStructured", "fortify_merMod", "getData", "getL",
-           "getReCovs", "glFormula", "mkVarCorr", "rstandard", "GQdk", "LmList4", "LmListConfint",
+           "getReCovs", "glFormula", "mkVarCorr", "rstandard", "GQN", "GQdk", "LmList4", "LmListConfint",
            "SummaryLmList", "lmList"]
 from .plots import (dotplot_ranef, dotplot_ranef_data, plot_merMod, plot_merMod_data,  # Track Z3
                     plot_ranef_data, qqmath_merMod, qqmath_merMod_data, qqmath_ranef,

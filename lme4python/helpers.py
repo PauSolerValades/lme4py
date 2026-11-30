@@ -165,11 +165,39 @@ def glFormula(formula: str, data: Mapping[str, Any], family="gaussian", subset=N
 _GQN_LENGTHS = (25, 25, 25, 20, 14, 12, 10, 9, 8, 7, 6, 6, 6, 5, 5, 5, 5, 5, 5, 5)
 
 
+_GQN_TABLE: dict | None = None
+
+
+def _gqn_table() -> dict:
+    """lme4's internal ``GQN`` (R/sysdata.rda) from the package data written by
+    tools/gen_gqn_table.R (owner decision E8): (d, k) -> R's entry (2-D array, or 1-D
+    where R stores a vector). It cannot be regenerated bitwise (DESIGN D37)."""
+    global _GQN_TABLE
+    if _GQN_TABLE is None:
+        import zlib
+        from pathlib import Path
+        here = Path(__file__).parent / "data"
+        vals = np.frombuffer(zlib.decompress((here / "GQN.f8.z").read_bytes()), dtype="<f8")
+        table = {}
+        for line in (here / "GQN.index").read_text().splitlines():
+            if line.startswith("#"):
+                continue
+            d, k, nr, nc, off = (int(v) for v in line.split())
+            n = nc if nr == 0 else nr * nc
+            v = vals[off:off + n].astype(np.float64)
+            table[(d, k)] = v if nr == 0 else v.reshape((nr, nc), order="F")
+        _GQN_TABLE = table
+    return _GQN_TABLE
+
+
+def GQN(d: int, k: int) -> np.ndarray:
+    """lme4's ``GQN[[d]][[k]]``: the non-redundant sparse-grid nodes (column 1:
+    weight) of dimension ``d`` and order ``k`` (a copy)."""
+    return _gqn_table()[(int(d), int(k))].copy()
+
+
 def _gqn_default(d: int, k: int):
-    # shortcut: lme4's internal GQN table (326,359 numbers in R/sysdata.rda) is not
-    # shipped; whether to ship it is escalated (docs/tracks/ESCALATION_Z2.md, item 1).
-    raise NotImplementedError("GQdk: lme4's GQN table is not shipped with lme4python "
-                              "(ESCALATION_Z2 item 1); pass GQN=<table> with GQN(d, k)")
+    return GQN(d, k)
 
 
 def _as_char15(v: float) -> str:
@@ -183,7 +211,7 @@ def GQdk(d: int = 1, k: int = 1, GQN=None) -> np.ndarray:
     """lme4 ``GQdk(d, k)``: the sparse-grid Gaussian quadrature nodes and weights in
     ``d`` dimensions at level ``k`` (rows: weight, then d coordinates). ``GQN``:
     a callable ``GQN(d, k)`` returning lme4's ``GQN[[d]][[k]]`` (a matrix, or a 1-D
-    array where R stores a vector); see ``_gqn_default``."""
+    array where R stores a vector); default: lme4's table shipped with the package."""
     import itertools
     d, k = int(d), int(k)
     if not 0 < d:

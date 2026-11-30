@@ -426,6 +426,9 @@ gqdk <- function() {
         put(paste0("GQdk_", tag), r, dim(r))
     }
     fact("GQN_lengths", lengths(lme4:::GQN))
+    tf <- tempfile(); writeBin(as.double(unlist(lapply(lme4:::GQN, function(l)
+        unlist(lapply(l, as.double))))), tf, size = 8, endian = "little")
+    fact("GQN_md5", unname(tools::md5sum(tf))); unlink(tf)
     fact("GQN_2_1", lme4:::GQN[[2]][[1]])
     for (k in list(c("vec", "GQdk(2, 1)"), c("d21", "GQdk(21, 1)"), c("k26", "GQdk(2, 26)"),
                    c("d0", "GQdk(0, 1)")))
