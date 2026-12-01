@@ -467,10 +467,16 @@ def update(m: LmerMod, formula: str | None = None, **args) -> LmerMod:
     ``lmer`` arguments replaced, evaluated again (a new ``lmer()`` fit)."""
     from .driver import lmer
     from .inference import formula as formula_of
+    nlmm = bool(m.devcomp.dims.get("NLMM"))      # update.merMod re-evaluates nlmer's call
+    if nlmm and formula is not None:
+        raise NotImplementedError("update(<nlmer fit>, formula) not implemented")
     call = dict(m.call)
     if formula is not None:
         call["formula"] = update_formula(formula_of(m), formula)
     call.update(args)
+    if nlmm:
+        from .nlmm import nlmer
+        return nlmer(**call)
     return lmer(**call)
 
 

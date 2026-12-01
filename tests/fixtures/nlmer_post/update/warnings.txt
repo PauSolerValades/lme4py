@@ -1,0 +1,2 @@
+update	failure to converge in 10000 evaluations
+update	convergence code 4 from Nelder_Mead: failure to converge in 10000 evaluations

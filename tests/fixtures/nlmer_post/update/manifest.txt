@@ -1,0 +1,5 @@
+# update(m1, control = nlmerControl(tolPwrss = 1e-8)), m1 = orange_Asym; lme4 2.1-0, R 4.5.3; tools/gen_fixture_nlmer_post.R
+fixef f8 3
+theta f8 1
+sigma f8 1
+logLik f8 1

@@ -448,3 +448,16 @@ def test_control_correlation_slot():
 def test_control_class_in_text():
     m, _, _, _ = case("orange_Asym")
     assert inf.print_merMod(m).replace("'nlmerMod'", "'lmerMod'") != r_text("orange_Asym", "print")
+
+
+def test_update():
+    """update(m, control = nlmerControl(tolPwrss = 1e-8)): R's refit from the stored call."""
+    from lme4python import update
+    from lme4python.nlmm import nlmerControl
+    m = case("orange_Asym")[0]
+    R = read_fixture(FX / "update")
+    mu, w = caught(lambda: update(m, control=nlmerControl(tolPwrss=1e-8)))
+    assert bits(list(mu.fixef.values())) == bits(R["fixef"]) and bits(mu.theta) == bits(R["theta"])
+    assert bits(mu.sigma) == bits(R["sigma"]) and bits(mu.logLik) == bits(R["logLik"])
+    assert bits(list(m.fixef.values())) != bits(R["fixef"])     # control: a different fit
+    assert w == [v for _, v in tab(FX / "update" / "warnings.txt")]

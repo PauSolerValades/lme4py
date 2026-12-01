@@ -214,6 +214,14 @@ text("anova_nAGQ0.txt", a0); putmat("anova_nAGQ0", as.matrix(a0))
 err("anova_single", anova(m1))
 close_case("anova(m1, m2): orange_Asym, orange_Asym_xmid; anova(m0, m1): orange_nAGQ0")
 
+## update(): a new nlmer() fit from the stored call with arguments replaced
+open_case("update")
+mu <- rec("update", update(m1, control = nlmerControl(tolPwrss = 1e-8)))
+put("fixef", fixef(mu)); put("theta", getME(mu, "theta")); put("sigma", sigma(mu))
+put("logLik", logLik(mu))
+stopifnot(!identical(fixef(mu), fixef(m1)))
+close_case("update(m1, control = nlmerControl(tolPwrss = 1e-8)), m1 = orange_Asym")
+
 open_case("errors")
 err("predict_newdata", predict(m1, newdata = Orange))
 ## works in R 2.1-0: the fixed part's model matrix of newdata times beta (an n x p matrix)
