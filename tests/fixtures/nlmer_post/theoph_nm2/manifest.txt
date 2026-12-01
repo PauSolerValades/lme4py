@@ -1,0 +1,87 @@
+# conc ~ SSfol(Dose, Time, lKe, lKa, lCl) ~ (lKe + lKa + lCl |      Subject); lme4 2.1-0, R 4.5.3; tools/gen_fixture_nlmer_post.R
+fixef f8 3
+theta f8 6
+sigma f8 1
+coefficients f8 3 3
+summary_sigma f8 1
+summary_logLik f8 1
+AICtab f8 5
+summary_residuals f8 132
+summary_vcov f8 3 3
+summary_vcov_correlation f8 3 3
+vcov f8 3 3
+vcov_RX f8 3 3
+logLik f8 1
+AIC f8 1
+BIC f8 1
+deviance f8 1
+extractAIC f8 2
+varcor_1 f8 3 3
+VarCorr_df_vcov f8 7
+VarCorr_df_sdcor f8 7
+resid_deviance f8 132
+resid_pearson f8 132
+resid_response f8 132
+resid_working f8 132
+resid_scaled f8 132
+fitted f8 132
+predict f8 132
+predict_resp f8 132
+predict_nore f8 396
+ranef_Subject f8 12 3
+postVar_Subject f8 3 3 12
+coef_Subject f8 12 3
+confint f8 10 2
+getME_X f8 396 3
+getME_Z.x f8 396
+getME_Z.i i4 396
+getME_Z.p i4 37
+getME_Z csc 396 36
+getME_Zt.x f8 396
+getME_Zt.i i4 396
+getME_Zt.p i4 397
+getME_Zt csc 36 396
+getME_y f8 132
+getME_mu f8 132
+getME_u f8 36
+getME_Gp f8 2
+getME_Tp f8 2
+getME_Lambda.x f8 72
+getME_Lambda.i i4 72
+getME_Lambda.p i4 37
+getME_Lambda csc 36 36
+getME_Lambdat.x f8 72
+getME_Lambdat.i i4 72
+getME_Lambdat.p i4 37
+getME_Lambdat csc 36 36
+getME_Lind f8 72
+getME_A.x f8 792
+getME_A.i i4 792
+getME_A.p i4 397
+getME_A csc 36 396
+getME_RX f8 3 3
+getME_RZX f8 36 3
+getME_sigma f8 1
+getME_fixef f8 3
+getME_beta f8 3
+getME_theta f8 6
+getME_par f8 6
+getME_REML f8 1
+getME_is_REML f8 1
+getME_n_rtrms f8 1
+getME_n_rfacs f8 1
+getME_N f8 1
+getME_n f8 1
+getME_p f8 1
+getME_q f8 1
+getME_npar f8 1
+getME_l_i f8 1
+getME_k f8 1
+getME_m f8 1
+getME_offset f8 396
+getME_lower f8 6
+getME_devarg f8 9
+getME_glmer_nb_theta f8 1
+fortify.fitted f8 132
+fortify.resid f8 132
+fortify.scresid f8 132

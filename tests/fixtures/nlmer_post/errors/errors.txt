@@ -1,0 +1,14 @@
+predict_newdata	object 'Asym' not found
+simulate	model frame and formula mismatch in model.matrix()
+profile	object 'dpars' not found
+confint_profile	object 'dpars' not found
+confint_boot	model frame and formula mismatch in model.matrix()
+bootMer	model frame and formula mismatch in model.matrix()
+refit	'refit.merMod' does not yet support nonlinear mixed models; try 'update.merMod' instead
+residuals_partial	partial residuals are not implemented yet
+REMLcrit	can't compute REML deviance for a non-LMM
+hatvalues	error in evaluating the argument 'b' in selecting a method for function 'solve': error in evaluating the argument 'b' in selecting a method for function 'solve': non-conformable arguments
+cooks_distance	error in evaluating the argument 'b' in selecting a method for function 'solve': error in evaluating the argument 'b' in selecting a method for function 'solve': non-conformable arguments
+influence	is.numeric(nlpars <- start$nlpars) is not TRUE
+getME_ALL	model frame and formula mismatch in model.matrix()
+vcov_use_hessian_nAGQ0	'use.hessian'=TRUE specified, but Hessian is unavailable

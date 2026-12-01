@@ -1,0 +1,16 @@
+Nonlinear mixed model fit by maximum likelihood  ['nlmerMod']
+Formula: conc ~ SSfol(Dose, Time, lKe, lKa, lCl) ~ (lKe | Subject) + (lKa |  
+    Subject) + (lCl | Subject)
+   Data: Theoph
+      AIC       BIC    logLik -2*log(L)  df.resid 
+ 367.9840  388.1636 -176.9920  353.9840       125 
+Random effects:
+ Groups    Name Std.Dev. 
+ Subject   lKe  0.0009266
+ Subject.1 lKa  0.6587811
+ Subject.2 lCl  0.1672542
+ Residual       0.7076449
+Number of obs: 132, groups:  Subject, 12
+Fixed Effects:
+   lKe     lKa     lCl  
+-2.466   0.482  -3.231  

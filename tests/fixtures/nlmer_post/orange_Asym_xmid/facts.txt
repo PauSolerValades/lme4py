@@ -1,0 +1,95 @@
+call	circumference ~ SSlogis(age, Asym, xmid, scal) ~ Asym + xmid |      Tree
+fixef_names	Asym	xmid	scal
+coefficients_rownames	Asym	xmid	scal
+coefficients_colnames	Estimate	Std. Error	t value
+AICtab_names	AIC	BIC	logLik	-2*log(L)	df.resid
+summary_methTitle	Nonlinear mixed model fit by maximum likelihood 
+summary_objClass	nlmerMod
+summary_useScale	TRUE
+summary_isLmer	FALSE
+summary_fitMsgs
+summary_family
+summary_link
+summary_names	methTitle	objClass	devcomp	isLmer	useScale	logLik	family	link	ngrps	coefficients	sigma	vcov	varcor	AICtab	call	residuals	fitMsgs	optinfo	corrSet
+summary_ngrps	5
+vcov_dimnames	Asym	xmid	scal
+hessian_available	TRUE
+nobs	35
+ngrps	5
+ngrps_names	Tree
+df_residual	28
+logLik_df	7
+logLik_nobs	35
+logLik_print	'log Lik.' -130.8692 (df=7)
+isGLMM	FALSE
+isLMM	FALSE
+isNLMM	TRUE
+isREML	FALSE
+methTitle	Nonlinear mixed model fit by maximum likelihood 
+isSingular	FALSE
+VarCorr_useSc	TRUE
+VarCorr_sc	7.5125604652044009
+VarCorr_names	Tree
+fitted_names	1	2	3	4	5	6	7	8	9	10	11	12	13	14	15	16	17	18	19	20	21	22	23	24	25	26	27	28	29	30	31	32	33	34	35
+predict_names	1	2	3	4	5	6	7	8	9	10	11	12	13	14	15	16	17	18	19	20	21	22	23	24	25	26	27	28	29	30	31	32	33	34	35
+ranef_names	Tree
+ranef_Tree_rownames	3	1	5	2	4
+ranef_Tree_colnames	Asym	xmid
+confint_rownames	.sig01	.sig02	.sig03	.sigma	Asym	xmid	scal
+confint_colnames	2.5 %	97.5 %
+getME_X_class	matrix
+getME_Z_class	dgCMatrix
+getME_Zt_class	dgCMatrix
+getME_Ztlist_class	list
+getME_mmList_error	model frame and formula mismatch in model.matrix()
+getME_y_class	numeric
+getME_mu_class	numeric
+getME_u_class	numeric
+getME_b_class	dgeMatrix
+getME_Gp_class	integer
+getME_Tp_class	numeric
+getME_Tp_names	beg__	Tree
+getME_L_class	dCHMsimpl
+getME_Lambda_class	dgCMatrix
+getME_Lambdat_class	dgCMatrix
+getME_Lind_class	integer
+getME_Tlist_class	list
+getME_A_class	dgCMatrix
+getME_RX_class	matrix
+getME_RZX_class	matrix
+getME_sigma_class	numeric
+getME_flist_class	list
+getME_fixef_class	numeric
+getME_fixef_names	Asym	xmid	scal
+getME_beta_class	numeric
+getME_theta_class	numeric
+getME_theta_names	Tree.Asym	Tree.xmid.Asym	Tree.xmid
+getME_ST_class	list
+getME_par_class	numeric
+getME_par_names	Tree.Asym	Tree.xmid.Asym	Tree.xmid
+getME_REML_class	integer
+getME_is_REML_class	logical
+getME_n_rtrms_class	integer
+getME_n_rfacs_class	integer
+getME_N_class	integer
+getME_n_class	integer
+getME_p_class	integer
+getME_q_class	integer
+getME_npar_class	integer
+getME_p_i_error	model frame and formula mismatch in model.matrix()
+getME_l_i_class	integer
+getME_l_i_names	Tree
+getME_q_i_error	model frame and formula mismatch in model.matrix()
+getME_k_class	integer
+getME_m_i_error	model frame and formula mismatch in model.matrix()
+getME_m_class	integer
+getME_cnms_class	list
+getME_devcomp_class	list
+getME_offset_class	numeric
+getME_lower_class	numeric
+getME_lower_names	Tree.Asym	Tree.xmid.Asym	Tree.xmid
+getME_devfun_class	function
+getME_devarg_class	numeric
+getME_devarg_names	Tree.Asym	Tree.xmid.Asym	Tree.xmid	Asym	xmid	scal
+getME_glmer_nb_theta_class	numeric
+anyStructured	FALSE

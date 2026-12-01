@@ -1,0 +1,3 @@
+# anova(m1, m2): orange_Asym, orange_Asym_xmid; anova(m0, m1): orange_nAGQ0; lme4 2.1-0, R 4.5.3; tools/gen_fixture_nlmer_post.R
+anova f8 2 8
+anova_nAGQ0 f8 2 8

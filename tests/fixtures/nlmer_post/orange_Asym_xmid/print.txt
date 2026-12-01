@@ -1,0 +1,15 @@
+Nonlinear mixed model fit by maximum likelihood  ['nlmerMod']
+Formula: circumference ~ SSlogis(age, Asym, xmid, scal) ~ Asym + xmid |  
+    Tree
+   Data: Orange
+      AIC       BIC    logLik -2*log(L)  df.resid 
+ 275.7385  286.6259 -130.8692  261.7385        28 
+Random effects:
+ Groups   Name Std.Dev. Corr 
+ Tree     Asym 34.523        
+          xmid 36.376   0.79 
+ Residual       7.513        
+Number of obs: 35, groups:  Tree, 5
+Fixed Effects:
+ Asym   xmid   scal  
+191.4  717.5  346.9  

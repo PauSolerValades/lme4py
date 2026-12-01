@@ -1,0 +1,7 @@
+Data: Orange
+Models:
+m1: circumference ~ SSlogis(age, Asym, xmid, scal) ~ (Asym | Tree)
+m2: circumference ~ SSlogis(age, Asym, xmid, scal) ~ Asym + xmid | Tree
+   npar    AIC    BIC  logLik -2*log(L)  Chisq Df Pr(>Chisq)
+m1    5 273.14 280.92 -131.57    263.14                     
+m2    7 275.74 286.63 -130.87    261.74 1.4053  2     0.4953

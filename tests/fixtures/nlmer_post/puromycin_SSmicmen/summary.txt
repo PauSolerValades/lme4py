@@ -1,0 +1,25 @@
+Nonlinear mixed model fit by maximum likelihood  ['nlmerMod']
+Formula: rate ~ SSmicmen(conc, Vm, K) ~ Vm | state
+   Data: Puromycin
+
+      AIC       BIC    logLik -2*log(L)  df.resid 
+    187.0     191.6     -89.5     179.0        19 
+
+Scaled residuals: 
+     Min       1Q   Median       3Q      Max 
+-1.26373 -0.68372  0.07934  0.55293  2.32898 
+
+Random effects:
+ Groups   Name Variance Std.Dev.
+ state    Vm   423.1    20.57   
+ Residual      106.7    10.33   
+Number of obs: 23, groups:  state, 2
+
+Fixed effects:
+    Estimate Std. Error t value
+Vm 1.877e+02  2.470e-02 7602.74
+K  5.807e-02  5.777e-03   10.05
+
+Correlation of Fixed Effects:
+  Vm   
+K 0.000

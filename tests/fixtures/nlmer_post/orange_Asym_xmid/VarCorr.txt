@@ -1,0 +1,4 @@
+ Groups   Name Std.Dev. Corr  
+ Tree     Asym 34.5231        
+          xmid 36.3765  0.787 
+ Residual       7.5126        

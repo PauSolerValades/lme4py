@@ -1,0 +1,3 @@
+ Groups   Name Std.Dev.
+ state    Vm   20.568  
+ Residual      10.330  

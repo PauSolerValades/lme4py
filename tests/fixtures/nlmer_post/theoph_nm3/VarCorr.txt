@@ -1,0 +1,5 @@
+ Groups    Name Std.Dev.  
+ Subject   lKe  0.00092662
+ Subject.1 lKa  0.65878110
+ Subject.2 lCl  0.16725419
+ Residual       0.70764491

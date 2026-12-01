@@ -1,0 +1,5 @@
+ Groups   Name Std.Dev. Corr          
+ Subject  lKe  0.12745                
+          lKa  0.63820   0.074        
+          lCl  0.24948   0.989 -0.069 
+ Residual      0.68113                

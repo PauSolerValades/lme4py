@@ -1,0 +1,3 @@
+ Groups   Name Std.Dev.
+ Tree     Asym 31.646  
+ Residual       7.843  
