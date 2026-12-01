@@ -45,9 +45,22 @@ getME_Zt.x f8 396
 getME_Zt.i i4 396
 getME_Zt.p i4 397
 getME_Zt csc 36 396
+getME_Ztlist_1.x f8 132
+getME_Ztlist_1.i i4 132
+getME_Ztlist_1.p i4 397
+getME_Ztlist_1 csc 12 396
+getME_Ztlist_2.x f8 132
+getME_Ztlist_2.i i4 132
+getME_Ztlist_2.p i4 397
+getME_Ztlist_2 csc 12 396
+getME_Ztlist_3.x f8 132
+getME_Ztlist_3.i i4 132
+getME_Ztlist_3.p i4 397
+getME_Ztlist_3 csc 12 396
 getME_y f8 132
 getME_mu f8 132
 getME_u f8 36
+getME_b f8 36 1
 getME_Gp f8 4
 getME_Tp f8 4
 getME_Lambda.x f8 36
@@ -59,6 +72,9 @@ getME_Lambdat.i i4 36
 getME_Lambdat.p i4 37
 getME_Lambdat csc 36 36
 getME_Lind f8 36
+getME_Tlist_1 f8 1 1
+getME_Tlist_2 f8 1 1
+getME_Tlist_3 f8 1 1
 getME_A.x f8 396
 getME_A.i i4 396
 getME_A.p i4 397
@@ -69,6 +85,9 @@ getME_sigma f8 1
 getME_fixef f8 3
 getME_beta f8 3
 getME_theta f8 3
+getME_ST_1 f8 1 1
+getME_ST_2 f8 1 1
+getME_ST_3 f8 1 1
 getME_par f8 3
 getME_REML f8 1
 getME_is_REML f8 1

@@ -158,7 +158,13 @@ run <- function(case, args) {
         key <- paste0("getME_", gsub(".", "_", nm, fixed = TRUE))
         if (inherits(v, "error")) { fact(paste0(key, "_error"), conditionMessage(v)); next }
         fact(paste0(key, "_class"), class(v)[1])
-        if (is(v, "sparseMatrix")) putcsc(key, v)
+        if (nm %in% c("Ztlist", "Tlist", "ST")) {
+            fact(paste0(key, "_names"), names(v))
+            for (k in seq_along(v)) if (is(v[[k]], "sparseMatrix")) putcsc(paste0(key, "_", k), v[[k]])
+                                    else putmat(paste0(key, "_", k), v[[k]])
+        }
+        else if (is(v, "sparseMatrix")) putcsc(key, v)
+        else if (is(v, "denseMatrix")) putmat(key, v)
         else if (is.numeric(v) || is.logical(v)) {
             if (is.matrix(v) || is(v, "Matrix")) putmat(key, v) else put(key, v)
             if (!is.null(names(v))) fact(paste0(key, "_names"), names(v))
@@ -226,6 +232,7 @@ err("hatvalues", hatvalues(m1))
 err("cooks_distance", cooks.distance(m1))
 err("influence", influence(m1))
 err("getME_ALL", getME(m1, "ALL"))
+err("getME_devfun_call", getME(m1, "devfun")(c(1, 192, 728, 348)))
 err("vcov_use_hessian_nAGQ0", vcov(m0, use.hessian = TRUE))
 close_case("errors of post-fit functions on orange_Asym (m1) / orange_nAGQ0 (m0)")
 cat("done\n")

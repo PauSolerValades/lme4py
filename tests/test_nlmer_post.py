@@ -204,3 +204,68 @@ def test_confint_wald(name):
     ci, w = caught(lambda: confint(m, method="Wald"))
     assert same_na(ci.values, R["confint"]) and w == r_warns(name, "confint")
     assert ci.rownames == T["confint_rownames"] and ci.colnames == T["confint_colnames"]
+
+
+# ---- getME: every name R lists ------------------------------------------------------
+
+GETME = ["X", "Z", "Zt", "Ztlist", "mmList", "y", "mu", "u", "b", "Gp", "Tp", "L", "Lambda",
+         "Lambdat", "Lind", "Tlist", "A", "RX", "RZX", "sigma", "flist", "fixef", "beta",
+         "theta", "ST", "par", "REML", "is_REML", "n_rtrms", "n_rfacs", "N", "n", "p", "q",
+         "npar", "p_i", "l_i", "q_i", "k", "m_i", "m", "cnms", "devcomp", "offset", "lower",
+         "devfun", "devarg", "glmer.nb.theta"]
+NOT_NUMERIC = {"L", "flist", "cnms", "devcomp", "devfun"}     # compared elsewhere / by class
+
+
+def same_value(py, r) -> bool:
+    from lme4python.modular import CSC
+    if isinstance(r, dict):                          # dgCMatrix slots
+        return (isinstance(py, CSC) and tuple(py.shape) == r["shape"] and bits(py.x) == bits(r["x"])
+                and np.array_equal(py.i, r["i"]) and np.array_equal(py.p, r["p"]))
+    if isinstance(py, dict):
+        py = list(py.values())
+    elif isinstance(py, list) and py and isinstance(py[0], tuple):
+        py = [v for _, v in py]
+    a, b = np.asarray(py, dtype=float).ravel(order="F"), np.ravel(r, order="F")
+    if a.size == b.size == 1 and np.isnan(a[0]) and np.isnan(b[0]):
+        return True                                  # R's NA_real_ is Python's NaN (glmer.nb.theta)
+    return bits(a) == bits(b)
+
+
+def test_getME_names_are_R_names():
+    T = case("orange_Asym")[2]
+    assert [k[6:-6] for k in T if k.startswith("getME_") and k.endswith(("_class", "_error"))] \
+        == [n.replace(".", "_") for n in GETME]
+
+
+@pytest.mark.parametrize("name", CASES)
+def test_getME(name):
+    m, R, T, _ = case(name)
+    for nm in GETME:
+        key = "getME_" + nm.replace(".", "_")
+        if f"{key}_error" in T:
+            with pytest.raises(Exception) as e:
+                getME(m, nm)
+            assert str(e.value) == T[f"{key}_error"][0], nm
+            continue
+        v = getME(m, nm)
+        if nm in NOT_NUMERIC:
+            continue
+        if nm in ("Ztlist", "Tlist", "ST"):
+            items = list(v.items()) if isinstance(v, dict) else list(v)
+            assert [k for k, _ in items] == T[f"{key}_names"], nm
+            for k, (_, x) in enumerate(items):
+                assert same_value(x, R[f"{key}_{k + 1}"]), (nm, k)
+            continue
+        assert same_value(v, R[key]), nm
+        if f"{key}_names" in T:
+            names = list(v) if isinstance(v, dict) else [k for k, _ in v]
+            assert names == T[f"{key}_names"], nm
+
+
+def test_getME_devfun_call_error():
+    """getME(m, "devfun") returns; calling it fails as R's (its environment lacks dpars)."""
+    m = case("orange_Asym")[0]
+    f = getME(m, "devfun")
+    with pytest.raises(NotImplementedError) as e:
+        f([1.0, 192.0, 728.0, 348.0])
+    assert str(e.value) == dict(tab(FX / "errors" / "errors.txt"))["getME_devfun_call"]

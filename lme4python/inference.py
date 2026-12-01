@@ -603,16 +603,29 @@ def getME(m: LmerMod, name: str):
         "Ztlist": lambda: _Ztlist(m, nl, nc),
         "mmList": lambda: _mmList(m),
         "devfun": lambda: _devfun(m),
-        "devarg": lambda: dict(zip(_theta_names(m, par=True), np.asarray(m.optinfo.val).tolist())),
         "glmer.nb.theta": lambda: _nb_theta(m),      # NA_real_ for a non-NB model
     }
+    if dims.get("NLMM") and name in ("mmList", "p_i", "q_i", "m_i"):
+        # R 2.1-0: mmList's model.matrix() of the nlmer formula fails (Track N2)
+        raise NotImplementedError("model frame and formula mismatch in model.matrix()")
+    if dims.get("NLMM") and name == "devfun":
+        def devfun(par):                             # R: mkdevfun's nlsResp branch reads rho$dpars
+            raise NotImplementedError("object 'dpars' not found")
+        return devfun
+    if name == "devarg":
+        nm = _theta_names(m, par=True) + ([] if isLMM(m) else list(m.fixef))
+        val = np.asarray(m.optinfo.val).tolist()
+        if len(nm) != len(val):                      # R's setNames() error (nlmer nAGQ = 0)
+            raise ValueError(f"'names' attribute [{len(nm)}] must be the same length as "
+                             f"the vector [{len(val)}]")
+        return dict(zip(nm, val))
     if name in simple:
         return simple[name]()
     if name in ("theta", "lower", "par"):
         v = {"theta": m.theta, "lower": m.lf.reTrms.lower, "par": m.optinfo.val}[name]
         return dict(zip(_theta_names(m, par=name != "theta"), np.asarray(v).tolist()))
     if name in ("p_i", "l_i", "q_i", "m_i", "Tp"):
-        tn, nc = _mmList_ncol(m)
+        tn, nc = _mmList_ncol(m) if name in ("p_i", "q_i", "m_i") else (None, None)
         li = list(ngrps(m).values())
         # R: q_i = p_i * l_i recycles l_i (one per factor) over the terms, with a warning
         if name == "q_i" and len(nc) % len(li):

@@ -41,6 +41,7 @@ getME_X_class	matrix
 getME_Z_class	dgCMatrix
 getME_Zt_class	dgCMatrix
 getME_Ztlist_class	list
+getME_Ztlist_names	Subject.lKe	Subject.lKa	Subject.lCl
 getME_mmList_error	model frame and formula mismatch in model.matrix()
 getME_y_class	numeric
 getME_mu_class	numeric
@@ -54,6 +55,7 @@ getME_Lambda_class	dgCMatrix
 getME_Lambdat_class	dgCMatrix
 getME_Lind_class	integer
 getME_Tlist_class	list
+getME_Tlist_names	Subject
 getME_A_class	dgCMatrix
 getME_RX_class	matrix
 getME_RZX_class	matrix
@@ -65,6 +67,7 @@ getME_beta_class	numeric
 getME_theta_class	numeric
 getME_theta_names	Subject.lKe	Subject.lKa.lKe	Subject.lCl.lKe	Subject.lKa	Subject.lCl.lKa	Subject.lCl
 getME_ST_class	list
+getME_ST_names	Subject
 getME_par_class	numeric
 getME_par_names	Subject.lKe	Subject.lKa.lKe	Subject.lCl.lKe	Subject.lKa	Subject.lCl.lKa	Subject.lCl
 getME_REML_class	integer

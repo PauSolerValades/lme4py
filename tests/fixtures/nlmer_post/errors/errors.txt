@@ -11,4 +11,5 @@ hatvalues	error in evaluating the argument 'b' in selecting a method for functio
 cooks_distance	error in evaluating the argument 'b' in selecting a method for function 'solve': error in evaluating the argument 'b' in selecting a method for function 'solve': non-conformable arguments
 influence	is.numeric(nlpars <- start$nlpars) is not TRUE
 getME_ALL	model frame and formula mismatch in model.matrix()
+getME_devfun_call	object 'dpars' not found
 vcov_use_hessian_nAGQ0	'use.hessian'=TRUE specified, but Hessian is unavailable
