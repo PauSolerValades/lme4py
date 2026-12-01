@@ -549,6 +549,7 @@ def mkMerMod_nl(rho: Rho, opt: dict, vals: NlFormula) -> LmerMod:
                 reCovs=upReCovs(rt.reCovs, rho.pp.theta), beta=np.array(beta, float),
                 na_action=vals.fx.na_action, row_names=vals.fx.row_names)
     m.u = u                           # R m@u = pp$u(0)
+    m._u_slot = u.copy()              # getME(m, "u"/"b") read R's object@u (Track N2)
     m.frame = dict(vals.frame)
     m.logLik = -driver.devCrit(m) / 2   # logLik.merMod: -devCrit(m, REML = FALSE)/2
     return m

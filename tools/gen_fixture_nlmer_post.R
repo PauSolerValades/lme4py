@@ -92,7 +92,7 @@ run <- function(case, args) {
     fact("summary_link", s$link); fact("summary_names", names(s))
     fact("summary_ngrps", s$ngrps)
     putmat("summary_vcov", s$vcov)
-    putmat("summary_vcov_correlation", s$vcov@factors$correlation)
+    putmat("summary_vcov_correlation", matrix(s$vcov@factors$correlation@x, nrow(s$vcov)))  # the @x slot (both triangles)
     rec("print_summary", text("summary.txt", s))
     rec("print", text("print.txt", m))
 

@@ -263,8 +263,10 @@ def ranef(m: LmerMod, condVar: bool = True, drop: bool = False,
             raise TypeError("whichel must be a list of factor names (str)")
         whichel = [whichel]
     out = {g: RanefFrame({}, _as_character(f.levels)) for g, f in m.flist.items()}
+    # R: object@pp$b(1); m.b of an nlmer fit is b(0) (= getME "b"), its delu is not 0
+    b = m.pp.b(1.0) if m.devcomp.dims.get("NLMM") else m.b
     for g, cn, sb, _ in _terms(m):
-        mat = m.b[sb].reshape(-1, len(cn))            # matrix(.., ncol = nc, byrow = TRUE)
+        mat = b[sb].reshape(-1, len(cn))            # matrix(.., ncol = nc, byrow = TRUE)
         cols = out[g].columns
         for k, c in enumerate(cn):
             if c in cols:

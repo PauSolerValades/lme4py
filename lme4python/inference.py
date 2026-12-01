@@ -73,10 +73,14 @@ def _vcov_merMod(m: LmerMod, sigm: float, correlation: bool, use_hessian: bool |
             tol = 1e-4
             if np.any(np.abs(V - Vh) > tol * Vh):
                 warnings.warn("variance-covariance matrix computed from finite-difference "
-                              "Hessian\nand from RX differ by >0.0001: consider "
+                              "Hessian\nand from RX differ by >1e-04: consider "
                               "'use.hessian=TRUE'")
     if use_hessian and not bad:
         V = Vh
+    elif use_hessian:                         # Track N2: R's fallback warning (nlmer fits)
+        warnings.warn("variance-covariance matrix computed from finite-difference Hessian is\n"
+                      "not positive definite or contains NA values: falling back to "
+                      "var-cov estimated from RX")
     try:
         # shortcut: R's .dsy2dpo positive-definiteness test is approximated by
         # numpy's Cholesky; a borderline matrix may decide differently.
@@ -1084,6 +1088,13 @@ class SummaryMerMod:
         return print_summary(self)
 
 
+def _obj_class(m: LmerMod) -> str:
+    """class(m): lmerMod, glmerMod or nlmerMod."""
+    if m.devcomp.dims.get("NLMM"):
+        return "nlmerMod"
+    return "glmerMod" if getattr(m, "GLMM", False) else "lmerMod"
+
+
 def summary(m: LmerMod, correlation: bool | None = None,
             use_hessian: bool | None = None) -> SummaryMerMod:
     """R ``summary(m)`` (summary.merMod) for an lmer or glmer fit."""
@@ -1099,9 +1110,12 @@ def summary(m: LmerMod, correlation: bool | None = None,
     if correlation is None:
         correlation = p <= COR_MAX
     sig = m.sigma
-    x, corr = _vcov_merMod(m, sig, correlation, use_hessian)
+    # R calls vcov twice: the standard errors with use.hessian, then $vcov with the
+    # default (each call warns; Track N2)
+    xse, _ = _vcov_merMod(m, sig, False, use_hessian)
+    x, corr = _vcov_merMod(m, sig, correlation, None)
     est = np.array(list(m.fixef.values()))
-    se = np.sqrt(np.diag(x))
+    se = np.sqrt(np.diag(xse))
     useSc = bool(m.devcomp.dims["useSc"])
     if p > 0:
         cf3 = est / se
@@ -1115,8 +1129,8 @@ def summary(m: LmerMod, correlation: bool | None = None,
     la = llikAIC(m)
     return SummaryMerMod(
         methTitle=methTitle(m.devcomp.dims),
-        objClass="glmerMod" if glmm else "lmerMod", devcomp=m.devcomp,
-        isLmer=not glmm, useScale=useSc, logLik=la["logLik"],
+        objClass=_obj_class(m), devcomp=m.devcomp,
+        isLmer=not glmm and not m.devcomp.dims.get("NLMM"), useScale=useSc, logLik=la["logLik"],
         family=(m.family.family if glmm else None),
         link=(m.family.link if glmm else None), ngrps=ngrps(m), coefficients=coefs,
         coefficients_rownames=list(m.fixef), coefficients_colnames=colnames,
@@ -1188,6 +1202,8 @@ def _merMod_msgs(m: LmerMod) -> list[str]:
     from .modular import checkScaleX
     from .rformula import fixed_part
     c = m.call
+    if m.devcomp.dims.get("NLMM"):                # nlformula's X carries neither attribute
+        return []
     ctrl = c.get("control") or LmerControl()
     msgs = []
     fx = fixed_part(c["formula"], c["data"], c.get("contrasts"), c.get("subset"),
@@ -1407,7 +1423,7 @@ def print_merMod(m: LmerMod, digits: int = 4, ranef_comp=("Std.Dev.",)) -> str:
     """R ``print(m)`` / ``show(m)`` (print.merMod) as a string (DESIGN H5, H6)."""
     from .accessors import VarCorr
     glmm = getattr(m, "GLMM", False)
-    out = _prt_methTit(methTitle(m.devcomp.dims), "glmerMod" if glmm else "lmerMod")
+    out = _prt_methTit(methTitle(m.devcomp.dims), _obj_class(m))
     if glmm:
         out += _prt_family(m.family.family, m.family.link)
     out += _prt_call(m.call)
