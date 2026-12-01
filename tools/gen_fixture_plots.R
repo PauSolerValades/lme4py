@@ -11,7 +11,8 @@
 # namespace and in lme4's imports; a depth counter keeps only the outermost call
 # (panel.abline's own panel.segments is not recorded twice). Nothing is re-derived.
 # `<k>_dlim<i>`: current.panel.limits()$xlim at panel i's first drawing call.
-suppressMessages(library(lme4)); stopifnot(packageVersion("lme4") == "2.1.0")  # oracle pin (AGENTS.md); library(lattice)
+suppressMessages(library(lme4)); stopifnot(packageVersion("lme4") == "2.1.0")  # oracle pin (AGENTS.md)
+suppressMessages(library(lattice))
 stopifnot(packageVersion("lme4") == "2.1.0", packageVersion("lattice") == "0.22.9",
           packageVersion("reformulas") == "0.4.4", packageVersion("Matrix") == "1.7.5",
           packageVersion("splines") == "4.5.3",
@@ -219,6 +220,13 @@ close_case("Penicillin, lmer REML diameter ~ 1 + (1 | plate) + (1 | sample)")
 m <- run_lmm_case("cbpp", glmer(cbind(incidence, size - incidence) ~ period + (1 | herd),
                                 cbpp, family = binomial), prof = FALSE)
 close_case("cbpp, glmer binomial cbind(incidence, size - incidence) ~ period + (1 | herd)")
+
+## Track N2: an nlmer fit (prof = FALSE: R 2.1-0 cannot profile an nlmer fit)
+m <- run_lmm_case("nlmer_orange", nlmer(circumference ~ SSlogis(age, Asym, xmid, scal) ~ Asym | Tree,
+                                        Orange, start = c(Asym = 200, xmid = 725, scal = 350)),
+                  prof = FALSE)
+put_trellis_list("plotre", plot(ranef(m)))
+close_case("Orange, nlmer circumference ~ SSlogis(age, Asym, xmid, scal) ~ Asym | Tree")
 
 ## stripExpr labels (profile panels) for every parameter-name pattern
 open_case("strip")

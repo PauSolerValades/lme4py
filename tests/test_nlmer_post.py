@@ -378,3 +378,31 @@ def test_helpers(name):
     assert str(e.value) == dict(tab(FX / name / "errors.txt"))["rstandard"]
     assert str(anyStructured(m)).upper() == T["anyStructured"][0]
     assert getData(m) is m.call["data"] and len(getReCovs(m)) == len(m.cnms)
+
+
+# ---- plot data (D34/D36) on an nlmer fit: tests/fixtures/plots/nlmer_orange ---------------
+
+def test_plot_data():
+    from lme4python import plots
+    from test_plots import _list_diffs, _rexp, diffs, fixture, r_plot
+    c, m = "nlmer_orange", case("orange_Asym")[0]       # the same fit (R's `(Asym | Tree)`)
+    R, T = fixture(c)
+    assert bits(list(m.fixef.values())) == bits(R["fixef"]) and bits(m.theta) == bits(R["theta"])
+    assert diffs(plots.plot_merMod_data(m), r_plot(c, "plot")) == []
+    assert diffs(plots.plot_merMod_data(m, id=0.05), r_plot(c, "plot_id")) == []
+    lab = [f"o{i}" for i in range(1, len(m.mu) + 1)]
+    assert diffs(plots.plot_merMod_data(m, id=0.2, idLabels=lab), r_plot(c, "plot_idlab")) == []
+    assert diffs(plots.qqmath_merMod_data(m), r_plot(c, "qq")) == []
+    assert diffs(plots.qqmath_merMod_data(m, id=0.05), r_plot(c, "qq_id")) == []
+    re = ranef(m)
+    assert _list_diffs(plots.dotplot_ranef_data(re), c, "dot") == []
+    assert _list_diffs(plots.dotplot_ranef_data(re, level=0.8, main=False), c, "dot_lev") == []
+    assert _list_diffs(plots.dotplot_ranef_data(re, transf=_rexp), c, "dot_exp") == []
+    assert _list_diffs(plots.qqmath_ranef_data(re), c, "qqre") == []
+    assert _list_diffs(plots.qqmath_ranef_data(ranef(m, condVar=False)), c, "qqre_nocv") == []
+    assert _list_diffs(plots.plot_ranef_data(re), c, "plotre") == []
+    cf = coef(m)
+    assert _list_diffs(plots.dotplot_coef_data(cf), c, "dotcoef") == []
+    with pytest.raises(ValueError) as e:                 # R fails: one varying column
+        plots.plot_coef_data(cf)
+    assert str(e.value) == T["plotcoef_error"][0]

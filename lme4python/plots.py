@@ -77,11 +77,16 @@ def _id_labels(m) -> list[str]:
     """lme4 ``getIDLabels(object)``: ``interaction()`` of the grouping factors of
     ``findbars(formula(object))``, per observation (labels joined by ".")."""
     from .modular import parse_formula
+    if m.devcomp.dims.get("NLMM"):               # nlmer's three-part formula (Track N2)
+        from .formula_tools import findbars
+        groups = [b.split("|", 1)[1].strip() for b in findbars(m.call["formula"])]
+    else:
+        groups = [":".join(bar.group) for bar in parse_formula(m.call["formula"]).bars]
     cols = []
-    for bar in parse_formula(m.call["formula"]).bars:
-        f = m.flist.get(":".join(bar.group))
+    for g in groups:
+        f = m.flist.get(g)
         if f is None:
-            raise NotImplementedError(f"idLabels for grouping factor {':'.join(bar.group)!r}")
+            raise NotImplementedError(f"idLabels for grouping factor {g!r}")
         cols.append(np.asarray(f.levels)[f.codes])
     return [".".join(str(c[i]) for c in cols) for i in range(len(cols[0]))]
 
@@ -507,8 +512,8 @@ def plot_coef_data(cf: dict) -> dict:
     for nx, f in cf.items():
         keep = {k: v for k, v in f.columns.items() if not np.all(v == v[0])}
         if len(keep) == 1:
-            raise ValueError("argument must be coercible to non-negative integer "
-                             "(lme4 2.0-6 plot.coef.mer: one varying coefficient)")
+            # R's message verbatim (plot.coef.mer with one varying coefficient)
+            raise ValueError("argument must be coercible to non-negative integer")
         reduced[nx] = RanefFrame(keep, list(f.row_names))
     return plot_ranef_data(reduced)
 

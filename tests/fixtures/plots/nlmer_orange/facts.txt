@@ -1,0 +1,62 @@
+plot_xlab	fitted(.)
+plot_ylab	resid(., type = "pearson")
+plot_npanel	1
+plot_calls	1:grid	1:points	1:abline
+plot_id_xlab	fitted(.)
+plot_id_ylab	resid(., type = "pearson")
+plot_id_npanel	1
+plot_id_calls	1:grid	1:points	1:abline
+plot_idlab_xlab	fitted(.)
+plot_idlab_ylab	resid(., type = "pearson")
+plot_idlab_npanel	1
+plot_idlab_c3_labels	o3	o5	o19	o23	o30	o34
+plot_idlab_calls	1:grid	1:points	1:text	1:abline
+qq_xlab	Standard normal quantiles
+qq_ylab	Standardized residuals
+qq_npanel	1
+qq_calls	1:abline	1:points
+qq_id_xlab	Standard normal quantiles
+qq_id_ylab	Standardized residuals
+qq_id_npanel	1
+qq_id_calls	1:abline	1:points
+dot_names	Tree
+dot_Tree_main	Tree
+dot_Tree_npanel	1
+dot_Tree_condlevels	Asym
+dot_Tree_ylevels	3	1	5	2	4
+dot_Tree_calls	1:abline	1:abline	1:segments	1:points
+dot_lev_names	Tree
+dot_lev_Tree_npanel	1
+dot_lev_Tree_condlevels	Asym
+dot_lev_Tree_ylevels	3	1	5	2	4
+dot_lev_Tree_calls	1:abline	1:abline	1:segments	1:points
+dot_exp_names	Tree
+dot_exp_Tree_main	Tree
+dot_exp_Tree_npanel	1
+dot_exp_Tree_condlevels	Asym
+dot_exp_Tree_ylevels	3	1	5	2	4
+dot_exp_Tree_calls	1:abline	1:abline	1:segments	1:points
+qqre_names	Tree
+qqre_Tree_ylab	Standard normal quantiles
+qqre_Tree_main	Tree
+qqre_Tree_npanel	1
+qqre_Tree_condlevels	Asym
+qqre_Tree_calls	1:grid	1:abline	1:segments	1:points
+qqre_nocv_names	Tree
+qqre_nocv_Tree_xlab	Standard normal quantiles
+qqre_nocv_Tree_main	Tree
+qqre_nocv_Tree_npanel	1
+qqre_nocv_Tree_condlevels	Asym
+qqre_nocv_Tree_calls	1:points
+dotcoef_names	Tree
+dotcoef_Tree_main	Tree
+dotcoef_Tree_npanel	3
+dotcoef_Tree_condlevels	Asym	xmid	scal
+dotcoef_Tree_ylevels	3	1	5	2	4
+dotcoef_Tree_calls	1:abline	1:abline	1:points	2:abline	2:abline	2:points	3:abline	3:abline	3:points
+plotcoef_error	argument must be coercible to non-negative integer
+plotre_names	Tree
+plotre_Tree_xlab	qnorm
+plotre_Tree_ylab	Asym
+plotre_Tree_npanel	1
+plotre_Tree_calls	1:points
