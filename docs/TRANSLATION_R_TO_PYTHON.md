@@ -941,3 +941,42 @@ Before blaming a new upstream version for moved fixtures, rebuild the old versio
 way (compiler, flags, LinkingTo versions) and regenerate: Track M1's gcc 15.2 rebuild of
 2.0-6 reproduced every byte, so every move was the version's. Values read from
 uninitialized memory (pitfall 87) are the exception.
+
+## 143. A `.Call` argument can be the callee's own buffer
+
+nlmer's `rho$u0 <- rho$pp$u0`
+binds the vector the C++ maps and updates; `nlmerLaplace`'s `setU0(u0)` is then a copy
+onto itself, so each devfun call starts from the previous call's u (a warm start).
+**Check:** copy the vector in the port; the devfun trace must diverge (it does).
+
+## 144. A setting for a "first, coarse" pass can be overwritten before the pass
+
+nlmer
+sets `tolPwrss = 0.001` for its initial evaluation, but `mkdevfun` resets it to
+`control$tolPwrss` first. **Check:** read the callee for assignments to the same field.
+
+## 145. `c(name = NULL)` drops the entry
+
+nlmer's `devcomp$dims` has no `compDev`.
+**Check:** compare `names()` of R's vectors, not only values.
+
+## 146. A selfStart gradient is named by the actual arguments, and exists only for names
+
+`SSlogis(age, A, B, C)` has gradient columns `A B C`; `SSlogis(age, Asym, xmid, 2*scal)`
+has no gradient (nlmer then stops). **Check:** `colnames(attr(f(...), "gradient"))`.
+
+## 147. One ulp of input can vanish for a few calls
+
+A 1-ulp start perturbation first shows
+at nlmer's 3rd devfun call (PRSS converges to the same point twice). Controls must ask
+"does some call differ", not "does call 0 differ".
+
+## 148. `trace()` on a function twice replaces the first tracer
+
+Put both positions in one
+`trace(at = c(i, j))` and tell them apart with a frame-local flag.
+
+## 149. printf output to a pipe is block-buffered
+
+R's Rprintf is visible at once; a port's
+printf captured on fd 1 lost its tail until flushed per line.

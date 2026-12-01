@@ -1054,3 +1054,32 @@ lme4's `nlsResp::updateMu` evaluates the user's model **by calling back into R**
    `simulate`, `profile`/profile `confint`, `bootMer`) raise an error carrying R's
    message. R's "formula through a variable" failure is an R evaluation artefact and
    is not reproduced (formulas are strings here).
+
+## D40 — `DESIGN` Track N1: nlmer `DECIDED`
+
+`nlmer(formula, data, control, start, verbose, nAGQ, subset, weights, na_action, offset,
+contrasts, devFunOnly, models)` ports lme4 2.1-0 `nlmer`, `nlformula`, `mkRespMod`'s nlmer
+branch, `chck1`, `mkdevfun`'s nlsResp branch, `nlmerControl` and mkMerMod's nlsResp case
+(`lme4python/nlmm.py`); the C++ `nlsResp` + external.cpp `nlmerLaplace`/`prssUpdate`/
+`nstepFac` are ported with R's model evaluation replaced by a callback (C API v11:
+`nls_Create(..., model, env, npar)`, `nls_Laplace`, `nls_updateMu`, `nls_wrss`,
+`nlmerLaplace`). R 4.5.3's ten selfStart models are ported operation for operation
+(`lme4python/nlmodels.py`). Bitwise vs genuine R (tests/test_nlmer.py, fixtures nlmer/):
+the ten models on a grid, 19 fits (every devfun call, fit, devcomp, optinfo, warnings;
+Orange, Theoph = lme4's own nlmer tests, Loblolly, Puromycin, CO2, Indometh, DNase,
+ChickWeight, a deriv() model, NA + subset), construction state, 11 R errors, verbose text.
+- **N1-1** model = the formula's call `f(...)`: an R selfStart model, or `models={"f": fn}`
+  with `fn(params, data) -> (value, gradient)` (params: name -> ndarray in `start` order;
+  data: the model frame's columns; gradient (n, s) in params order).
+- **N1-2** selfStart arguments matched by exact name then position (no partial matching);
+  gradient only for name arguments, columns named by them (R's `.actualArgs`).
+- **N1-3** R's argument order; `start` dict of numbers = named vector, `{"nlpars": ...}` = list.
+- **N1-4** stopifnot/stop -> ValueError (R's text), core runtime_error -> RuntimeError,
+  nAGQ > 1 -> NotImplementedError (R's text) after R's first stage.
+- **N1-5** callback errors: the callback stores the exception and returns 1; the core throws,
+  the C API returns LME4_ERR_RUNTIME, the binding re-raises the stored exception.
+- **N1-6** result: LmerMod (dims NLMM = 1), `beta`, `u` (= m@u), `b` = pp.b(0), `resp` an
+  `NlsResp`. **N1-7** module `nlmm` (pitfall 22). **N1-8** shortcuts: rankMatrix by numpy
+  SVD; model frame via rformula.fixed_part.
+- `rho$u0` is the predictor's own u0 (R aliases it): every devfun call warm-starts PRSS.
+- merPredDCreate's validation accepts N = n s (nlmer's stacked X).

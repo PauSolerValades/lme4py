@@ -1,4 +1,7 @@
 Tests: `/tmp/lme4venv/bin/python -m pytest -q tests/test_nlmer.py` (78 tests; full suite: `/tmp/lme4venv/bin/python -m pytest -q`)
+
+> Integrated into DESIGN, pitfalls and ROADMAP after merge;
+> DESIGN entries are authoritative.
 Repro: `LOGDIR=$(mktemp -d) tools/regen_fixtures.sh gen_fixture_nlmer.R` (needs R; byte-identical on re-run)
 
 # Track N1 — nlmer(): callback C API, nlsResp / nlmerLaplace, selfStart models
