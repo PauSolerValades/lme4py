@@ -136,7 +136,15 @@ rformula, untouched); every module imports.
 
 ## Acceptance
 
-(filled below with the commands' output)
+- `for m in debug safe fast; do zig build -Doptimize=$m; zig build test -Doptimize=$m;
+  /tmp/lme4venv/bin/python -m pytest -q; done`: every C/C++ test PASS in each mode;
+  pytest `2511 passed, 22 skipped` in debug, safe and fast (baseline before N2: 2386
+  passed). `zig build test` (fast) exit 0.
+- `/tmp/lme4venv/bin/python -m pytest -q tests/test_nlmer_post.py`: `125 passed`.
+- `/tmp/lme4venv/bin/python -m pyflakes lme4python/`: no undefined names (4 pre-existing
+  unused-variable notes); the import check over every module: ok.
+- Re-running `gen_fixture_nlmer_post.R`: identical md5 of every file; re-running
+  `gen_fixture_plots.R`: `git status` clean (old and new plot fixtures).
 
 ## DESIGN entry
 
