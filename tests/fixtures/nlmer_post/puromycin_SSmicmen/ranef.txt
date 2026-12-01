@@ -1,5 +1,0 @@
-$state
-                 Vm
-treated    20.12905
-untreated -20.12908
-

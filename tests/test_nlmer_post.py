@@ -161,6 +161,7 @@ def test_varcorr(name):
     assert list(vc.groups) == T["VarCorr_names"]
     for k, v in enumerate(vc.groups.values()):
         assert bits(v.cov) == bits(R[f"varcor_{k + 1}"])
+    assert str(inf.formatVC(vc, digits=5)) == (FX / name / "VarCorr.txt").read_text()  # print(VarCorr(m))
     df = vc.as_data_frame()
     assert bits(df["vcov"]) == bits(R["VarCorr_df_vcov"])
     assert bits(df["sdcor"]) == bits(R["VarCorr_df_sdcor"])
@@ -406,3 +407,44 @@ def test_plot_data():
     with pytest.raises(ValueError) as e:                 # R fails: one varying column
         plots.plot_coef_data(cf)
     assert str(e.value) == T["plotcoef_error"][0]
+
+
+# ---- controls: each mechanism above, undone, fails against R ------------------------------
+
+def test_control_ranef_needs_b1():
+    """R's ranef reads pp$b(1); the fit's b(0) (= getME "b") differs (nlmer's delu != 0)."""
+    m, R, _, _ = case("orange_Asym")
+    assert bits(m.b) != bits(R["ranef_Tree"].ravel())
+    assert bits(m.pp.b(1.0)) == bits(R["ranef_Tree"].ravel())
+
+
+def test_control_getME_u_is_u0():
+    """getME(m, "u") is R's object@u = pp$u(0); the live pp$u(1) differs."""
+    m, R, _, _ = case("orange_Asym")
+    assert bits(m.pp.u(1.0)) != bits(R["getME_u"]) and bits(m.pp.u(0.0)) == bits(R["getME_u"])
+
+
+def test_control_vcov_fallback():
+    """Taking the non-positive-definite Hessian estimate instead of falling back fails."""
+    m, R, _, _ = case("orange_Asym")
+    Vh = inf._calc_vcov_hess(m.optinfo.derivs.Hessian, inf._npar(m))
+    assert np.linalg.eigvalsh(Vh).min() <= 0 and bits(Vh) != bits(R["vcov"])
+
+
+def test_control_summary_warns_twice():
+    """R's summary calls vcov twice; one call gives one warning, R records two."""
+    m, _, _, _ = case("orange_Asym")
+    _, w = caught(lambda: inf._vcov_merMod(m, m.sigma, True, None))
+    assert len(w) == 1 and len(r_warns("orange_Asym", "summary")) == 2
+
+
+def test_control_correlation_slot():
+    """R's corMatrix @x (both triangles computed) is not its symmetrised as.matrix()."""
+    m, R, _, _ = case("orange_Asym_xmid")
+    c = caught(lambda: inf.summary(m))[0].vcov_correlation
+    assert bits(np.triu(c) + np.triu(c, 1).T) != bits(R["summary_vcov_correlation"])
+
+
+def test_control_class_in_text():
+    m, _, _, _ = case("orange_Asym")
+    assert inf.print_merMod(m).replace("'nlmerMod'", "'lmerMod'") != r_text("orange_Asym", "print")

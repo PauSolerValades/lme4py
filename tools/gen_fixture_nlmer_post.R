@@ -143,7 +143,6 @@ run <- function(case, args) {
         if (is.list(pv)) for (k in seq_along(pv)) put(paste0("postVar_", g, "_", k), pv[[k]], dim(pv[[k]]))
         else put(paste0("postVar_", g), pv, dim(pv))
     }
-    text("ranef.txt", ranef(m, condVar = FALSE))
     cf <- coef(m)
     for (g in names(cf)) putmat(paste0("coef_", g), cf[[g]])
 
