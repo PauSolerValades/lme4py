@@ -230,7 +230,9 @@ def hatvalues(m, fullHatMatrix: bool = False) -> np.ndarray:
     CL = solve(L, solve(L, Lambdat %*% Zt %*% sqrtW, "P"), "L") and
     CR = solve(t(RX), t(X) %*% sqrtW - crossprod(RZX, CL)), each step in R's
     operation order; NA padded for na.exclude (napredict). Names: as ``fitted``."""
+    from .nlmm import check_nlmm
     from .rformula import napredict
+    check_nlmm(m, "hatvalues")
     if fullHatMatrix:
         raise NotImplementedError("hatvalues(fullHatMatrix=TRUE) not implemented")
     if getattr(m, "GLMM", False):                 # Track Z2: R's hatvalues.merMod warns
@@ -258,8 +260,10 @@ def cooks_distance(m) -> np.ndarray:
     Inf -> NaN. na.exclude: NA where R pads. On ``influence(m)``'s result:
     cooks.distance.influence.merMod (Track Q)."""
     from .accessors import residuals
+    from .nlmm import check_nlmm
     if isinstance(m, InfluenceMerMod):
         return _cooks_distance_influence(m)
+    check_nlmm(m, "cooks.distance")
     p = rankMatrix(m.pp.pp.X)
     hat = hatvalues(m)
     dispersion = m.sigma * m.sigma
@@ -442,6 +446,9 @@ def influence(m, groups: str | None = None, data=None, maxfun: int = 1000,
     from .compare import update
     from .driver import lmerControl
     from .inference import vcov
+    from .nlmm import is_nlmm
+    if is_nlmm(m):                       # R: update(start = <theta list>) -> nlmer's stopifnot
+        raise ValueError("is.numeric(nlpars <- start$nlpars) is not TRUE")
     from .rformula import _nrow, data_column
     if parallel != "no":
         raise NotImplementedError("influence(parallel != 'no') not implemented")

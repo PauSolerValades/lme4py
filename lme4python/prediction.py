@@ -382,6 +382,19 @@ def _nrow(data: Mapping[str, Any]) -> int:
     return lens.pop()
 
 
+def _predict_nlmer_newdata(m, newdata: Mapping[str, Any], re_form) -> np.ndarray:
+    """predict.merMod(<nlmer fit>, newdata) in R 2.1-0 (Track N2). Without random effects
+    the fixed part's model matrix of newdata is its intercept column alone, so
+    ``X %*% fixef`` is an n x p matrix whose rows are beta; with them, evaluating the
+    random-effects terms on newdata fails (the nonlinear parameters are no columns)."""
+    if isRE(re_form):
+        # shortcut: R's message names the first missing variable of the random terms; taken
+        # as the first term's first parameter (true for `p | g` / `(p1 + p2 | g)` terms)
+        raise NotImplementedError(f"object '{m.cnms[0][1][0]}' not found")
+    beta = np.array(list(m.fixef.values()))
+    return np.tile(1.0 * beta, (_nrow(newdata), 1))
+
+
 def predict(m, newdata: Mapping[str, Any] | None = None, newparams=None, re_form=None,
             random_only: bool = False, terms=None, type: str = "link",
             allow_new_levels: bool = False, se_fit: bool = False) -> np.ndarray:
@@ -395,6 +408,8 @@ def predict(m, newdata: Mapping[str, Any] | None = None, newparams=None, re_form
     values unless ``allow_new_levels`` (then no random effect for that row)."""
     if type not in ("link", "response"):
         raise ValueError("'arg' should be one of \"link\", \"response\"")
+    if newdata is not None and m.devcomp.dims.get("NLMM"):
+        return _predict_nlmer_newdata(m, newdata, re_form)
     if terms is not None:
         raise NotImplementedError("terms functionality for predict not yet implemented")
     if newparams is not None:
@@ -672,6 +687,8 @@ def simulate(m, nsim: int = 1, seed=None, use_u: bool | None = None, re_form=_MI
     padded with NA, or not).
     ``m`` a formula string: R's ``simulate.formula`` (de novo simulation from
     ``newdata`` and ``newparams``; see :func:`simulate_formula`)."""
+    from .nlmm import check_nlmm
+    check_nlmm(m, "simulate")
     if isinstance(m, str):
         if use_u is not None or re_form is not _MISSING or allow_new_levels:
             raise NotImplementedError("simulate(<formula>) with use.u / re.form / "

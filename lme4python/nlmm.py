@@ -553,3 +553,29 @@ def mkMerMod_nl(rho: Rho, opt: dict, vals: NlFormula) -> LmerMod:
     m.frame = dict(vals.frame)
     m.logLik = -driver.devCrit(m) / 2   # logLik.merMod: -devCrit(m, REML = FALSE)/2
     return m
+
+
+# ---- R 2.1-0's errors after an nlmer fit (D39 3, Track N2) ----------------------------
+
+_MM_MISMATCH = "model frame and formula mismatch in model.matrix()"
+_SOLVE_B = ("error in evaluating the argument 'b' in selecting a method for function 'solve': "
+            "error in evaluating the argument 'b' in selecting a method for function 'solve': "
+            "non-conformable arguments")
+NLMM_ERRORS = {   # what -> R's conditionMessage (tools/gen_fixture_nlmer_post.R, errors/)
+    "simulate": _MM_MISMATCH, "bootMer": _MM_MISMATCH, "profile": "object 'dpars' not found",
+    "refit": "'refit.merMod' does not yet support nonlinear mixed models; try "
+             "'update.merMod' instead",
+    "hatvalues": _SOLVE_B, "cooks.distance": _SOLVE_B,
+}
+
+
+def is_nlmm(m) -> bool:
+    dc = getattr(m, "devcomp", None)
+    return bool(dc is not None and dc.dims.get("NLMM"))
+
+
+def check_nlmm(m, what: str) -> None:
+    """Raise R's error for ``what`` on an nlmer fit (NotImplementedError: lme4 2.1-0
+    cannot do it; the message is R's, an artefact of its evaluation where R has none)."""
+    if is_nlmm(m):
+        raise NotImplementedError(NLMM_ERRORS[what])

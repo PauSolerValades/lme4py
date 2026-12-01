@@ -103,7 +103,9 @@ def bootMer(x, FUN: Callable, nsim: int = 1, seed=None, use_u: bool = False, re_
     ``use_u`` applies)."""
     from .compare import refit
     from .inference import isLMM
+    from .nlmm import check_nlmm
     from .prediction import simulate
+    check_nlmm(x, "bootMer")
     if isinstance(nsim, bool) or int(nsim) != nsim or int(nsim) <= 0:
         raise ValueError("(nsim <- as.integer(nsim[1])) > 0 is not TRUE")
     nsim = int(nsim)

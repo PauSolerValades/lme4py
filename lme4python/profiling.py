@@ -359,6 +359,11 @@ def profile(fitted, which=None, alphamax: float = 0.01, maxpts: int = 100, delta
     ``which``: names, ``"theta_"`` / ``"beta_"`` (DESIGN O2)."""
     from .driver import optwrap
     from .confint import get_which
+    from .nlmm import check_nlmm, is_nlmm
+    if is_nlmm(fitted):                  # R: devfun2's summary() (its warnings), then its error
+        from .inference import summary
+        summary(fitted)
+        check_nlmm(fitted, "profile")
     if prof_scale != "sdcor":
         raise NotImplementedError("prof_scale='varcov' not implemented")
     if verbose:

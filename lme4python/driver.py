@@ -992,6 +992,8 @@ def devCrit(object: LmerMod, REML: bool | None = None) -> float:
     """lmer.R:760 ``devCrit``: R's ``deviance(m, REML=)``; ``logLik(m, REML=)``
     is ``-devCrit(m, REML)/2``."""
     cmp, dims = object.devcomp.cmp, object.devcomp.dims
+    if REML is True and (dims.get("GLMM") or dims.get("NLMM")):     # isTRUE(REML) && !isLMM
+        raise ValueError("can't compute REML deviance for a non-LMM")
     if REML is None:
         REML = object.REML
     if REML != object.REML:

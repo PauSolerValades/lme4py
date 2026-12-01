@@ -307,3 +307,53 @@ def test_anova_single_error():
         with pytest.raises(ValueError):
             anova(m)
     assert [str(x.message) for x in w] == [v for _, v in tab(FX / "anova" / "warnings.txt")]
+
+
+# ---- R's errors for what lme4 2.1-0 cannot do after an nlmer fit (D39 3) ---------------
+
+def _error_calls():
+    import lme4python as L
+    m1, m0 = case("orange_Asym")[0], case("orange_nAGQ0")[0]
+    data = m1.call["data"]
+    nie, ve = NotImplementedError, ValueError
+    return {
+        "predict_newdata": (nie, lambda: predict(m1, newdata=data)),
+        "simulate": (nie, lambda: L.simulate(m1)),
+        "profile": (nie, lambda: L.profile(m1)),
+        "confint_profile": (nie, lambda: confint(m1)),
+        "confint_boot": (nie, lambda: confint(m1, method="boot", nsim=2)),
+        "bootMer": (nie, lambda: L.bootMer(m1, lambda x: np.array(list(x.fixef.values())), nsim=2)),
+        "refit": (nie, lambda: L.refit(m1)),
+        "residuals_partial": (nie, lambda: residuals(m1, "partial")),
+        "REMLcrit": (ve, lambda: L.REMLcrit(m1)),
+        "hatvalues": (nie, lambda: L.hatvalues(m1)),
+        "cooks_distance": (nie, lambda: L.cooks_distance(m1)),
+        "influence": (ve, lambda: L.influence(m1)),
+        "getME_ALL": (nie, lambda: getME(m1, "ALL")),
+        "vcov_use_hessian_nAGQ0": (ve, lambda: inf.vcov(m0, use_hessian=True)),
+    }
+
+
+def test_error_keys_are_R_keys():
+    assert set(_error_calls()) | {"getME_devfun_call"} == {k for k, _ in tab(FX / "errors" / "errors.txt")}
+
+
+@pytest.mark.parametrize("key",
+                         [k for k, _ in tab(FX / "errors" / "errors.txt") if k != "getME_devfun_call"])
+def test_R_errors(key):
+    exc, f = _error_calls()[key]
+    E = dict(tab(FX / "errors" / "errors.txt"))
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        with pytest.raises(exc) as e:
+            f()
+    assert str(e.value) == E[key]
+    assert [str(x.message) for x in w] == [v for k, v in tab(FX / "errors" / "warnings.txt") if k == key]
+
+
+def test_predict_newdata_no_re():
+    """R 2.1-0: predict(<nlmer>, newdata, re.form = NA) is an n x p matrix of beta rows."""
+    m, R = case("orange_Asym")[0], read_fixture(FX / "errors")
+    nd = {k: (v.__class__(v.levels, v.codes[[0, 8, 19]], v.ordered) if hasattr(v, "codes") else v[[0, 8, 19]])
+          for k, v in m.call["data"].items()}
+    assert bits(predict(m, newdata=nd, re_form=float("nan"))) == bits(R["predict_newdata_nore"])

@@ -332,6 +332,8 @@ def refit(m: LmerMod, newresp=None, control=None, verbose: int = 0, **kw) -> Lme
     ``control`` (default ``lmerControl()``)."""
     from . import driver
     from .modular import merPredD, mkRespMod
+    from .nlmm import check_nlmm
+    check_nlmm(m, "refit")
     if kw:
         warnings.warn("additional arguments to refit.merMod ignored")
     if verbose:
