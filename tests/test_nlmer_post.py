@@ -269,3 +269,41 @@ def test_getME_devfun_call_error():
     with pytest.raises(NotImplementedError) as e:
         f([1.0, 192.0, 728.0, 348.0])
     assert str(e.value) == dict(tab(FX / "errors" / "errors.txt"))["getME_devfun_call"]
+
+
+# ---- anova between nlmer fits --------------------------------------------------------
+
+def test_anova():
+    from lme4python import anova
+    from lme4python.nlmm import nlmer
+    from test_nlmer import O_START
+    m1 = case("orange_Asym")[0]
+    data = m1.call["data"]
+    fit = lambda f, **kw: nlmer(f, data, start=O_START, **kw)       # noqa: E731
+    m2 = fit("circumference ~ SSlogis(age, Asym, xmid, scal) ~ Asym + xmid | Tree")
+    m0 = fit("circumference ~ SSlogis(age, Asym, xmid, scal) ~ Asym | Tree", nAGQ=0)
+    R, T = read_fixture(FX / "anova"), rfacts(FX / "anova")
+    lines = lambda f: "".join(l for l in (FX / "anova" / f).read_text().splitlines(True)  # noqa: E731
+                              if not l.startswith("Data: "))
+    a = anova(m1, m2, model_names=["m1", "m2"])
+    assert list(a.columns) == T["anova_colnames"] and a.row_names == T["anova_rownames"]
+    assert a.heading == T["anova_heading"][1:]                    # minus "Data: Orange" (H6)
+    assert same_na(np.column_stack(list(a.columns.values())), R["anova"])
+    assert str(a) == lines("anova.txt")
+    a0 = anova(m0, m1, model_names=["m0", "m1"])
+    assert same_na(np.column_stack(list(a0.columns.values())), R["anova_nAGQ0"])
+    assert str(a0) == lines("anova_nAGQ0.txt")
+
+
+def test_anova_single_error():
+    m = case("orange_Asym")[0]
+    from lme4python import anova
+    with pytest.raises(ValueError) as e:
+        caught(lambda: anova(m))
+    E = dict(tab(FX / "anova" / "errors.txt"))
+    assert str(e.value) == E["anova_single"]
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        with pytest.raises(ValueError):
+            anova(m)
+    assert [str(x.message) for x in w] == [v for _, v in tab(FX / "anova" / "warnings.txt")]

@@ -496,6 +496,9 @@ def _anova_single(m: LmerMod) -> AnovaTable:
     as lme4); the intercept row dropped."""
     from .driver import _r_sum
     from .rformula import fixed_part
+    if m.devcomp.dims.get("NLMM"):         # R 2.1-0: the nlmer X's terms give one name twice
+        warnings.warn("non-unique values when setting 'row.names': ")
+        raise ValueError("duplicate 'row.names' are not allowed")
     info: dict = {}
     fixed_part(m.call["formula"], m.call["data"], m.call.get("contrasts"),
                subset=m.call.get("subset"), weights=m.call.get("weights"),
