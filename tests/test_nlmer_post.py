@@ -357,3 +357,24 @@ def test_predict_newdata_no_re():
     nd = {k: (v.__class__(v.levels, v.codes[[0, 8, 19]], v.ordered) if hasattr(v, "codes") else v[[0, 8, 19]])
           for k, v in m.call["data"].items()}
     assert bits(predict(m, newdata=nd, re_form=float("nan"))) == bits(R["predict_newdata_nore"])
+
+
+# ---- Z2 helpers on an nlmer fit ---------------------------------------------------------
+
+@pytest.mark.parametrize("name", CASES)
+def test_helpers(name):
+    from lme4python import anyStructured, fortify_merMod, getData, getReCovs, rstandard
+    m, R, T, _ = case(name)
+    if "fortify_error" in T:
+        with pytest.raises(ValueError) as e:
+            fortify_merMod(m)
+        assert str(e.value) == T["fortify_error"][0]
+    else:
+        fo = fortify_merMod(m)
+        for k in (".fitted", ".resid", ".scresid"):
+            assert bits(fo[k]) == bits(R[f"fortify{k}"]), k
+    with pytest.raises(TypeError) as e:
+        rstandard(m)
+    assert str(e.value) == dict(tab(FX / name / "errors.txt"))["rstandard"]
+    assert str(anyStructured(m)).upper() == T["anyStructured"][0]
+    assert getData(m) is m.call["data"] and len(getReCovs(m)) == len(m.cnms)

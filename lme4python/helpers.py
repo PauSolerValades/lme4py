@@ -60,9 +60,10 @@ def rstandard(model, type: str = "pearson") -> np.ndarray:
     Inf -> NaN. For an lmer fit R has no method and stops."""
     from .accessors import _match_arg, residuals
     from .diagnostics import hatvalues
+    from .inference import _obj_class
     if not getattr(model, "GLMM", False):
         raise TypeError("no applicable method for 'rstandard' applied to an object of "
-                        "class \"c('lmerMod', 'merMod')\"")
+                        f"class \"c('{_obj_class(model)}', 'merMod')\"")
     type = _match_arg(type, ("pearson", "deviance"))
     res = residuals(model, type=type)
     with np.errstate(divide="ignore", invalid="ignore"):
