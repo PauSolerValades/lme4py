@@ -127,3 +127,17 @@ codes in the manifest), the construction state before the first call (`init_pp_*
 `init_resp_*`, from `devFunOnly = TRUE`), the fit and its conditions (`facts.txt`);
 `errors/` (R's messages in `errors.txt`; the devfun calls before an error for nAGQ = 2
 and prior weights); `verbose/` (R's `verbose = 4` console text).
+
+## nlmer_post/<case> (Track N2)
+
+What R 2.1-0 gives after an `nlmer()` fit, from genuine calls (generator
+`tools/gen_fixture_nlmer_post.R`; re-running is byte-identical). One directory per N1 fit
+(same calls, the Python test reads the data from `nlmer/<case>`): summary object
+(`coefficients`, `summary_vcov`, the correlation's `@x` slot, ...) and `summary.txt` /
+`print.txt` / `VarCorr.txt` (capture.output), vcov (default and `use.hessian = FALSE`),
+counts/logLik/AIC/BIC, VarCorr, residual types, fitted, predict, ranef + postVar, coef,
+Wald confint, every `getME` name (array, class or R's error in `facts.txt`), Z2 helpers.
+`warnings.txt`: `<call key><TAB><message>` per R warning, in order; `errors.txt`: R's
+error messages. `anova/` (two anovas + `anova(m)`'s error), `update/` (an update() fit),
+`errors/` (R's errors for what 2.1-0 cannot do, the warnings before them, and
+`predict(newdata, re.form = NA)`). Plot data of an nlmer fit: `plots/nlmer_orange`.
