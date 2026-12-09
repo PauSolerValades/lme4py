@@ -153,3 +153,27 @@ def test_seq_int():
         by = (b - a) / (n - 1)
         sym += [a] + [a + i * by if i < n // 2 else b - (n - 1 - i) * by for i in range(1, n - 1)] + [b]
     assert np.array(sym).tobytes() != R["seq"].tobytes()
+
+
+@lru_cache(maxsize=None)
+def ranef3():
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        m = lmer("Reaction ~ Days + (Days + I(Days^2) | Subject)", load("acc_intercept"))
+    R, _ = fixture("splom_ranef3")
+    assert nan_bits(list(m.fixef.values())) == nan_bits(R["fixef"])
+    assert nan_bits(m.theta) == nan_bits(R["theta"])
+    return m
+
+
+def test_plot_ranef_splom():
+    """plot(ranef(m)) and plot(coef(m)) with 3 varying terms: lattice's splom(~ x)."""
+    from lme4python import coef, ranef
+    m = ranef3()
+    assert splom_diffs(plots.plot_ranef_data(ranef(m))["Subject"], "splom_ranef3", "plotre") == []
+    assert splom_diffs(plots.plot_coef_data(coef(m))["Subject"], "splom_ranef3", "plotcoef") == []
+    # control: another term order (R's column order decides the cells)
+    re = ranef(m)
+    f = re["Subject"]
+    f.columns = dict(reversed(list(f.columns.items())))
+    assert splom_diffs(plots.plot_ranef_data(re)["Subject"], "splom_ranef3", "plotre") != []

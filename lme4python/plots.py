@@ -315,8 +315,8 @@ def _qq_points(v) -> tuple:
 
 def plot_ranef_data(re: dict) -> dict:
     """R ``plot(ranef(m))`` (plot.ranef.mer), per grouping factor: one term ->
-    qqmath of it; two -> xyplot of the first against the second; more (splom)
-    raises NotImplementedError."""
+    qqmath of it; two -> xyplot of the first against the second; more -> lattice's
+    default ``splom(~ x)``: points of every pair, cells as in ``splom_profile_data``."""
     out = {}
     for nx, f in re.items():
         cols = list(f.columns)
@@ -330,7 +330,19 @@ def plot_ranef_data(re: dict) -> dict:
                        "panels": [{"strip": None, "x": x, "y": y,
                                    "draw": [("points", {"x": x, "y": y})]}]}
         else:
-            raise NotImplementedError("plot(ranef) with 3+ terms (lattice splom) is not implemented")
+            z = [np.asarray(f.columns[c], dtype=np.float64) for c in cols]
+            lims = [_extend_limits((np.min(v[np.isfinite(v)]), np.max(v[np.isfinite(v)])))
+                    for v in z]
+            panels = [{"strip": None, "i": i, "j": j, "x": z[j], "y": z[i],
+                       "xlim": lims[j], "ylim": lims[i],
+                       "kind": "diag" if i == j else "lower" if i < j else "upper",
+                       "draw": [] if i == j else [("points", {"x": z[j], "y": z[i]})]}
+                      for i in range(len(z)) for j in range(len(z))]
+            for p in panels:
+                if p["kind"] == "diag":
+                    p["varname"] = cols[p["i"]]
+            out[nx] = {"xlab": "Scatter Plot Matrix", "ylab": None, "main": None,
+                       "varnames": cols, "panels": panels}
     return out
 
 

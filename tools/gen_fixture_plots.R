@@ -310,3 +310,11 @@ for (cs in SPLOM) {
     for (k in names(cs$plots)) put_splom(k, cs$plots[[k]])
     close_case(paste(cs$case, "profile of lmer REML", deparse(cs$form)))
 }
+## plot(ranef(m)) / plot(coef(m)) with 3 terms per factor: lattice's default splom(~ x)
+open_case("splom_ranef3")
+m <- lmer(Reaction ~ Days + (Days + I(Days^2) | Subject), sleepstudy)
+put("fixef", fixef(m)); put("theta", getME(m, "theta"))
+fact("plots", c("plotre", "plotcoef"))
+put_splom("plotre", quote(plot(ranef(m))[["Subject"]]))
+put_splom("plotcoef", quote(plot(coef(m))[["Subject"]]))
+close_case("sleepstudy, lmer REML Reaction ~ Days + (Days + I(Days^2) | Subject)")
