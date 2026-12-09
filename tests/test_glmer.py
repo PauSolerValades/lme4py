@@ -213,7 +213,7 @@ def test_ghrule_orders_1_to_20_match_fixture() -> None:
 def test_unsupported_family_and_link_raise() -> None:
     data = load_data(FIX / "cbpp_binomial_nAGQ1")
     formula = CASES["cbpp_binomial_nAGQ1"][0]
-    with pytest.raises(NotImplementedError, match="family 'foo' not supported"):
+    with pytest.raises(ValueError, match="family 'foo' not supported"):
         glmer(formula, data, family="foo", nAGQ=1)
     with pytest.raises(ValueError, match="invalid link 'probit' for family 'poisson'"):
         glmer(formula, data, family=["poisson", "probit"], nAGQ=1)

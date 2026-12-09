@@ -183,7 +183,7 @@ def as_family(family) -> GlmerFamily:
     if fam.family in ("quasibinomial", "quasipoisson", "quasi"):
         raise ValueError('"quasi" families cannot be used in glmer')
     if fam.family not in FAMILY_DEFAULT_LINK:
-        raise NotImplementedError(f"family '{fam.family}' not supported (one of "
+        raise ValueError(f"family '{fam.family}' not supported (one of "
                                   f"{', '.join(FAMILY_DEFAULT_LINK)})")
     link = fam.link if fam.link is not None else FAMILY_DEFAULT_LINK[fam.family]
     if link not in MAKE_LINKS:                         # R: family() -> make.link(link)
@@ -477,7 +477,7 @@ def _family_initialize(fam: GlmerFamily, y: np.ndarray, weights: np.ndarray,
             raise ValueError("negative values not allowed for the negative binomial family")
         mustart = y + (y == 0) / 6
     else:                                              # pragma: no cover (as_family gates)
-        raise NotImplementedError(f"family '{fam.family}' not supported")
+        raise ValueError(f"family '{fam.family}' not supported")
     return y, weights, n, mustart
 
 

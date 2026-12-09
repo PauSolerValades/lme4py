@@ -125,10 +125,10 @@ def test_family_without_cxx_class_has_no_aic() -> None:
     out = C.c_double()
     st = _capi._lib.lme4_glmFamily_aic(f.h, *[x.ctypes.data_as(_capi._P)] * 4, 2,
                                              C.c_double(1.0), C.byref(out))
-    assert st == -2 and _capi._lib.lme4_last_error() == b"family not supported"
-    with pytest.raises(RuntimeError, match="family 'user' not supported"):
+    assert st == -1 and _capi._lib.lme4_last_error() == b"family not supported"   # -1: E11, caller's family
+    with pytest.raises(ValueError, match="family 'user' not supported"):
         glmFamilyPtr("user", "log")
-    with pytest.raises(RuntimeError, match="link 'sqrt' not supported"):
+    with pytest.raises(ValueError, match="link 'sqrt' not supported"):
         glmFamilyPtr("user", "sqrt", closures=G.DIST_CLOSURES["poisson"])
 
 
@@ -423,5 +423,5 @@ def test_status_classes_at_the_C_boundary() -> None:
     # an R-level error (R closure missing / failing) -> RError
     g = glmFamilyPtr("poisson", "sqrt", closures={"linkinv": lambda eta: eta})
     mu = np.ones(2)
-    status(lib.lme4_glmFamily_link(g.h, mu.ctypes.data_as(P), 2, mu.ctypes.data_as(P)), -2,
-           "link not supported", RuntimeError)
+    status(lib.lme4_glmFamily_link(g.h, mu.ctypes.data_as(P), 2, mu.ctypes.data_as(P)), -1,
+           "link not supported", ValueError)

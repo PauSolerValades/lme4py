@@ -76,7 +76,7 @@ def test_deviance_and_pirls_state_bitwise(case, stage, nAGQ):
 
 
 def test_unsupported_link_raises():
-    with pytest.raises(RuntimeError, match="link.*not supported"):
+    with pytest.raises(ValueError, match="link.*not supported"):
         glmFamilyPtr("poisson", "loglog")
 
 

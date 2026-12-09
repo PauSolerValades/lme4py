@@ -162,3 +162,9 @@ stated at the top of `src/core/predModule.cpp`), so fatal errors are swallowed b
 documented classes; only the propagation changes, to match R. Tests required: the fatal
 case raises the right Python class with R's message (no swallowing), the retryable case
 still retries, and the status-class map is asserted at the C boundary.
+
+Corollary (owner, 2026-12-02, pre-release): **user-input** refusals ("link/family
+not supported", unknown family in `glmer()`) raise `ValueError` (`std::invalid_argument`
+in the core, `LME4_ERR_ARGUMENT` at the C boundary) — they are the caller's mistake,
+not a runtime failure. Only a failing *user callback* (`family callback 'x' failed`,
+`nonlinear model evaluation failed`) stays `RError` -> `RuntimeError`.

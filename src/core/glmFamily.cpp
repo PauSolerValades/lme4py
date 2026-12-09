@@ -360,7 +360,7 @@ namespace glm {
     using lme4::RError;
     static ArrayXd callClosure(vecClosure f, void *env, const ArrayXd& x,
                                const char *what, const char *nm) {
-        if (!f) throw RError(std::string(what) + " not supported");
+        if (!f) throw std::invalid_argument(std::string(what) + " not supported");  // caller's family lacks it (E11: ValueError)
         ArrayXd res(x.size());
         if (f(env, x.data(), int(x.size()), res.data()) != 0)
             throw RError(std::string("family callback '") + nm + "' failed");
@@ -370,7 +370,7 @@ namespace glm {
         return callClosure(d_cl.variance, d_cl.env, mu, "family", "variance");
     }
     const ArrayXd glmDist::devResid(const ArrayXd& y, const ArrayXd& mu, const ArrayXd& wt) const {
-        if (!d_cl.dev_resids) throw RError("family not supported");
+        if (!d_cl.dev_resids) throw std::invalid_argument("family not supported");
         ArrayXd res(mu.size());
         if (d_cl.dev_resids(d_cl.env, y.data(), mu.data(), wt.data(), int(mu.size()),
                             res.data()) != 0)
@@ -379,7 +379,7 @@ namespace glm {
     }
     double glmDist::aic(const ArrayXd&, const ArrayXd&, const ArrayXd&,
                         const ArrayXd&, double) const {
-        throw RError("family not supported");
+        throw std::invalid_argument("family not supported");
     }
     const ArrayXd glmLink::linkFun(const ArrayXd& mu) const {
         return callClosure(d_cl.linkfun, d_cl.env, mu, "link", "linkfun");
@@ -402,7 +402,7 @@ namespace glm {
         else if (d_linknam == "logit")    {d_link = new logitLink(cl);}
         else if (d_linknam == "probit")   {d_link = new probitLink(cl);}
         else if (cl.linkfun || cl.linkinv || cl.mu_eta) {d_link = new glmLink(cl);}
-        else throw std::runtime_error("link '" + d_linknam + "' not supported");
+        else throw std::invalid_argument("link '" + d_linknam + "' not supported");
 
         if (d_family  == "binomial")         {d_dist = new binomialDist(cl);}
         else if (d_family  == "Gamma")            {d_dist = new gammaDist(cl);}
@@ -413,7 +413,7 @@ namespace glm {
         else if (d_family  == "poisson")          {d_dist = new PoissonDist(cl);}
         else if (cl.variance || cl.dev_resids)    {d_dist = new glmDist(cl);}
         else { delete d_link; d_link = nullptr;
-               throw std::runtime_error("family '" + d_family + "' not supported"); }
+               throw std::invalid_argument("family '" + d_family + "' not supported"); }
     }
 
     glmFamily::~glmFamily() {
@@ -430,6 +430,6 @@ namespace glm {
     }
 
     bool   glmDist::hasFreeDispersion() const {
-        throw RError("family not supported");
+        throw std::invalid_argument("family not supported");
     }
 }
