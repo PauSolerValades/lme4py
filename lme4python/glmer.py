@@ -211,9 +211,9 @@ def linkinv(family: GlmerFamily, eta) -> np.ndarray:
         th = -(-1.0 / math.tan(math.pi * _DBL_EPS))     # -qcauchy(eps): -(0 + -1/tanpi(eps))
         return each(lambda e: _pcauchy(min(max(e, -th), th)))
     if lnk == "cloglog":                                # pmax(pmin(-expm1(-exp(eta)), 1-eps), eps)
-        return each(lambda e: max(min(-math.expm1(-math.exp(e)), 1 - _DBL_EPS), _DBL_EPS))
+        return each(lambda e: max(min(-math.expm1(-_rexp(e)), 1 - _DBL_EPS), _DBL_EPS))
     if lnk == "log":                                    # pmax(exp(eta), .Machine$double.eps)
-        return each(lambda e: max(math.exp(e), _DBL_EPS))
+        return each(lambda e: max(_rexp(e), _DBL_EPS))
     if lnk == "identity":
         return x
     if lnk == "inverse":
@@ -239,6 +239,116 @@ def _pcauchy(x: float) -> float:
 
 
 _DBL_EPS = 2.220446049250313e-16
+
+
+# ---- Track Q1 (DESIGN D42): R 4.5.3's family closures, the callbacks of the C core ----
+# lme4's C++ calls the family list's R closures for every operation it has no C++ class
+# for (sqrt, 1/mu^2, cloglog's linkfun). Ports of stats::make.link() and family(),
+# operation for operation: libm per element where R calls log/exp/pow (pitfall 115),
+# numpy where R does IEEE arithmetic (+ - * / sqrt, x^2 = x*x).
+
+def _rexp(x: float) -> float:
+    """R's exp(): libm exp, Inf on overflow (math.exp raises)."""
+    try:
+        return math.exp(x)
+    except OverflowError:
+        return math.inf
+
+
+def _rpow(x: float, y: float) -> float:
+    """R_pow(x, y) (arithmetic.c) for y not 2: 1 for x == 1, 0/Inf for x == 0, else
+    libm pow (math.pow raises on overflow; the base is >= 0 wherever it is used here)."""
+    if x == 1.0:
+        return 1.0
+    try:
+        return math.pow(x, y)
+    except OverflowError:
+        return math.inf
+    except ValueError:                                  # negative base, non-integer y
+        return math.nan
+
+
+def _math1(f, x: np.ndarray) -> np.ndarray:
+    """R's math1(): f per element, NaN input kept, "NaNs produced" once if f made one."""
+    out = np.array([v if v != v else f(v) for v in x.tolist()], dtype=np.float64)
+    if np.isnan(out).sum() > np.isnan(x).sum():
+        warnings.warn("NaNs produced", stacklevel=2)
+    return out
+
+
+def _rlog1(v: float) -> float:
+    """R_log: log(x) for x > 0, -Inf at 0, NaN below."""
+    return math.log(v) if v > 0 else (-math.inf if v == 0 else math.nan)
+
+
+def _rsqrt1(v: float) -> float:
+    return math.sqrt(v) if v >= 0 else math.nan
+
+
+def _cloglog_mu_eta(e: float) -> float:
+    e = min(e, 700.)                                   # eta <- pmin(eta, 700)
+    t = _rexp(e)
+    return max(t * _rexp(-t), _DBL_EPS)                # pmax(exp(eta) * exp(-exp(eta)), eps)
+
+
+def _each(f, x: np.ndarray) -> np.ndarray:
+    return np.array([f(v) for v in x.tolist()], dtype=np.float64)
+
+
+def _binomial_dev_resids(y, mu, wt):
+    """stats C_binomial_dev_resids: 2 * wt * (y_log_y(y, mu) + y_log_y(1 - y, 1 - mu))."""
+    def ylogy(a, m):
+        return a * math.log(a / m) if a != 0. else 0.
+    return np.array([2 * w * (ylogy(a, m) + ylogy(1 - a, 1 - m))
+                     for a, m, w in zip(y.tolist(), mu.tolist(), wt.tolist())],
+                    dtype=np.float64)
+
+
+def _poisson_dev_resids(y, mu, wt):
+    """r <- mu*wt; p <- which(y > 0); r[p] <- (wt * (y*log(y/mu) - (y - mu)))[p]; 2*r"""
+    r = mu * wt
+    p = y > 0
+    with np.errstate(all="ignore"):                    # R evaluates the whole vector, silently
+        r[p] = (wt * (y * _math1(_rlog1, y / mu) - (y - mu)))[p]
+    return 2 * r
+
+
+def _with_errstate(f):
+    def g(*a):
+        with np.errstate(all="ignore"):                # R's arithmetic: no warnings
+            return f(*a)
+    return g
+
+
+# make.link(link): linkfun, linkinv, mu.eta (R 4.5.3, stats/R/family.R)
+LINK_CLOSURES = {
+    "cloglog": dict(
+        linkfun=lambda mu: _math1(_rlog1, -_math1(_rlog1, 1 - mu)),   # log(-log(1 - mu))
+        linkinv=lambda eta: linkinv(GlmerFamily("binomial", "cloglog"), eta),
+        mu_eta=lambda eta: _each(_cloglog_mu_eta, eta)),
+    "sqrt": dict(
+        linkfun=lambda mu: _math1(_rsqrt1, mu),                       # sqrt(mu)
+        linkinv=lambda eta: eta * eta,                                # eta^2
+        mu_eta=lambda eta: 2 * eta),
+    "1/mu^2": dict(
+        linkfun=_with_errstate(lambda mu: 1 / (mu * mu)),             # 1/mu^2
+        linkinv=_with_errstate(lambda eta: 1 / _math1(_rsqrt1, eta)),  # 1/sqrt(eta)
+        mu_eta=_with_errstate(lambda eta: -1 / (2 * _each(lambda v: _rpow(v, 1.5), eta)))),
+}
+# family(): variance, dev.resids (R 4.5.3, stats/R/family.R)
+DIST_CLOSURES = {
+    "binomial": dict(variance=lambda mu: mu * (1 - mu), dev_resids=_binomial_dev_resids),
+    "poisson": dict(variance=lambda mu: mu.copy(), dev_resids=_poisson_dev_resids),
+    "inverse.gaussian": dict(
+        variance=lambda mu: _each(lambda v: _rpow(v, 3.0), mu),     # mu^3
+        dev_resids=_with_errstate(lambda y, mu, wt: wt * ((y - mu) * (y - mu)) / (y * (mu * mu)))),
+}
+
+
+def family_closures(family: str, link: str) -> dict:
+    """R's family-list closures we have ports of, by C-callback name (Track Q1); the C
+    core calls them only where lme4's C++ has no class (DESIGN D42)."""
+    return {**DIST_CLOSURES.get(family, {}), **LINK_CLOSURES.get(link, {})}
 
 
 def GHrule(ord: int) -> np.ndarray:

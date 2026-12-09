@@ -99,11 +99,13 @@ def test_glmer_restart_edge_error():
     ("cloglog", CBPP, ("binomial", "cloglog")),
     ("sqrt", "TICKS ~ YEAR + (1 | BROOD)", ("poisson", "sqrt")),
     ("invgauss", SS, "inverse.gaussian")])
-def test_closure_links_escalated(nm, form, fam):
-    """R fits these (fixef in the fixture); lme4 evaluates their link through R closures,
-    which the C core cannot call: still refused here (ESCALATION_P1, item 1)."""
+def test_closure_links_fit_as_R(nm, form, fam):
+    """R fits these (fixef/theta in the fixture); lme4 evaluates their link through R
+    closures. Refused until Track Q1 (ESCALATION_P1 item 1, E10 = A); now the C core calls
+    the ported closures (DESIGN D42) and the fit is R's, bit for bit (full traces:
+    tests/test_q1_links.py)."""
     R = read_fixture(FX.parent / "errors")
-    assert np.all(np.isfinite(R[f"{nm}_fixef"]))
     data = load_dataset({"cloglog": "cbpp", "sqrt": "grouseticks", "invgauss": "sleepstudy"}[nm])
-    with pytest.raises(RuntimeError, match="not supported"):
-        glmer(form, data, family=fam)
+    m = glmer(form, data, family=fam)
+    assert np.asarray(list(m.fixef.values())).tobytes() == R[f"{nm}_fixef"].tobytes()
+    assert np.asarray(m.theta).tobytes() == R[f"{nm}_theta"].tobytes()

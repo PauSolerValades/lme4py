@@ -182,6 +182,9 @@ def _load() -> C.CDLL:
     for name in ("devResid", "muEta", "sqrtWrkWt", "variance", "wrkResids", "wrkResp",
                  "wtWrkResp"):
         sig[f"lme4_glm_{name}"] = [C.c_void_p, _P]
+    for name in ("link", "linkInv", "muEta", "variance"):
+        sig[f"lme4_glmFamily_{name}"] = [C.c_void_p, _P, C.c_int, _P]
+    sig["lme4_glmFamily_devResid"] = [C.c_void_p, _P, _P, _P, C.c_int, _P]
     for name in ("beta", "u", "b", "linPred"):
         sig[f"lme4_merPredD{name}"] = [C.c_void_p, C.c_double, _P]
     for name in ("RX", "unsc"):                    # v4 (Track H): p x p
@@ -462,42 +465,93 @@ class NelderMead:
     def xpos(self) -> np.ndarray: return self._vec("xpos")
 
 
+class _FamilyFns:
+    """R's family list closures as the v12 callbacks (Track Q1, DESIGN D42): the C core
+    calls them where lme4's C++ Rf_evals the closure. ``closures`` maps callback names
+    (linkfun, linkinv, mu_eta, variance, dev_resids) to numpy functions; missing ones
+    are NULL. A closure's exception is stored (``error``) and the callback returns 1, so
+    nothing unwinds through C; ``run`` re-raises it after the C call (as N1-5)."""
+
+    def __init__(self, closures: dict):
+        self.error = None
+        self._keep = []
+
+        def wrap(f, nin):
+            def cb(env, *args):                         # never unwinds into C
+                try:
+                    n, out = args[nin], args[nin + 1]
+                    xs = [np.ctypeslib.as_array(a, shape=(n,)) if n else np.empty(0)
+                          for a in args[:nin]]
+                    r = np.asarray(f(*xs), dtype=np.float64)
+                    if r.shape != (n,):
+                        raise ValueError(f"family closure returned shape {r.shape}, need ({n},)")
+                    if n:
+                        np.ctypeslib.as_array(out, shape=(n,))[:] = r
+                    return 0
+                except BaseException as e:   # noqa: BLE001 -- carried to the caller
+                    self.error = e
+                    return 1
+            fn = (_DISTFN if nin == 3 else _LINKFN)(cb)
+            self._keep.append(fn)                       # alive as long as the handle
+            return fn
+        self.struct = _family_fns(**{k: wrap(f, 3 if k == "dev_resids" else 1)
+                                     for k, f in closures.items()})
+
+    def run(self, status: int) -> None:
+        err, self.error = self.error, None
+        try:
+            _check(status)
+        except (ValueError, RuntimeError):
+            if err is not None:
+                raise err from None
+            raise
+
+
+def _r_family(family: str, link: str) -> _FamilyFns:
+    from .glmer import family_closures                  # the R closure ports (glmer.py)
+    return _FamilyFns(family_closures(family, link))
+
+
 class glmRespPtr:
     """R: glmResp$ptr() (AllClass.R) over the v8 C API. Fields as R's ``glm_Create``
-    arguments; the core holds its own storage, but the numpy buffers are kept alive."""
+    arguments; the core holds its own storage, but the numpy buffers are kept alive.
+    v12: the family's R closures (``glmer.family_closures``) go with it, as R's list."""
 
     def __init__(self, family, link, theta, y, weights, offset, mu, sqrtXwt, sqrtrwt,
                  wtres, eta, nv):
         arrs = [np.ascontiguousarray(v, dtype="<f8").ravel()
                 for v in (y, weights, offset, mu, sqrtXwt, sqrtrwt, wtres, eta, nv)]
         self._keep = arrs
+        self._fns = _r_family(family, link)
         h = C.c_void_p()
-        _check(_lib.lme4_glm_Create(family.encode(), link.encode(), float(theta), None,
-                                    *[_dv(a, n) for a, n in zip(arrs, "y weights offset mu "
-                                      "sqrtXwt sqrtrwt wtres eta n".split())], C.byref(h)))
+        self._run(_lib.lme4_glm_Create(family.encode(), link.encode(), float(theta),
+                                       C.byref(self._fns.struct),
+                                       *[_dv(a, n) for a, n in zip(arrs, "y weights offset mu "
+                                         "sqrtXwt sqrtrwt wtres eta n".split())], C.byref(h)))
         self.h = h.value
         weakref.finalize(self, _lib.lme4_glmResp_free, self.h)
 
+    def _run(self, status: int) -> None:
+        self._fns.run(status)
+
     def _scalar(self, fn, *args) -> float:
         out = C.c_double()
-        _check(fn(self.h, *args, C.byref(out)))
+        self._run(fn(self.h, *args, C.byref(out)))
         return out.value
 
     def _vec(self, name, size) -> np.ndarray:
         out = np.empty(size)
-        _check(getattr(_lib, f"lme4_glm_{name}")(self.h, out.ctypes.data_as(_P)))
+        self._run(getattr(_lib, f"lme4_glm_{name}")(self.h, out.ctypes.data_as(_P)))
         return out
 
-    def setTheta(self, theta) -> None: _check(_lib.lme4_glm_setTheta(self.h, float(theta)))
+    def setTheta(self, theta) -> None: self._run(_lib.lme4_glm_setTheta(self.h, float(theta)))
     def updateWts(self) -> float: return self._scalar(_lib.lme4_glm_updateWts)
     def updateMu(self, gamma) -> float:
         a, p, n = _in(gamma, "gamma")
-        out = C.c_double()
-        _check(_lib.lme4_glm_updateMu(self.h, p, n, C.byref(out)))
-        return out.value
+        return self._scalar(_lib.lme4_glm_updateMu, p, n)
     def setOffset(self, offset) -> None:
         a, p, n = _in(offset, "offset")
-        _check(_lib.lme4_glm_setOffset(self.h, p, n))
+        self._run(_lib.lme4_glm_setOffset(self.h, p, n))
     def mu(self, size) -> np.ndarray: return self._vec("mu", size)
     def eta(self, size) -> np.ndarray: return self._vec("eta", size)
     def devResid(self, size) -> np.ndarray: return self._vec("devResid", size)
@@ -512,19 +566,22 @@ class glmRespPtr:
 
 
 class glmFamilyPtr:
-    """R: glmFamily reference class over the v8 C API (C++ families/links only)."""
+    """R: glmFamily reference class over the v8 C API; v12: with the family's R closures
+    (``glmer.family_closures``) for what lme4's C++ has no class for."""
 
     def __init__(self, family, link, theta=1.0):
+        self._fns = _r_family(family, link)
         h = C.c_void_p()
-        _check(_lib.lme4_glmFamily_Create(family.encode(), link.encode(), float(theta),
-                                          None, C.byref(h)))
+        self._fns.run(_lib.lme4_glmFamily_Create(family.encode(), link.encode(), float(theta),
+                                                 C.byref(self._fns.struct), C.byref(h)))
         self.h = h.value
         weakref.finalize(self, _lib.lme4_glmFamily_free, self.h)
 
     def _arr(self, name, x) -> np.ndarray:
         a, p, n = _in(x, "x")
         out = np.empty(n)
-        _check(getattr(_lib, f"lme4_glmFamily_{name}")(self.h, p, n, out.ctypes.data_as(_P)))
+        self._fns.run(getattr(_lib, f"lme4_glmFamily_{name}")(self.h, p, n,
+                                                              out.ctypes.data_as(_P)))
         return out
 
     def linkFun(self, mu): return self._arr("link", mu)
@@ -532,13 +589,22 @@ class glmFamilyPtr:
     def muEta(self, eta): return self._arr("muEta", eta)
     def variance(self, mu): return self._arr("variance", mu)
 
+    def devResid(self, y, mu, wt) -> np.ndarray:
+        (_y, yp, n), (ma, mp, _), (wa, wp, _) = _in(y, "y"), _in(mu, "mu"), _in(wt, "wt")
+        if not (ma.size == wa.size == n):
+            raise ValueError("devResid: y, mu, wt must have the same length")
+        out = np.empty(n)
+        self._fns.run(_lib.lme4_glmFamily_devResid(self.h, yp, mp, wp, n,
+                                                   out.ctypes.data_as(_P)))
+        return out
+
 
 def glmerLaplace(pp, resp, nAGQ, tol, maxit, verbose=0, dispProfile=True,
                  maxPhiIter=100, qEff=math.nan) -> float:
     """R (2.1-0): .Call(glmerLaplace, pp$ptr(), resp$ptr(), nAGQ, tol, maxit, verbose,
     dispProfile, maxPhiIter, qEff); defaults as glmerLaplaceHandle's (qEff NA = nan)."""
     out = C.c_double()
-    _check(_lib.lme4_glmerLaplace(pp.h, resp.h, int(nAGQ), float(tol), int(maxit),
+    resp._run(_lib.lme4_glmerLaplace(pp.h, resp.h, int(nAGQ), float(tol), int(maxit),
                                   int(verbose), int(bool(dispProfile)), int(maxPhiIter),
                                   float(qEff), C.byref(out)))
     return out.value
@@ -551,7 +617,7 @@ def glmerAGQ(pp, resp, tol, maxit, GQmat, fac, verbose=0, dispProfile=True,
     g = np.asfortranarray(GQmat, dtype=np.float64)
     f = np.ascontiguousarray(fac, dtype="<i4").ravel()
     out = C.c_double()
-    _check(_lib.lme4_glmerAGQ(pp.h, resp.h, float(tol), int(maxit),
+    resp._run(_lib.lme4_glmerAGQ(pp.h, resp.h, float(tol), int(maxit),
                               _dm(g, "GQmat"), _iv(f, "fac"), float(verbose),
                               int(bool(dispProfile)), int(maxPhiIter), float(qEff),
                               C.byref(out)))
