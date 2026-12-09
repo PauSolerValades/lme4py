@@ -18,6 +18,7 @@ R/lmerControl.R ``glmerControl`` (~175); R/GHrule.R ``GHrule``.
 """
 from __future__ import annotations
 
+import itertools
 import math
 import warnings
 from dataclasses import dataclass
@@ -290,6 +291,26 @@ def _rpow(x: float, y: float) -> float:
     return math.nan                                     # R_NaN
 
 
+def _rpow_vec(x: np.ndarray, y: float) -> np.ndarray:
+    """R's x^y over a vector: libm pow per element (map(math.pow): the hot path of the
+    dispersion loop), _rpow where math.pow raises or R has its own case."""
+    if np.isfinite(x).all():                            # math.pow = libm pow here
+        try:
+            return np.fromiter(map(math.pow, x.tolist(), itertools.repeat(y)), np.float64,
+                               x.size)
+        except (OverflowError, ValueError):
+            pass
+    return _each(lambda v: _rpow(v, y), x)
+
+
+def _rsqrt(x: np.ndarray) -> np.ndarray:
+    """R's sqrt(x): IEEE sqrt (numpy's is exact; -nan below 0, as C), math1's warning."""
+    out = np.sqrt(x)
+    if np.isnan(out).sum() > np.isnan(x).sum():
+        warnings.warn("NaNs produced", stacklevel=2)
+    return out
+
+
 def _math1(f, x: np.ndarray) -> np.ndarray:
     """R's math1(): f per element, NaN input kept, "NaNs produced" once if f made one."""
     out = np.array([v if v != v else f(v) for v in x.tolist()], dtype=np.float64)
@@ -304,10 +325,6 @@ def _rlog1(v: float) -> float:
 
 
 _NEG_NAN = -math.nan          # x86's default NaN 0xfff8..., what C sqrt/pow give off-domain
-
-
-def _rsqrt1(v: float) -> float:
-    return math.sqrt(v) if v >= 0 else _NEG_NAN
 
 
 def _cloglog_mu_eta(e: float) -> float:
@@ -351,20 +368,20 @@ LINK_CLOSURES = {
         linkinv=lambda eta: linkinv(GlmerFamily("binomial", "cloglog"), eta),
         mu_eta=lambda eta: _each(_cloglog_mu_eta, eta)),
     "sqrt": dict(
-        linkfun=lambda mu: _math1(_rsqrt1, mu),                       # sqrt(mu)
+        linkfun=lambda mu: _rsqrt(mu),                                # sqrt(mu)
         linkinv=lambda eta: eta * eta,                                # eta^2
         mu_eta=lambda eta: 2 * eta),
     "1/mu^2": dict(
         linkfun=lambda mu: 1 / (mu * mu),                             # 1/mu^2
-        linkinv=lambda eta: 1 / _math1(_rsqrt1, eta),                 # 1/sqrt(eta)
-        mu_eta=lambda eta: -1 / (2 * _each(lambda v: _rpow(v, 1.5), eta))),
+        linkinv=lambda eta: 1 / _rsqrt(eta),                          # 1/sqrt(eta)
+        mu_eta=lambda eta: -1 / (2 * _rpow_vec(eta, 1.5))),
 }
 # family(): variance, dev.resids (R 4.5.3, stats/R/family.R)
 DIST_CLOSURES = {
     "binomial": dict(variance=lambda mu: mu * (1 - mu), dev_resids=_binomial_dev_resids),
     "poisson": dict(variance=lambda mu: mu.copy(), dev_resids=_poisson_dev_resids),
     "inverse.gaussian": dict(
-        variance=lambda mu: _each(lambda v: _rpow(v, 3.0), mu),     # mu^3
+        variance=lambda mu: _rpow_vec(mu, 3.0),                      # mu^3
         dev_resids=lambda y, mu, wt: wt * ((y - mu) * (y - mu)) / (y * (mu * mu))),
 }
 for _d in (*LINK_CLOSURES.values(), *DIST_CLOSURES.values()):
