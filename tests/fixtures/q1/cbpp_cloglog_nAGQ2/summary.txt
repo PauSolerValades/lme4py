@@ -1,0 +1,32 @@
+Generalized linear mixed model fit by maximum likelihood (Adaptive
+  Gauss-Hermite Quadrature, nAGQ = 2) [glmerMod]
+ Family: binomial  ( cloglog )
+Formula: cbind(incidence, size - incidence) ~ period + (1 | herd)
+   Data: cbpp
+
+      AIC       BIC    logLik -2*log(L)  df.resid 
+    193.6     203.7     -91.8     183.6        51 
+
+Scaled residuals: 
+    Min      1Q  Median      3Q     Max 
+-2.3344 -0.7877 -0.2051  0.5038  2.9793 
+
+Random effects:
+ Groups Name        Variance Std.Dev.
+ herd   (Intercept) 0.3411   0.584   
+Number of obs: 56, groups:  herd, 15
+
+Fixed effects:
+            Estimate Std. Error z value Pr(>|z|)    
+(Intercept)  -1.5314     0.2102  -7.284 3.24e-13 ***
+period2      -0.9133     0.2840  -3.216 0.001301 ** 
+period3      -1.0315     0.3055  -3.376 0.000735 ***
+period4      -1.4798     0.4083  -3.624 0.000290 ***
+---
+Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
+
+Correlation of Fixed Effects:
+        (Intr) perid2 perid3
+period2 -0.342              
+period3 -0.319  0.250       
+period4 -0.240  0.185  0.172

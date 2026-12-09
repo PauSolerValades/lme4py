@@ -1,0 +1,29 @@
+Generalized linear mixed model fit by maximum likelihood (Laplace
+  Approximation) [glmerMod]
+ Family: binomial  ( cloglog )
+Formula: hi ~ Days + (Days | Subject)
+   Data: ss
+
+      AIC       BIC    logLik -2*log(L)  df.resid 
+    185.1     201.0     -87.5     175.1       175 
+
+Scaled residuals: 
+    Min      1Q  Median      3Q     Max 
+-2.7790 -0.4691 -0.1881  0.3918  2.8628 
+
+Random effects:
+ Groups  Name        Variance Std.Dev. Corr  
+ Subject (Intercept) 2.24560  1.4985         
+         Days        0.05452  0.2335   -0.61 
+Number of obs: 180, groups:  Subject, 18
+
+Fixed effects:
+            Estimate Std. Error z value Pr(>|z|)    
+(Intercept)  -2.9748     0.6730  -4.420 9.88e-06 ***
+Days          0.4707     0.1117   4.213 2.52e-05 ***
+---
+Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
+
+Correlation of Fixed Effects:
+     (Intr)
+Days -0.857

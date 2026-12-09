@@ -1,0 +1,33 @@
+# Track Q1 glmer fixture: cbpp_sqrt_halving; lme4 2.1-0, R 4.5.3; tools/gen_fixture_q1.R
+# trace_phase codes: 0=pre 1=opt1 2=opt2 3=deriv 4=reset 5=bound
+data_herd_code i4 56
+data_incidence f8 56
+data_size f8 56
+data_period_code i4 56
+trace_par f8 1120
+trace_npar i4 244
+trace_deviance f8 244
+trace_phase i4 244
+optinfo_feval i4 1
+optinfo_val f8 5
+fixef f8 4
+theta f8 1
+beta f8 4
+logLik f8 1
+deviance f8 1
+sigma f8 1
+nAGQ i4 1
+u f8 15
+mu f8 56
+resDev f8 1
+pwrss f8 1
+aic f8 1
+devcomp_dims f8 18
+phi f8 1
+vcov f8 4 4
+AIC f8 1
+fitted f8 56
+residuals_deviance f8 56
+residuals_pearson f8 56
+residuals_response f8 56
+ranef f8 15

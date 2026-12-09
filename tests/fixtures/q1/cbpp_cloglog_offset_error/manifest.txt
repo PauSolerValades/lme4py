@@ -1,0 +1,5 @@
+# Track Q1 R error: cbpp_cloglog_offset_error; lme4 2.1-0, R 4.5.3; tools/gen_fixture_q1.R
+data_herd_code i4 56
+data_incidence f8 56
+data_size f8 56
+data_period_code i4 56

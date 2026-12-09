@@ -1,0 +1,32 @@
+# Track Q1 glmer fixture: sleepstudy_invgauss; lme4 2.1-0, R 4.5.3; tools/gen_fixture_q1.R
+# trace_phase codes: 0=pre 1=opt1 2=opt2 3=deriv 4=reset 5=bound
+data_Reaction f8 180
+data_Days f8 180
+data_Subject_code i4 180
+trace_par f8 1569
+trace_npar i4 343
+trace_deviance f8 343
+trace_phase i4 343
+optinfo_feval i4 1
+optinfo_val f8 5
+fixef f8 2
+theta f8 3
+beta f8 2
+logLik f8 1
+deviance f8 1
+sigma f8 1
+nAGQ i4 1
+u f8 36
+mu f8 180
+resDev f8 1
+pwrss f8 1
+aic f8 1
+devcomp_dims f8 18
+phi f8 1
+vcov f8 2 2
+AIC f8 1
+fitted f8 180
+residuals_deviance f8 180
+residuals_pearson f8 180
+residuals_response f8 180
+ranef f8 36

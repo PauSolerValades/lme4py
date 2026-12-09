@@ -1,0 +1,40 @@
+Generalized linear mixed model fit by maximum likelihood (Laplace
+  Approximation) [glmerMod]
+ Family: inverse.gaussian  ( 1/mu^2 )
+Formula: angle ~ temp + recipe + (1 | replicate)
+   Data: cake
+
+      AIC       BIC    logLik -2*log(L)  df.resid 
+   1675.3    1696.9    -831.7    1663.3       264 
+
+Scaled residuals: 
+    Min      1Q  Median      3Q     Max 
+-2.1691 -0.6907  0.0038  0.6030  3.2055 
+
+Random effects:
+ Groups    Name        Variance  Std.Dev. 
+ replicate (Intercept) 7.995e-08 0.0002828
+Number of obs: 270, groups:  replicate, 15
+
+Fixed effects:
+              Estimate Std. Error   t value Pr(>|z|)    
+(Intercept)  2.728e-03  7.921e-05    34.442   <2e-16 ***
+temp        -8.557e-06  1.414e-09 -6051.053   <2e-16 ***
+recipeB      7.494e-05  4.208e-05     1.781   0.0749 .  
+recipeC      7.741e-05  4.214e-05     1.837   0.0662 .  
+---
+Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
+
+Correlation of Fixed Effects:
+        (Intr) temp   recipB
+temp     0.000              
+recipeB -0.244  0.000       
+recipeC -0.244  0.000  0.438
+optimizer (Nelder_Mead) convergence code: 0 (OK)
+Model failed to converge with max|grad| = 50000 (tol = 0.002, component 1)
+  See ?lme4::convergence and ?lme4::troubleshooting.
+Model is nearly unidentifiable: very large eigenvalue
+ - Rescale variables?
+Model is nearly unidentifiable: large eigenvalue ratio
+ - Rescale variables?
+

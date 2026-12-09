@@ -6,7 +6,7 @@ adaptive Gauss-Hermite quadrature (``nAGQ>1``), over the Track Y1 C core
 
 Scope (one step): binomial/poisson/Gamma/gaussian/inverse.gaussian with the
 links the C core implements (logit, probit, cauchit, cloglog, identity, log,
-inverse); response forms: 0/1 and counts (vector), ``cbind(successes,
+inverse) and, through R's ported closures (Track Q1), sqrt and 1/mu^2; response forms: 0/1 and counts (vector), ``cbind(successes,
 failures)`` (matrix), per-observation weights and offsets. ``family`` is a
 name or a small spec (DESIGN D30), not an R family object.
 
@@ -33,8 +33,10 @@ from .driver import (LmerControl, LmerMod, Devcomp, OptConv, OptInfo, Rho,
 from .modular import LFormula, lFormula, merPredD, mkMkPar, mkMkTheta, upReCovs
 
 # family -> R's default link and the links its family() accepts (R's okLinks +
-# the default). Only links the C core implements are usable; the rest raise
-# "link '<name>' not supported" from the core (DESIGN D30).
+# the default). The C core implements some links; the others (cloglog's linkfun,
+# sqrt, 1/mu^2) run through R's closures ported below (Track Q1, DESIGN D42).
+# shortcut: R's family() also takes any other make.link name (poisson("logit")); those
+# stay refused here (D31) until a case needs them.
 FAMILY_DEFAULT_LINK = {"binomial": "logit", "poisson": "log",
                        "gaussian": "identity", "Gamma": "inverse",
                        "inverse.gaussian": "1/mu^2"}
@@ -45,6 +47,8 @@ FAMILY_OK_LINKS = {
     "Gamma": ("inverse", "identity", "log"),
     "inverse.gaussian": ("1/mu^2", "inverse", "identity", "log"),
 }
+MAKE_LINKS = ("logit", "probit", "cauchit", "cloglog", "identity", "log", "sqrt",
+              "1/mu^2", "inverse")                  # stats::make.link's switch (R 4.5.3)
 CORE_LINKS = ("cauchit", "cloglog", "identity", "inverse", "log", "logit", "probit")
 # R: hasNoScale(resp$family): no estimated dispersion parameter
 NO_SCALE = ("poisson", "binomial", "negative.binomial", "Negative Binomial")
@@ -181,6 +185,8 @@ def as_family(family) -> GlmerFamily:
         raise NotImplementedError(f"family '{fam.family}' not supported (one of "
                                   f"{', '.join(FAMILY_DEFAULT_LINK)})")
     link = fam.link if fam.link is not None else FAMILY_DEFAULT_LINK[fam.family]
+    if link not in MAKE_LINKS:                         # R: family() -> make.link(link)
+        raise ValueError(f"\u2018{link}\u2019 link not recognised")
     if link not in FAMILY_OK_LINKS[fam.family]:
         raise ValueError(f"invalid link '{link}' for family '{fam.family}' "
                          f"(one of {', '.join(FAMILY_OK_LINKS[fam.family])})")
@@ -256,16 +262,32 @@ def _rexp(x: float) -> float:
 
 
 def _rpow(x: float, y: float) -> float:
-    """R_pow(x, y) (arithmetic.c) for y not 2: 1 for x == 1, 0/Inf for x == 0, else
-    libm pow (math.pow raises on overflow; the base is >= 0 wherever it is used here)."""
-    if x == 1.0:
-        return 1.0
-    try:
-        return math.pow(x, y)
-    except OverflowError:
-        return math.inf
-    except ValueError:                                  # negative base, non-integer y
-        return math.nan
+    """R_pow(x, y) (R 4.5.3 arithmetic.c; R's x^y for y != 2): libm pow for finite
+    arguments (math.pow raises where pow returns +-Inf / NaN), R's own non-finite cases."""
+    if x == 1. or y == 0.:
+        return 1.
+    if x == 0.:
+        return 0. if y > 0 else (math.inf if y < 0 else y)
+    if math.isfinite(x) and math.isfinite(y):
+        try:
+            return math.pow(x, y)
+        except OverflowError:                           # pow: +-HUGE_VAL, odd y keeps the sign
+            odd = y == math.floor(y) and math.fmod(y, 2.) != 0
+            return math.copysign(math.inf, x) if odd else math.inf
+        except ValueError:                              # x < 0, y not an integer
+            return _NEG_NAN                             # pow: (x-x)/(x-x), the x86 -nan
+    if math.isnan(x) or math.isnan(y):
+        return x + y
+    if not math.isfinite(x):
+        if x > 0:
+            return 0. if y < 0 else math.inf
+        if math.isfinite(y) and y == math.floor(y):    # (-Inf)^n
+            return 0. if y < 0 else (x if math.fmod(y, 2.) != 0 else -x)
+    if not math.isfinite(y) and x >= 0:
+        if y > 0:
+            return math.inf if x >= 1 else 0.
+        return 0. if x >= 1 else math.inf
+    return math.nan                                     # R_NaN
 
 
 def _math1(f, x: np.ndarray) -> np.ndarray:
@@ -277,12 +299,15 @@ def _math1(f, x: np.ndarray) -> np.ndarray:
 
 
 def _rlog1(v: float) -> float:
-    """R_log: log(x) for x > 0, -Inf at 0, NaN below."""
+    """R_log: log(x) for x > 0, -Inf at 0, R_NaN (0x7ff8...) below."""
     return math.log(v) if v > 0 else (-math.inf if v == 0 else math.nan)
 
 
+_NEG_NAN = -math.nan          # x86's default NaN 0xfff8..., what C sqrt/pow give off-domain
+
+
 def _rsqrt1(v: float) -> float:
-    return math.sqrt(v) if v >= 0 else math.nan
+    return math.sqrt(v) if v >= 0 else _NEG_NAN
 
 
 def _cloglog_mu_eta(e: float) -> float:
@@ -308,8 +333,7 @@ def _poisson_dev_resids(y, mu, wt):
     """r <- mu*wt; p <- which(y > 0); r[p] <- (wt * (y*log(y/mu) - (y - mu)))[p]; 2*r"""
     r = mu * wt
     p = y > 0
-    with np.errstate(all="ignore"):                    # R evaluates the whole vector, silently
-        r[p] = (wt * (y * _math1(_rlog1, y / mu) - (y - mu)))[p]
+    r[p] = (wt * (y * _math1(_rlog1, y / mu) - (y - mu)))[p]   # R evaluates the whole vector
     return 2 * r
 
 
@@ -331,9 +355,9 @@ LINK_CLOSURES = {
         linkinv=lambda eta: eta * eta,                                # eta^2
         mu_eta=lambda eta: 2 * eta),
     "1/mu^2": dict(
-        linkfun=_with_errstate(lambda mu: 1 / (mu * mu)),             # 1/mu^2
-        linkinv=_with_errstate(lambda eta: 1 / _math1(_rsqrt1, eta)),  # 1/sqrt(eta)
-        mu_eta=_with_errstate(lambda eta: -1 / (2 * _each(lambda v: _rpow(v, 1.5), eta)))),
+        linkfun=lambda mu: 1 / (mu * mu),                             # 1/mu^2
+        linkinv=lambda eta: 1 / _math1(_rsqrt1, eta),                 # 1/sqrt(eta)
+        mu_eta=lambda eta: -1 / (2 * _each(lambda v: _rpow(v, 1.5), eta))),
 }
 # family(): variance, dev.resids (R 4.5.3, stats/R/family.R)
 DIST_CLOSURES = {
@@ -341,8 +365,10 @@ DIST_CLOSURES = {
     "poisson": dict(variance=lambda mu: mu.copy(), dev_resids=_poisson_dev_resids),
     "inverse.gaussian": dict(
         variance=lambda mu: _each(lambda v: _rpow(v, 3.0), mu),     # mu^3
-        dev_resids=_with_errstate(lambda y, mu, wt: wt * ((y - mu) * (y - mu)) / (y * (mu * mu)))),
+        dev_resids=lambda y, mu, wt: wt * ((y - mu) * (y - mu)) / (y * (mu * mu))),
 }
+for _d in (*LINK_CLOSURES.values(), *DIST_CLOSURES.values()):
+    _d.update({_k: _with_errstate(_f) for _k, _f in _d.items()})
 
 
 def family_closures(family: str, link: str) -> dict:
@@ -468,6 +494,7 @@ def _mk_glm_resp(fam: GlmerFamily, famPtr: glmFamilyPtr, y, weights, offset,
            else np.zeros(nobs))
     ptr = glmRespPtr(fam.family, fam.link, _theta(fam), y, weights, offset, mu,
                      np.sqrt(weights), sqrtrwt, wtres, eta, n)
+    ptr.updateMu(eta - offset)        # R: glmResp$ptr() after glm_Create (a closure call, Q1)
     gamma = eta if etastart is not None else famPtr.linkFun(mustart)
     ptr.updateMu(gamma)
     return GlmResp(y=y, weights=weights, offset=offset, mu=ptr.mu(nobs),

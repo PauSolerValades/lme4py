@@ -1,0 +1,34 @@
+# Track Q1 glmer fixture: cake_invgauss_halving; lme4 2.1-0, R 4.5.3; tools/gen_fixture_q1.R
+# trace_phase codes: 0=pre 1=opt1 2=opt2 3=deriv 4=reset 5=bound
+data_replicate_code i4 270
+data_recipe_code i4 270
+data_temperature_code i4 270
+data_angle f8 270
+data_temp f8 270
+trace_par f8 1143
+trace_npar i4 271
+trace_deviance f8 271
+trace_phase i4 271
+optinfo_feval i4 1
+optinfo_val f8 5
+fixef f8 4
+theta f8 1
+beta f8 4
+logLik f8 1
+deviance f8 1
+sigma f8 1
+nAGQ i4 1
+u f8 15
+mu f8 270
+resDev f8 1
+pwrss f8 1
+aic f8 1
+devcomp_dims f8 18
+phi f8 1
+vcov f8 4 4
+AIC f8 1
+fitted f8 270
+residuals_deviance f8 270
+residuals_pearson f8 270
+residuals_response f8 270
+ranef f8 15

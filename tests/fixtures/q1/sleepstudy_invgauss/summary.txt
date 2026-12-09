@@ -1,0 +1,32 @@
+Generalized linear mixed model fit by maximum likelihood (Laplace
+  Approximation) [glmerMod]
+ Family: inverse.gaussian  ( 1/mu^2 )
+Formula: Reaction ~ Days + (Days | Subject)
+   Data: sleepstudy
+
+      AIC       BIC    logLik -2*log(L)  df.resid 
+   1749.8    1769.0    -868.9    1737.8       174 
+
+Scaled residuals: 
+    Min      1Q  Median      3Q     Max 
+-3.2104 -0.5106 -0.0159  0.4872  5.0165 
+
+Random effects:
+ Groups  Name        Variance  Std.Dev.  Corr  
+ Subject (Intercept) 1.111e-11 3.334e-06       
+         Days        2.638e-13 5.136e-07 -0.23 
+Number of obs: 180, groups:  Subject, 18
+
+Fixed effects:
+              Estimate Std. Error t value Pr(>|z|)    
+(Intercept)  1.544e-05  4.013e-09    3847   <2e-16 ***
+Days        -7.206e-07  6.252e-10   -1152   <2e-16 ***
+---
+Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
+
+Correlation of Fixed Effects:
+     (Intr)
+Days -0.315
+optimizer (Nelder_Mead) convergence code: 0 (OK)
+boundary (singular) fit: see help('isSingular')
+

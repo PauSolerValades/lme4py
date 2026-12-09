@@ -1,0 +1,3 @@
+call	glmer(Yield ~ 1 + (1 | Batch), Dyestuff, inverse.gaussian)
+error	Downdated VtV is not positive definite
+warnings	

@@ -1,0 +1,11 @@
+call	glmer(incidence ~ period + (1 | herd) + offset(log(size)), cbpp,      poisson(link = "sqrt"))
+family	poisson
+link	sqrt
+optimizer2	Nelder_Mead
+optinfo_message	parameter values converged to within tolerance
+devcomp_dims_names	N	n	p	nmp	q	nth	nAGQ	compDev	useSc	reTrms	spFe	REML	GLMM	NLMM	npar	dispProfile	maxPhiIter	qEff
+warnings	
+messages	
+halvings	994
+verbose3_lines	5204
+verbose3_md5	489edbe16f036c137d765b06e0112faa

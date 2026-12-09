@@ -1,0 +1,11 @@
+call	glmer(Reaction ~ Days + (Days | Subject), sleepstudy, inverse.gaussian)
+family	inverse.gaussian
+link	1/mu^2
+optimizer2	Nelder_Mead
+optinfo_message	parameter values converged to within tolerance
+devcomp_dims_names	N	n	p	nmp	q	nth	nAGQ	compDev	useSc	reTrms	spFe	REML	GLMM	NLMM	npar	dispProfile	maxPhiIter	qEff
+warnings	
+messages	boundary (singular) fit: see help('isSingular')\n
+halvings	0
+verbose3_lines	144721
+verbose3_md5	ddb7e39ec239e075f33f75eac19fa6cb

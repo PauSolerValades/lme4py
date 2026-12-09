@@ -349,23 +349,30 @@ namespace glm {
 
     // Base methods: R evaluates the family's closure (Rf_eval); here the C
     // callback. No callback: fail loudly, as before Track Q1.
+    // An error in R's closure longjmps past every C++ catch (e.g. profilePhi's
+    // catch (std::runtime_error&) in external.cpp): so not a runtime_error here.
+    struct closureError : std::exception {
+        std::string msg;
+        explicit closureError(const std::string& m) : msg(m) {}
+        const char *what() const noexcept override {return msg.c_str();}
+    };
     static ArrayXd callClosure(vecClosure f, void *env, const ArrayXd& x,
                                const char *what, const char *nm) {
-        if (!f) throw std::runtime_error(std::string(what) + " not supported");
+        if (!f) throw closureError(std::string(what) + " not supported");
         ArrayXd res(x.size());
         if (f(env, x.data(), int(x.size()), res.data()) != 0)
-            throw std::runtime_error(std::string("family callback '") + nm + "' failed");
+            throw closureError(std::string("family callback '") + nm + "' failed");
         return res;
     }
     const ArrayXd glmDist::variance(const ArrayXd& mu) const {
         return callClosure(d_cl.variance, d_cl.env, mu, "family", "variance");
     }
     const ArrayXd glmDist::devResid(const ArrayXd& y, const ArrayXd& mu, const ArrayXd& wt) const {
-        if (!d_cl.dev_resids) throw std::runtime_error("family not supported");
+        if (!d_cl.dev_resids) throw closureError("family not supported");
         ArrayXd res(mu.size());
         if (d_cl.dev_resids(d_cl.env, y.data(), mu.data(), wt.data(), int(mu.size()),
                             res.data()) != 0)
-            throw std::runtime_error("family callback 'dev.resids' failed");
+            throw closureError("family callback 'dev.resids' failed");
         return res;
     }
     double glmDist::aic(const ArrayXd&, const ArrayXd&, const ArrayXd&,

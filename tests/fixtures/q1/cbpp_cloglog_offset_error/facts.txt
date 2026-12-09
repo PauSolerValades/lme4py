@@ -1,0 +1,3 @@
+call	glmer(cbind(incidence, size - incidence) ~ period + (1 | herd) +      offset(log(size)), cbpp, binomial(link = "cloglog"))
+error	(maxstephalfit) PIRLS step-halvings failed to reduce deviance in pwrssUpdate
+warnings	

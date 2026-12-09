@@ -1,0 +1,11 @@
+call	glmer(hi ~ Days + (Days | Subject), ss, binomial(link = "cloglog"))
+family	binomial
+link	cloglog
+optimizer2	Nelder_Mead
+optinfo_message	parameter values converged to within tolerance
+devcomp_dims_names	N	n	p	nmp	q	nth	nAGQ	compDev	useSc	reTrms	spFe	REML	GLMM	NLMM	npar	dispProfile	maxPhiIter	qEff
+warnings	
+messages	
+halvings	1
+verbose3_lines	8068
+verbose3_md5	4d74033d2c229f3db66fe878db84c90e

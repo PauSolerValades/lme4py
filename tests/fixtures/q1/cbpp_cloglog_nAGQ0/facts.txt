@@ -1,0 +1,11 @@
+call	glmer(cbind(incidence, size - incidence) ~ period + (1 | herd),      cbpp, binomial(link = "cloglog"), nAGQ = 0)
+family	binomial
+link	cloglog
+optimizer2	bobyqa
+optinfo_message	Normal exit from bobyqa
+devcomp_dims_names	N	n	p	nmp	q	nth	nAGQ	compDev	useSc	reTrms	spFe	REML	GLMM	NLMM	npar	dispProfile	maxPhiIter	qEff
+warnings	
+messages	
+halvings	0
+verbose3_lines	195
+verbose3_md5	c78f9f1d1326696459d09605494a3bea

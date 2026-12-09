@@ -1,0 +1,15 @@
+Generalized linear mixed model fit by maximum likelihood (Laplace
+  Approximation) [glmerMod]
+ Family: inverse.gaussian  ( 1/mu^2 )
+Formula: angle ~ temp + recipe + (1 | replicate)
+   Data: cake
+      AIC       BIC    logLik -2*log(L)  df.resid 
+1675.3477 1696.9382 -831.6738 1663.3477       264 
+Random effects:
+ Groups    Name        Std.Dev. 
+ replicate (Intercept) 0.0002828
+Number of obs: 270, groups:  replicate, 15
+Fixed Effects:
+(Intercept)         temp      recipeB      recipeC  
+  2.728e-03   -8.557e-06    7.494e-05    7.741e-05  
+optimizer (Nelder_Mead) convergence code: 0 (OK) ; 0 optimizer warnings; 3 lme4 warnings 

@@ -505,6 +505,8 @@ class _FamilyFns:
             if err is not None:
                 raise err from None
             raise
+        if err is not None:      # R: a closure's error always stops; never seen swallowed
+            raise err
 
 
 def _r_family(family: str, link: str) -> _FamilyFns:
@@ -567,10 +569,11 @@ class glmRespPtr:
 
 class glmFamilyPtr:
     """R: glmFamily reference class over the v8 C API; v12: with the family's R closures
-    (``glmer.family_closures``) for what lme4's C++ has no class for."""
+    (``glmer.family_closures``) for what lme4's C++ has no class for; ``closures`` (name ->
+    numpy function, as ``family_closures`` returns) replaces them (R: a user's family list)."""
 
-    def __init__(self, family, link, theta=1.0):
-        self._fns = _r_family(family, link)
+    def __init__(self, family, link, theta=1.0, closures=None):
+        self._fns = _r_family(family, link) if closures is None else _FamilyFns(closures)
         h = C.c_void_p()
         self._fns.run(_lib.lme4_glmFamily_Create(family.encode(), link.encode(), float(theta),
                                                  C.byref(self._fns.struct), C.byref(h)))
@@ -590,11 +593,12 @@ class glmFamilyPtr:
     def variance(self, mu): return self._arr("variance", mu)
 
     def devResid(self, y, mu, wt) -> np.ndarray:
-        (_y, yp, n), (ma, mp, _), (wa, wp, _) = _in(y, "y"), _in(mu, "mu"), _in(wt, "wt")
-        if not (ma.size == wa.size == n):
+        iy, im, iw = _in(y, "y"), _in(mu, "mu"), _in(wt, "wt")   # arrays alive in the call
+        n = iy[2]
+        if not (im[2] == iw[2] == n):
             raise ValueError("devResid: y, mu, wt must have the same length")
         out = np.empty(n)
-        self._fns.run(_lib.lme4_glmFamily_devResid(self.h, yp, mp, wp, n,
+        self._fns.run(_lib.lme4_glmFamily_devResid(self.h, iy[1], im[1], iw[1], n,
                                                    out.ctypes.data_as(_P)))
         return out
 

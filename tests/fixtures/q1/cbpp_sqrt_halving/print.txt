@@ -1,0 +1,14 @@
+Generalized linear mixed model fit by maximum likelihood (Laplace
+  Approximation) [glmerMod]
+ Family: poisson  ( sqrt )
+Formula: incidence ~ period + (1 | herd) + offset(log(size))
+   Data: cbpp
+      AIC       BIC    logLik -2*log(L)  df.resid 
+ 204.1041  214.2308  -97.0520  194.1041        51 
+Random effects:
+ Groups Name        Std.Dev.
+ herd   (Intercept) 0.4688  
+Number of obs: 56, groups:  herd, 15
+Fixed Effects:
+(Intercept)      period2      period3      period4  
+    -0.9530      -0.5562      -0.5936      -0.5042  

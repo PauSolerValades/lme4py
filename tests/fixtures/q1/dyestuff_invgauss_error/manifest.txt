@@ -1,0 +1,3 @@
+# Track Q1 R error: dyestuff_invgauss_error; lme4 2.1-0, R 4.5.3; tools/gen_fixture_q1.R
+data_Batch_code i4 30
+data_Yield f8 30

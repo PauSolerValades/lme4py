@@ -595,7 +595,8 @@ int lme4_glmFamily_theta(lme4_glmFamily *fam, double *out) {
     return guard([&] { need_ptr(fam); need_ptr(out); *out = fam->theta(); });
 }
 
-// external.cpp pwrss/internal_glmerWrkIter, verbatim (Rcpp::Rcout dropped).
+// external.cpp pwrss/internal_glmerWrkIter, verbatim (debug Rcpp::Rcout dropped;
+// pwrssUpdate's verbose prints restored by Track Q1).
 static double internal_glmerWrkIter(merPredD *pp, glmResp *rp, bool uOnly) {
         pp->updateXwts(rp->sqrtWrkWt());
         pp->updateDecomp();
@@ -616,22 +617,43 @@ static void pwrssUpdate(glmResp *rp, merPredD *pp, bool uOnly,
     double oldpdev = std::numeric_limits<double>::max();
     double pdev;
     int maxstephalfit = 20;
-    bool   cvgd = false;
+    bool   cvgd = false, verb = verbose > 2, moreverb = verbose > 10;
+    // Track Q1: R's verbose prints restored (Rcpp::Rcout -> std::cout, same ostream
+    // formatting; std::endl flushes as Rcout's does); debug (= 0) blocks still dropped.
 
     pdev = oldpdev; // define so debugging statements work on first step
     for (int i = 0; i < maxit; i++) {
+        if (verb) std::cout << "*** pwrssUpdate step " << i << std::endl;
         Eigen::VectorXd   olddelu(pp->delu()), olddelb(pp->delb());
         pdev = internal_glmerWrkIter(pp, rp, uOnly);
+        if (verb) {
+            std::cout << "pdev=" << pdev <<
+                "; delu_min: " << pp->delu().minCoeff() <<
+                "; delu_max: " << pp->delu().maxCoeff() <<
+                "; delb_min: " << pp->delb().minCoeff() <<
+                "; delb_max: " << pp->delb().maxCoeff() <<
+                std::endl;
+        }
         if (std::abs((oldpdev - pdev) / pdev) < tol) {cvgd = true; break;}
 
         if (std::isnan(pdev) || (pdev > oldpdev)) {
             // PWRSS step led to _larger_ deviation, or nan; try step halving
+            if (verb) std::cout << "\npwrssUpdate: Entering step halving loop" << std::endl;
             for (int k = 0; k < maxstephalfit &&
                      (std::isnan(pdev) || (pdev > oldpdev)); k++) {
                 pp->setDelu((olddelu + pp->delu())/2.);
                 if (!uOnly) pp->setDelb((olddelb + pp->delb())/2.);
                 rp->updateMu(pp->linPred(1.));
                 pdev = rp->resDev() + pp->sqrL(1.);
+                if (moreverb) {
+                    std::cout << "step-halving iteration " <<
+                        k << ":  pdev=" << pdev <<
+                        "; delu_min: " << pp->delu().minCoeff() <<
+                        "; delu_max: " << pp->delu().maxCoeff() <<
+                        "; delb_min: " << pp->delb().minCoeff() <<
+                        "; delb_max: " << pp->delb().maxCoeff() <<
+                        std::endl;
+                }
             }
             if (std::isnan(pdev)) {
                 throw std::runtime_error("PIRLS loop resulted in NaN value");

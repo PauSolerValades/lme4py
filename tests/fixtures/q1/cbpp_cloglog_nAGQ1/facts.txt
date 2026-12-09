@@ -1,0 +1,11 @@
+call	glmer(cbind(incidence, size - incidence) ~ period + (1 | herd),      cbpp, binomial(link = "cloglog"))
+family	binomial
+link	cloglog
+optimizer2	Nelder_Mead
+optinfo_message	parameter values converged to within tolerance
+devcomp_dims_names	N	n	p	nmp	q	nth	nAGQ	compDev	useSc	reTrms	spFe	REML	GLMM	NLMM	npar	dispProfile	maxPhiIter	qEff
+warnings	
+messages	
+halvings	0
+verbose3_lines	1841
+verbose3_md5	c8c4c755976bd54e79c0ad5e7ecda273

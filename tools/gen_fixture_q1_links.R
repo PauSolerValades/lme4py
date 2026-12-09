@@ -31,9 +31,13 @@ pos  <- c(0, eps, 1e-300, 1e300, seq(0, 50, length.out = 2001), runif(5000, 0, 5
 real <- c(0, -0, 700, 700.5, 701, -745, 710, -800, 800, seq(-40, 40, length.out = 4001),
           runif(10000, -5, 5), runif(2000, -800, 800))
 
-links <- list(cloglog = list(fam = binomial(link = "cloglog"), mu = unit, eta = real),
-              sqrt    = list(fam = poisson(link = "sqrt"), mu = pos, eta = real),
-              invsq   = list(fam = inverse.gaussian(), mu = pos, eta = pos))
+## off the domain (PIRLS can go there, e.g. cake_invgauss_halving): R's NaN bits and warnings
+## (no NA_real_: PIRLS never makes one, and its payload is not this port's concern)
+off <- c(-1, -eps, -1e-300, -2.5, -1e300, -Inf, Inf, NaN)
+links <- list(cloglog = list(fam = binomial(link = "cloglog"), mu = c(unit, off, 1 + eps, 2),
+                             eta = c(real, off)),
+              sqrt    = list(fam = poisson(link = "sqrt"), mu = c(pos, off), eta = c(real, off)),
+              invsq   = list(fam = inverse.gaussian(), mu = c(pos, off), eta = c(pos, off)))
 stopifnot(links$invsq$fam$link == "1/mu^2")
 for (nm in names(links)) {
     L <- links[[nm]]; f <- L$fam
@@ -54,7 +58,7 @@ fams <- list(
 for (nm in names(fams)) {
     F <- fams[[nm]]; f <- F$fam
     wt <- c(1, runif(nn - 1, 0.1, 5))
-    put(paste0(nm, "_mu"), F$mu); put(paste0(nm, "_variance"), quiet(f$variance(F$mu)))
+    put(paste0(nm, "_mu"), c(F$mu, off)); put(paste0(nm, "_variance"), quiet(f$variance(c(F$mu, off))))
     put(paste0(nm, "_y"), F$y); put(paste0(nm, "_dmu"), F$dmu); put(paste0(nm, "_wt"), wt)
     put(paste0(nm, "_dev_resids"), f$dev.resids(F$y, F$dmu, wt))
 }
