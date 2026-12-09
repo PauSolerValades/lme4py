@@ -143,3 +143,22 @@ Rejected now: B (extra C++ link classes: smaller, but not R's path and only the
 named links), C (keep refusing). Evidence:
 `tools/gen_fixture_p1.R` section 2, `tests/test_p1_predict.py::test_closure_links_escalated`.
 Post-fit `predict(type="response")`/`simulate` for those links already work (P1).
+
+## E11 — Error taxonomy: our port flattened lme4's three error classes (Track Q1) `DECIDED: mirror R` (owner, 2026-12-02)
+
+lme4 2.1-0 `src/*.cpp` signals errors with `Rcpp::stop` (1 site, `Rcpp::exception`),
+`throw std::invalid_argument` (6) and `throw std::runtime_error` (6); it has no
+`Rf_error`. Only the `std::runtime_error` class is *retryable*: `profilePhi`'s two
+`catch (std::runtime_error&)` (external.cpp:432, 457) rely on exactly that split, and
+`vcov`/optimizer paths rely on `invalid_argument` reaching the caller as an argument
+error. Our port converted all of them to `std::runtime_error` (17 sites; the change is
+stated at the top of `src/core/predModule.cpp`), so fatal errors are swallowed by
+`profilePhi` and the fit continues to NaN where R stops (Dyestuff / inverse.gaussian).
+**Decision: mirror R's taxonomy** — a distinct `RcppStopped : std::exception` for the
+`Rcpp::stop` site, `std::invalid_argument` kept where upstream uses it,
+`std::runtime_error` only where upstream's retryable cases are. `guard()` keeps mapping
+`invalid_argument -> LME4_ERR_ARGUMENT` (Python `ValueError`) and every other
+`std::exception -> LME4_ERR_RUNTIME` (Python `RuntimeError`), so callers see the
+documented classes; only the propagation changes, to match R. Tests required: the fatal
+case raises the right Python class with R's message (no swallowing), the retryable case
+still retries, and the status-class map is asserted at the C boundary.
