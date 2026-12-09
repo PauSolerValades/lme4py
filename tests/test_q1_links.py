@@ -300,8 +300,9 @@ def test_control_perturbed_cloglog_linkfun_breaks_trace(monkeypatch) -> None:
     assert first_trace_diff(trace, R) is not None
 
 
-def test_control_no_clamp_breaks_cake(monkeypatch) -> None:
-    """1/mu^2's linkinv without R's math1 NaN warning: the warnings no longer match R."""
+def test_control_no_nan_path_breaks_cake(monkeypatch) -> None:
+    """1/mu^2's linkinv without R's NaN for eta < 0 (cake's step-halvings go there): the
+    devfun trace or R's 160 "NaNs produced" warnings no longer match."""
     iv = dict(G.LINK_CLOSURES["1/mu^2"])
     iv["linkinv"] = lambda eta: 1 / np.sqrt(np.abs(eta))
     monkeypatch.setitem(G.LINK_CLOSURES, "1/mu^2", iv)
