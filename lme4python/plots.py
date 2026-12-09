@@ -49,7 +49,8 @@ def _order(x) -> np.ndarray:
 
 
 def _seq_len_out(a: float, b: float, n: int) -> np.ndarray:
-    """R ``seq(a, b, len = n)`` for doubles, n > 2 (seq.default)."""
+    """R ``seq(a, b, len = n)`` for doubles, n > 2 (seq.default); also R 4.5.3's C
+    ``seq.int(a, b, length.out = n)`` (same bits on 300 random cases, plots/seq_int)."""
     if a == b:
         return np.full(n, a)
     n1, d = n - 1, b - a
@@ -495,6 +496,221 @@ def densityplot_profile_data(pr, npts: int = 201, upper: float = 0.999) -> dict:
     if bad:
         warnings.warn("unreliable profiles for some variables skipped: " + ", ".join(bad))
     return {"xlab": None, "ylab": "density", "main": None, "panels": panels}
+
+
+# ---- splom.thpr (profile pairs plot; Track P1) ------------------------------------------
+
+def _predict_grid(s, nseg: int = 50) -> tuple[np.ndarray, np.ndarray]:
+    """``predict(<polySpline>)`` without x: the spline at nseg + 1 points over its knots."""
+    from . import splines
+    x = _seq_len_out(float(s.knots[0]), float(s.knots[-1]), nseg + 1)
+    return x, splines.predict(s, x)
+
+
+def _predy(sp, v) -> np.ndarray:
+    """lme4 ``predy``: NA for a missing / failed spline, else predict(sp, v)$y."""
+    from . import splines
+    if not isinstance(sp, splines.PolySpline):
+        return np.full(len(np.atleast_1d(v)), math.nan)
+    return splines.predict(sp, v)
+
+
+def _periodic_spline_grid(x, y, nseg: int, period: float = 2 * math.pi):
+    """``predict(periodicSpline(x, y), nseg = nseg)`` (R 4.5.3 splines, ord 4): the
+    interpolating periodic cubic B-spline (coefficients by LINPACK ``qr.coef``) at
+    nseg + 1 points over one period from the first knot."""
+    from . import splines
+    from .linpack import dqrdc2
+    from .lmfit import NA_REAL, _dqrsl_1110
+    ord_, x, y = 4, np.asarray(x, dtype=np.float64), np.asarray(y, dtype=np.float64)
+    lenx = len(x)
+    ind = _order(x)
+    x = x[ind]
+    if len(np.unique(x)) != lenx:
+        raise ValueError("values of 'x' must be distinct")
+    if np.any(x[1:] - x[:-1] <= 0):
+        raise ValueError("values of 'x' must be strictly increasing")
+    degree = ord_ - 1
+    knots = np.r_[x[lenx - (ord_ - 2) - 1:] - period, x, x[:ord_] + period]
+    if x[-1] - x[0] >= period:
+        raise ValueError("the range of 'x' values exceeds one period")
+    y = y[ind]
+    cm = splines.splineDesign(knots, x, ord_)
+    sysm = np.array(cm[:, :lenx], order="F")
+    sysm[:, :degree] = sysm[:, :degree] + cm[:, lenx:lenx + degree]
+    qr, k, qraux, pivot = dqrdc2(sysm)                     # qr.coef(qr(sys.mat), y)
+    coef = np.full(lenx, NA_REAL)
+    if k > 0:
+        _, b, _ = _dqrsl_1110(qr.reshape(-1, order="F"), lenx, k, qraux, y)
+        coef[pivot[:k] - 1] = b
+    coef = np.r_[coef, coef[:degree]]
+    xs = _seq_len_out(float(knots[ord_ - 1]), float(knots[ord_ - 1]) + period, nseg + 1)
+    # predict.pbSpline wraps x outside [knots[ord], knots[ncoeff + 1]]: never here, since
+    # both ends are knots[ord] and knots[ord] + period, computed alike
+    assert xs[0] >= knots[ord_ - 1] and xs[-1] <= knots[len(coef)]
+    return xs, splines.spline_value(knots, coef, ord_, xs, 0)
+
+
+def _sacos(v) -> np.ndarray:
+    """profile.R ``sacos``: acos(pmax(-0.999, pmin(0.999, x))) (NA stays NA), libm acos."""
+    return np.array([t if math.isnan(t) else math.acos(max(-0.999, min(0.999, t)))
+                     for t in np.asarray(v, dtype=np.float64)])
+
+
+def _ad(xc, yc) -> tuple[np.ndarray, np.ndarray]:
+    """profile.R ``ad``: (sign(d) * a, abs(d)) with a = (xc + yc)/2, d = xc - yc."""
+    a = (xc + yc) / 2
+    d = xc - yc
+    return np.sign(d) * a, np.abs(d)
+
+
+def _cont(sij, sji, levels: np.ndarray, nseg: int = 101) -> dict:
+    """profile.R ``cont``: the pairwise contours (``pts[k]``: (nseg + 1) x 2 in zeta
+    coordinates) and the tau predictions ``tki``/``tkj`` at -levels, 0, levels."""
+    from . import splines
+    ada = [_ad(0.0, _sacos(_predy(sij, levels) / levels)),
+           _ad(_sacos(_predy(sji, levels) / levels), 0.0),
+           _ad(math.pi, _sacos(_predy(sij, -levels) / levels)),
+           _ad(_sacos(_predy(sji, -levels) / levels), math.pi)]
+    pts = []
+    for i, lev in enumerate(levels):
+        xs, ys = _periodic_spline_grid([a[0][i] for a in ada], [a[1][i] for a in ada], nseg)
+        half = ys / 2                         # tauij: lev * cos(x + outer(y/2, c(-1, 1)))
+        pts.append(np.column_stack([np.array([lev * math.cos(t) for t in xs + half * -1.0]),
+                                    np.array([lev * math.cos(t) for t in xs + half * 1.0])]))
+    levs = np.r_[-levels[::-1], 0.0, levels]
+    return {"tki": (levs, splines.predict(sij, levs)), "tkj": (levs, splines.predict(sji, levs)),
+            "pts": pts}
+
+
+def _get_which(which, nvp: int, nptot: int, names: list[str]) -> list[int]:
+    """lme4 ``get.which`` (0-based): None = all; names, "theta_" (the nvp variance
+    parameters) and "beta_" (the fixed effects), in parameter order."""
+    import warnings
+    if which is None:
+        return list(range(nptot))
+    wh = [which] if isinstance(which, str) else list(which)
+    if not all(isinstance(w, str) for w in wh):
+        raise NotImplementedError("which: parameter names, 'theta_' or 'beta_' (integer "
+                                  "positions are not accepted, DESIGN O2)")
+    wi = []
+    if "theta_" in wh:
+        wi = list(range(nvp))
+        wh = [w for w in wh if w != "theta_"]
+    if "beta_" in wh and nptot > nvp:
+        wi += list(range(nvp, nptot))
+        wh = [w for w in wh if w != "beta_"]
+    sel = [k for k, n in enumerate(names) if n in wh]
+    if sel:
+        wi = sorted(set(wi) | set(sel))
+    if not wi:
+        dep = '"%s"' % which if isinstance(which, str) else (
+            "c(" + ", ".join('"%s"' % w for w in which) + ")")
+        warnings.warn(f"Nothing selected by 'which={dep}'")
+    return wi
+
+
+def splom_profile_data(pr, levels=None, conf=(0.5, 0.8, 0.9, 0.95, 0.99), which=None,
+                       draw_lower: bool = True, draw_upper: bool = True) -> dict:
+    """R ``splom(profile(m), levels, conf, which, draw.lower, draw.upper)``
+    (splom.thpr): the profile pairs plot. ``varnames``: the parameters shown;
+    ``panels``: lattice's pairs cells in R's drawing order (row variable ``i``, column
+    variable ``j``, 0-based into ``varnames``; ``i`` counts from the bottom row).
+    ``kind`` "lower" (i < j: profile traces, tau ticks and the 2-d contours at
+    ``levels``, in zeta units; ``xlim``/``ylim`` = the panel's own +-1.07 max(levels)
+    scale), "upper" (i > j: the same curves in the parameters' units; limits =
+    lattice's padded range of the variables), "diag" (``varname``; axes are left to
+    the renderer) or "blank" (``draw_lower``/``draw_upper`` False). ``x``/``y`` are
+    R's panel data (each variable's range ``z``: the backward splines at -+max(levels),
+    clipped to the forward knots)."""
+    import warnings
+    from . import splines
+    from .driver import getSingTol
+    from .qgamma import qchisq
+    cols = {k: np.asarray(v, dtype=np.float64) for k, v in pr.columns.items()}
+    keep = ~np.any(np.isnan(np.column_stack(list(cols.values()))), axis=1)     # na.omit
+    cols = {k: v[keep] for k, v in cols.items()}
+    par = [p for p, k in zip(pr.par, keep) if k]
+    nms = list(pr.forward)
+    nptot = len(nms)
+    if nptot < 1:
+        raise ValueError("1 <= (nptot <- length(nms <- names(attr(x, \"forward\")))) is not TRUE")
+    zero_zeta = cols[".zeta"] == 0
+    if any(np.any(zero_zeta & (np.abs(v) <= getSingTol()))
+           for k, v in cols.items() if re.match(r"^(\.sig[0-9]|sd_)", k)):
+        warnings.warn("splom is unreliable for singular fits")
+    nvp = sum(1 for n in nms if _NVP.match(n))
+    wi = _get_which(which, nvp, nptot, nms)
+    ok = [pr.forward.get(nms[w]) is not None and pr.backward.get(nms[w]) is not None
+          and not isinstance(pr.backward[nms[w]], BaseException) for w in wi]
+    if not all(ok):
+        warnings.warn("Dropping parameters from splom due to failed spline interpolation: "
+                      + ", ".join(nms[w] for w, k in zip(wi, ok) if not k))
+        wi = [w for w, k in zip(wi, ok) if k]
+    if len(wi) == 1:
+        raise ValueError("can't draw a scatterplot matrix for a single variable")
+    if levels is None:
+        levels = [math.sqrt(qchisq(min(1.0, max(0.0, float(c))), 2.0)) for c in np.atleast_1d(conf)]
+    levels = np.asarray(levels, dtype=np.float64)
+    mlev = float(np.max(levels))
+    vn = [nms[w] for w in wi]
+    spl = {n: pr.forward[n] for n in vn}
+    bsp = {n: pr.backward[n] for n in vn}
+    pfr = []
+    for n in vn:
+        lo, hi = _predy(bsp[n], [-mlev, mlev])
+        k0, k1 = float(np.min(spl[n].knots)), float(np.max(spl[n].knots))
+        pfr.append(np.array([k0 if math.isnan(lo) else max(lo, k0),       # pmax.int(na.rm)
+                             k1 if math.isnan(hi) else min(hi, k1)]))
+    rows = [r for r, p in enumerate(par) if p in vn]
+    rpar = [par[r] for r in rows]
+    fr = {n: splines.predict(spl[n], cols[n][rows]) for n in vn}               # zeta scale
+    traces = {}
+    for j in range(1, len(vn)):
+        rj = [r for r, p in enumerate(rpar) if p == vn[j]]
+        for i in range(j):
+            ri = [r for r, p in enumerate(rpar) if p == vn[i]]
+            sij = splines.interpSpline(fr[vn[i]][ri], fr[vn[j]][ri])
+            sji = splines.interpSpline(fr[vn[j]][rj], fr[vn[i]][rj])
+            traces[j, i] = (sij, sji, _cont(sij, sji, levels))
+    zlim = _panel_xrange(np.array([-1.07, 1.07]) * mlev)     # lower panels' viewport
+    dd = (zlim[1] - zlim[0]) / 50                             # equal for x and y
+    lims = [_extend_limits((p.min(), p.max())) for p in pfr]   # range(finite) of 2 values
+    n = len(vn)
+    panels = []
+    for i in range(n):
+        for j in range(n):
+            cell = {"strip": None, "i": i, "j": j, "x": pfr[j], "y": pfr[i],
+                    "xlim": lims[j], "ylim": lims[i], "draw": []}
+            if i == j:
+                cell.update(kind="diag", varname=vn[i])
+            elif (i < j and not draw_lower) or (i > j and not draw_upper):
+                cell["kind"] = "blank"
+            elif i < j:
+                sij, sji, ll = traces[j, i]
+                psij, psji = _predict_grid(sij), _predict_grid(sji)
+                (lx, ly), (kx, ky) = ll["tki"], ll["tkj"]
+                d = [("grid", {"h": -1, "v": -1}),
+                     ("lines", {"x": psij[1], "y": psij[0]}),
+                     ("lines", {"x": psji[0], "y": psji[1]}),
+                     ("segments", {"x0": ly - dd, "y0": lx, "x1": ly + dd, "y1": lx}),
+                     ("segments", {"x0": kx, "y0": ky - dd, "x1": kx, "y1": ky + dd})]
+                d += [("lines", {"x": p[:, 0], "y": p[:, 1]}) for p in ll["pts"]]
+                cell.update(kind="lower", xlim=np.array([-1.07, 1.07]) * mlev,
+                            ylim=np.array([-1.07, 1.07]) * mlev, draw=d)
+            else:
+                sij, sji, ll = traces[i, j]
+                bi, bj = bsp[vn[j]], bsp[vn[i]]
+                psij, psji = _predict_grid(sij), _predict_grid(sji)
+                d = [("grid", {"h": -1, "v": -1}),
+                     ("lines", {"x": _predy(bi, psij[0]), "y": _predy(bj, psij[1])}),
+                     ("lines", {"x": _predy(bi, psji[1]), "y": _predy(bj, psji[0])})]
+                d += [("lines", {"x": _predy(bi, p[:, 1]), "y": _predy(bj, p[:, 0])})
+                      for p in ll["pts"]]
+                cell.update(kind="upper", draw=d)
+            panels.append(cell)
+    return {"xlab": "Scatter Plot Matrix", "ylab": None, "main": None, "varnames": vn,
+            "panels": panels}
 
 
 def dotplot_coef_data(cf: dict, main: bool = True, transf=None, level: float = 0.95) -> dict:

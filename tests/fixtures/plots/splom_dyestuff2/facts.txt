@@ -1,0 +1,5 @@
+plots	splom
+splom_conditions	W: splom is unreliable for singular fits
+splom_xlab	Scatter Plot Matrix
+splom_varnames	.sig01	.sigma	(Intercept)
+splom_calls	1,2:grid	1,2:lines	1,2:lines	1,2:segments	1,2:segments	1,2:lines	1,2:lines	1,2:lines	1,2:lines	1,2:lines	1,3:grid	1,3:lines	1,3:lines	1,3:segments	1,3:segments	1,3:lines	1,3:lines	1,3:lines	1,3:lines	1,3:lines	2,1:grid	2,1:lines	2,1:lines	2,1:lines	2,1:lines	2,1:lines	2,1:lines	2,1:lines	2,3:grid	2,3:lines	2,3:lines	2,3:segments	2,3:segments	2,3:lines	2,3:lines	2,3:lines	2,3:lines	2,3:lines	3,1:grid	3,1:lines	3,1:lines	3,1:lines	3,1:lines	3,1:lines	3,1:lines	3,1:lines	3,2:grid	3,2:lines	3,2:lines	3,2:lines	3,2:lines	3,2:lines	3,2:lines	3,2:lines

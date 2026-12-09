@@ -1,0 +1,17 @@
+plots	splom	splom_up	splom_low	splom_log
+splom_conditions
+splom_xlab	Scatter Plot Matrix
+splom_varnames	.sig01	.sig02	.sigma	(Intercept)
+splom_calls	1,2:grid	1,2:lines	1,2:lines	1,2:segments	1,2:segments	1,2:lines	1,2:lines	1,2:lines	1,2:lines	1,2:lines	1,3:grid	1,3:lines	1,3:lines	1,3:segments	1,3:segments	1,3:lines	1,3:lines	1,3:lines	1,3:lines	1,3:lines	1,4:grid	1,4:lines	1,4:lines	1,4:segments	1,4:segments	1,4:lines	1,4:lines	1,4:lines	1,4:lines	1,4:lines	2,1:grid	2,1:lines	2,1:lines	2,1:lines	2,1:lines	2,1:lines	2,1:lines	2,1:lines	2,3:grid	2,3:lines	2,3:lines	2,3:segments	2,3:segments	2,3:lines	2,3:lines	2,3:lines	2,3:lines	2,3:lines	2,4:grid	2,4:lines	2,4:lines	2,4:segments	2,4:segments	2,4:lines	2,4:lines	2,4:lines	2,4:lines	2,4:lines	3,1:grid	3,1:lines	3,1:lines	3,1:lines	3,1:lines	3,1:lines	3,1:lines	3,1:lines	3,2:grid	3,2:lines	3,2:lines	3,2:lines	3,2:lines	3,2:lines	3,2:lines	3,2:lines	3,4:grid	3,4:lines	3,4:lines	3,4:segments	3,4:segments	3,4:lines	3,4:lines	3,4:lines	3,4:lines	3,4:lines	4,1:grid	4,1:lines	4,1:lines	4,1:lines	4,1:lines	4,1:lines	4,1:lines	4,1:lines	4,2:grid	4,2:lines	4,2:lines	4,2:lines	4,2:lines	4,2:lines	4,2:lines	4,2:lines	4,3:grid	4,3:lines	4,3:lines	4,3:lines	4,3:lines	4,3:lines	4,3:lines	4,3:lines
+splom_up_conditions
+splom_up_xlab	Scatter Plot Matrix
+splom_up_varnames	.sig01	.sigma	(Intercept)
+splom_up_calls	2,1:grid	2,1:lines	2,1:lines	2,1:lines	2,1:lines	2,1:lines	2,1:lines	2,1:lines	3,1:grid	3,1:lines	3,1:lines	3,1:lines	3,1:lines	3,1:lines	3,1:lines	3,1:lines	3,2:grid	3,2:lines	3,2:lines	3,2:lines	3,2:lines	3,2:lines	3,2:lines	3,2:lines
+splom_low_conditions
+splom_low_xlab	Scatter Plot Matrix
+splom_low_varnames	.sig02	.sigma
+splom_low_calls	1,2:grid	1,2:lines	1,2:lines	1,2:segments	1,2:segments	1,2:lines	1,2:lines	1,2:lines	1,2:lines	1,2:lines
+splom_log_conditions
+splom_log_xlab	Scatter Plot Matrix
+splom_log_varnames	.lsig01	.lsig02	.lsigma	(Intercept)
+splom_log_calls	1,2:grid	1,2:lines	1,2:lines	1,2:segments	1,2:segments	1,2:lines	1,2:lines	1,2:lines	1,2:lines	1,2:lines	1,3:grid	1,3:lines	1,3:lines	1,3:segments	1,3:segments	1,3:lines	1,3:lines	1,3:lines	1,3:lines	1,3:lines	1,4:grid	1,4:lines	1,4:lines	1,4:segments	1,4:segments	1,4:lines	1,4:lines	1,4:lines	1,4:lines	1,4:lines	2,1:grid	2,1:lines	2,1:lines	2,1:lines	2,1:lines	2,1:lines	2,1:lines	2,1:lines	2,3:grid	2,3:lines	2,3:lines	2,3:segments	2,3:segments	2,3:lines	2,3:lines	2,3:lines	2,3:lines	2,3:lines	2,4:grid	2,4:lines	2,4:lines	2,4:segments	2,4:segments	2,4:lines	2,4:lines	2,4:lines	2,4:lines	2,4:lines	3,1:grid	3,1:lines	3,1:lines	3,1:lines	3,1:lines	3,1:lines	3,1:lines	3,1:lines	3,2:grid	3,2:lines	3,2:lines	3,2:lines	3,2:lines	3,2:lines	3,2:lines	3,2:lines	3,4:grid	3,4:lines	3,4:lines	3,4:segments	3,4:segments	3,4:lines	3,4:lines	3,4:lines	3,4:lines	3,4:lines	4,1:grid	4,1:lines	4,1:lines	4,1:lines	4,1:lines	4,1:lines	4,1:lines	4,1:lines	4,2:grid	4,2:lines	4,2:lines	4,2:lines	4,2:lines	4,2:lines	4,2:lines	4,2:lines	4,3:grid	4,3:lines	4,3:lines	4,3:lines	4,3:lines	4,3:lines	4,3:lines	4,3:lines

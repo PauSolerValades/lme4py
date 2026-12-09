@@ -1,0 +1,5 @@
+# seq.int(from, to, length.out = n) on random input; lme4 2.1-0, lattice 0.22-9, R 4.5.3; tools/gen_fixture_plots.R
+from f8 300
+to f8 300
+n i4 300
+seq f8 15600

@@ -74,8 +74,15 @@ REC <- new.env(); REC$depth <- 0L; REC$calls <- list()
         segments = list(x0 = g("x0"), y0 = g("y0"), x1 = g("x1"), y1 = g("y1")),
         abline = list(a = g("a"), b = g("b"), h = g("h"), v = g("v")),
         grid = list(h = g("h"), v = g("v")))
+    if (fn %in% c("points", "lines") && is.null(args$y)) {   # llines(<xyVector | matrix>): as
+        xy <- xy.coords(args$x, NULL, recycle = TRUE)       # llines.default reads it (Track P1)
+        args <- list(x = xy$x, y = xy$y)
+    }
+    vp <- as.character(grid::current.vpPath())              # splom cell: "subpanel.<j>.<i>"
+    cell <- as.integer(regmatches(vp, regexec("subpanel\\.([0-9]+)\\.([0-9]+)", vp))[[1]][3:2])
     REC$calls[[length(REC$calls) + 1L]] <- list(panel = panel.number(), fn = fn, args = args,
-                                                xlim = current.panel.limits()$xlim)
+                                                xlim = current.panel.limits()$xlim,
+                                                ylim = current.panel.limits()$ylim, cell = cell)
 }
 .unrec <- function() REC$depth <- REC$depth - 1L
 local({
@@ -237,3 +244,69 @@ fact("names", nms)
 fact("strip", vapply(environment(sl)$args$factor.levels, function(e) if (is.character(e)) e else
                      paste(deparse(e), collapse = ""), ""))
 close_case("lme4:::stripExpr")
+
+## ---- Track P1: splom.thpr (profile pairs plot) -------------------------------------------
+## One directory per profile. Per plot key k: the trellis labels, `k_varnames`, `k_z<i>`
+## (the data splom receives, pfr's columns), and every drawing call made when printing,
+## as `k_calls` = "<i>,<j>:<fn>" (lattice's pairs cell: row variable i, column variable j)
+## with its arguments `k_c<n>_<arg>` and the cell's current.panel.limits() at the call
+## (`k_c<n>_xlim`, `_ylim`; inside the lower panels' own pushed viewport). Conditions
+## (`k_conditions`, "W: ..." in order) and R's error (`k_error`).
+put_splom <- function(k, expr) {
+    cond <- character()
+    hw <- function(w) { cond <<- c(cond, paste("W:", conditionMessage(w))); invokeRestart("muffleWarning") }
+    p <- tryCatch(withCallingHandlers(eval(expr), warning = hw), error = function(e) e)
+    if (inherits(p, "error")) {
+        fact(paste0(k, "_conditions"), cond); fact(paste0(k, "_error"), conditionMessage(p))
+        return(invisible())
+    }
+    REC$calls <- list(); REC$depth <- 0L
+    pdf(NULL); withCallingHandlers(print(p), warning = hw); invisible(dev.off())
+    fact(paste0(k, "_conditions"), cond)
+    for (nm in c("xlab", "ylab", "main"))
+        if (!is.null(v <- lab(p[[nm]]))) fact(paste0(k, "_", nm), v)
+    z <- p$panel.args.common$z
+    fact(paste0(k, "_varnames"), p$panel.args.common$varnames)
+    for (i in seq_along(z)) put(sprintf("%s_z%d", k, i), z[[i]])
+    calls <- character()
+    for (n in seq_along(REC$calls)) {
+        cl <- REC$calls[[n]]
+        calls <- c(calls, paste0(cl$cell[1], ",", cl$cell[2], ":", cl$fn))
+        put(sprintf("%s_c%d_xlim", k, n), cl$xlim); put(sprintf("%s_c%d_ylim", k, n), cl$ylim)
+        for (a in names(cl$args)) if (!is.null(v <- cl$args[[a]]))
+            put(sprintf("%s_c%d_%s", k, n, a), as.numeric(v))
+    }
+    fact(paste0(k, "_calls"), calls)
+}
+## R's seq.int(from, to, length.out = n) (C do_seq), which predict.polySpline uses
+open_case("seq_int")
+set.seed(20261201)
+a <- rnorm(300, sd = 3); b <- a + rexp(300) * 4; n <- rep(c(51L, 102L, 3L), 100)
+put("from", a); put("to", b); put("n", n, type = "i4")
+put("seq", unlist(lapply(seq_along(a), function(i) seq.int(a[i], b[i], length.out = n[i]))))
+close_case("seq.int(from, to, length.out = n) on random input")
+
+Dyestuff2 <- read.csv("tests/fixtures/confint/Dyestuff2.csv",
+                      colClasses = c(Yield = "numeric", Batch = "factor"))
+SPLOM <- list(
+    list(case = "splom_sleepstudy", data = "sleepstudy", form = Reaction ~ Days + (Days | Subject),
+         plots = list(splom = quote(splom(pr)),
+                      splom_conf = quote(splom(pr, conf = c(0.9, 0.5), which = "theta_")),
+                      splom_one = quote(splom(pr, which = "Days")))),
+    list(case = "splom_penicillin", data = "Penicillin", form = diameter ~ 1 + (1 | plate) + (1 | sample),
+         plots = list(splom = quote(splom(pr)),
+                      splom_up = quote(splom(pr, which = c(".sigma", "(Intercept)", ".sig01"),
+                                             draw.lower = FALSE)),
+                      splom_low = quote(splom(pr, which = c(".sig02", ".sigma"), draw.upper = FALSE)),
+                      splom_log = quote(splom(logProf(pr))))),
+    list(case = "splom_dyestuff2", data = "Dyestuff2", form = Yield ~ 1 + (1 | Batch),
+         plots = list(splom = quote(splom(pr)))))
+for (cs in SPLOM) {
+    open_case(cs$case)
+    m <- lmer(cs$form, get(cs$data))
+    put("fixef", fixef(m)); put("theta", getME(m, "theta"))
+    pr <- suppressWarnings(profile(m))
+    fact("plots", names(cs$plots))
+    for (k in names(cs$plots)) put_splom(k, cs$plots[[k]])
+    close_case(paste(cs$case, "profile of lmer REML", deparse(cs$form)))
+}
