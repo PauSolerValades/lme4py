@@ -22,7 +22,7 @@ import numpy as np
 
 from .modular import CSC, LmerResp, MerPredD
 
-CAPI_VERSION = 11
+CAPI_VERSION = 12
 
 _P = C.POINTER(C.c_double)
 _PI = C.POINTER(C.c_int)
@@ -77,6 +77,14 @@ def _ints(ptr, n: int) -> np.ndarray:
 
 # v11 (Track N1): lme4_nlmod_fn(env, lp, n, npar, mu, gradient) -> status
 _NLMOD = C.CFUNCTYPE(C.c_int, C.c_void_p, _P, C.c_int, C.c_int, _P, _P)
+# v12 (Track Q1): lme4_link_fn(env, x, n, out), lme4_dist_fn(env, y, mu, wt, n, out)
+_LINKFN = C.CFUNCTYPE(C.c_int, C.c_void_p, _P, C.c_int, _P)
+_DISTFN = C.CFUNCTYPE(C.c_int, C.c_void_p, _P, _P, _P, C.c_int, _P)
+
+
+class _family_fns(C.Structure):                   # v12: lme4_family_fns
+    _fields_ = [("linkfun", _LINKFN), ("linkinv", _LINKFN), ("mu_eta", _LINKFN),
+                ("variance", _LINKFN), ("dev_resids", _DISTFN), ("env", C.c_void_p)]
 
 
 class _csc(C.Structure):
@@ -142,7 +150,8 @@ def _load() -> C.CDLL:
         "lme4_merPredDsqrL": [C.c_void_p, C.c_double, _P],
         "lme4_merPredDL": [C.c_void_p, C.POINTER(_chmfactor)],
         "lme4_merPredDcondVar": [C.c_void_p, C.c_int, _PI, _PI, _PI, _PI, _PI, C.c_int, _P],
-        "lme4_glm_Create": [C.c_char_p, C.c_char_p, C.c_double] + [_dvec] * 9
+        "lme4_glm_Create": [C.c_char_p, C.c_char_p, C.c_double, C.POINTER(_family_fns)]
+                            + [_dvec] * 9
                             + [C.POINTER(C.c_void_p)],
         "lme4_glm_setTheta": [C.c_void_p, C.c_double],
         "lme4_glm_updateWts": [C.c_void_p, _P],
@@ -155,7 +164,7 @@ def _load() -> C.CDLL:
         "lme4_glm_aic": [C.c_void_p, _P],
         "lme4_glm_Laplace": [C.c_void_p, C.c_double, C.c_double, C.c_double, _P],
         "lme4_glmFamily_Create": [C.c_char_p, C.c_char_p, C.c_double,
-                                   C.POINTER(C.c_void_p)],
+                                   C.POINTER(_family_fns), C.POINTER(C.c_void_p)],
         "lme4_pwrssUpdate": [C.c_void_p, C.c_void_p, C.c_int, C.c_double, C.c_int, C.c_int],
         "lme4_glmerLaplace": [C.c_void_p, C.c_void_p, C.c_int, C.c_double, C.c_int,
                               C.c_int, C.c_int, C.c_int, C.c_double, _P],
@@ -463,7 +472,7 @@ class glmRespPtr:
                 for v in (y, weights, offset, mu, sqrtXwt, sqrtrwt, wtres, eta, nv)]
         self._keep = arrs
         h = C.c_void_p()
-        _check(_lib.lme4_glm_Create(family.encode(), link.encode(), float(theta),
+        _check(_lib.lme4_glm_Create(family.encode(), link.encode(), float(theta), None,
                                     *[_dv(a, n) for a, n in zip(arrs, "y weights offset mu "
                                       "sqrtXwt sqrtrwt wtres eta n".split())], C.byref(h)))
         self.h = h.value
@@ -508,7 +517,7 @@ class glmFamilyPtr:
     def __init__(self, family, link, theta=1.0):
         h = C.c_void_p()
         _check(_lib.lme4_glmFamily_Create(family.encode(), link.encode(), float(theta),
-                                          C.byref(h)))
+                                          None, C.byref(h)))
         self.h = h.value
         weakref.finalize(self, _lib.lme4_glmFamily_free, self.h)
 

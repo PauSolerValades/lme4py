@@ -32,7 +32,14 @@
 extern "C" {
 #endif
 
-#define LME4_CAPI_VERSION 11  /* 11: + nlmer (Track N1, DESIGN D39): nls_Create (model callback),
+#define LME4_CAPI_VERSION 12  /* 12: family/link callbacks (Track Q1, DESIGN D42, E10 = A):
+                                    lme4_glm_Create and lme4_glmFamily_Create take a
+                                    `const lme4_family_fns *fns` (NULL = none) after theta;
+                                    + types lme4_link_fn, lme4_dist_fn, lme4_family_fns.
+                                    A link/family with no C++ class is accepted when its
+                                    callbacks are given; the core calls them where R
+                                    evaluates the family's closures.
+                                 11: + nlmer (Track N1, DESIGN D39): nls_Create (model callback),
                                     nls_Laplace, nls_updateMu, nls_wrss, nlmerLaplace.
                                  10: lme4 2.1-0 (Track M1): + lme4_glm_phi; glmerLaplace/glmerAGQ
                                     + dispProfile, maxPhiIter, qEff (R's CALLDEF 9 / 10 args).
@@ -201,14 +208,35 @@ int lme4_NelderMead_xpos(lme4_NelderMead *nm, double *out);    /* `out` sized n 
  * negative-binomial family (R: fam$.Theta). An unsupported family/link makes
  * *_Create fail with "family/link ... not supported". Dense arrays column-major. --- */
 
+/* v12 (Track Q1, DESIGN D42): R's family closures as callbacks. lme4's C++ calls
+ * the family list's R closures (linkfun, linkinv, mu.eta, variance, dev.resids)
+ * for every operation its C++ classes lack (glmFamily.cpp: base glmLink/glmDist;
+ * e.g. links sqrt and 1/mu^2, cloglog's linkfun); so does this core, through
+ * these. Contract as lme4_nlmod_fn: write n values to `out`, return 0; nonzero
+ * fails the running call with LME4_ERR_RUNTIME; never unwind (no longjmp, no C++
+ * exception); keep error details in `env`. NULL members = no closure (the
+ * operation then fails with "... not supported" if the core needs it). There is
+ * no aic/dispersion callback: the families with no C++ class stay unusable for
+ * Laplace (glmer accepts only C++ families). The struct is read at *_Create and
+ * copied; `env` and the functions must outlive the handle. */
+typedef int (*lme4_link_fn)(void *env, const double *x, int n, double *out);  /* also variance */
+typedef int (*lme4_dist_fn)(void *env, const double *y, const double *mu,
+                            const double *wt, int n, double *out);           /* dev.resids */
+typedef struct lme4_family_fns {
+    lme4_link_fn linkfun, linkinv, mu_eta, variance;
+    lme4_dist_fn dev_resids;
+    void *env;
+} lme4_family_fns;
+
 /* R: glmResp external pointer. */
 typedef struct lme4_glmResp lme4_glmResp;
 /* R: glmFamily external pointer. */
 typedef struct lme4_glmFamily lme4_glmFamily;
 
 /* R: glm_Create(fam, y, weights, offset, mu, sqrtXwt, sqrtrwt, wtres, eta, n);
- * fam -> (family, link, theta). `out` sized n. */
+ * fam -> (family, link, theta, fns) (v12: fns may be NULL). `out` sized n. */
 int lme4_glm_Create(const char *family, const char *link, double theta,
+                    const lme4_family_fns *fns,
                     lme4_dvec y, lme4_dvec weights, lme4_dvec offset,
                     lme4_dvec mu, lme4_dvec sqrtXwt, lme4_dvec sqrtrwt,
                     lme4_dvec wtres, lme4_dvec eta, lme4_dvec n,
@@ -244,9 +272,9 @@ int lme4_glm_eta(lme4_glmResp *resp, double *out);
 /* v10, R: glm_phi (2.1-0): the profiled dispersion (1 unless profiled). */
 int lme4_glm_phi(lme4_glmResp *resp, double *out);
 
-/* R: glmFamily_Create(fam) + its methods. */
+/* R: glmFamily_Create(fam) + its methods (v12: + fns, may be NULL). */
 int lme4_glmFamily_Create(const char *family, const char *link, double theta,
-                          lme4_glmFamily **out);
+                          const lme4_family_fns *fns, lme4_glmFamily **out);
 void lme4_glmFamily_free(lme4_glmFamily *fam);
 int lme4_glmFamily_link(lme4_glmFamily *fam, const double *mu, int n, double *out);
 int lme4_glmFamily_linkInv(lme4_glmFamily *fam, const double *eta, int n, double *out);

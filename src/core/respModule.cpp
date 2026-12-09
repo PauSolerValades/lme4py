@@ -12,7 +12,7 @@
 //   - constructors: SEXP args -> Eigen::Map (see respModule.h); the
 //     initializer lists copy the Maps (views, no data copied).
 //   - glmResp restored (TRACK_Y1): family passed as (family, link, theta)
-//     strings.
+//     strings (+ glm::closures since Track Q1, passed through to glmFamily).
 //   - nlsResp restored (Track N1, DESIGN D39): updateMu's R evaluation (copy lp
 //     into the environment, d_nlmod.eval, attr "gradient") is one call of the
 //     nlsModel callback into temporaries, then R's copies into d_mu / d_sqrtXwt;
@@ -132,9 +132,10 @@ namespace lme4 {
     glmResp::glmResp(const std::string& family, const std::string& link, double theta,
                      const MVec& y, const MVec& weights, const MVec& offset,
                      const MVec& mu, const MVec& sqrtXwt, const MVec& sqrtrwt,
-                     const MVec& wtres, const MVec& eta, const MVec& n)
+                     const MVec& wtres, const MVec& eta, const MVec& n,
+                     const glm::closures& cl)
         : lmResp(y, weights, offset, mu, sqrtXwt, sqrtrwt, wtres),
-          d_fam(family, link, theta),
+          d_fam(family, link, theta, cl),
           d_eta(eta),
           d_n(n) {
     }

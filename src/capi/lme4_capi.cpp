@@ -23,6 +23,8 @@
 //     nls_Create/nls_Laplace/nls_updateMu and nlmerLaplace
 //     with its static pwrss/nstepFac/prssUpdate, verbatim (Rprintf -> rprintf: std::cout, flushed);
 //     R's model evaluation is the caller's callback (respModule.h nlsModel).
+//   - v12 (Track Q1, DESIGN D42): glm_Create/glmFamily_Create take the family's
+//     closures as C callbacks (lme4_family_fns -> glm::closures, field by field).
 //   - v7 (Track V, DESIGN E5): R's CHOLMOD error handler (lme4CholmodDecomposition.h).
 //     guard() resets its messages per call; a CHOLMOD error becomes LME4_ERR_RUNTIME
 //     with R's text (R: Rf_error), warnings stay readable via lme4_last_warning().
@@ -427,8 +429,18 @@ int lme4_NelderMead_xpos(lme4_NelderMead *nm, double *out) {
 
 // ---- v8 (TRACK_Y1): external.cpp glm_*/glmFamily_*/glmerLaplace/glmerAGQ ----
 
+// v12: R's family list closures (NULL fns = none)
+static glm::closures closures_of(const lme4_family_fns *fns) {
+    glm::closures cl;
+    if (fns) {
+        cl.linkfun = fns->linkfun; cl.linkinv = fns->linkinv; cl.mu_eta = fns->mu_eta;
+        cl.variance = fns->variance; cl.dev_resids = fns->dev_resids; cl.env = fns->env;
+    }
+    return cl;
+}
+
 int lme4_glm_Create(const char *family, const char *link, double theta,
-                    lme4_dvec y, lme4_dvec weights, lme4_dvec offset,
+                    const lme4_family_fns *fns, lme4_dvec y, lme4_dvec weights, lme4_dvec offset,
                     lme4_dvec mu, lme4_dvec sqrtXwt, lme4_dvec sqrtrwt,
                     lme4_dvec wtres, lme4_dvec eta, lme4_dvec n,
                     lme4_glmResp **out) {
@@ -442,7 +454,7 @@ int lme4_glm_Create(const char *family, const char *link, double theta,
         chk(eta, nn, "eta"); chk(n, nn, "n");
         *out = new lme4_glmResp(family, link, theta, map(y), map(weights), map(offset),
                                 map(mu), map(sqrtXwt), map(sqrtrwt), map(wtres),
-                                map(eta), map(n));
+                                map(eta), map(n), closures_of(fns));
     });
 }
 
@@ -526,11 +538,11 @@ int lme4_glm_eta(lme4_glmResp *resp, double *out) {
 }
 
 int lme4_glmFamily_Create(const char *family, const char *link, double theta,
-                          lme4_glmFamily **out) {
+                          const lme4_family_fns *fns, lme4_glmFamily **out) {
     return guard([&] {
         need_ptr(out); need_ptr(family); need_ptr(link);
         *out = nullptr;
-        *out = new lme4_glmFamily(family, link, theta);
+        *out = new lme4_glmFamily(family, link, theta, closures_of(fns));
     });
 }
 

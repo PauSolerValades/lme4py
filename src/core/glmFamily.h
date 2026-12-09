@@ -10,16 +10,22 @@
 // Track M1, which ported 2.1-0's hasFreeDispersion()).
 // Changes from upstream, and nothing else:
 //   - <RcppEigen.h> replaced by <Eigen/Dense>; Rcpp members (d_devRes,
-//     d_variance, d_aic, d_linkFun, d_linkInv, d_muEta, d_rho) removed: the
-//     R-callback constructors/paths cannot be ported through a C boundary.
-//   - glmFamily's Rcpp::List constructor replaced by (family, link, theta)
-//     strings; an unsupported family/link throws std::runtime_error, so the C
-//     API reports "family/link not supported" (TRACK_Y1).
-//   - base glmDist/glmLink methods throw instead of Rf_eval-ing an R closure;
-//     so does base glmDist::hasFreeDispersion() (2.1-0 reads the R family's
-//     $dispersion there, with a one-time warning, and keeps d_familyName,
-//     d_hasDispersionField, d_dispersionField, d_warnedNoDispersion for it:
-//     dropped, the base glmDist is never constructed here).
+//     d_variance, d_aic, d_linkFun, d_linkInv, d_muEta, d_rho) removed; since
+//     Track Q1 the first five are C callbacks (below), d_aic/d_rho are gone.
+//   - glmFamily's Rcpp::List constructor replaced by (family, link, theta,
+//     closures); an unsupported family/link without callbacks throws
+//     std::runtime_error, so the C API reports "... not supported" (TRACK_Y1).
+//   - base glmDist::aic() and hasFreeDispersion() throw instead of Rf_eval-ing
+//     an R closure (2.1-0 reads the R family's $dispersion in the latter, with
+//     a one-time warning, and keeps d_familyName, d_hasDispersionField,
+//     d_dispersionField, d_warnedNoDispersion for it: dropped).
+//   - Track Q1 (DESIGN D42, E10 = A): the R closures (d_linkFun, d_linkInv,
+//     d_muEta, d_variance, d_devRes) are C callbacks in a `closures` struct
+//     handed to every glmLink/glmDist (R: the family list); the base methods
+//     call them where upstream Rf_evals the closure. A link/family name with
+//     no C++ class is accepted only when its callbacks are given. No aic or
+//     $dispersion callback: the base glmDist's aic()/hasFreeDispersion() still
+//     throw (unreachable from glmer here: every family glmer accepts is native).
 
 #ifndef LME4_GLMFAMILY_H
 #define LME4_GLMFAMILY_H
@@ -30,9 +36,24 @@
 namespace glm {
     using Eigen::ArrayXd;
 
+    /** R's family closures as C callbacks (Track Q1): write n values to out,
+     *  return 0; nonzero = the closure failed (R: an error in Rf_eval). Must
+     *  not unwind. Null = no closure (the base method then throws). */
+    typedef int (*vecClosure)(void *env, const double *x, int n, double *out);
+    typedef int (*devResClosure)(void *env, const double *y, const double *mu,
+                                 const double *wt, int n, double *out);
+    struct closures {
+        vecClosure    linkfun = nullptr, linkinv = nullptr, mu_eta = nullptr,
+                      variance = nullptr;
+        devResClosure dev_resids = nullptr;
+        void         *env = nullptr;
+    };
+
     class glmDist {
+    protected:
+        closures d_cl;   /**< R: d_devRes, d_variance (R closures as callbacks) */
     public:
-        glmDist() {}
+        glmDist(const closures& cl) : d_cl(cl) {}
         virtual ~glmDist() {}
 
         virtual const ArrayXd variance(const ArrayXd&) const;
@@ -52,7 +73,7 @@ namespace glm {
 
     class binomialDist : public glmDist {
     public:
-        binomialDist() : glmDist() {}
+        binomialDist(const closures& cl) : glmDist(cl) {}
         const ArrayXd variance(const ArrayXd&) const;
         const ArrayXd devResid(const ArrayXd&, const ArrayXd&, const ArrayXd&) const;
         double             aic(const ArrayXd&, const ArrayXd&, const ArrayXd&,
@@ -62,7 +83,7 @@ namespace glm {
 
     class gammaDist : public glmDist {
     public:
-        gammaDist() : glmDist() {}
+        gammaDist(const closures& cl) : glmDist(cl) {}
         const ArrayXd variance(const ArrayXd&) const;
         const ArrayXd devResid(const ArrayXd&, const ArrayXd&, const ArrayXd&) const;
         double             aic(const ArrayXd&, const ArrayXd&, const ArrayXd&,
@@ -72,7 +93,7 @@ namespace glm {
 
     class GaussianDist : public glmDist {
     public:
-        GaussianDist() : glmDist() {}
+        GaussianDist(const closures& cl) : glmDist(cl) {}
         const ArrayXd variance(const ArrayXd&) const;
         const ArrayXd devResid(const ArrayXd&, const ArrayXd&, const ArrayXd&) const;
         double             aic(const ArrayXd&, const ArrayXd&, const ArrayXd&,
@@ -82,7 +103,7 @@ namespace glm {
 
     class inverseGaussianDist : public glmDist {
     public:
-        inverseGaussianDist() : glmDist() {}
+        inverseGaussianDist(const closures& cl) : glmDist(cl) {}
         const ArrayXd variance(const ArrayXd&) const;
         const ArrayXd devResid(const ArrayXd&, const ArrayXd&, const ArrayXd&) const;
         double             aic(const ArrayXd&, const ArrayXd&, const ArrayXd&,
@@ -94,7 +115,7 @@ namespace glm {
     protected:
         double  d_theta;
     public:
-        negativeBinomialDist(double theta) : glmDist(), d_theta(theta) {}
+        negativeBinomialDist(const closures& cl, double theta) : glmDist(cl), d_theta(theta) {}
         const ArrayXd variance(const ArrayXd&) const;
         const ArrayXd devResid(const ArrayXd&, const ArrayXd&, const ArrayXd&) const;
         double             aic(const ArrayXd&, const ArrayXd&, const ArrayXd&,
@@ -106,7 +127,7 @@ namespace glm {
 
     class PoissonDist : public glmDist {
     public:
-        PoissonDist() : glmDist() {}
+        PoissonDist(const closures& cl) : glmDist(cl) {}
         const ArrayXd variance(const ArrayXd&) const;
         const ArrayXd devResid(const ArrayXd&, const ArrayXd&, const ArrayXd&) const;
         double             aic(const ArrayXd&, const ArrayXd&, const ArrayXd&,
@@ -115,8 +136,10 @@ namespace glm {
     };
 
     class glmLink {
+    protected:
+        closures d_cl;   /**< R: d_linkFun, d_linkInv, d_muEta (callbacks) */
     public:
-        glmLink() {}
+        glmLink(const closures& cl) : d_cl(cl) {}
         virtual ~glmLink() {}
 
         virtual const ArrayXd linkFun(const ArrayXd&) const;
@@ -126,7 +149,7 @@ namespace glm {
 
     class cauchitLink : public glmLink {
     public:
-        cauchitLink() : glmLink() {}
+        cauchitLink(const closures& cl) : glmLink(cl) {}
         const ArrayXd linkFun(const ArrayXd&) const;
         const ArrayXd linkInv(const ArrayXd&) const;
         const ArrayXd   muEta(const ArrayXd&) const;
@@ -134,14 +157,14 @@ namespace glm {
 
     class cloglogLink : public glmLink {
     public:
-        cloglogLink() : glmLink() {}
+        cloglogLink(const closures& cl) : glmLink(cl) {}
         const ArrayXd linkInv(const ArrayXd&) const;
         const ArrayXd   muEta(const ArrayXd&) const;
     };
 
     class identityLink : public glmLink {
     public:
-        identityLink() : glmLink() {}
+        identityLink(const closures& cl) : glmLink(cl) {}
         const ArrayXd linkFun(const ArrayXd&) const;
         const ArrayXd linkInv(const ArrayXd&) const;
         const ArrayXd   muEta(const ArrayXd&) const;
@@ -149,7 +172,7 @@ namespace glm {
 
     class  inverseLink : public glmLink {
     public:
-        inverseLink() : glmLink() {}
+        inverseLink(const closures& cl) : glmLink(cl) {}
         const ArrayXd linkFun(const ArrayXd&) const;
         const ArrayXd linkInv(const ArrayXd&) const;
         const ArrayXd   muEta(const ArrayXd&) const;
@@ -157,7 +180,7 @@ namespace glm {
 
     class logLink : public glmLink {
     public:
-        logLink() : glmLink() {}
+        logLink(const closures& cl) : glmLink(cl) {}
         const ArrayXd linkFun(const ArrayXd&) const;
         const ArrayXd linkInv(const ArrayXd&) const;
         const ArrayXd   muEta(const ArrayXd&) const;
@@ -165,7 +188,7 @@ namespace glm {
 
     class logitLink : public glmLink {
     public:
-        logitLink() : glmLink() {}
+        logitLink(const closures& cl) : glmLink(cl) {}
         const ArrayXd linkFun(const ArrayXd&) const;
         const ArrayXd linkInv(const ArrayXd&) const;
         const ArrayXd   muEta(const ArrayXd&) const;
@@ -173,7 +196,7 @@ namespace glm {
 
     class probitLink : public glmLink {
     public:
-        probitLink() : glmLink() {}
+        probitLink(const closures& cl) : glmLink(cl) {}
         const ArrayXd linkFun(const ArrayXd&) const;
         const ArrayXd linkInv(const ArrayXd&) const;
         const ArrayXd   muEta(const ArrayXd&) const;
@@ -185,7 +208,8 @@ namespace glm {
         glmDist     *d_dist;
         glmLink     *d_link;
     public:
-        glmFamily(const std::string& family, const std::string& link, double theta = 0.);
+        glmFamily(const std::string& family, const std::string& link, double theta = 0.,
+                  const closures& cl = closures());
         ~glmFamily();           /**< explicit destructor to call delete on d_dist and d_link */
         const std::string& fam() const {return d_family;}
         const std::string& lnk() const {return d_linknam;}

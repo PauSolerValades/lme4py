@@ -17,6 +17,10 @@
 //     methods throw std::runtime_error ("not supported"), and glmFamily's
 //     constructor takes family/link strings (upstream: Rcpp::List).
 //   - upstream's aic/devResid debug prints dropped (guarded by debug=0).
+//   - Track Q1 (DESIGN D42): base glmLink::linkFun/linkInv/muEta and
+//     glmDist::variance/devResid call the family's C callbacks (closures) where
+//     upstream Rf_evals the R closure; glmFamily builds the base classes for a
+//     name with no C++ class when callbacks are given (R: always, from the list).
 
 #include "glmFamily.h"
 #include "Rmath.h"
@@ -24,6 +28,7 @@
 #include <cmath>
 #include <functional>
 #include <stdexcept>
+#include <string>
 
 using Eigen::ArrayXd;
 using std::log;
@@ -342,45 +347,62 @@ namespace glm {
     const ArrayXd  cloglogLink::muEta(  const ArrayXd& eta) const {return eta.unaryExpr(cloglogmueta<double>());}
     //@}
 
-    // Base methods: the R-closure fallbacks are not portable. Fail loudly.
-    const ArrayXd glmDist::variance(const ArrayXd&) const {
-        throw std::runtime_error("family not supported");
+    // Base methods: R evaluates the family's closure (Rf_eval); here the C
+    // callback. No callback: fail loudly, as before Track Q1.
+    static ArrayXd callClosure(vecClosure f, void *env, const ArrayXd& x,
+                               const char *what, const char *nm) {
+        if (!f) throw std::runtime_error(std::string(what) + " not supported");
+        ArrayXd res(x.size());
+        if (f(env, x.data(), int(x.size()), res.data()) != 0)
+            throw std::runtime_error(std::string("family callback '") + nm + "' failed");
+        return res;
     }
-    const ArrayXd glmDist::devResid(const ArrayXd&, const ArrayXd&, const ArrayXd&) const {
-        throw std::runtime_error("family not supported");
+    const ArrayXd glmDist::variance(const ArrayXd& mu) const {
+        return callClosure(d_cl.variance, d_cl.env, mu, "family", "variance");
+    }
+    const ArrayXd glmDist::devResid(const ArrayXd& y, const ArrayXd& mu, const ArrayXd& wt) const {
+        if (!d_cl.dev_resids) throw std::runtime_error("family not supported");
+        ArrayXd res(mu.size());
+        if (d_cl.dev_resids(d_cl.env, y.data(), mu.data(), wt.data(), int(mu.size()),
+                            res.data()) != 0)
+            throw std::runtime_error("family callback 'dev.resids' failed");
+        return res;
     }
     double glmDist::aic(const ArrayXd&, const ArrayXd&, const ArrayXd&,
                         const ArrayXd&, double) const {
         throw std::runtime_error("family not supported");
     }
-    const ArrayXd glmLink::linkFun(const ArrayXd&) const {
-        throw std::runtime_error("link not supported");
+    const ArrayXd glmLink::linkFun(const ArrayXd& mu) const {
+        return callClosure(d_cl.linkfun, d_cl.env, mu, "link", "linkfun");
     }
-    const ArrayXd glmLink::linkInv(const ArrayXd&) const {
-        throw std::runtime_error("link not supported");
+    const ArrayXd glmLink::linkInv(const ArrayXd& eta) const {
+        return callClosure(d_cl.linkinv, d_cl.env, eta, "link", "linkinv");
     }
-    const ArrayXd glmLink::muEta(const ArrayXd&) const {
-        throw std::runtime_error("link not supported");
+    const ArrayXd glmLink::muEta(const ArrayXd& eta) const {
+        return callClosure(d_cl.mu_eta, d_cl.env, eta, "link", "mu.eta");
     }
 
-    glmFamily::glmFamily(const std::string& family, const std::string& link, double theta)
+    glmFamily::glmFamily(const std::string& family, const std::string& link, double theta,
+                         const closures& cl)
         : d_family(family), d_linknam(link), d_dist(nullptr), d_link(nullptr) {
-        if (d_linknam == "cauchit")  {d_link = new cauchitLink();}
-        else if (d_linknam == "cloglog")  {d_link = new cloglogLink();}
-        else if (d_linknam == "identity") {d_link = new identityLink();}
-        else if (d_linknam == "inverse")  {d_link = new inverseLink();}
-        else if (d_linknam == "log")      {d_link = new logLink();}
-        else if (d_linknam == "logit")    {d_link = new logitLink();}
-        else if (d_linknam == "probit")   {d_link = new probitLink();}
+        if (d_linknam == "cauchit")  {d_link = new cauchitLink(cl);}
+        else if (d_linknam == "cloglog")  {d_link = new cloglogLink(cl);}
+        else if (d_linknam == "identity") {d_link = new identityLink(cl);}
+        else if (d_linknam == "inverse")  {d_link = new inverseLink(cl);}
+        else if (d_linknam == "log")      {d_link = new logLink(cl);}
+        else if (d_linknam == "logit")    {d_link = new logitLink(cl);}
+        else if (d_linknam == "probit")   {d_link = new probitLink(cl);}
+        else if (cl.linkfun || cl.linkinv || cl.mu_eta) {d_link = new glmLink(cl);}
         else throw std::runtime_error("link '" + d_linknam + "' not supported");
 
-        if (d_family  == "binomial")         {d_dist = new binomialDist();}
-        else if (d_family  == "Gamma")            {d_dist = new gammaDist();}
-        else if (d_family  == "gaussian")         {d_dist = new GaussianDist();}
-        else if (d_family  == "inverse.gaussian") {d_dist = new inverseGaussianDist();}
+        if (d_family  == "binomial")         {d_dist = new binomialDist(cl);}
+        else if (d_family  == "Gamma")            {d_dist = new gammaDist(cl);}
+        else if (d_family  == "gaussian")         {d_dist = new GaussianDist(cl);}
+        else if (d_family  == "inverse.gaussian") {d_dist = new inverseGaussianDist(cl);}
         else if (d_family.substr(0, 18) ==
-                 "Negative Binomial(")        {d_dist = new negativeBinomialDist(theta);}
-        else if (d_family  == "poisson")          {d_dist = new PoissonDist();}
+                 "Negative Binomial(")        {d_dist = new negativeBinomialDist(cl, theta);}
+        else if (d_family  == "poisson")          {d_dist = new PoissonDist(cl);}
+        else if (cl.variance || cl.dev_resids)    {d_dist = new glmDist(cl);}
         else { delete d_link; d_link = nullptr;
                throw std::runtime_error("family '" + d_family + "' not supported"); }
     }

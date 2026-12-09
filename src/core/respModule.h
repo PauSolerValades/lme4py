@@ -14,7 +14,8 @@
 //   - constructors: the 7 SEXP args become Eigen::Map views over the caller's
 //     buffers (what Rcpp::as<MVec> produced in R), same order.
 //   - glmResp restored (TRACK_Y1): its family arg is (family, link, theta)
-//     strings, not an Rcpp::List.
+//     strings, not an Rcpp::List; since Track Q1 (+ glm::closures, the
+//     family's R closures as C callbacks), passed through to glmFamily.
 //   - nlsResp restored (Track N1, DESIGN D39): R's model call + environment
 //     (Rcpp::Language d_nlmod, Rcpp::Environment d_nlenv) and CharacterVector
 //     d_pnames become a C callback, its user data and the parameter count.
@@ -109,7 +110,8 @@ namespace lme4 {
         glmResp(const std::string& family, const std::string& link, double theta,
                 const MVec& y, const MVec& weights, const MVec& offset,
                 const MVec& mu, const MVec& sqrtXwt, const MVec& sqrtrwt,
-                const MVec& wtres, const MVec& eta, const MVec& n);
+                const MVec& wtres, const MVec& eta, const MVec& n,
+                const glm::closures& cl = glm::closures());   // Track Q1: R's family closures
 
         Eigen::ArrayXd   devResid() const;
         Eigen::ArrayXd      muEta() const;
