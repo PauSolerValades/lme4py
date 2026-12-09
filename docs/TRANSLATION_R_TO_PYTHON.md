@@ -1056,3 +1056,43 @@ gives seq.default's bits. **Check:** random inputs vs R before porting a variant
 
 Update for pitfall 136 (GQN): SparseGrid reproduces lme4's nodes but not its raw per-node
 weight sums either (finding 6), so no normalization order can fix it.
+
+## 163. An R error is not a C++ exception
+
+`Rcpp::stop` throws `Rcpp::exception` (a
+`std::exception`, not a `std::runtime_error`), and an error inside an R closure longjmps past
+every C++ `catch`. Porting either as `std::runtime_error` lets lme4's `profilePhi`
+(`catch (std::runtime_error&)`) swallow it (Dyestuff / inverse.gaussian went on to NaN).
+Keep the upstream exception class per site (E11). **Check:** a callback failing inside the
+dispersion loop must stop the fit after the failing call (Q1: 40 calls, not 43); the
+fatal case raises R's message; a retryable PIRLS failure is still retried.
+
+## 164. NaN's sign bit is printed
+
+C's `sqrt(-1)` and `pow(-2, 1.5)` give `0xfff8...` ("-nan" in
+an ostream), R's `log(-1)` gives `R_NaN` `0x7ff8...` ("nan"); Python's `math.nan` is
+`0x7ff8...`. A verbose trace through a NaN step then differs. **Check:** off-domain inputs on
+the closure grid, compared bitwise.
+
+## 165. R's `x^y` is `R_pow`, not `math.pow`
+
+`x^2` is `x*x`; other finite cases are libm `pow`;
+`(-Inf)^1.5` is NaN (Python: inf); overflow is ±Inf (Python raises). **Check:** a grid with
+±Inf, huge and negative bases.
+
+## 166. A paraphrase of an R formula is not the formula
+
+cloglog's linkfun in R 4.5.3 is
+`log(-log(1 - mu))`, not `log(-log1p(-mu))` (1313 of 12007 grid points differ). Print the
+closure (`binomial("cloglog")$linkfun`) before porting it.
+
+## 167. `capture.output(f())` also prints f's value
+
+It auto-prints a visible result (15 extra
+lines of `print(m)`); assign inside: `capture.output(m <- f())`.
+
+## 168. A reference class's lazy `ptr()` can make a hidden core call
+
+`glmResp$ptr()` runs
+`glm_updateMu(Ptr, eta - offset)` after `glm_Create`: invisible with C++ links, one closure
+call (and possible warning) with R-closure links.

@@ -1,4 +1,7 @@
 Tests: `zig build && zig build test && /tmp/lme4venv/bin/python -m pytest -q tests/test_q1_links.py tests/test_p1_predict.py` (full suite: `/tmp/lme4venv/bin/python -m pytest -q`)
+
+> Integrated into DESIGN, pitfalls and ROADMAP after merge;
+> DESIGN entries are authoritative.
 Repro: `PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_q1.R && Rscript --vanilla tools/gen_fixture_q1_links.R` (byte-identical on re-run)
 
 # Track Q1 notes — E10 = A: family/link callbacks (cloglog, sqrt, 1/mu^2 fit)

@@ -1145,3 +1145,32 @@ ported the inverse links bitwise). Callback contract as for `lme4_nlmod_fn`: wri
 into caller buffers, returns 0, must not unwind; a nonzero return is
 `LME4_ERR_RUNTIME`. C API v12. The templated end state (native `Link`/`Dist` types,
 callbacks only for user families) is `docs/C_API_ABI.md` §5.
+
+## D43 — `DESIGN` Track Q1: family/link callbacks (E10 = A) `DECIDED`
+
+lme4's C++ calls the family list's R closures for every operation it has no C++ class for
+(`glmFamily.cpp` base `glmLink`/`glmDist`: cloglog's linkfun, the sqrt and 1/mu^2 links). C API
+v12 passes them as callbacks: `lme4_family_fns {linkfun, linkinv, mu_eta, variance (lme4_link_fn),
+dev_resids (lme4_dist_fn), env}` on `lme4_glm_Create`/`lme4_glmFamily_Create` (NULL = none); the
+C++ classes keep their methods, the base methods call the callbacks. Python supplies ports of R
+4.5.3's `make.link()`/`family()` closures (`glmer.LINK_CLOSURES`, `DIST_CLOSURES`; libm per
+element where R calls log/exp/pow, R_pow's rules, R's NaN signs). Bitwise vs genuine R 2.1-0
+(tests/test_q1_links.py; fixtures q1/: 8 fits incl. nAGQ 0/1/2, offset + weights, one PIRLS
+step-halving case per link; every devfun call, fit, summary/print, warnings, verbose = 3 text;
+grids of the five closures).
+- **Q1-1** one struct of five typed callbacks + env (R's list), on both `*_Create` (`glmResp`
+  builds its own `glmFamily`; `glmResp`'s constructor passes the closures through, as R's list).
+- **Q1-2** a name with no C++ class needs callbacks; no aic/dispersion callback (reachable only
+  for non-C++ families, which glmer does not accept).
+- **Q1-3** a callback failure is `lme4::RError` (a `std::exception`), not a `runtime_error`: R's
+  closure error longjmps past `profilePhi`'s `catch (std::runtime_error&)`; Python re-raises the
+  closure's own exception (N1-5), also if the C call returned 0.
+- **Q1-4** `glmResp$ptr()`'s `glm_updateMu(eta - offset)` is ported; `pwrssUpdate`'s verbose
+  prints are restored.
+- **Q1-5** an unknown link raises R's "‘foo’ link not recognised"; other make.link links outside a
+  family's okLinks stay refused (D31).
+- **Q1-6 (E11)** lme4's error classes are kept: upstream `invalid_argument` / `runtime_error`
+  sites unchanged; `Rcpp::stop` -> `lme4::RcppStopped`, R-level errors (CHOLMOD handler, family
+  closures, nlmer model, NULL solve) -> `lme4::RError` (src/core/errors.h; `std::exception`,
+  not `runtime_error`), so only R's retryable class is retried by profilePhi. C boundary:
+  invalid_argument -> -1 (ValueError), everything else -> -2 (RuntimeError), pinned by a test.
