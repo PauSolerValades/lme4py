@@ -1132,3 +1132,16 @@ fields. GQN stays shipped data (E8): lme4's weights match no SparseGrid 0.8.x va
   (`{ v }`), factor levels with unused dropped. **P1-7** glmerControl takes lmerControl's
   fields. **P1-8** densityplot with an unreliable parameter: R's warning then R's error.
 - Supersedes D35 Z5's "no failed-spline fallback, no splom, no lmList plots".
+
+## D42 — E10 = A: family/link callbacks in the C API `DECIDED` (owner, 2026-12-02)
+
+R evaluates the non-native links (`cloglog`, `sqrt`, `1/mu^2`) and non-standard
+families through **R closures** (`glmFamily.cpp` `glmLink::*` / `glmDist::*` call
+`Rf_eval`). The C API gets the same mechanism as D39's nlmer callback: function
+pointers + `void *env` for the five model operations (`linkfun`, `linkinv`,
+`mu.eta`, `variance`, `dev.resids`, plus `aic` if R's path needs it), supplied by
+Python from ports of R 4.5.3's `stats::make.link()`/`family()` closures (P1 already
+ported the inverse links bitwise). Callback contract as for `lme4_nlmod_fn`: writes
+into caller buffers, returns 0, must not unwind; a nonzero return is
+`LME4_ERR_RUNTIME`. C API v12. The templated end state (native `Link`/`Dist` types,
+callbacks only for user families) is `docs/C_API_ABI.md` §5.
