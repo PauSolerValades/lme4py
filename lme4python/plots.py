@@ -582,6 +582,8 @@ def densityplot_profile_data(pr, npts: int = 201, upper: float = 0.999) -> dict:
                        "draw": [("grid", {"h": -1, "v": -1}), ("lines", {"x": x, "y": dens})]})
     if bad:
         warnings.warn("unreliable profiles for some variables skipped: " + ", ".join(bad))
+        # then R's xyplot fails on the all-NA panel (free scales' limits; Track P1, R 2.1-0)
+        raise ValueError("missing value where TRUE/FALSE needed")
     return {"xlab": None, "ylab": "density", "main": None, "panels": panels}
 
 

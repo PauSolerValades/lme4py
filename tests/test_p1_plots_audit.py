@@ -155,3 +155,26 @@ def test_audit_controls():
     t = dict(d["panels"][0]["draw"])["text"]
     t["x"] = t["x"] * (1 + 1e-15)                  # ppoints of the non-NA values would move it
     assert diffs(d, _na_labels(r_plot("audit_naexclude", "qq_id"))) != []
+
+
+def test_varianceProf_plots():
+    """xyplot / densityplot / splom of varianceProf(profile(m)) (sleepstudy REML): R's
+    densityplot fails (NA upper bound), splom drops the failed parameter."""
+    from lme4python.profiling import varianceProf
+    from test_plots import prof
+    m = model("sleepstudy")
+    R, T = fixture("audit_hermite")
+    assert nan_bits(m.theta) == nan_bits(R["theta"])
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        vp = varianceProf(prof("sleepstudy"))
+    assert diffs(plots.xyplot_profile_data(vp), r_plot("audit_hermite", "prof")) == []
+    with pytest.warns(UserWarning, match="unreliable profiles for some variables skipped: "
+                      r"\.sigsq03"), pytest.raises(ValueError) as e:
+        plots.densityplot_profile_data(vp)
+    assert str(e.value) == T["dens_error"][0]
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        d = plots.splom_profile_data(vp)
+    assert ["W: " + str(x.message) for x in w] == T["splom_conditions"]
+    assert splom_diffs(d, "audit_hermite", "splom") == []
