@@ -1,0 +1,20 @@
+plots	plot	plot_id	plot_idlab	qq_id
+plot_xlab	fitted(.)
+plot_ylab	resid(., type = "pearson")
+plot_npanel	1
+plot_calls	1:grid	1:points	1:abline
+plot_id_xlab	fitted(.)
+plot_id_ylab	resid(., type = "pearson")
+plot_id_npanel	1
+plot_id_c3_labels	NA	308	308	NA	NA	332	333	NA	352	372
+plot_id_calls	1:grid	1:points	1:text	1:abline
+plot_idlab_xlab	fitted(.)
+plot_idlab_ylab	resid(., type = "pearson")
+plot_idlab_npanel	1
+plot_idlab_c3_labels	NA	o6	o8	NA	NA	o57	o60	NA	o131	o167
+plot_idlab_calls	1:grid	1:points	1:text	1:abline
+qq_id_xlab	Standard normal quantiles
+qq_id_ylab	Standardized residuals
+qq_id_npanel	1
+qq_id_c3_labels	NA	308	308	NA	NA	332	333	NA	352	372
+qq_id_calls	1:abline	1:points	1:text

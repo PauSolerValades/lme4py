@@ -100,7 +100,8 @@ def _ids(m, id, values, idLabels):
         raise NotImplementedError("'id' as a formula is not implemented; give a number in (0, 1)")
     if id <= 0 or id >= 1:
         raise ValueError("'id' must be between 0 and 1")
-    ids = np.abs(values) > -qnorm(id / 2)
+    with np.errstate(invalid="ignore"):
+        ids = np.abs(values) > -qnorm(id / 2)          # NA residual (na.exclude): NA id
     if idLabels is None:
         labels = _id_labels(m)
     elif isinstance(idLabels, str):
@@ -110,6 +111,12 @@ def _ids(m, id, values, idLabels):
         if len(labels) != len(ids):
             raise ValueError('"idLabels" of incorrect length')
     return ids, labels
+
+
+def _label(labels: list, i: int, na: bool):
+    """``idLabels[...][i]`` in R: NA (None) for an NA index or past the end (an
+    na.exclude fit's labels come from the model frame, the ids from padded residuals)."""
+    return None if na or i >= len(labels) else labels[i]
 
 
 def _as_character(v) -> str:
@@ -157,10 +164,19 @@ def plot_merMod_data(m, form: str | None = None, abline=_MISSING, id=None, idLab
         if grid:
             draw.append(("grid", {"h": 3, "v": 3}))
         draw.append(("points", {"x": px, "y": py}))
-        if ids is not None and ids[sub].any():
+        if ids is not None:
+            na = np.isnan(py)                          # NA in id[subscripts]
             k = ids[sub]
-            draw.append(("text", {"x": px[k], "y": py[k],
-                                  "labels": [labels[i] for i in sub[k]]}))
+            if k.any():                                # x[ids]: an NA index gives NA
+                sel = k | na
+                draw.append(("text", {"x": np.where(na, np.nan, px)[sel],
+                                      "y": np.where(na, np.nan, py)[sel],
+                                      "labels": [_label(labels, i, n) for i, n in
+                                                 zip(sub[sel], na[sel])]}))
+            elif na.any():                             # if (any(<NA>)): lattice's panel.error
+                draw.append(("error", {"message": "missing value where TRUE/FALSE needed"}))
+                panels.append({"strip": strip, "x": px, "y": py, "draw": draw})
+                continue
         if abline is not None:
             ab = np.atleast_1d(np.asarray(abline, dtype=np.float64))
             if len(ab) == 2:
@@ -178,10 +194,22 @@ def _cond_factor(m, name: str):
     f = m.flist.get(name)
     if f is not None and len(f.codes) == len(m.mu):
         return [str(v) for v in f.levels], np.asarray(f.codes)
-    col = (m.frame or {}).get(name)
-    if col is None:
+    from .rformula import RFactor, data_column
+    if name not in (m.frame or {}):
         raise ValueError(f"{name} not found in data")
+    col = data_column(m.frame, name)
+    if isinstance(col, RFactor):        # a factor: its levels in order, unused ones dropped
+        codes = np.asarray(col.codes)    # (lattice's drop.unused.levels; Track P1)
+        used = np.flatnonzero(np.bincount(codes[codes >= 0], minlength=len(col.levels)))
+        new = np.full(len(col.levels), -1)
+        new[used] = np.arange(len(used))
+        return [str(col.levels[k]) for k in used], np.where(codes >= 0, new[codes], -1)
     col = np.asarray(col)
+    if col.dtype.kind in "fiu":            # lattice: a numeric condition is a shingle with
+        ok = ~np.isnan(col.astype(float))  # one point interval per value, "{ v }" (Track P1)
+        lev = np.unique(col[ok])
+        codes = np.where(ok, np.searchsorted(lev, col), -1)
+        return ["{ " + _as_character(v) + " }" for v in lev], codes
     lev, codes = np.unique(col, return_inverse=True)
     return [_as_character(v) for v in lev], codes
 
@@ -203,10 +231,19 @@ def qqmath_merMod_data(m, id=None, idLabels=None) -> dict:
     draw = [("abline", {"a": float(yy[0] - xx[0] * r), "b": float(r)}),
             ("points", {"x": qx, "y": values[o][:n]})]
     if ids is not None and ids.any():
+        # R names the ppoints of *all* values (NA included) by sort()'s order (NA dropped)
+        # and looks the identified ones up by name: NA ids give NA, labels idLabels[ids]
+        na = np.isnan(values)
         rank = np.empty(len(values), dtype=np.int64)
         rank[o] = np.arange(len(values))
-        draw.append(("text", {"x": qx[rank[ids]], "y": values[ids],
-                              "labels": [l for l, k in zip(labels, ids) if k]}))
+        qall = _qnorm(_ppoints(len(values)))
+        sel = ids | na
+        draw.append(("text", {"x": np.where(na, np.nan, qall[rank])[sel],
+                              "y": np.where(na, np.nan, values)[sel],
+                              "labels": [_label(labels, i, n)
+                                         for i, n in zip(np.flatnonzero(sel), na[sel])]}))
+    elif ids is not None and np.isnan(values).any():
+        draw.append(("error", {"message": "missing value where TRUE/FALSE needed"}))
     return {"xlab": "Standard normal quantiles", "ylab": "Standardized residuals", "main": None,
             "panels": [{"strip": None, "x": values, "y": None, "draw": draw}]}
 
@@ -284,8 +321,7 @@ def qqmath_ranef_data(re: dict, main: bool = True, level: float = 0.95) -> dict:
         panels = []
         if pv is not None:
             if isinstance(pv, dict):          # R: dim(<list>) is NULL -> seq_len() fails
-                raise NotImplementedError("qqmath of ranef with several terms for one "
-                                          "factor (lme4 2.0-6 fails here too)")
+                raise ValueError("argument must be coercible to non-negative integer")
             se = _se_blocks(f)
             y = _qnorm([(r - 0.5) / nr for r in range(1, nr + 1)])
             for k, term in enumerate(cols):
@@ -383,6 +419,36 @@ def _prof_which(which, names: list[str]) -> list[int]:
     return wi
 
 
+def _approx(x, y, xout) -> np.ndarray:
+    """R ``approx(x, y, xout)$y`` (linear, rule 1: NA outside; C approx1). shortcut: tied
+    x (R averages them, ties = mean) raises; profile zetas are distinct."""
+    ok = ~(np.isnan(x) | np.isnan(y))
+    x, y = x[ok], y[ok]
+    o = np.argsort(x, kind="stable")
+    x, y = x[o], y[o]
+    if len(np.unique(x)) < len(x):
+        raise NotImplementedError("approx() with tied x (ties = mean) is not implemented")
+    out = np.empty(len(xout))
+    for k, v in enumerate(np.asarray(xout, dtype=np.float64)):
+        n = len(x)
+        if n == 0 or math.isnan(v):
+            out[k] = math.nan if n == 0 else v
+            continue
+        i, j = 0, n - 1
+        if v < x[i] or v > x[j]:
+            out[k] = math.nan
+            continue
+        while i < j - 1:
+            ij = (i + j) // 2
+            if v < x[ij]:
+                j = ij
+            else:
+                i = ij
+        out[k] = (y[j] if v == x[j] else y[i] if v == x[i] else
+                  y[i] + (y[j] - y[i]) * ((v - x[i]) / (x[j] - x[i])))
+    return out
+
+
 def xyplot_profile_data(pr, levels=None, conf=(0.5, 0.8, 0.9, 0.95, 0.99),
                         absVal: bool = False, which=None) -> dict:
     """R ``xyplot(profile(m), levels, conf, absVal, which)`` (xyplot.thpr): one
@@ -391,6 +457,7 @@ def xyplot_profile_data(pr, levels=None, conf=(0.5, 0.8, 0.9, 0.95, 0.99),
     them as segments to zeta = 0 (with ``absVal``: |zeta|, joined across), the
     zeta = 0 line, and the forward spline at 101 points across the panel's x range
     (lattice's limits, ``xlim``) within its knots, as panel.thpr computes at draw time."""
+    import warnings
     from . import splines
     from .qgamma import qchisq
     conf = np.atleast_1d(np.asarray(conf, dtype=np.float64))
@@ -401,22 +468,25 @@ def xyplot_profile_data(pr, levels=None, conf=(0.5, 0.8, 0.9, 0.95, 0.99),
     levels = np.sort(np.array([v for v in np.atleast_1d(levels) if math.isfinite(v) and v > 0]))
     names = list(pr.forward)
     sel = [names[i] for i in _prof_which(which, names)]
-    for nm in sel:
-        if not isinstance(pr.forward[nm], splines.PolySpline):
-            raise NotImplementedError(f"xyplot of a profile without a spline for {nm} "
-                                      "(R's linear-interpolation fallback) is not implemented")
     zeta0 = np.r_[-levels[::-1], 0.0, levels]
     panels = []
-    for nm in sel:
+    for k, nm in enumerate(sel):
         spl, bs = pr.forward[nm], pr.backward[nm]
-        if isinstance(bs, splines.PolySpline):
+        raw = None
+        if spl is None:            # no spline: the raw profile, linear interpolation (approx)
+            rows = [r for r, p in enumerate(pr.par) if p == nm]
+            raw = (np.asarray(pr.columns[nm], dtype=np.float64)[rows],
+                   np.asarray(pr.columns[".zeta"], dtype=np.float64)[rows])
+            pval = _approx(raw[1], raw[0], zeta0)
+        elif isinstance(bs, splines.PolySpline):
             pval = splines.predict(bs, zeta0)
         else:                                       # an error object: rep(NA)
             pval = np.full(len(zeta0), math.nan)
         zeta = zeta0.copy()
         na = np.isnan(pval)
         zeta[na] = 0.0
-        pval[na] = float(np.min(spl.knots))
+        if spl is not None:
+            pval[na] = float(np.min(spl.knots))
         if absVal:
             zeta = np.abs(zeta)
         x, y = pval, zeta
@@ -430,11 +500,16 @@ def xyplot_profile_data(pr, levels=None, conf=(0.5, 0.8, 0.9, 0.95, 0.99),
             draw.append(("hline", {"y": np.zeros(1)}))
         fin = x[np.isfinite(x)]
         xlim = _extend_limits((fin.min(), fin.max()))
-        lims = _panel_xrange(xlim)
-        k0, k1 = float(np.min(spl.knots)), float(np.max(spl.knots))
-        xs = _seq_len_out(max(lims[0], k0), min(lims[1], k1), 101)
-        ys = splines.predict(spl, xs)
-        draw.append(("lines", {"x": xs, "y": np.abs(ys) if absVal else ys}))
+        if raw is not None:                         # panel.thpr's 'difficult data' branch
+            ry = np.abs(raw[1]) if absVal else raw[1]
+            draw += [("lines", {"x": raw[0], "y": ry}), ("points", {"x": raw[0], "y": ry})]
+            warnings.warn(f"bad profile for variable {k + 1}: using linear interpolation")
+        else:
+            lims = _panel_xrange(xlim)
+            k0, k1 = float(np.min(spl.knots)), float(np.max(spl.knots))
+            xs = _seq_len_out(max(lims[0], k0), min(lims[1], k1), 101)
+            ys = splines.predict(spl, xs)
+            draw.append(("lines", {"x": xs, "y": np.abs(ys) if absVal else ys}))
         panels.append({"strip": _strip_expr(nm), "name": nm, "x": x, "y": y, "xlim": xlim,
                        "draw": draw})
     return {"xlab": None, "ylab": '"|" * zeta * "|"' if absVal else "zeta", "main": None,

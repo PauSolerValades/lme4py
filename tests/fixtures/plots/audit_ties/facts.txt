@@ -1,0 +1,18 @@
+dot_names	Batch
+dot_Batch_main	Batch
+dot_Batch_npanel	1
+dot_Batch_condlevels	(Intercept)
+dot_Batch_ylevels	A	B	C	D	E	F
+dot_Batch_calls	1:abline	1:abline	1:segments	1:points
+qqre_names	Batch
+qqre_Batch_ylab	Standard normal quantiles
+qqre_Batch_main	Batch
+qqre_Batch_npanel	1
+qqre_Batch_condlevels	(Intercept)
+qqre_Batch_calls	1:grid	1:abline	1:segments	1:points
+qqre_nocv_names	Batch
+qqre_nocv_Batch_xlab	Standard normal quantiles
+qqre_nocv_Batch_main	Batch
+qqre_nocv_Batch_npanel	1
+qqre_nocv_Batch_condlevels	(Intercept)
+qqre_nocv_Batch_calls	1:points

@@ -354,3 +354,77 @@ for (cs in LML) {
     for (k in names(cs$plots)) put_lml(k, cs$plots[[k]])
     close_case(paste(cs$case, deparse(cs$fm)))
 }
+
+## ---- Track P1: re-audit of Track Z3's "not run vs R" items (lme4 2.1-0) -------------------
+## na.exclude fit: residuals padded with NA, id labels from the model frame
+open_case("audit_naexclude")
+ssna <- sleepstudy; ssna$Reaction[c(3, 50, 51, 120)] <- NA
+m <- lmer(Reaction ~ Days + (Days | Subject), ssna, na.action = na.exclude)
+put("fixef", fixef(m)); put("theta", getME(m, "theta")); put("data_Reaction", ssna$Reaction)
+fact("plots", c("plot", "plot_id", "plot_idlab", "qq_id"))
+put_lml("plot", quote(plot(m)))
+put_lml("plot_id", quote(plot(m, id = 0.05)))
+put_lml("plot_idlab", quote(plot(m, id = 0.05, idLabels = paste0("o", 1:180))))
+put_lml("qq_id", quote(qqmath(m, id = 0.05)))
+close_case("sleepstudy with 4 NA responses, lmer REML, na.exclude")
+
+## nested (1 | batch/cask): default idLabels = interaction(cask:batch, batch)
+open_case("audit_nested")
+m <- lmer(strength ~ 1 + (1 | batch/cask), Pastes)
+put("fixef", fixef(m)); put("theta", getME(m, "theta"))
+fact("plots", c("plot_id", "qq_id"))
+put_lml("plot_id", quote(plot(m, id = 0.4)))
+put_lml("qq_id", quote(qqmath(m, id = 0.4)))
+close_case("Pastes, lmer REML strength ~ 1 + (1 | batch/cask)")
+
+## two terms for one factor: ranef's postVar is a list (dotplot / qqmath / plot)
+open_case("audit_twoterm")
+m <- lmer(Reaction ~ Days + (1 | Subject) + (0 + Days | Subject), sleepstudy)
+put("fixef", fixef(m)); put("theta", getME(m, "theta"))
+put_lml_list <- function(k, expr) {
+    p <- tryCatch(eval(expr), error = function(e) e)
+    if (inherits(p, "error")) fact(paste0(k, "_error"), conditionMessage(p)) else put_trellis_list(k, p)
+}
+put_lml_list("dot", quote(dotplot(ranef(m))))
+put_lml_list("qqre", quote(qqmath(ranef(m))))
+put_lml_list("qqre_nocv", quote(qqmath(ranef(m, condVar = FALSE))))
+put_lml_list("plotre", quote(plot(ranef(m))))
+close_case("sleepstudy, lmer REML Reaction ~ Days + (1 | Subject) + (0 + Days | Subject)")
+
+## ties: a singular fit, every random effect 0
+open_case("audit_ties")
+m <- lmer(Yield ~ 1 + (1 | Batch), Dyestuff2)
+put("fixef", fixef(m)); put("theta", getME(m, "theta"))
+put_lml_list("dot", quote(dotplot(ranef(m))))
+put_lml_list("qqre", quote(qqmath(ranef(m))))
+put_lml_list("qqre_nocv", quote(qqmath(ranef(m, condVar = FALSE))))
+close_case("Dyestuff2, lmer REML Yield ~ 1 + (1 | Batch) (singular)")
+
+## plot(m, form | <column>): a numeric column (shingle) and a factor that is not a grouping factor
+open_case("audit_cond")
+m <- lmer(Reaction ~ Days + (Days | Subject), sleepstudy)
+put_lml("form_days", quote(plot(m, resid(., type = "pearson") ~ fitted(.) | Days)))
+mc <- glmer(cbind(incidence, size - incidence) ~ period + (1 | herd), cbpp, binomial)
+put("fixef", fixef(mc)); put("theta", getME(mc, "theta"))
+put_lml("form_period", quote(plot(mc, resid(., type = "pearson") ~ fitted(.) | period)))
+cbpp5 <- cbpp; cbpp5$period <- factor(cbpp5$period, levels = c(5, 1:4))   # level "5" unused
+mc5 <- glmer(cbind(incidence, size - incidence) ~ period + (1 | herd), cbpp5, binomial)
+put_lml("form_period5", quote(plot(mc5, resid(., type = "pearson") ~ fitted(.) | period)))
+close_case("sleepstudy lmer REML; cbpp glmer binomial")
+
+## profiles: densityplot's upper-bound search (alphamax = 0.1), a NULL forward spline
+open_case("audit_profile")
+Dyestuff <- loadData("acc_dyestuff")
+m <- lmer(Yield ~ 1 + (1 | Batch), Dyestuff)
+put("fixef", fixef(m)); put("theta", getME(m, "theta"))
+pr <- profile(m, alphamax = 0.1)
+put_lml("dens_short", quote(densityplot(pr)))
+pr <- profile(m)
+attr(pr, "forward")[".sig01"] <- list(NULL)        # as profSplines leaves it when it fails
+cond <- character()
+withCallingHandlers(put_lml("prof_null", quote(xyplot(pr))),
+                    warning = function(w) { cond <<- c(cond, conditionMessage(w)); invokeRestart("muffleWarning") })
+fact("prof_null_conditions", cond)
+put_lml("prof_null_abs", quote(xyplot(pr, absVal = TRUE)))
+put_splom("splom_null", quote(splom(pr)))
+close_case("Dyestuff, lmer REML Yield ~ 1 + (1 | Batch): profile(alphamax = 0.1), NULL spline")

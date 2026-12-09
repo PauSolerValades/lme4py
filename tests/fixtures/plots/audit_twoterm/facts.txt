@@ -1,0 +1,18 @@
+dot_names	Subject
+dot_Subject_main	Subject
+dot_Subject_npanel	2
+dot_Subject_condlevels	(Intercept)	Days
+dot_Subject_ylevels	309	310	370	349	350	334	335	371	308	369	351	332	372	333	352	331	330	337
+dot_Subject_calls	1:abline	1:abline	1:segments	1:points	2:abline	2:abline	2:segments	2:points
+qqre_error	argument must be coercible to non-negative integer
+qqre_nocv_names	Subject
+qqre_nocv_Subject_xlab	Standard normal quantiles
+qqre_nocv_Subject_main	Subject
+qqre_nocv_Subject_npanel	2
+qqre_nocv_Subject_condlevels	(Intercept)	Days
+qqre_nocv_Subject_calls	1:points	2:points
+plotre_names	Subject
+plotre_Subject_xlab	Days
+plotre_Subject_ylab	(Intercept)
+plotre_Subject_npanel	1
+plotre_Subject_calls	1:points

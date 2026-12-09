@@ -1,0 +1,26 @@
+# Pastes, lmer REML strength ~ 1 + (1 | batch/cask); lme4 2.1-0, lattice 0.22-9, R 4.5.3; tools/gen_fixture_plots.R
+fixef f8 1
+theta f8 2
+plot_id_xlim f8 2
+plot_id_ylim f8 2
+plot_id_p1_x f8 60
+plot_id_p1_y f8 60
+plot_id_dlim1 f8 2
+plot_id_c1_h f8 1
+plot_id_c1_v f8 1
+plot_id_c2_x f8 60
+plot_id_c2_y f8 60
+plot_id_c3_x f8 15
+plot_id_c3_y f8 15
+plot_id_c4_a f8 2
+plot_id_c4_b f8 1
+qq_id_xlim f8 2
+qq_id_ylim f8 2
+qq_id_p1_x f8 60
+qq_id_dlim1 f8 2
+qq_id_c1_a f8 2
+qq_id_c1_b f8 1
+qq_id_c2_x f8 60
+qq_id_c2_y f8 60
+qq_id_c3_x f8 15
+qq_id_c3_y f8 15

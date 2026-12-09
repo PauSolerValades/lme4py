@@ -1,0 +1,20 @@
+dens_short_ylab	density
+dens_short_npanel	3
+dens_short_condlevels	.sig01	.sigma	(Intercept)
+dens_short_strip	sigma[1L]	sigma	(Intercept)
+dens_short_calls	1:grid	1:lines	2:grid	2:lines	3:grid	3:lines
+prof_null_ylab	zeta
+prof_null_npanel	3
+prof_null_condlevels	.sig01	.sigma	(Intercept)
+prof_null_strip	sigma[1L]	sigma	(Intercept)
+prof_null_calls	1:grid	1:segments	1:abline	1:lines	1:points	2:grid	2:segments	2:abline	2:lines	3:grid	3:segments	3:abline	3:lines
+prof_null_conditions	bad profile for variable 1: using linear interpolation
+prof_null_abs_ylab	"|" * zeta * "|"
+prof_null_abs_npanel	3
+prof_null_abs_condlevels	.sig01	.sigma	(Intercept)
+prof_null_abs_strip	sigma[1L]	sigma	(Intercept)
+prof_null_abs_calls	1:grid	1:segments	1:segments	1:lines	1:points	2:grid	2:segments	2:segments	2:lines	3:grid	3:segments	3:segments	3:lines
+splom_null_conditions	W: Dropping parameters from splom due to failed spline interpolation: .sig01
+splom_null_xlab	Scatter Plot Matrix
+splom_null_varnames	.sigma	(Intercept)
+splom_null_calls	1,2:grid	1,2:lines	1,2:lines	1,2:segments	1,2:segments	1,2:lines	1,2:lines	1,2:lines	1,2:lines	1,2:lines	2,1:grid	2,1:lines	2,1:lines	2,1:lines	2,1:lines	2,1:lines	2,1:lines	2,1:lines
