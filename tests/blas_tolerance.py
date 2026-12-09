@@ -23,6 +23,12 @@ cases, and the chosen tolerance (each at least 10x the measured max):
   derivs Hessian   2.8e-6             9.2e-5             1e-4      1e-2
   nlminb par       2.6e-7             1.2e-7             1e-5      1e-5
   nlminb objective 2.3e-13            5.4e-14            1e-10     1e-11
+  splom coord      1.4e-10            5.7e-14            2e-9      1e-12
+
+The splom row (Track P1's `splom_profile_data`, owner 2026-12-02) is plot
+coordinates: on the wheel the profile z-values are still bitwise, but the contour
+spline's inverse map moves the drawn cells by <= 5.7e-14 absolute / 1.4e-10
+relative (near-zero coordinates inflate the relative figure).
 
 The nlminb tolerances come from PORT's own stopping constants (nlminb.py
 ``_dv7dfl``): ``XCTOL = sqrt(eps) = 1.5e-8``, ``XFTOL = 1e2*eps = 2.2e-14``,
@@ -50,6 +56,8 @@ TOL = {
     "Hessian":   (1e-4, 1e-2),
     "par":       (1e-5, 1e-5),
     "objective": (1e-10, 1e-11),
+    "coord":     (2e-9, 1e-12),
+    "trace_dev": (1e-14, 1e-12),   # nlmer devfun trace deviance on a wheel: <= 2.84e-14
 }
 
 

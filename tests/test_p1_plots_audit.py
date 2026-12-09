@@ -150,11 +150,13 @@ def test_audit_controls():
     t = dict(d["panels"][0]["draw"])["text"]
     ok = ~np.isnan(t["x"])
     t.update(x=t["x"][ok], y=t["y"][ok], labels=[s for s, k in zip(t["labels"], ok) if k])
-    assert diffs(d, _na_labels(r_plot("audit_naexclude", "qq_id"))) != []
+    assert diffs(d, _na_labels(r_plot("audit_naexclude", "qq_id")), strict=True) != []
     d = plots.qqmath_merMod_data(m, id=0.05)
     t = dict(d["panels"][0]["draw"])["text"]
     t["x"] = t["x"] * (1 + 1e-15)                  # ppoints of the non-NA values would move it
-    assert diffs(d, _na_labels(r_plot("audit_naexclude", "qq_id"))) != []
+    # strict: E6's wheel tolerance (2e-9) would hide a 1e-15 move, and this control
+    # exists to prove the move is detected.
+    assert diffs(d, _na_labels(r_plot("audit_naexclude", "qq_id")), strict=True) != []
 
 
 def test_varianceProf_plots():

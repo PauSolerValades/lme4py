@@ -7,10 +7,11 @@ import warnings
 from functools import lru_cache
 
 import numpy as np
+
 import pytest
 
 from test_confint import load_src
-from test_plots import fixture, nan_bits
+from test_plots import fixture, nan_bits, same_nums
 from test_random_terms import load
 
 from lme4python import lmer
@@ -68,7 +69,7 @@ def splom_diffs(d: dict, case: str, k: str) -> list[str]:
         bad.append(f"labels {d['xlab']!r} {d['varnames']}")
     nv = len(d["varnames"])
     for v in range(nv):
-        if nan_bits(d["panels"][v * nv + v]["x"]) != nan_bits(R[f"{k}_z{v + 1}"]):
+        if not same_nums(d["panels"][v * nv + v]["x"], R[f"{k}_z{v + 1}"]):
             bad.append(f"z{v + 1}")
     rc = r_cells(case, k)
     for p in d["panels"]:
@@ -83,10 +84,10 @@ def splom_diffs(d: dict, case: str, k: str) -> list[str]:
                 continue
             if set(a) != set(b):
                 bad.append(f"cell {ij} {kind} keys")
-            bad += [f"cell {ij} {kind} {s}" for s in a if nan_bits(a[s]) != nan_bits(b[s])]
+            bad += [f"cell {ij} {kind} {s}" for s in a if not same_nums(a[s], b[s])]
             # the limits R draws in: lattice's (upper) or the panel's own viewport (lower)
-            if (nan_bits(plots._panel_xrange(p["xlim"])) != nan_bits(xl)
-                    or nan_bits(plots._panel_xrange(p["ylim"])) != nan_bits(yl)):
+            if (not same_nums(plots._panel_xrange(p["xlim"]), xl)
+                    or not same_nums(plots._panel_xrange(p["ylim"]), yl)):
                 bad.append(f"cell {ij} limits")
     return bad + [f"R cell {ij} not drawn" for ij in rc]
 

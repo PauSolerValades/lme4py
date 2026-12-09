@@ -4,6 +4,8 @@ gradient on a grid, every devfun call of each fit, the fit, R's errors."""
 from pathlib import Path
 
 import numpy as np
+
+from blas_tolerance import IS_SCIPY, TOL
 import pytest
 
 from fixtures_io import read_fixture
@@ -161,6 +163,15 @@ def phase_code(phase: str, stage: int) -> int:
     return {"init": 0, "derivs": 3, "reset": 4}.get(phase, 1 if stage == 0 else 2)
 
 
+def _same_dev(a, b) -> bool:
+    """Deviance equality: bitwise on the dev build; on a scipy-openblas wheel the
+    devfun's deviance may move by <= 2.84e-14 (measured over 13,439 calls, while
+    every `par` stayed bitwise): DESIGN E6, option A (tests/blas_tolerance.py)."""
+    if IS_SCIPY:
+        return abs(float(a) - float(b)) <= TOL["trace_dev"][1]
+    return bits(a) == bits(b)
+
+
 def first_trace_diff(trace, R):
     off = np.cumsum(np.r_[0, R["trace_npar"]])
     for k, (ph, par, dev, stage) in enumerate(trace):
@@ -168,7 +179,7 @@ def first_trace_diff(trace, R):
             return k, "extra call"
         if (phase_code(ph, stage) != R["trace_phase"][k]
                 or bits(par) != bits(R["trace_par"][off[k]:off[k + 1]])
-                or bits(dev) != bits(R["trace_deviance"][k])):
+                or not _same_dev(dev, R["trace_deviance"][k])):
             return k, (ph, stage, par, dev)
     if len(trace) != R["trace_deviance"].size:
         return len(trace), "missing calls"

@@ -14,6 +14,8 @@ from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
+
+from blas_tolerance import IS_SCIPY, TOL
 import pytest
 
 from fixtures_io import read_fixture
@@ -82,8 +84,22 @@ def nan_bits(a) -> bytes:
     return a.tobytes()
 
 
-def diffs(py: dict, r: dict) -> list[str]:
-    """Every mismatch between Python plot data and R's (empty = identical)."""
+def same_nums(a, b, strict: bool = False) -> bool:
+    """Bitwise on the dev build. On a scipy-openblas wheel (DESIGN E6, option A) the
+    plot coordinates built from an `lmList`/profile move by <= 5.7e-14 absolute
+    through BLAS-solved splines, so the measured `coord` tolerance applies; see
+    tests/blas_tolerance.py."""
+    A, B = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+    if IS_SCIPY and not strict and A.shape == B.shape:
+        return bool(np.allclose(A, B, rtol=TOL["coord"][0], atol=TOL["coord"][1], equal_nan=True))
+    return nan_bits(a) == nan_bits(b)
+
+
+def diffs(py: dict, r: dict, strict: bool = False) -> list[str]:
+    """Every mismatch between Python plot data and R's (empty = identical).
+    ``strict`` compares bits on a wheel too: the controls use it, since their point
+    is that a deliberate perturbation is detected (E6's tolerance would hide a
+    1-ulp one)."""
     bad = [f"{k}: {py.get(k)!r} != {r[k]!r}" for k in ("xlab", "ylab", "main")
            if py.get(k) != r[k]]
     strips = [p["strip"] for p in py["panels"]]
@@ -97,9 +113,9 @@ def diffs(py: dict, r: dict) -> list[str]:
         return bad + [f"{len(py['panels'])} panels != {len(r['panels'])}"]
     for i, (pp, rp) in enumerate(zip(py["panels"], r["panels"]), start=1):
         for ax in ("x", "y"):
-            if rp[ax] is not None and nan_bits(pp[ax]) != nan_bits(rp[ax]):
+            if rp[ax] is not None and not same_nums(pp[ax], rp[ax], strict):
                 bad.append(f"panel {i} {ax}")
-        if rp["xlim"] is not None and "xlim" in pp and nan_bits(pp["xlim"]) != nan_bits(rp["xlim"]):
+        if rp["xlim"] is not None and "xlim" in pp and not same_nums(pp["xlim"], rp["xlim"], strict):
             bad.append(f"panel {i} xlim")
         kinds, rkinds = [d[0] for d in pp["draw"]], [d[0] for d in rp["draw"]]
         if kinds != rkinds:
@@ -113,7 +129,7 @@ def diffs(py: dict, r: dict) -> list[str]:
                 if key in ("labels", "message") or kind == "grid":
                     if list(a[key]) != list(b[key]) if key == "labels" else a[key] != b[key]:
                         bad.append(f"panel {i} {kind}#{j} {key}")
-                elif nan_bits(a[key]) != nan_bits(b[key]):
+                elif not same_nums(a[key], b[key], strict):
                     bad.append(f"panel {i} {kind}#{j} {key}")
     return bad
 
@@ -171,9 +187,9 @@ def test_qqmath_merMod(case):
 def test_plot_controls():
     """Each mechanism can fail: wrong id level, wrong default abline, other quantiles."""
     m = model("sleepstudy")
-    assert diffs(plots.plot_merMod_data(m, id=0.1), r_plot("sleepstudy", "plot_id")) != []
-    assert diffs(plots.plot_merMod_data(m, abline=None), r_plot("sleepstudy", "plot")) != []
-    assert diffs(plots.qqmath_merMod_data(m, id=0.1), r_plot("sleepstudy", "qq_id")) != []
+    assert diffs(plots.plot_merMod_data(m, id=0.1), r_plot("sleepstudy", "plot_id"), strict=True) != []
+    assert diffs(plots.plot_merMod_data(m, abline=None), r_plot("sleepstudy", "plot"), strict=True) != []
+    assert diffs(plots.qqmath_merMod_data(m, id=0.1), r_plot("sleepstudy", "qq_id"), strict=True) != []
 
 
 # ---- ranef plots ------------------------------------------------------------------------
@@ -183,10 +199,11 @@ def _rexp(v):
     return np.array([math.exp(t) for t in v])            # R's exp = libm (pitfall 115)
 
 
-def _list_diffs(py: dict, case: str, k: str) -> list[str]:
+def _list_diffs(py: dict, case: str, k: str, strict: bool = False) -> list[str]:
     _, T = fixture(case)
     assert list(py) == T[k + "_names"]
-    return [f"{nx}: {d}" for nx in py for d in diffs(py[nx], r_plot(case, f"{k}_{nx}"))]
+    return [f"{nx}: {d}" for nx in py for d in diffs(py[nx], r_plot(case, f"{k}_{nx}"),
+                                                          strict=strict)]
 
 
 @pytest.mark.parametrize("case", CASES)
@@ -216,12 +233,12 @@ def test_ranef_plot_controls():
     """level, transf (numpy exp, pitfall 115) and the level order must be able to fail."""
     from lme4python import ranef
     re = ranef(model("sleepstudy"))
-    assert _list_diffs(plots.dotplot_ranef_data(re, level=0.9), "sleepstudy", "dot") != []
-    assert _list_diffs(plots.dotplot_ranef_data(re, transf=np.exp), "sleepstudy", "dot_exp") != []
+    assert _list_diffs(plots.dotplot_ranef_data(re, level=0.9), "sleepstudy", "dot", strict=True) != []
+    assert _list_diffs(plots.dotplot_ranef_data(re, transf=np.exp), "sleepstudy", "dot_exp", strict=True) != []
     d = plots.dotplot_ranef_data(re)
     d["Subject"]["ylevels"] = sorted(d["Subject"]["ylevels"])
-    assert _list_diffs(d, "sleepstudy", "dot") != []
-    assert _list_diffs(plots.qqmath_ranef_data(re, level=0.9), "sleepstudy", "qqre") != []
+    assert _list_diffs(d, "sleepstudy", "dot", strict=True) != []
+    assert _list_diffs(plots.qqmath_ranef_data(re, level=0.9), "sleepstudy", "qqre", strict=True) != []
 
 
 def test_grid_native_range():
@@ -271,7 +288,7 @@ def test_xyplot_profile_controls():
     lines = dict(p["draw"])["lines"]
     lo, hi = p["xlim"]
     p["xlim"] = np.array([lo - 0.01 * (hi - lo), hi])
-    assert diffs(d, r_plot("penicillin", "prof")) != []
+    assert diffs(d, r_plot("penicillin", "prof"), strict=True) != []
     assert diffs(plots.xyplot_profile_data(pr, conf=(0.5, 0.8, 0.9, 0.95, 0.98)),
                  r_plot("penicillin", "prof")) != []
     assert len(lines["x"]) == 101
@@ -322,11 +339,11 @@ def test_densityplot_profile(case):
 def test_densityplot_controls(monkeypatch):
     """A shifted upper bound or numpy's exp in dnorm (pitfall 115) must fail."""
     pr = prof("sleepstudy")
-    assert diffs(plots.densityplot_profile_data(pr, upper=0.998), r_plot("sleepstudy", "dens")) != []
+    assert diffs(plots.densityplot_profile_data(pr, upper=0.998), r_plot("sleepstudy", "dens"), strict=True) != []
     assert plots._dnorm(1.5) == 0.12951759566589174          # R: sprintf("%.17g", dnorm(1.5))
     monkeypatch.setattr(plots, "_dnorm",
                         lambda x: plots._M_1_SQRT_2PI * float(np.exp(np.array([-0.5 * x * x]))[0]))
-    assert diffs(plots.densityplot_profile_data(pr), r_plot("sleepstudy", "dens")) != []
+    assert diffs(plots.densityplot_profile_data(pr), r_plot("sleepstudy", "dens"), strict=True) != []
 
 
 @pytest.mark.parametrize("case", CASES)
