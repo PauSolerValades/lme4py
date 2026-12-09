@@ -1,4 +1,7 @@
 Tests: `/tmp/lme4venv/bin/python -m pytest -q tests/test_plots_splom.py tests/test_plots_lmlist.py tests/test_p1_predict.py tests/test_p1_plots_audit.py` (full suite: `/tmp/lme4venv/bin/python -m pytest -q`)
+
+> Integrated into DESIGN, pitfalls and ROADMAP after merge;
+> DESIGN entries are authoritative.
 Repro: `tools/regen_fixtures.sh gen_fixture_plots.R gen_fixture_p1.R` (or `PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_{plots,p1}.R`); GQN attempt: `tools/gqn_regen_attempt.R` (header: needs SparseGrid 0.8.2 in a temp lib)
 
 # Track P1 — polish: splom, lmList plots, re-audit vs lme4 2.1-0, GQN at build time

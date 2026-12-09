@@ -1109,3 +1109,26 @@ p_i/q_i/m_i/ALL, calling getME "devfun", anova(m)), after the warnings R gives f
 - **N2-7** update(<nlmer>) refits with nlmer(**call); a new formula: NotImplementedError.
 - **N2-8** H6: no `Data:`/`Control:` lines. **N2-9** devCrit: REML=TRUE on a non-LMM is
   R's error; getME devarg has R's names (theta + fixef for non-LMMs) and R's length error.
+
+## D42 — `DESIGN` Track P1 `DECIDED`
+
+### D42 — `DESIGN` Track P1: splom, lmList plots, re-audit vs 2.1-0 `DECIDED`
+
+`plots.splom_profile_data` (splom.thpr incl. `cont()`'s periodic-spline contours),
+3+-term `plot(ranef)`/`plot(coef)` (lattice splom), `plot_lmList4_data` (nlme's plot.lmList),
+`plot_lmList4_confint_data`: bitwise vs R 2.1-0 draw-time calls (tests/test_plots_splom.py,
+tests/test_plots_lmlist.py; fixtures plots/splom_*, lmlist_*). Re-audit of earlier
+deviations (tests/test_p1_*.py, fixtures plots/audit_*, p1/): R's stats-family link
+inverses with their clamps (`glmer.linkinv`, supersedes D32's C++ fallback), na.exclude id
+labels with R's NA entries, lattice panel errors, shingle/factor conditioning, the profile
+fallbacks (NULL spline, failed backward spline), glmer restart_edge text, glmerControl
+fields. GQN stays shipped data (E8): lme4's weights match no SparseGrid 0.8.x variant
+(tools/gqn_regen_attempt.R). Closure links (cloglog, sqrt, 1/mu^2): ESCALATION_P1.
+- **P1-1** splom = D35 plot dict + `varnames`; `panels` = cells in R's order with `i`, `j`
+  (0-based), `kind` (lower/upper/diag/blank), own `xlim`/`ylim`; data only (D34).
+- **P1-2** `plot_lmList4_data`, `plot_lmList4_confint_data(ci, order)` (order 1-based as R).
+- **P1-3** R's NA label = None. **P1-4** panel error = draw entry `("error", {"message"})`.
+- **P1-5** `glmer.linkinv` = R's make.link per link. **P1-6** numeric conditioning = shingle
+  (`{ v }`), factor levels with unused dropped. **P1-7** glmerControl takes lmerControl's
+  fields. **P1-8** densityplot with an unreliable parameter: R's warning then R's error.
+- Supersedes D35 Z5's "no failed-spline fallback, no splom, no lmList plots".

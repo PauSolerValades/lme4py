@@ -1015,3 +1015,44 @@ generator before adding to it, and check that the old fixtures come back byte fo
 
 R formats 1e-4 as `1e-04` in paste()/warning() (15 significant digits, fixed vs
 scientific by width); a hand-written Python message with "0.0001" is not R's text.
+
+## 156. `x[c(TRUE, NA)]` keeps an NA element
+
+plot.merMod's `x[ids]` with NA ids (na.exclude
+residuals) adds NA points and NA labels; dropping NA ids loses R's entries.
+**Check:** an na.exclude fit with `id =`, compare the text call's length.
+
+## 157. lattice does not stop on a panel error
+
+`if (any(<NA>))` inside a panel is caught
+by `panel.error`: the message is drawn, the panel's later calls vanish, `print()`
+succeeds. **Check:** trace `panel.error` when recording drawing calls.
+
+## 158. A stats family's link inverse clamps
+
+logit at ±30, probit/cauchit at
+`-qnorm(eps)`/`-qcauchy(eps)`, log at `pmax(., eps)`. **Check:** predict(newdata,
+type = "response") with eta beyond ±40.
+
+## 159. `residuals.glm` is 0 when there are no residual degrees of freedom
+
+**Check:** a
+saturated per-group glm in lmList.
+
+## 160. nlme's lmList fitted/residuals are in group blocks (origOrder), labels in row
+     order
+
+**Check:** plot an lmList fitted to reversed rows.
+
+## 161. A numeric conditioning variable is a shingle
+
+Strips are `{ v }`, panels the
+sorted unique values. **Check:** `plot(m, form | <numeric>)`.
+
+## 162. A "needs the C version" note can be wrong
+
+R 4.5.3's `seq.int(a, b, length.out)`
+gives seq.default's bits. **Check:** random inputs vs R before porting a variant.
+
+Update for pitfall 136 (GQN): SparseGrid reproduces lme4's nodes but not its raw per-node
+weight sums either (finding 6), so no normalization order can fix it.

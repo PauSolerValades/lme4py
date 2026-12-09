@@ -130,3 +130,15 @@ only if the generated table is **bitwise** R's `GQN`; otherwise ship the data fi
 
 Extend E6 A: measured tolerances (>= 10x the observed maxima) for the
 BLAS-dependent lmList tests on wheels only; dev builds stay bitwise.
+
+## E10 — glmer with R-closure links: cloglog, sqrt, 1/mu^2 (Track P1) `OPEN` (owner)
+
+R 2.1-0 fits `binomial("cloglog")`, `poisson("sqrt")` and `inverse.gaussian`
+(`1/mu^2`); lme4 evaluates those links through **R closures** in the family object,
+which our C core refuses ("link not supported", D30).
+Options: **A** family/link callbacks in the C API (as D39's nlmer callback; general,
+R's own path) — recommended; **B** extra C++ link classes (small, but not R's
+mechanism: bitwise equality must be shown per case, other links stay refused);
+**C** keep refusing (documented deviation). Evidence:
+`tools/gen_fixture_p1.R` section 2, `tests/test_p1_predict.py::test_closure_links_escalated`.
+Post-fit `predict(type="response")`/`simulate` for those links already work (P1).
