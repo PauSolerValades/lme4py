@@ -7,7 +7,8 @@
 #      the trace phase codes are those of tools/gen_fixture_glmer.R (its recorder, verbatim).
 # Genuineness: the traced fit must be identical() to an untraced one. `halvings` = number of
 # "Entering step halving loop" lines lme4's C++ prints in a separate verbose = 3 fit;
-# verbose3_lines / verbose3_md5: that fit's whole capture.output text (writeLines'd).
+# verbose3_lines / verbose3_md5: that fit's whole capture.output text (writeLines'd);
+# pirls_retried: PIRLS runs that threw after step-halving and were retried by profilePhi.
 suppressMessages(library(lme4)); stopifnot(packageVersion("lme4") == "2.1.0")  # oracle pin (AGENTS.md)
 stopifnot(packageVersion("reformulas") == "0.4.4", packageVersion("Matrix") == "1.7.5",
           getRversion() == "4.5.3", getOption("width") == 80L, getOption("digits") == 7L)
@@ -93,7 +94,11 @@ verbose3 <- function(expr) {
     v <- expr; v$verbose <- 3L
     txt <- capture.output(m <- suppressWarnings(suppressMessages(eval(v, globalenv()))))
     f <- tempfile(); writeLines(txt, f); md5 <- unname(tools::md5sum(f)); unlink(f)
-    c(sum(grepl("Entering step halving loop", txt, fixed = TRUE)), length(txt), md5)
+    h <- grep("Entering step halving loop", txt, fixed = TRUE)
+    ## a pwrssUpdate that throws (runtime_error) after halving is caught by profilePhi and
+    ## restarted: its halving line is followed directly by a fresh "step 0"
+    retried <- sum(txt[h + 1L] == "*** pwrssUpdate step 0", na.rm = TRUE)
+    c(length(h), length(txt), md5, retried)
 }
 
 ## expr: the glmer() call as a user types it (pitfall 153), evaluated in the global env
@@ -152,7 +157,8 @@ run_fit <- function(tag, expr, data) {
              paste0("warnings\t", paste(gsub("\n", "\\\\n", warns), collapse = "\t")),
              paste0("messages\t", paste(gsub("\n", "\\\\n", msgs), collapse = "\t")),
              paste0("halvings\t", nh),
-             paste0("verbose3_lines\t", v3[2]), paste0("verbose3_md5\t", v3[3]))
+             paste0("verbose3_lines\t", v3[2]), paste0("verbose3_md5\t", v3[3]),
+             paste0("pirls_retried\t", v3[4]))
     writeLines(txt, file.path(out, "facts.txt"))
     writeLines(c(paste0("# Track Q1 glmer fixture: ", tag, "; lme4 2.1-0, R 4.5.3; tools/gen_fixture_q1.R"),
                  paste0("# trace_phase codes: ",

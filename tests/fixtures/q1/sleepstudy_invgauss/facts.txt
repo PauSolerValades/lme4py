@@ -9,3 +9,4 @@ messages	boundary (singular) fit: see help('isSingular')\n
 halvings	0
 verbose3_lines	144721
 verbose3_md5	ddb7e39ec239e075f33f75eac19fa6cb
+pirls_retried	0

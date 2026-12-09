@@ -265,6 +265,23 @@ def test_verbose3_text_and_step_halvings_as_R(case, capfd) -> None:
     assert hashlib.md5(out.encode()).hexdigest() == T["verbose3_md5"][0]
 
 
+def test_retryable_pirls_failure_still_retries(capfd) -> None:
+    """DESIGN E11: lme4's PIRLS failures are std::runtime_errors, which profilePhi catches and
+    retries (at the last good phi; a second failure gives the devfun value 1e10). cake /
+    inverse.gaussian: R retries 18 PIRLS runs, 9 devfun calls return 1e10, and the fit
+    succeeds; ours does the same, with R's devfun trace."""
+    T = facts("cake_invgauss_halving")
+    capfd.readouterr()
+    R, m, trace, _, _ = fit("cake_invgauss_halving", verbose=3)
+    lines = capfd.readouterr().out.splitlines()
+    retried = sum(lines[i + 1] == "*** pwrssUpdate step 0" for i, l in enumerate(lines[:-1])
+                  if l == "pwrssUpdate: Entering step halving loop")
+    assert retried == int(T["pirls_retried"][0]) == 18
+    assert sum(v == 1e10 for _, _, v, _ in trace) == int((R["trace_deviance"] == 1e10).sum()) == 9
+    assert first_trace_diff(trace, R) is None
+    assert bits(list(m.fixef.values())) == bits(R["fixef"])
+
+
 @pytest.mark.parametrize("case", ERRORS)
 def test_R_errors(case) -> None:
     """R's error, R's text, and the documented Python class (DESIGN E11). Dyestuff /

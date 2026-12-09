@@ -9,3 +9,4 @@ messages
 halvings	0
 verbose3_lines	1841
 verbose3_md5	c8c4c755976bd54e79c0ad5e7ecda273
+pirls_retried	0
