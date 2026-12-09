@@ -12,7 +12,7 @@ We do not link Python to R. R's `lme4` exposes its C++ core to R code through
 symbols (`src/capi/exports.map`). The rule of the port is: **the C entry points
 do what R's `.Call` entries do**, argument for argument, mutation for mutation.
 
-## 2. The contract (as of `LME4_CAPI_VERSION` 11)
+## 2. The contract (as of `LME4_CAPI_VERSION` 12)
 
 - **Types.** R's `SEXP`/`Rcpp::NumericMatrix`/`as<Map>(...)` become plain structs
   over *caller-owned* memory: `lme4_dvec {double *x; int len}`,
@@ -53,6 +53,7 @@ do what R's `.Call` entries do**, argument for argument, mutation for mutation.
 | 9 | `lme4_glm_wrss` | GLMM `sigma` must use the core's `d_wrss` (Eigen order), not a numpy sum |
 | 10 | `lme4_glm_phi`; 9/10-arg Laplace/AGQ; `dispProfile`, `maxPhiIter`, `qEff` | lme4 2.1-0: dispersion estimate, PIRLS refresh |
 | 11 | `nls_Create` (with a **model callback**), `nls_Laplace`, `nls_updateMu`, `nls_wrss`, `nlmerLaplace` | nlmer (D39) |
+| 12 | family constructor takes the five model callbacks (`linkfun`, `linkinv`, `mu.eta`, `variance`, `dev.resids`) | E10 = A (D42): R's closure links (`cloglog`, `sqrt`, `1/mu^2`) |
 
 ## 4. Where the ABI forced a compromise
 
@@ -71,13 +72,26 @@ These are deliberate, documented divergences from R — not omissions:
    exception) and must keep its own error detail in `void *env`. Rationale: a
    C++ exception thrown through a C frame is undefined behaviour, and R's
    `longjmp` equivalent does not exist here.
-3. **No aliasing side effects where R has them.** R's `Lambdat` is passed by
+3. **R's error taxonomy is preserved exactly** (E11). lme4 signals errors in three
+   classes: `Rcpp::stop` -> `Rcpp::exception` (fatal, 1 site), `std::invalid_argument`
+   (fatal, caller's fault), and `std::runtime_error` (**retryable**: only
+   `profilePhi`'s two catches read it, and only the PIRLS/step-halving failures are
+   meant to be). A flattened port — everything as `std::runtime_error` — makes
+   `profilePhi` retry what R refuses to retry (the Dyestuff / inverse.gaussian fit
+   then ran on to NaN instead of stopping). Hence `src/core/errors.h`'s
+   `lme4::RcppStopped` for the `Rcpp::stop` sites, `std::invalid_argument` where
+   upstream uses it, `std::runtime_error` only where upstream's are retryable;
+   `guard()` maps `invalid_argument` -> `LME4_ERR_ARGUMENT` (Python `ValueError`) and
+   every other `std::exception` -> `LME4_ERR_RUNTIME` (Python `RuntimeError`).
+   Corollary for future ports: **check the upstream error class at every site**
+   (`throw runtime_error(...)` without `std::` is easy to miss).
+4. **No aliasing side effects where R has them.** R's `Lambdat` is passed by
    reference into the profile's `merPredD`, so `profile(m)` silently mutates the
    fit (E7). We copy (D9, E7 = A): the *values* are R's, the object stays sane.
-4. **Buffers copied on construct, mutated after.** R's `merPredD$new` and
+5. **Buffers copied on construct, mutated after.** R's `merPredD$new` and
    `glmResp$initializePtr` share the caller's `SEXP`; we map the same memory
    (D9 keeps the copy only where the side effect is a bug, cf. 3).
-5. **R object machinery is out of scope** (`mark`/`protect`/`gc`, `isNewMerMod`,
+6. **R object machinery is out of scope** (`mark`/`protect`/`gc`, `isNewMerMod`,
    `forceNewMerMod`): Python owns lifetimes; each `*_Create` is paired with a
    `*_free` and the Python wrapper keeps the numpy buffers alive.
 
