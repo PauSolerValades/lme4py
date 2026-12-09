@@ -1,0 +1,10 @@
+plots	plot	plot_id
+plot_xlab	Fitted values
+plot_ylab	Standardized residuals
+plot_npanel	1
+plot_calls	1:grid	1:points	1:abline
+plot_id_xlab	Fitted values
+plot_id_ylab	Standardized residuals
+plot_id_npanel	1
+plot_id_c3_message	missing value where TRUE/FALSE needed
+plot_id_calls	1:grid	1:points	1:error

@@ -73,7 +73,8 @@ REC <- new.env(); REC$depth <- 0L; REC$calls <- list()
         text = list(x = g("x"), y = g("y"), labels = g("labels")),
         segments = list(x0 = g("x0"), y0 = g("y0"), x1 = g("x1"), y1 = g("y1")),
         abline = list(a = g("a"), b = g("b"), h = g("h"), v = g("v")),
-        grid = list(h = g("h"), v = g("v")))
+        grid = list(h = g("h"), v = g("v")),
+        error = list(message = conditionMessage(g("e"))))     # lattice's panel.error (Track P1)
     if (fn %in% c("points", "lines") && is.null(args$y)) {   # llines(<xyVector | matrix>): as
         xy <- xy.coords(args$x, NULL, recycle = TRUE)       # llines.default reads it (Track P1)
         args <- list(x = xy$x, y = xy$y)
@@ -89,7 +90,7 @@ local({
     ns <- asNamespace("lattice"); imp <- parent.env(asNamespace("lme4"))
     T <- c(lpoints.default = "points", llines.default = "lines",
            lsegments.default = "segments", ltext.default = "text",
-           panel.abline = "abline", panel.grid = "grid")
+           panel.abline = "abline", panel.grid = "grid", panel.error = "error")
     for (nm in names(T)) {
         tr <- bquote(.rec(.(T[[nm]])))
         suppressMessages(trace(nm, tracer = tr, exit = quote(.unrec()), where = ns, print = FALSE))
@@ -318,3 +319,38 @@ fact("plots", c("plotre", "plotcoef"))
 put_splom("plotre", quote(plot(ranef(m))[["Subject"]]))
 put_splom("plotcoef", quote(plot(coef(m))[["Subject"]]))
 close_case("sleepstudy, lmer REML Reaction ~ Days + (Days + I(Days^2) | Subject)")
+
+## ---- Track P1: plot.lmList4 (nlme's plot.lmList) and plot.lmList4.confint ----------------
+## put_trellis records as above; `<k>_error` = R's error for a call that fails.
+put_lml <- function(k, expr) {
+    pdf(NULL)                          # plot.lmList4 reads par("cex"): no Rplots.pdf
+    p <- tryCatch(eval(expr), error = function(e) e)
+    invisible(dev.off())
+    if (inherits(p, "error")) fact(paste0(k, "_error"), conditionMessage(p)) else put_trellis(k, p)
+}
+LML <- list(
+    list(case = "lmlist_ss", fm = quote(lmList(Reaction ~ Days | Subject, sleepstudy)),
+         plots = list(plot = quote(plot(fm)), plot_id = quote(plot(fm, id = 0.05)),
+                      plot_idlab = quote(plot(fm, id = 0.1, idLabels = paste0("o", 1:180))),
+                      plot_h = quote(plot(fm, abline = 1, grid = FALSE)),
+                      ci = quote(plot(confint(fm))), ci_ord = quote(plot(confint(fm), order = 1)),
+                      ci_pool = quote(plot(confint(fm, pool = TRUE), order = 2)))),
+    ## rows in reverse order: residuals come in group blocks (origOrder), labels per row
+    list(case = "lmlist_ssrev", fm = quote(lmList(Reaction ~ Days | Subject, sleepstudy[180:1, ])),
+         plots = list(plot = quote(plot(fm)), plot_id = quote(plot(fm, id = 0.05)),
+                      ci = quote(plot(confint(fm))))),
+    ## 42 groups whose fit fails (NULL): NA residuals and intervals
+    list(case = "lmlist_gtfail", fm = quote(lmList(TICKS ~ YEAR | LOCATION, grouseticks)),
+         plots = list(plot = quote(plot(fm)), plot_id = quote(plot(fm, id = 0.05)),
+                      ci = quote(plot(confint(fm))),
+                      ci_ord = quote(plot(confint(fm), order = 3)))),
+    list(case = "lmlist_cbpp", fm = quote(lmList(cbind(incidence, size - incidence) ~ period | herd,
+                                                 cbpp, family = binomial)),
+         plots = list(plot = quote(plot(fm)), plot_id = quote(plot(fm, id = 0.2)))))
+for (cs in LML) {
+    open_case(cs$case)
+    fm <- suppressWarnings(eval(cs$fm))
+    fact("plots", names(cs$plots))
+    for (k in names(cs$plots)) put_lml(k, cs$plots[[k]])
+    close_case(paste(cs$case, deparse(cs$fm)))
+}

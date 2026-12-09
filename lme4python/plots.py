@@ -746,6 +746,107 @@ def plot_coef_data(cf: dict) -> dict:
     return plot_ranef_data(reduced)
 
 
+# ---- lmList plots (Track P1) ------------------------------------------------------------
+
+def _lmlist_blocks(x, per_fit) -> np.ndarray:
+    """nlme's ``fitted/residuals.lmList`` (asList = FALSE): one block per group, in
+    ``origOrder`` (first appearance), NA for a failed fit; not the data's row order."""
+    from .lmfit import NA_REAL
+    names = list(x.fits)
+    counts = np.bincount(np.asarray(x.groups.codes)[np.asarray(x.groups.codes) >= 0],
+                         minlength=len(x.groups.levels))
+    n = dict(zip(x.groups.levels, counts))
+    blocks = []
+    for k in x.origOrder:
+        nm = names[int(k) - 1]
+        f = x.fits[nm]
+        blocks.append(np.full(n[nm], NA_REAL) if f is None else
+                      np.asarray(per_fit(f), dtype=np.float64))
+    return np.concatenate(blocks) if blocks else np.zeros(0)
+
+
+def plot_lmList4_data(x, form: str | None = None, abline=_MISSING, id=None, idLabels=None,
+                      grid: bool | None = None) -> dict:
+    """R ``plot(<lmList4>, form, abline, id, idLabels, grid)`` (nlme's plot.lmList, as lme4
+    uses it): pooled Pearson residuals (``resid(., type = "pool")``) against fitted values,
+    both in nlme's group-block order (``origOrder``); default labels for ``id`` are the
+    groups in the data's row order, as R pairs them. ``form``: None (R's default) only."""
+    from .lmfit import NA_REAL
+    from .lmlist import _resid, pooledSD
+    if form is not None:
+        raise NotImplementedError("plot of an lmList: only the default form "
+                                  "resid(., type = \"pool\") ~ fitted(.) is implemented")
+    if abline is _MISSING:
+        abline = (0.0, 0.0)
+    if grid is None:
+        grid = True
+    psd = float(pooledSD(x))
+    xv = _lmlist_blocks(x, lambda f: f.fitted_values)
+    yv = _lmlist_blocks(x, lambda f: _resid(f) / psd)
+    draw = [("grid", {"h": 3, "v": 3})] if grid else []
+    draw.append(("points", {"x": xv, "y": yv}))
+    if id is not None:
+        if isinstance(id, bool) or not isinstance(id, (int, float)):
+            raise NotImplementedError("'id' as a formula is not implemented; give a number")
+        if id <= 0 or id >= 1:
+            raise ValueError("'id' must be between 0 and 1")
+        na = np.isnan(yv)                                   # failed groups: NA in id
+        with np.errstate(invalid="ignore"):
+            ids = np.abs(yv) > -qnorm(id / 2)
+        if idLabels is None:
+            g = x.groups
+            labels = [g.levels[c] if c >= 0 else "NA" for c in np.asarray(g.codes)]
+        else:
+            labels = [_as_character(v) for v in idLabels]
+            if len(labels) != len(ids):
+                raise ValueError("'idLabels' of incorrect length")
+        if ids.any():                       # x[ids]: an NA index gives an NA element
+            sel = ids | na
+            draw.append(("text", {"x": np.where(na, NA_REAL, xv)[sel],
+                                  "y": np.where(na, NA_REAL, yv)[sel],
+                                  "labels": [None if n else l
+                                             for l, k, n in zip(labels, sel, na) if k]}))
+        elif na.any():                      # if (any(<NA>)): lattice's panel.error
+            draw.append(("error", {"message": "missing value where TRUE/FALSE needed"}))
+            return {"xlab": "Fitted values", "ylab": "Standardized residuals", "main": None,
+                    "panels": [{"strip": None, "x": xv, "y": yv, "draw": draw}]}
+    if abline is not None:
+        ab = np.atleast_1d(np.asarray(abline, dtype=np.float64))
+        draw.append(("abline", {"a": float(ab[0]), "b": float(ab[1])}) if len(ab) == 2
+                    else ("hline", {"y": ab}))
+    return {"xlab": "Fitted values", "ylab": "Standardized residuals", "main": None,
+            "panels": [{"strip": None, "x": xv, "y": yv, "draw": draw}]}
+
+
+def plot_lmList4_confint_data(ci, order: int | None = None) -> dict:
+    """R ``plot(confint(<lmList4>), order)`` (plot.lmList4.confint): one panel per
+    coefficient; groups on the y axis (``ylevels``, at y = 1..n), each group's interval
+    as ticks at both ends joined by a segment, a horizontal line per drawn end.
+    ``order``: 1-based coefficient (as R) whose interval sums order the groups."""
+    arr = np.asarray(ci.values, dtype=np.float64)
+    groups, _, coefs = ci.dimnames
+    ng, ne, nc = arr.shape
+    levs = list(groups)
+    if order is not None and round(order) in range(1, nc + 1):     # R's round(): even
+        s = arr[:, 0, round(order) - 1] + arr[:, 1, round(order) - 1]   # rowSums, 2 terms
+        levs = [levs[k] for k in np.argsort(s, kind="stable")]        # NA last
+    pos = {g: float(k + 1) for k, g in enumerate(levs)}
+    gy = np.array([pos[g] for g in groups] * ne)
+    panels = []
+    for k, nm in enumerate(coefs):
+        xv = arr[:, :, k].ravel(order="F")
+        ok = ~np.isnan(xv)
+        xx, yy = xv[ok], gy[ok]
+        nams = np.unique(yy)                       # tapply(xx, yy, .): levels sorted
+        lo = np.array([xx[yy == v].min() for v in nams])
+        hi = np.array([xx[yy == v].max() for v in nams])
+        draw = [("hline", {"y": yy}), ("points", {"x": xx, "y": yy}),
+                ("segments", {"x0": lo, "y0": nams, "x1": hi, "y1": nams})]
+        panels.append({"strip": nm, "x": xv, "y": gy, "draw": draw})
+    return {"xlab": "intervals", "ylab": None, "main": None, "ylevels": levs,
+            "panels": panels}
+
+
 def plot_allFit_data(x, abbr: int | None = 16) -> dict:
     """lme4 2.0-6 ``plot.allFit(x, abbr)`` (internal, not registered as a method;
     ggplot2): one panel per fixed effect, each optimizer's estimate (x) against the

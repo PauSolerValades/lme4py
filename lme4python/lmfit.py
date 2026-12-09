@@ -544,7 +544,8 @@ def glm(formula: str, data: Mapping[str, Any], family, weights=None, offset=None
                 wt, None if fx.offset is None else off, y, family=fam, prior_weights=weights,
                 deviance=dev, null_deviance=nulldev, iter=it, df_null=n_ok - int(intercept),
                 converged=conv, boundary=boundary)
-    out.extra["deviance_resid"] = np.where(y > mu, d, -d)
+    # residuals.glm(type = "deviance"): all 0 when df.residual is 0 (a saturated group)
+    out.extra["deviance_resid"] = np.where(y > mu, d, -d) if out.df_residual > 0 else np.zeros(len(mu))
     return out
 
 

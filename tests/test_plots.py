@@ -68,6 +68,8 @@ def r_plot(case: str, k: str) -> dict:
                 draw.append(("hline", {"y": a["h"]}))
             if "v" in a:
                 draw.append(("vline", {"x": a["v"]}))
+        elif fn == "error":                                  # lattice's panel.error (Track P1)
+            draw.append(("error", {"message": T[f"{k}_c{j}_message"][0]}))
         else:
             raise AssertionError(fn)
     out["panels"] = panels
@@ -108,7 +110,7 @@ def diffs(py: dict, r: dict) -> list[str]:
                 bad.append(f"panel {i} {kind}#{j} keys {sorted(a)} != {sorted(b)}")
                 continue
             for key in a:
-                if key == "labels" or kind == "grid":
+                if key in ("labels", "message") or kind == "grid":
                     if list(a[key]) != list(b[key]) if key == "labels" else a[key] != b[key]:
                         bad.append(f"panel {i} {kind}#{j} {key}")
                 elif nan_bits(a[key]) != nan_bits(b[key]):

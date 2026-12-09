@@ -1,0 +1,15 @@
+plots	plot	plot_id	ci
+plot_xlab	Fitted values
+plot_ylab	Standardized residuals
+plot_npanel	1
+plot_calls	1:grid	1:points	1:abline
+plot_id_xlab	Fitted values
+plot_id_ylab	Standardized residuals
+plot_id_npanel	1
+plot_id_c3_labels	352	332	332	308	308
+plot_id_calls	1:grid	1:points	1:text	1:abline
+ci_xlab	intervals
+ci_npanel	2
+ci_condlevels	(Intercept)	Days
+ci_ylevels	308	309	310	330	331	332	333	334	335	337	349	350	351	352	369	370	371	372
+ci_calls	1:abline	1:points	1:segments	2:abline	2:points	2:segments
