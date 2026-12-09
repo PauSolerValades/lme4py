@@ -39,7 +39,7 @@ every module → ok.
 | nested `(1 | a/b)` idLabels (Z3) | `interaction(b:a, a)` labels | — | already equal (verified) |
 | two terms for one factor: dotplot / qqmath / plot(ranef) (Z3) | dotplot works; qqmath with condVar errors | dotplot equal; qqmath NotImplementedError | dotplot verified; qqmath raises ValueError with R's message |
 | qqmath(ranef) with ties (Z3) | works | — | already equal (singular Dyestuff2: dotplot, qqmath ±condVar) |
-| `plot(m, form | <column>)` non-grouping (Z3) | numeric → shingle, strips `{ v }`; factor → its levels, unused dropped | strips `"0"`; a factor column crashed (repr as level) | ported (sleepstudy `| Days`, cbpp `| period`, a level no row uses) |
+| `plot(m, form | <column>)` non-grouping (Z3) | numeric → shingle, strips `{ v }`; factor → its levels, unused dropped | strips `"0"`; an RFactor column became one panel named by its repr | ported (sleepstudy `| Days`, cbpp `| period`, a level no row uses) |
 | densityplot "try harder" bound (Z3) | works | — | already equal (`profile(alphamax = 0.1)`) |
 | profiles with failed splines (Z3) | xyplot: raw-profile lines + "+" points + warning, `approx()` for the points; splom drops the parameter; densityplot with a failed backward spline errors | NotImplementedError | ported (NULL forward spline on Dyestuff; varianceProf of sleepstudy) |
 | glmer `restart_edge` (Y2) | stops: "restart_edge not implemented for optimizeGlmer yet" | text without "yet"; `glmerControl(restart_edge = TRUE)` itself raised TypeError | R's text; glmerControl accepts every lmerControl field (glmer defaults) |
