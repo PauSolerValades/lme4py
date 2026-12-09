@@ -1,4 +1,7 @@
 Tests: `/tmp/lme4venv/bin/python -m pytest -q tests/test_nlmer_post.py` (125 tests; full suite: `/tmp/lme4venv/bin/python -m pytest -q`)
+
+> Integrated into DESIGN, pitfalls and ROADMAP after merge;
+> DESIGN entries are authoritative.
 Repro: `LOGDIR=$(mktemp -d) tools/regen_fixtures.sh gen_fixture_nlmer_post.R gen_fixture_plots.R` (needs R; byte-identical on re-run, checked with md5sum / git status)
 
 # Track N2 — nlmer post-fit surface vs R lme4 2.1-0

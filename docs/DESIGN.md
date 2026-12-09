@@ -1083,3 +1083,29 @@ ChickWeight, a deriv() model, NA + subset), construction state, 11 R errors, ver
   SVD; model frame via rformula.fixed_part.
 - `rho$u0` is the predictor's own u0 (R aliases it): every devfun call warm-starts PRSS.
 - merPredDCreate's validation accepts N = n s (nlmer's stacked X).
+
+## D41 — `DESIGN` Track N2: nlmer post-fit `DECIDED`
+
+After an nlmer fit, everything lme4 2.1-0 supports equals R bitwise (tests/test_nlmer_post.py,
+fixtures nlmer_post/ + plots/nlmer_orange, generator tools/gen_fixture_nlmer_post.R):
+summary object + text (`nlmerMod`, isLmer FALSE), print, vcov (Hessian, R's fallback
+warning, use.hessian = FALSE), Wald confint, ranef + condVar, coef, VarCorr (+ print),
+fitted, residuals, predict (no newdata; newdata with re.form = NA = R's n x p matrix of beta
+rows), logLik/AIC/BIC/deviance/nobs/ngrps/df.residual, predicates, all 48 getME names,
+anova between nlmer fits, update, plot data, Z2 helpers. What 2.1-0 cannot do raises R's
+error message verbatim (predict(newdata), simulate, profile, confint profile/boot, bootMer,
+refit, partial residuals, REMLcrit, hatvalues, cooks.distance, influence, getME mmList/
+p_i/q_i/m_i/ALL, calling getME "devfun", anova(m)), after the warnings R gives first.
+- **N2-1** R's "cannot do" errors -> NotImplementedError, R's stop/stopifnot checks ->
+  ValueError, "no applicable method" -> TypeError; messages verbatim, artefacts included
+  (`nlmm.NLMM_ERRORS`).
+- **N2-2/3** predict(newdata, re.form = NA) = tile(beta) (R's X is the intercept column);
+  predict(newdata) with random effects: "object '<first term's first parameter>' not found".
+- **N2-4** getME(m, "devfun") returns a callable raising R's "object 'dpars' not found".
+- **N2-5** ranef reads the live pp$b(1) for nlmer (m.b stays b(0) = getME "b");
+  `m._u_slot` = R's object@u = u(0).
+- **N2-6** summary calls vcov twice as R (two warnings; `$vcov` uses the default
+  use.hessian). vcov gives R's fallback warning; "differ by >1e-04".
+- **N2-7** update(<nlmer>) refits with nlmer(**call); a new formula: NotImplementedError.
+- **N2-8** H6: no `Data:`/`Control:` lines. **N2-9** devCrit: REML=TRUE on a non-LMM is
+  R's error; getME devarg has R's names (theta + fixef for non-LMMs) and R's length error.

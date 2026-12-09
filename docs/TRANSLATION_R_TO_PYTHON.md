@@ -980,3 +980,38 @@ Put both positions in one
 
 R's Rprintf is visible at once; a port's
 printf captured on fd 1 lost its tail until flushed per line.
+
+## 150. Two accessors can read different states of the same fit
+
+R's `ranef()` uses `object@pp$b(1)` while `getME(m, "b")` and `object@u` hold the
+`fac = 0` state. They agree when the last PRSS step is zero (lmer, glmer) and differ for
+nlmer (1e-7 relative). Read each accessor's source; do not reuse a stored `b`.
+
+## 151. A summary method can call the same helper twice, and warn twice
+
+`summary.merMod` calls `vcov()` for the standard errors and again for `$vcov`; each
+call gives the Hessian fallback warning. Count R's warnings, not distinct ones.
+
+## 152. A Matrix object's slot is not its `as.matrix()`
+
+`as(V, "corMatrix")` computes both triangles of `@x` (`x/sd/rep(sd, each = n)`);
+`as.matrix()` of the symmetric result copies one triangle. Record the representation
+the Python object claims to hold (here `@x`), not a conversion of it.
+
+## 153. R's error text can depend on how the call was built
+
+`do.call(nlmer, list(<formula object>, Orange))` stores a formula object in `m@call`;
+methods that re-evaluate the call (predict(newdata), simulate, bootMer) then fail with
+"the condition has length > 1" instead of the error a user who typed the call sees.
+Build oracle calls as a user types them (formula as language, data as a symbol).
+
+## 154. A generator you did not touch may no longer run
+
+A one-line edit (the oracle pin) turned `library(lattice)` into part of a comment in
+gen_fixture_plots.R; its fixtures were still in git, so nothing noticed. Run a
+generator before adding to it, and check that the old fixtures come back byte for byte.
+
+## 155. `paste(1e-4)` is "1e-04"
+
+R formats 1e-4 as `1e-04` in paste()/warning() (15 significant digits, fixed vs
+scientific by width); a hand-written Python message with "0.0001" is not R's text.
