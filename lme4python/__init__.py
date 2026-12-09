@@ -93,3 +93,6 @@ from .plots import (densityplot_profile_data, dotplot_coef_data, plot_allFit_dat
                     plot_coef_data)
 __all__ += ["densityplot_profile_data", "dotplot_coef_data", "plot_allFit_data",  # Track Z3
             "plot_coef_data"]
+from .plots import (plot_lmList4_confint_data, plot_lmList4_data,  # Track P1
+                    splom_profile_data)
+__all__ += ["plot_lmList4_confint_data", "plot_lmList4_data", "splom_profile_data"]  # Track P1
