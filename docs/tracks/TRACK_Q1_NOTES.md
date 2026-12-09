@@ -3,21 +3,47 @@ Repro: `PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla to
 
 # Track Q1 notes — E10 = A: family/link callbacks (cloglog, sqrt, 1/mu^2 fit)
 
-## Escalated first
+## E11 (owner decision on ESCALATION_Q1): R's error taxonomy, implemented
 
-- **ESCALATION_Q1** (`docs/tracks/ESCALATION_Q1.md`): our `merPredD::updateDecomp` throws
-  `std::runtime_error` where lme4 calls `Rcpp::stop` (an `Rcpp::exception`, *not* a
-  `runtime_error`); lme4's `profilePhi` catches only `std::runtime_error`, so R stops and we retry.
-  Seen on `glmer(Yield ~ 1 + (1 | Batch), Dyestuff, inverse.gaussian)`: R stops with "Downdated
-  VtV is not positive definite"; ours goes on to NaN. Fix needs `src/core/predModule.cpp`
-  (not granted). Test kept as `xfail(strict=True)`. CHOLMOD errors (`chm_check`) have the same
-  shape.
+Inventory (grep of lme4 2.1-0 `src/*.{cpp,h}` vs ours, external.cpp sites in `src/capi`):
+upstream has 1 `Rcpp::stop`, 23 `throw ... invalid_argument`, 12 `throw ... runtime_error`, no
+`Rf_error`. Every upstream `invalid_argument` and `runtime_error` site already had the same class
+here (the only upstream `invalid_argument` without a counterpart is predModule.cpp:37, an R SEXP
+type check; E11's "6 vs 4" count did not match the grep, and no flattened `invalid_argument` was
+found). The flattened sites were the fatal ones:
+- `Rcpp::stop("Downdated VtV is not positive definite")` (predModule) -> `lme4::RcppStopped`;
+- R-level errors that longjmp in R, ported as `runtime_error`: Matrix's CHOLMOD handler
+  (`chm_check`), a NULL `cholmod_solve` result (upstream dereferences it), the nlmer model call,
+  and (Track Q1) a failing / missing family closure, base `glmDist::aic`/`hasFreeDispersion`
+  -> `lme4::RError`.
+Both types live in `src/core/errors.h` and derive from `std::exception`, not `runtime_error`, so
+`profilePhi`'s `catch (std::runtime_error&)` retries exactly what R retries. `guard()` unchanged.
+The "changes from upstream" header of predModule.cpp, respModule.cpp, lme4CholmodDecomposition.h,
+glmFamily.{h,cpp} and lme4_capi.cpp now say so.
+
+Tests (tests/test_q1_links.py), each with a control run by editing the source, rebuilding, running,
+restoring from a copy:
+- (a) `test_R_errors[dyestuff_invgauss_error]`: `type(e) is RuntimeError`, message R's "Downdated
+  VtV is not positive definite" (was an xfail). Control: that throw retyped `std::runtime_error`
+  -> profilePhi swallows it and the fit fails later with `ValueError: all(x0 >= lower) is not
+  TRUE` (test fails).
+- (b) `test_retryable_pirls_failure_still_retries`: cake / inverse.gaussian, R retries 18 PIRLS
+  runs (fact `pirls_retried`, from R's verbose text), 9 devfun calls return 1e10, the fit
+  succeeds; ours: same counts, devfun trace and fixef bitwise. Control: pwrssUpdate's three
+  `runtime_error`s retyped `RcppStopped` -> `RuntimeError: PIRLS loop resulted in NaN value`.
+- (c) `test_status_classes_at_the_C_boundary`: direct C calls; `glmFamily_theta` on binomial and
+  `glm_setOffset` with a wrong length -> -1 / `ValueError`; `pwrssUpdate` with maxit 0
+  (`runtime_error`), `updateDecomp` after zero weights (`RcppStopped`), a missing link closure
+  (`RError`) -> -2 / `RuntimeError`; exact messages. Control: the theta accessor's
+  `invalid_argument` retyped `runtime_error` -> status -2, test fails.
+- Closure side, as before: a closure failing inside the dispersion loop stops after 40 calls
+  (control: 43 when retyped `runtime_error`).
 
 ## Results (evidence)
 
 All acceptance commands, in **debug, safe and fast** (`zig build -Doptimize=<m> && zig build test
 -Doptimize=<m> && pytest -q`): `zig build test` exit 0 (all 7 C tests), pytest
-**2639 passed, 22 skipped, 1 xfailed** each (baseline before Q1: 2562 passed, 22 skipped).
+**2642 passed, 22 skipped** each (after E11; baseline before Q1: 2562 passed, 22 skipped).
 `pyflakes lme4python/`: no undefined names; every module imports.
 
 1. **Fits** (`tests/test_q1_links.py`, fixtures `tests/fixtures/q1/<case>`, generator
@@ -41,7 +67,8 @@ All acceptance commands, in **debug, safe and fast** (`zig build -Doptimize=<m> 
 
    Step-halving cases were found by scanning `verbose = 3` output of 30 candidate fits in R.
    R errors: `cbpp ... + offset(log(size))`, cloglog: "(maxstephalfit) PIRLS step-halvings failed
-   to reduce deviance in pwrssUpdate" — ours raises the same text. Dyestuff: escalated (above).
+   to reduce deviance in pwrssUpdate"; Dyestuff / inverse.gaussian: "Downdated VtV is not
+   positive definite" — ours raises `RuntimeError` with the same text (E11).
    The three P1 fits (`tests/fixtures/p1/errors`): fixef/theta bitwise
    (`test_p1_predict.py::test_closure_links_fit_as_R`).
 2. **The five callbacks on grids** (`tests/fixtures/q1/links`, `tools/gen_fixture_q1_links.R`:
@@ -66,8 +93,8 @@ All acceptance commands, in **debug, safe and fast** (`zig build -Doptimize=<m> 
 
 - **R closure errors are not C++ exceptions.** In R an error in a family closure longjmps past
   every C++ `catch`; `profilePhi` (external.cpp) catches `std::runtime_error` around PIRLS. So
-  the core's callback failure is a `closureError : std::exception` (not `runtime_error`). The
-  same reasoning exposed ESCALATION_Q1 (`Rcpp::stop` ported as `runtime_error`).
+  the core's callback failure is `lme4::RError` (not `runtime_error`). The same reasoning
+  exposed ESCALATION_Q1 -> E11 (above).
 - **NaN signs are observable.** cake's step-halvings evaluate `1/sqrt(eta)` at `eta < 0`; the
   verbose text prints `pdev=-nan`, so the sign bit of the closure's NaN shows. R: `sqrt(-1)`,
   `(-2)^1.5` give `0xfff8...` (x86 default NaN from C), `log(-1)` gives `R_NaN` = `0x7ff8...`.
@@ -98,7 +125,11 @@ All acceptance commands, in **debug, safe and fast** (`zig build -Doptimize=<m> 
   gained `const glm::closures& cl = glm::closures()`, passed to `d_fam` — R passes the family
   list there; the alternatives (a thread-local "pending closures", or swapping `d_fam` after
   construction from the C API) were hidden state. Plumbing only; no core logic changed.
-- **Q1-3 No aic / dispersion callback**; base `glmDist::aic()`/`hasFreeDispersion()` still throw.
+- **Q1-3 No aic / dispersion callback**; base `glmDist::aic()`/`hasFreeDispersion()` throw
+  `RError` (where R would evaluate R code).
+- **Q1-7 E11 types.** Two fatal types, not one: `RcppStopped` (upstream `Rcpp::stop`, as the
+  owner named it) and `RError` (an R-level error: CHOLMOD handler, closures, nlmer model, NULL
+  solve). Same propagation; the name says which upstream mechanism the site mirrors.
 - **Q1-4 Accepting names.** A link/family name with no C++ class is accepted only when callbacks
   are given (R: always, from the list); without, construction fails as before.
 - **Q1-5 Where the closures live.** `glmer.LINK_CLOSURES` / `DIST_CLOSURES` /
@@ -120,6 +151,8 @@ All acceptance commands, in **debug, safe and fast** (`zig build -Doptimize=<m> 
 
 ## Changed outside new files
 
+- E11 (owner-approved): new `src/core/errors.h`; `src/core/predModule.cpp`,
+  `src/core/respModule.cpp`, `src/core/lme4CholmodDecomposition.h` (exception types + headers).
 - `src/core/glmFamily.{h,cpp}` (granted), `src/lme4_capi.h`, `src/capi/lme4_capi.cpp`,
   `lme4python/_capi.py` (granted), **`src/core/respModule.{h,cpp}`** (Q1-2, 3 lines),
   `lme4python/glmer.py` (closures, `_rexp` in P1's `linkinv` — math.exp raised OverflowError for
@@ -139,13 +172,19 @@ All acceptance commands, in **debug, safe and fast** (`zig build -Doptimize=<m> 
   `glmerLaplace`/`glmerAGQ` call `resp._run` (`resp` must be a `glmRespPtr`, as it always was).
   Readers: glmer.py, glmernb.py, tests.
 - `glmer._mk_glm_resp` makes one more core call (`updateMu(eta - offset)`), as R.
+- E11: CHOLMOD errors, closure failures and the nlmer model failure are no longer
+  `std::runtime_error` in C++ (still `LME4_ERR_RUNTIME` / Python `RuntimeError`); any C++ code
+  catching `std::runtime_error` (today only profilePhi) no longer sees them.
 
 ## Proposed doc changes
 
 - `docs/C_API_ABI.md`: §2 "as of `LME4_CAPI_VERSION` 12"; §3 row "12 | `lme4_family_fns` on
   `glm_Create`/`glmFamily_Create` (`lme4_link_fn`, `lme4_dist_fn`) | E10 = A: R's family closures";
   §4.2: the callback-failure exception must not be a `std::runtime_error` (profilePhi).
-- `docs/ROADMAP.md` row 19: "E10 open" -> "E10 done (Track Q1)"; ESCALATION_P1 item 1 resolved.
+- `docs/ROADMAP.md` row 19: "E10 open" -> "E10 done (Track Q1)"; ESCALATION_P1 item 1 resolved;
+  E11 done (Track Q1).
+- `docs/ESCALATIONS.md` E11: the "6 / 4 invalid_argument" count does not match the source
+  (23 upstream, all kept; see the E11 section of these notes).
 - AGENTS.md "Current slice"/status: glmer links now include sqrt and 1/mu^2 (R closures).
 
 ## DESIGN entry
@@ -166,23 +205,28 @@ grids of the five closures).
   builds its own `glmFamily`; `glmResp`'s constructor passes the closures through, as R's list).
 - **Q1-2** a name with no C++ class needs callbacks; no aic/dispersion callback (reachable only
   for non-C++ families, which glmer does not accept).
-- **Q1-3** a callback failure is a `closureError : std::exception`, not a `runtime_error`: R's
+- **Q1-3** a callback failure is `lme4::RError` (a `std::exception`), not a `runtime_error`: R's
   closure error longjmps past `profilePhi`'s `catch (std::runtime_error&)`; Python re-raises the
   closure's own exception (N1-5), also if the C call returned 0.
 - **Q1-4** `glmResp$ptr()`'s `glm_updateMu(eta - offset)` is ported; `pwrssUpdate`'s verbose
   prints are restored.
 - **Q1-5** an unknown link raises R's "‘foo’ link not recognised"; other make.link links outside a
   family's okLinks stay refused (D31).
-- Open: ESCALATION_Q1 (`Rcpp::stop` in updateDecomp and CHOLMOD errors are `runtime_error`s here,
-  caught by profilePhi; R stops).
+- **Q1-6 (E11)** lme4's error classes are kept: upstream `invalid_argument` / `runtime_error`
+  sites unchanged; `Rcpp::stop` -> `lme4::RcppStopped`, R-level errors (CHOLMOD handler, family
+  closures, nlmer model, NULL solve) -> `lme4::RError` (src/core/errors.h; `std::exception`,
+  not `runtime_error`), so only R's retryable class is retried by profilePhi. C boundary:
+  invalid_argument -> -1 (ValueError), everything else -> -2 (RuntimeError), pinned by a test.
 
 ## Pitfalls
 
 163. **An R error is not a C++ exception.** `Rcpp::stop` throws `Rcpp::exception` (a
      `std::exception`, not a `std::runtime_error`), and an error inside an R closure longjmps past
      every C++ `catch`. Porting either as `std::runtime_error` lets lme4's `profilePhi`
-     (`catch (std::runtime_error&)`) swallow it. **Check:** a callback failing inside the
-     dispersion loop must stop the fit after the failing call (Q1: 40 calls, not 43).
+     (`catch (std::runtime_error&)`) swallow it (Dyestuff / inverse.gaussian went on to NaN).
+     Keep the upstream exception class per site (E11). **Check:** a callback failing inside the
+     dispersion loop must stop the fit after the failing call (Q1: 40 calls, not 43); the
+     fatal case raises R's message; a retryable PIRLS failure is still retried.
 164. **NaN's sign bit is printed.** C's `sqrt(-1)` and `pow(-2, 1.5)` give `0xfff8...` ("-nan" in
      an ostream), R's `log(-1)` gives `R_NaN` `0x7ff8...` ("nan"); Python's `math.nan` is
      `0x7ff8...`. A verbose trace through a NaN step then differs. **Check:** off-domain inputs on
@@ -203,4 +247,5 @@ grids of the five closures).
 
 - E10 = A (closure links) **done**: cloglog, sqrt, 1/mu^2 fit bitwise vs R 2.1-0 (C API v12);
   ESCALATION_P1 item 1 resolved.
-- New: ESCALATION_Q1 (core error types vs profilePhi's catch) open.
+- E11 (error taxonomy = R's) **done**: errors.h, fatal / retryable / argument classes tested at
+  the fit level and at the C boundary, each with a control.

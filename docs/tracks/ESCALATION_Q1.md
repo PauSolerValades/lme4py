@@ -1,5 +1,8 @@
 # ESCALATION Q1 — Track Q1 (family/link callbacks)
 
+**Status: decided (E11, mirror R's taxonomy) and implemented by Track Q1** — see
+`docs/tracks/TRACK_Q1_NOTES.md`, section E11.
+
 ## 1. `merPredD::updateDecomp`'s error is caught by `profilePhi` here, not in R
 
 **Question.** Our port of lme4's `merPredD::updateDecomp` throws `std::runtime_error("Downdated
