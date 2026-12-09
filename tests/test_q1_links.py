@@ -377,3 +377,51 @@ def test_callback_bad_shape_is_an_error() -> None:
     f = glmFamilyPtr("poisson", "sqrt", closures={"linkfun": lambda mu: mu[:-1]})
     with pytest.raises(ValueError, match="shape"):
         f.linkFun(np.array([1.0, 4.0]))
+
+
+# ---- 4. DESIGN E11: lme4's error classes at the C boundary ----------------------------------
+
+def _core_objects():
+    """A merPredD + glmResp from R's state (tests/fixtures/glmer_core, cbpp binomial)."""
+    from test_glmer_core import FIX as CORE, _pp, _resp
+    from lme4python._capi import merPredDPtr
+    d = read_fixture(CORE / "cbpp_binomial")
+    return merPredDPtr(_pp(d, "s0_p1_")), _resp(d, "s0_p1_resp_", "binomial", "logit", 1.0)
+
+
+def test_status_classes_at_the_C_boundary() -> None:
+    """guard(): std::invalid_argument -> LME4_ERR_ARGUMENT (-1) -> ValueError; any other
+    std::exception (runtime_error, RcppStopped, RError) -> LME4_ERR_RUNTIME (-2) ->
+    RuntimeError. One C entry per class, called directly."""
+    import ctypes as C
+    from lme4python import _capi
+    lib, P = _capi._lib, _capi._P
+    pp, resp = _core_objects()
+    out = C.c_double()
+
+    def status(st, code, msg, cls):
+        assert (st, lib.lme4_last_error().decode()) == (code, msg)
+        with pytest.raises(cls) as e:
+            _capi._check(st)
+        assert type(e.value) is cls and str(e.value) == msg
+
+    # upstream throw std::invalid_argument (glmFamily.cpp:510, respModule.cpp:70)
+    f = glmFamilyPtr("binomial", "logit")
+    status(lib.lme4_glmFamily_theta(f.h, C.byref(out)), -1,
+           "theta accessor applies only to negative binomial", ValueError)
+    x = np.zeros(3)
+    status(lib.lme4_glm_setOffset(resp.h, x.ctypes.data_as(P), 3), -1,
+           "setOffset: Size mismatch", ValueError)
+    # upstream throw std::runtime_error (external.cpp:385; retryable in profilePhi)
+    status(lib.lme4_pwrssUpdate(pp.h, resp.h, 0, 1e-7, 0, 0), -2,
+           "pwrssUpdate did not converge in (maxit) iterations", RuntimeError)
+    # upstream Rcpp::stop (predModule.cpp:321) -> RcppStopped: zero weights, VtV = 0
+    w = np.zeros(pp._n)
+    assert lib.lme4_merPredDupdateXwts(pp.h, w.ctypes.data_as(P), w.size) == 0
+    status(lib.lme4_merPredDupdateDecomp(pp.h, None, 0, 0), -2,
+           "Downdated VtV is not positive definite", RuntimeError)
+    # an R-level error (R closure missing / failing) -> RError
+    g = glmFamilyPtr("poisson", "sqrt", closures={"linkinv": lambda eta: eta})
+    mu = np.ones(2)
+    status(lib.lme4_glmFamily_link(g.h, mu.ctypes.data_as(P), 2, mu.ctypes.data_as(P)), -2,
+           "link not supported", RuntimeError)
