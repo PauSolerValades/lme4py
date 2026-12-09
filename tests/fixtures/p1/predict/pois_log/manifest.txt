@@ -1,0 +1,13 @@
+# glmer(y ~ x + (1 | g), dpois, poisson); lme4 2.1-0, R 4.5.3; tools/gen_fixture_p1.R
+data_y f8 200
+data_x f8 200
+data_g i4 200
+nd_x f8 12
+nd_g i4 12
+fixef f8 2
+theta f8 1
+fitted f8 200
+nd_link f8 12
+nd_nore_link f8 12
+nd_response f8 12
+nd_nore_response f8 12

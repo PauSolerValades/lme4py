@@ -192,30 +192,50 @@ def linkinv(family: GlmerFamily, eta) -> np.ndarray:
     ``predict.merMod`` and ``.simulateFun`` call (``object@resp$family$linkinv``),
     which is not the same as lme4's C++ PIRLS link: R >= 4.x's compiled
     ``binomial()$linkinv`` is ``exp(x)/(1+exp(x))``, not ``plogis`` (1 ulp).
-    Combos not listed here fall back to the C++ link (shortcut: Y3 scope)."""
+    R 4.5.3's ``make.link`` per link (Track P1: with its clamps, libm exp/atan/tan;
+    before, numpy exp, no clamps, and the C++ link for probit/cauchit)."""
     x = np.asarray(eta, dtype=float)
-    f, lnk = family.family, family.link
-    if f == "binomial" and lnk == "logit":
-        return np.exp(x) / (1.0 + np.exp(x))
-    if f == "binomial" and lnk == "log":
-        return np.exp(x)
-    if f == "poisson" and lnk == "log":
-        return np.exp(x)
-    if f == "poisson" and lnk == "identity":
+    lnk = family.link
+    each = lambda f: np.array([f(float(v)) for v in x.ravel()]).reshape(x.shape)  # noqa: E731
+    if lnk == "logit":                                  # C logit_linkinv, x_d_opx
+        def f(e):
+            t = _DBL_EPS if e < -30. else (1 / _DBL_EPS if e > 30. else math.exp(e))
+            return t / (1 + t)
+        return each(f)
+    if lnk == "probit":                                 # pnorm(pmin(pmax(eta, -th), th))
+        from .pchisq import pnorm
+        from .rrng import qnorm
+        th = -qnorm(_DBL_EPS)
+        return each(lambda e: pnorm(min(max(e, -th), th), True, False))
+    if lnk == "cauchit":                                # pcauchy(pmin(pmax(eta, -th), th))
+        th = -(-1.0 / math.tan(math.pi * _DBL_EPS))     # -qcauchy(eps): -(0 + -1/tanpi(eps))
+        return each(lambda e: _pcauchy(min(max(e, -th), th)))
+    if lnk == "cloglog":                                # pmax(pmin(-expm1(-exp(eta)), 1-eps), eps)
+        return each(lambda e: max(min(-math.expm1(-math.exp(e)), 1 - _DBL_EPS), _DBL_EPS))
+    if lnk == "log":                                    # pmax(exp(eta), .Machine$double.eps)
+        return each(lambda e: max(math.exp(e), _DBL_EPS))
+    if lnk == "identity":
         return x
-    if f == "poisson" and lnk == "sqrt":
-        return x * x
-    if f == "gaussian" and lnk == "identity":
-        return x
-    if f == "Gamma" and lnk == "inverse":
+    if lnk == "inverse":
         return 1.0 / x
-    if f == "Gamma" and lnk == "identity":
+    if lnk == "sqrt":
+        return x * x                                    # eta^2
+    if lnk == "1/mu^2":
+        return 1.0 / np.sqrt(x)
+    return glmFamilyPtr(family.family, lnk,
+                        family.theta if family.theta is not None else 1.0).linkInv(x)
+
+
+def _pcauchy(x: float) -> float:
+    """nmath pcauchy(x, 0, 1, lower_tail = TRUE, log_p = FALSE)."""
+    if math.isnan(x):
         return x
-    if f == "Gamma" and lnk == "log":
-        return np.exp(x)
-    if isNBfamily(f) and lnk == "log":                  # make.link("log"); libm exp, as R
-        return np.maximum(np.vectorize(math.exp, otypes=[float])(x), _DBL_EPS)
-    return glmFamilyPtr(f, lnk, family.theta if family.theta is not None else 1.0).linkInv(x)
+    if not math.isfinite(x):
+        return 0.0 if x < 0 else 1.0
+    if abs(x) > 1:
+        y = math.atan(1 / x) / math.pi
+        return (0.5 - y + 0.5) if x > 0 else -y
+    return 0.5 + math.atan(x) / math.pi
 
 
 _DBL_EPS = 2.220446049250313e-16

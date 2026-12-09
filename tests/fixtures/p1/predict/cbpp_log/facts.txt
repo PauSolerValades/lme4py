@@ -1,0 +1,8 @@
+call	glmer(cbind(incidence, size - incidence) ~ period + (1 | herd), 	    cbpp, binomial(link = "log"))
+data	cbpp
+newdata	ndcbpp
+nd_columns	period	herd
+nd_levels_period	1	2	3	4
+nd_levels_herd	1	5	9	15	99
+nd_newlev_warnings
+nd_newlev_error	new levels detected in newdata: 99

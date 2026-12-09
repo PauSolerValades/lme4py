@@ -1,0 +1,7 @@
+call	glmer(Reaction ~ Days + (Days | Subject), sleepstudy, Gamma(link = "log"))
+data	sleepstudy
+newdata	ndss
+nd_columns	Days	Subject
+nd_levels_Subject	308	331	350	372	999
+nd_newlev_warnings
+nd_newlev_error	new levels detected in newdata: 999

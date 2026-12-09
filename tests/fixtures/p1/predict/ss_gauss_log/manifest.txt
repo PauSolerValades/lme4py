@@ -1,0 +1,10 @@
+# glmer(Reaction ~ Days + (Days | Subject), sleepstudy, gaussian(link = "log")); lme4 2.1-0, R 4.5.3; tools/gen_fixture_p1.R
+nd_Days f8 5
+nd_Subject i4 5
+fixef f8 2
+theta f8 3
+fitted f8 180
+nd_link f8 5
+nd_nore_link f8 5
+nd_response f8 5
+nd_nore_response f8 5

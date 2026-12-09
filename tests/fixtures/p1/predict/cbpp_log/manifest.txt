@@ -1,0 +1,11 @@
+# glmer(cbind(incidence, size - incidence) ~ period + (1 | herd), ; lme4 2.1-0, R 4.5.3; tools/gen_fixture_p1.R
+#     cbpp, binomial(link = "log")); lme4 2.1-0, R 4.5.3; tools/gen_fixture_p1.R
+nd_period i4 5
+nd_herd i4 5
+fixef f8 4
+theta f8 1
+fitted f8 56
+nd_link f8 5
+nd_nore_link f8 5
+nd_response f8 5
+nd_nore_response f8 5
