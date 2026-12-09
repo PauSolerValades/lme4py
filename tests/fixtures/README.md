@@ -141,3 +141,19 @@ Wald confint, every `getME` name (array, class or R's error in `facts.txt`), Z2 
 error messages. `anova/` (two anovas + `anova(m)`'s error), `update/` (an update() fit),
 `errors/` (R's errors for what 2.1-0 cannot do, the warnings before them, and
 `predict(newdata, re.form = NA)`). Plot data of an nlmer fit: `plots/nlmer_orange`.
+
+## plots/{splom_*,lmlist_*,audit_*,seq_int} and p1/ (Track P1)
+
+Added to `tools/gen_fixture_plots.R` (re-running is byte-identical; the older plots/
+fixtures did not move): `splom_<profile>/` (splom.thpr: per drawing call `k_calls` =
+"<i>,<j>:<fn>" for lattice's pairs cell, its arguments and the cell's
+`current.panel.limits()` as `k_c<n>_xlim/_ylim`; `k_z<i>` the data splom receives;
+conditions/errors), `splom_ranef3/` (plot(ranef)/plot(coef) with 3 terms), `lmlist_<case>/`
+(plot.lmList4, plot.lmList4.confint; `k_error` for R's errors), `audit_<item>/` (Track Z3's
+"not run vs R" items, lattice's `panel.error` recorded as an `error` call), `seq_int/`
+(R's `seq.int(from, to, length.out)` on random input). The recorder now also turns
+`llines(<xyVector | matrix>)` into its x/y as llines.default does.
+`p1/` (generator `tools/gen_fixture_p1.R`): `predict/<fit>` (GLMM predict(newdata) with
+non-default links, Gamma/gaussian families and eta beyond the link clamps; data and newdata
+columns as `data_*`/`nd_*`, factors as 0-based codes + levels), `errors/` (R's errors and
+the closure-link fits of ESCALATION_P1).
