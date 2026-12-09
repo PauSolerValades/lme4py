@@ -12,17 +12,23 @@
 //   - Rcpp/R headers dropped; <Rmath.h> -> "Rmath.h" (src/compat, ported
 //     nmath, D27), <R.h>/<Rinternals.h> gone. Rcpp::Rcout debug blocks that
 //     would reference Rcpp removed (debug was 0, never taken).
-//   - base glmDist/glmLink methods and negativeBinomial's theta lookup: the
-//     R-closure / R-environment paths cannot cross a C boundary, so the base
-//     methods throw std::runtime_error ("not supported"), and glmFamily's
-//     constructor takes family/link strings (upstream: Rcpp::List).
+//   - negativeBinomial's theta lookup (R environment) dropped: theta is an
+//     argument; glmFamily's constructor takes family/link strings (upstream:
+//     Rcpp::List) plus the closures (Track Q1).
 //   - upstream's aic/devResid debug prints dropped (guarded by debug=0).
 //   - Track Q1 (DESIGN D42): base glmLink::linkFun/linkInv/muEta and
 //     glmDist::variance/devResid call the family's C callbacks (closures) where
 //     upstream Rf_evals the R closure; glmFamily builds the base classes for a
 //     name with no C++ class when callbacks are given (R: always, from the list).
+//   - Errors (DESIGN E11): upstream's invalid_argument / runtime_error throws are
+//     kept; where upstream evaluates R code (closures, base aic, $dispersion) a
+//     failure is lme4::RError (errors.h), not a retryable runtime_error: R's error
+//     longjmps past profilePhi's catch (std::runtime_error&). glmFamily's
+//     constructor refuses an unsupported name with runtime_error (as upstream's
+//     "glmFamily requires a list of (S3) class" check there).
 
 #include "glmFamily.h"
+#include "errors.h"
 #include "Rmath.h"
 #include <limits>
 #include <cmath>
@@ -350,34 +356,30 @@ namespace glm {
     // Base methods: R evaluates the family's closure (Rf_eval); here the C
     // callback. No callback: fail loudly, as before Track Q1.
     // An error in R's closure longjmps past every C++ catch (e.g. profilePhi's
-    // catch (std::runtime_error&) in external.cpp): so not a runtime_error here.
-    struct closureError : std::exception {
-        std::string msg;
-        explicit closureError(const std::string& m) : msg(m) {}
-        const char *what() const noexcept override {return msg.c_str();}
-    };
+    // catch (std::runtime_error&) in external.cpp): lme4::RError, not a runtime_error.
+    using lme4::RError;
     static ArrayXd callClosure(vecClosure f, void *env, const ArrayXd& x,
                                const char *what, const char *nm) {
-        if (!f) throw closureError(std::string(what) + " not supported");
+        if (!f) throw RError(std::string(what) + " not supported");
         ArrayXd res(x.size());
         if (f(env, x.data(), int(x.size()), res.data()) != 0)
-            throw closureError(std::string("family callback '") + nm + "' failed");
+            throw RError(std::string("family callback '") + nm + "' failed");
         return res;
     }
     const ArrayXd glmDist::variance(const ArrayXd& mu) const {
         return callClosure(d_cl.variance, d_cl.env, mu, "family", "variance");
     }
     const ArrayXd glmDist::devResid(const ArrayXd& y, const ArrayXd& mu, const ArrayXd& wt) const {
-        if (!d_cl.dev_resids) throw closureError("family not supported");
+        if (!d_cl.dev_resids) throw RError("family not supported");
         ArrayXd res(mu.size());
         if (d_cl.dev_resids(d_cl.env, y.data(), mu.data(), wt.data(), int(mu.size()),
                             res.data()) != 0)
-            throw closureError("family callback 'dev.resids' failed");
+            throw RError("family callback 'dev.resids' failed");
         return res;
     }
     double glmDist::aic(const ArrayXd&, const ArrayXd&, const ArrayXd&,
                         const ArrayXd&, double) const {
-        throw std::runtime_error("family not supported");
+        throw RError("family not supported");
     }
     const ArrayXd glmLink::linkFun(const ArrayXd& mu) const {
         return callClosure(d_cl.linkfun, d_cl.env, mu, "link", "linkfun");
@@ -428,6 +430,6 @@ namespace glm {
     }
 
     bool   glmDist::hasFreeDispersion() const {
-        throw std::runtime_error("family not supported");
+        throw RError("family not supported");
     }
 }

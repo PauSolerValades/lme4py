@@ -23,6 +23,10 @@
 //     nls_Create/nls_Laplace/nls_updateMu and nlmerLaplace
 //     with its static pwrss/nstepFac/prssUpdate, verbatim (Rprintf -> rprintf: std::cout, flushed);
 //     R's model evaluation is the caller's callback (respModule.h nlsModel).
+//   - Errors (DESIGN E11): lme4's classes are kept (src/core/errors.h): invalid_argument,
+//     runtime_error (the only retryable one: profilePhi's catch), RcppStopped / RError
+//     (fatal). guard() maps invalid_argument -> LME4_ERR_ARGUMENT, any other
+//     std::exception -> LME4_ERR_RUNTIME.
 //   - v12 (Track Q1, DESIGN D42): glm_Create/glmFamily_Create take the family's
 //     closures as C callbacks (lme4_family_fns -> glm::closures, field by field).
 //   - v7 (Track V, DESIGN E5): R's CHOLMOD error handler (lme4CholmodDecomposition.h).

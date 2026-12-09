@@ -12,7 +12,9 @@
 //   - asMMatWritable(SEXP) removed: it only obtained a stable writable pointer
 //     from an R vector; the constructor now receives the Eigen::Map directly,
 //     and its initializer list copies the Maps (views, no data copied).
-//   - Rcpp::Rcout -> std::cout; Rcpp::stop(msg) -> throw std::runtime_error(msg);
+//   - Rcpp::Rcout -> std::cout; Rcpp::stop(msg) -> throw lme4::RcppStopped(msg)
+//     (errors.h: not a std::runtime_error, as Rcpp::exception is not; DESIGN E11);
+//     upstream's invalid_argument / runtime_error throws unchanged;
 //     ::Rf_warning(msg) -> message on std::cerr (no R warning channel).
 //   - condVar(): ported back by Track N (verbatim body). Rcpp::Environment rho ->
 //     its fields as arguments (terms, nlevs, nctot, offsets; flist only gave the
@@ -22,6 +24,7 @@
 //   - Norm_Rand, Random_Normal, MCMC_beta_u removed (R's RNG; not in this slice).
 
 #include "predModule.h"
+#include "errors.h"
 #include "lme4_rmath_support.h"
 #include <iostream>
 
@@ -307,7 +310,7 @@ namespace lme4 {
             }
             if (debug) std::cout << "updateDecomp 5" << std::endl;
             if (d_RX.info() != Eigen::Success)
-                throw std::runtime_error("Downdated VtV is not positive definite");
+                throw RcppStopped("Downdated VtV is not positive definite");
             d_ldRX2         = 2. * d_RX.matrixLLT().diagonal().array().abs().log().sum();
             if (debug) std::cout << "updateDecomp 6" << std::endl;
         }

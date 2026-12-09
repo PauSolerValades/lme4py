@@ -17,10 +17,11 @@
 //     R_MATRIX_CHOLMOD(error_handler) (Matrix 1.7-5 inst/include/Matrix/stubs.c):
 //     status < 0 -> Rf_error, else Rf_warning, texts below. Here the constructor
 //     installs chm_error_handler: warnings are queued (thread-local) for the C API
-//     (lme4_last_warning), an error is kept and thrown as std::runtime_error by
+//     (lme4_last_warning), an error is kept and thrown as lme4::RError (errors.h:
+//     R's Rf_error longjmps, so not a retryable runtime_error, DESIGN E11) by
 //     chm_check() right after the CHOLMOD call (R longjmps out of CHOLMOD), i.e.
 //     after analyzePattern (hides Eigen's, adds the check), factorize_p and solve.
-//     solveInPlace no longer dereferences a NULL result.
+//     solveInPlace no longer dereferences a NULL result (throws lme4::RError).
 
 #ifndef LME4_CHOLMODDECOMPOSITION_H
 #define LME4_CHOLMODDECOMPOSITION_H
@@ -31,6 +32,7 @@ extern "C" {
 #include <Eigen/Dense>
 #include <Eigen/Sparse>
 #include <Eigen/CholmodSupport>
+#include "errors.h"
 #include <cstdio>
 #include <stdexcept>
 #include <string>
@@ -58,7 +60,7 @@ namespace lme4 {
     // Throw the pending CHOLMOD error, if any (where R's Rf_error would have left).
     inline void chm_check() {
         std::string& e = chm_pending().error;
-        if (!e.empty()) { std::string msg; msg.swap(e); throw std::runtime_error(msg); }
+        if (!e.empty()) { std::string msg; msg.swap(e); throw RError(msg); }
     }
 
     /* A wrapper around Eigen's CholmodDecomposition class that provides some extra
@@ -121,7 +123,8 @@ namespace lme4 {
             chm_check();
             if(!x_cd) {
                 this->m_info = Eigen::NumericalIssue;
-                throw std::runtime_error("cholmod_solve failed");  // no handler call (NULL Common)
+                // no handler call (NULL Common); upstream dereferences NULL: fatal
+                throw RError("cholmod_solve failed");
             }
             typename Base::Scalar* xpt =
                 reinterpret_cast<typename Base::Scalar*>(x_cd->x);

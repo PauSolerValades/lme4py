@@ -15,14 +15,15 @@
 //   - glmFamily's Rcpp::List constructor replaced by (family, link, theta,
 //     closures); an unsupported family/link without callbacks throws
 //     std::runtime_error, so the C API reports "... not supported" (TRACK_Y1).
-//   - base glmDist::aic() and hasFreeDispersion() throw instead of Rf_eval-ing
-//     an R closure (2.1-0 reads the R family's $dispersion in the latter, with
+//   - base glmDist::aic() and hasFreeDispersion() throw lme4::RError (errors.h,
+//     DESIGN E11) instead of Rf_eval-ing an R closure (2.1-0 reads the R family's $dispersion in the latter, with
 //     a one-time warning, and keeps d_familyName, d_hasDispersionField,
 //     d_dispersionField, d_warnedNoDispersion for it: dropped).
 //   - Track Q1 (DESIGN D42, E10 = A): the R closures (d_linkFun, d_linkInv,
 //     d_muEta, d_variance, d_devRes) are C callbacks in a `closures` struct
 //     handed to every glmLink/glmDist (R: the family list); the base methods
-//     call them where upstream Rf_evals the closure. A link/family name with
+//     call them where upstream Rf_evals the closure (a failure: lme4::RError,
+//     fatal like R's longjmp, not a retryable runtime_error). A link/family name with
 //     no C++ class is accepted only when its callbacks are given. No aic or
 //     $dispersion callback: the base glmDist's aic()/hasFreeDispersion() still
 //     throw (unreachable from glmer here: every family glmer accepts is native).

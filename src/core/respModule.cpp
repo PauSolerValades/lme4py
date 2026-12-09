@@ -16,10 +16,12 @@
 //   - nlsResp restored (Track N1, DESIGN D39): updateMu's R evaluation (copy lp
 //     into the environment, d_nlmod.eval, attr "gradient") is one call of the
 //     nlsModel callback into temporaries, then R's copies into d_mu / d_sqrtXwt;
-//     a failed callback throws runtime_error (R: the evaluation's error). R's
+//     a failed callback throws lme4::RError (errors.h; R: the evaluation's error
+//     longjmps, it is not a retryable runtime_error, DESIGN E11). R's
 //     "dimension mismatch" check is the caller's (the callback writes n values).
 
 #include "respModule.h"
+#include "errors.h"
 #include <cmath>
 #include <stdexcept>
 
@@ -241,7 +243,7 @@ namespace lme4 {
         // R: copy block p of lp into d_nlenv[[d_pnames[p]]], evaluate d_nlmod
         VectorXd rr(n), gr((Eigen::Index) n * d_npar);
         if (d_nlmod(d_nlenv, gg, n, d_npar, rr.data(), gr.data()) != 0)
-            throw std::runtime_error("nonlinear model evaluation failed");
+            throw RError("nonlinear model evaluation failed");
         std::copy(rr.data(), rr.data() + n, d_mu.data());
         std::copy(gr.data(), gr.data() + gr.size(), d_sqrtXwt.data());
         return updateWrss();

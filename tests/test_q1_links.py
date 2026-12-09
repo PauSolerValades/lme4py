@@ -265,17 +265,17 @@ def test_verbose3_text_and_step_halvings_as_R(case, capfd) -> None:
     assert hashlib.md5(out.encode()).hexdigest() == T["verbose3_md5"][0]
 
 
-@pytest.mark.parametrize("case", [
-    "cbpp_cloglog_offset_error",
-    pytest.param("dyestuff_invgauss_error", marks=pytest.mark.xfail(
-        strict=True, reason="ESCALATION_Q1: predModule's Rcpp::stop is a std::runtime_error here, "
-                            "so profilePhi's catch swallows R's 'Downdated VtV' error"))])
+@pytest.mark.parametrize("case", ERRORS)
 def test_R_errors(case) -> None:
+    """R's error, R's text, and the documented Python class (DESIGN E11). Dyestuff /
+    inverse.gaussian: lme4's Rcpp::stop("Downdated VtV ...") inside profilePhi is not a
+    std::runtime_error, so it is not retried: the fit stops (it used to go on to NaN)."""
     formula, kw = ERRORS[case]
     with warnings.catch_warnings():
         warnings.simplefilter("error")                  # R gives no warning before the error
-        with pytest.raises(RuntimeError) as e:
+        with pytest.raises(Exception) as e:
             glmer(formula, load_data(FX / case), **kw)
+    assert type(e.value) is RuntimeError
     assert str(e.value) == facts(case)["error"][0]
 
 
