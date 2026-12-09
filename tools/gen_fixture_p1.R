@@ -96,3 +96,21 @@ for (nm in names(PRED)) {
     v <- cond_eval("nd_newlev", quote(predict(m, newdata = nd)))      # R's error for level 99
     close_case(deparse(cs[[1]]))
 }
+
+## ---- 2. R's errors / results for "cannot do" items ------------------------------------------
+open_case("errors")
+## glmerControl(restart_edge = TRUE) with nAGQ = 0: optimizeGlmer stops
+v <- cond_eval("restart_edge", quote(glmer(cbind(incidence, size - incidence) ~ period + (1 | herd),
+                                           cbpp, binomial, nAGQ = 0,
+                                           control = glmerControl(restart_edge = TRUE))))
+## links lme4 evaluates through R closures (no C++ class): R fits them (ESCALATION_P1)
+for (nm in c("cloglog", "sqrt", "invgauss")) {
+    ex <- switch(nm,
+        cloglog = quote(glmer(cbind(incidence, size - incidence) ~ period + (1 | herd), cbpp,
+                              binomial(link = "cloglog"))),
+        sqrt = quote(glmer(TICKS ~ YEAR + (1 | BROOD), grouseticks, poisson(link = "sqrt"))),
+        invgauss = quote(glmer(Reaction ~ Days + (Days | Subject), sleepstudy, inverse.gaussian)))
+    m <- suppressMessages(cond_eval(nm, ex))
+    put(paste0(nm, "_fixef"), fixef(m)); put(paste0(nm, "_theta"), getME(m, "theta"))
+}
+close_case("R's errors and closure-link fits")

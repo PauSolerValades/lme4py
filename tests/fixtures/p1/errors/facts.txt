@@ -1,0 +1,5 @@
+restart_edge_warnings
+restart_edge_error	restart_edge not implemented for optimizeGlmer yet
+cloglog_warnings
+sqrt_warnings
+invgauss_warnings

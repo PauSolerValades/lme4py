@@ -520,7 +520,7 @@ def optimizeGlmer(devfun, optimizer="Nelder_Mead", restart_edge=False,
     if nAGQ > 0:
         rho.resp.ptr.setOffset(rho.baseOffset)
     if restart_edge:
-        raise NotImplementedError("restart_edge not implemented for optimizeGlmer")
+        raise NotImplementedError("restart_edge not implemented for optimizeGlmer yet")  # R's text
     if boundary_tol > 0:
         opt = driver.check_boundary(rho, opt, rec, boundary_tol)
         if nAGQ > 0:

@@ -82,3 +82,28 @@ def test_linkinv_controls():
     from lme4python.pchisq import pnorm
     eta = predict(m, newdata=nd, type="link", allow_new_levels=True)
     assert bits([pnorm(e, True, False) for e in eta]) != bits(R["nd_response"])
+
+
+def test_glmer_restart_edge_error():
+    """R 2.1-0: glmerControl(restart_edge = TRUE) with nAGQ = 0 stops in optimizeGlmer."""
+    from lme4python.driver import glmerControl
+    d = FX.parent / "errors"
+    T = facts(d)
+    with pytest.raises(NotImplementedError) as e:
+        glmer(CBPP, load_dataset("cbpp"), family="binomial", nAGQ=0,
+              control=glmerControl(restart_edge=True))
+    assert str(e.value) == T["restart_edge_error"][0]
+
+
+@pytest.mark.parametrize("nm,form,fam", [
+    ("cloglog", CBPP, ("binomial", "cloglog")),
+    ("sqrt", "TICKS ~ YEAR + (1 | BROOD)", ("poisson", "sqrt")),
+    ("invgauss", SS, "inverse.gaussian")])
+def test_closure_links_escalated(nm, form, fam):
+    """R fits these (fixef in the fixture); lme4 evaluates their link through R closures,
+    which the C core cannot call: still refused here (ESCALATION_P1, item 1)."""
+    R = read_fixture(FX.parent / "errors")
+    assert np.all(np.isfinite(R[f"{nm}_fixef"]))
+    data = load_dataset({"cloglog": "cbpp", "sqrt": "grouseticks", "invgauss": "sleepstudy"}[nm])
+    with pytest.raises(RuntimeError, match="not supported"):
+        glmer(form, data, family=fam)

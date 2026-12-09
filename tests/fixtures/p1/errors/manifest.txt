@@ -1,0 +1,7 @@
+# R's errors and closure-link fits; lme4 2.1-0, R 4.5.3; tools/gen_fixture_p1.R
+cloglog_fixef f8 4
+cloglog_theta f8 1
+sqrt_fixef f8 3
+sqrt_theta f8 1
+invgauss_fixef f8 2
+invgauss_theta f8 3
