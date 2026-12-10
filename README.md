@@ -108,7 +108,7 @@ matplotlib's, not lattice's.
 
 ## How "bit for bit" is verified
 
-* The oracle is **R 4.5.3 with lme4 2.1-0** (CRAN), compiled from source on this machine.
+* The oracle is **R 4.5.3 with lme4 2.1-0** (CRAN), compiled from source on the developement machine.
   Fixtures record R's output at full precision (`%.17g`, exact double round-trip) — every
   devfun call in order, every fit quantity, every accessor, and printed text.
 * The test suite compares **bits**, not "close enough": ~2,650 tests, plus 8 C/C++ tests, in
