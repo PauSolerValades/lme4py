@@ -244,6 +244,16 @@ def _condVar_blocks(m: LmerMod, ncols: list[int], offsets) -> list[np.ndarray]:
     return out
 
 
+def fixef(m: LmerMod) -> dict[str, float]:
+    """R ``fixef(m)``: the fixed-effects estimates, by name (``m.fixef``)."""
+    return m.fixef
+
+
+def sigma(m: LmerMod) -> float:
+    """R ``sigma(m)``: the residual standard deviation (``m.sigma``; 1 for a GLMM)."""
+    return m.sigma
+
+
 def ranef(m: LmerMod, condVar: bool = True, drop: bool = False,
           whichel: list[str] | None = None) -> dict[str, RanefFrame | RanefVector]:
     """R ``ranef(m, condVar = TRUE, drop, whichel)``: grouping factor -> frame

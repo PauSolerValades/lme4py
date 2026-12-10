@@ -13,6 +13,7 @@ build-backend = "hatchling.build"
 name = "lme4python"
 version = "0.1.0.dev0"
 description = "Standalone Python port of a subset of R's lme4 (linear mixed models), bit-for-bit with R"
+readme = "README.md"
 license = "GPL-2.0-or-later"
 license-files = ["LICENSE", "vendor/suitesparse/LICENSES/**/*", "vendor/eigen/LICENSES/*"]
 requires-python = ">=3.10"
