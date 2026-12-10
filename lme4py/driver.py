@@ -37,9 +37,9 @@ from .modular import LFormula, lFormula, mkLmerConstruction, mkMkPar, mkMkTheta,
 
 # ---- devfun-call trace (test instrumentation; mirrors the trace() points of
 # tools/gen_fixture_opt_sleepstudy.R). None = off. Entries: (phase, theta, deviance).
-# R message() -> logger "lme4python" at INFO (DESIGN D10, C4, owner). Unlike a bare
+# R message() -> logger "lme4py" at INFO (DESIGN D10, C4, owner). Unlike a bare
 # library logger it is visible by default, as R's messages are (e.g. "boundary
-# (singular) fit"); silence: logging.getLogger("lme4python").setLevel(logging.WARNING).
+# (singular) fit"); silence: logging.getLogger("lme4py").setLevel(logging.WARNING).
 class _StderrHandler(logging.StreamHandler):
     """Writes to the *current* sys.stderr (looked up per record, like
     logging.lastResort), so later redirections (redirect_stderr, notebooks,
@@ -53,7 +53,7 @@ class _StderrHandler(logging.StreamHandler):
         pass
 
 
-log = logging.getLogger("lme4python")
+log = logging.getLogger("lme4py")
 if not log.handlers:
     _h = _StderrHandler()                           # stderr, like R's message()
     _h.setFormatter(logging.Formatter("%(message)s"))
@@ -66,8 +66,8 @@ PHASES = {"init": 1, "nloptr_x0": 2, "optimizer": 3, "derivs": 4, "reset": 5,
 # Per thread / asyncio task (contextvars, Track U): ``driver.TRACE = []`` and
 # ``driver.TRACE`` / ``driver._phase`` read and set the current context's values,
 # so fits in other threads neither see nor append to this one's trace.
-_TRACE: contextvars.ContextVar = contextvars.ContextVar("lme4python_TRACE", default=None)
-_PHASE: contextvars.ContextVar = contextvars.ContextVar("lme4python_phase", default="init")
+_TRACE: contextvars.ContextVar = contextvars.ContextVar("lme4py_TRACE", default=None)
+_PHASE: contextvars.ContextVar = contextvars.ContextVar("lme4py_phase", default="init")
 
 
 class _DriverModule(types.ModuleType):

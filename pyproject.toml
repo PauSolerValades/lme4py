@@ -1,6 +1,6 @@
 # Packaging (Track X, docs/tracks/TRACK_X_NOTES.md). The C/C++ core is built by
 # hatch_build.py with Zig from PyPI against scipy-openblas32, both vendored into
-# the wheel (lme4python/_lib/). Dev builds keep `zig build` + conda (AGENTS.md).
+# the wheel (lme4py/_lib/). Dev builds keep `zig build` + conda (AGENTS.md).
 [build-system]
 requires = [
     "hatchling==1.33.0",
@@ -10,8 +10,8 @@ requires = [
 build-backend = "hatchling.build"
 
 [project]
-name = "lme4python"
-version = "0.1.0.dev0"
+name = "lme4py"
+version = "1.0.0"
 description = "Standalone Python port of a subset of R's lme4 (linear mixed models), bit-for-bit with R"
 readme = "README.md"
 license = "GPL-2.0-or-later"
@@ -25,10 +25,10 @@ classifiers = [
 ]
 
 [tool.hatch.build.targets.sdist]
-only-include = ["lme4python", "src", "vendor", "build.zig", "build.zig.zon", "hatch_build.py", "LICENSE"]
+only-include = ["lme4py", "src", "vendor", "build.zig", "build.zig.zon", "hatch_build.py", "LICENSE"]
 
 [tool.hatch.build.targets.wheel]
-packages = ["lme4python"]
+packages = ["lme4py"]
 
 [tool.hatch.build.targets.wheel.hooks.custom]
 path = "hatch_build.py"

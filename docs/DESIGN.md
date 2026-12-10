@@ -225,7 +225,7 @@ Decisions (Track A notes A2–A4; accepted):
 **v3 (done):** + `merPredDsetTheta`, `merPredDupdateXwts`,
 `merPredDupdateDecomp`, `lm_updateMu`, so Python replays R's `initializePtr`
 verbatim. `make shared` -> `build/liblme4core.so` (exports only `lme4_*`;
-SuiteSparse stays internal). `lme4python/_capi.py` (ctypes) mirrors R's
+SuiteSparse stays internal). `lme4py/_capi.py` (ctypes) mirrors R's
 reference classes (`merPredDPtr`, `lmerRespPtr`, `lmer_Deviance`) and passes the
 dataclass buffers without copying (wrong dtype/layout raises).
 `tests/test_capi_sleepstudy.py`: CSV -> Python glue -> R's exact
@@ -261,7 +261,7 @@ it fail, 18006 ulps).
 
 ## D9 — `DESIGN` Python model-construction glue (Track B) `DECIDED`
 
-`lme4python/modular.py` ports lme4 2.0-6 `lFormula`, reformulas 0.4.4
+`lme4py/modular.py` ports lme4 2.0-6 `lFormula`, reformulas 0.4.4
 `mkReTrms` pieces, lme4's `upReTrms` (Lambdat/Lind/theta/lower) and the R side
 of `merPredD$new` / `mkRespMod` (`mkLmerConstruction` = `mkLmerDevfun` stopped
 before the C core). Every lFormula array matches R exactly; construction
@@ -316,7 +316,7 @@ buffers match exactly or, where the C++ writes them, by pattern (table in
 
 ### D10 status (Track C, merged)
 
-`lme4python/driver.py` ports lme4 2.0-6's `lmer()` ML path: `mkLmerDevfun`
+`lme4py/driver.py` ports lme4 2.0-6's `lmer()` ML path: `mkLmerDevfun`
 (devfun closure, its one `devfun(theta0)`), `optimizeLmer` (+ `restart_edge`),
 `optwrap`, `nloptwrap`/nloptr 2.2.1 (the same 15 NLopt calls, in order, with
 nloptr's defaults), `deriv12`, `checkConv`, `mkMerMod`. Evidence
@@ -340,9 +340,9 @@ Decisions (Track C notes C1–C8; accepted):
 - **C3 (owner: deviate from R)** unknown `optCtrl` names are still ignored, as
   nloptr does, but with a `UserWarning` naming them (a silent typo is a trap).
 - **C4 (owner: Pythonic, still visible like R)** `message()` -> logger
-  `"lme4python"` at INFO, with its own handler writing to the *current*
+  `"lme4py"` at INFO, with its own handler writing to the *current*
   `sys.stderr` (visible by default like R; follows later redirections);
-  silence with `logging.getLogger("lme4python").setLevel(logging.WARNING)`.
+  silence with `logging.getLogger("lme4py").setLevel(logging.WARNING)`.
   `warning()` -> `warnings.warn`; `stop()` -> `RuntimeError` / `ValueError` /
   `NotImplementedError`. Tests: `tests/test_usability.py`.
 - **C5** devfun-call trace: `driver.TRACE` (None = off), test instrumentation.
@@ -375,7 +375,7 @@ Decisions (Track D notes TD1–TD4; accepted):
 
 ## D11 — `DESIGN` Accessors (Track E) `DECIDED`
 
-`lme4python/accessors.py`: `ranef` (`condVar=False`), `VarCorr`, `fitted`,
+`lme4py/accessors.py`: `ranef` (`condVar=False`), `VarCorr`, `fitted`,
 `residuals` (`"response"`, `"working"`), bitwise equal to R for the sleepstudy ML
 fit and the singular case (`tests/test_accessors.py`), and checked once by hand
 on the REML sleepstudy fit (400 values, 0 differences; todo: make it a fixture).
@@ -446,7 +446,7 @@ an objective error must propagate out of nloptr (was swallowed as FORCED_STOP).
 
 ## D12 — `DESIGN` Inference & summary (Track H, WP-INF) `DECIDED`
 
-`lme4python/inference.py` + `lme4python/rformat.py` (R's round/format/print
+`lme4py/inference.py` + `lme4py/rformat.py` (R's round/format/print
 primitives). Everything bitwise (values) or byte-exact (text) vs genuine R on 7
 single-term fits (`tests/test_inference.py`, fixtures `tests/fixtures/inference/`):
 vcov, summary (object + text), print, coef, nobs, ngrps, df_residual, logLik
@@ -495,12 +495,12 @@ fixtures `random/`), and 5 REML fits by hand.
 
 ## D14 — `DESIGN` Fixed-effects formulas (Track I, WP-FIX) `DECIDED`
 
-`lme4python/rformula.py` ports what lme4 2.0-6 `mkFormula` does for the fixed
+`lme4py/rformula.py` ports what lme4 2.0-6 `mkFormula` does for the fixed
 part: R grammar subset + `deparse`, `terms.formula` (model.c termsform),
 model-frame evaluation (R arithmetic, libm, R's long-double sums),
 `model.matrix` (model.c modelmatrix), contrasts (`contr.treatment/sum/helmert/
 SAS/poly`, matrices), `poly`, `scale`, `offset()`, `.`, reformulas `nobars`/
-`subbars`/`noSpecials`. `lme4python/linpack.py` ports LINPACK dqrdc2/dqrsl and
+`subbars`/`noSpecials`. `lme4py/linpack.py` ports LINPACK dqrdc2/dqrsl and
 calls R's BLAS (OpenBLAS, via the core library's dependencies): needed for
 bitwise `poly`/`contr.poly`; replaces F6. 39 R cases bitwise (X, trace, ML and
 REML fits; `tests/test_fixed_formula.py`).
@@ -536,9 +536,9 @@ Supersedes D9's "rank-deficient X raises" and D10 TD4 (ldW = 0).
 
 ## D16 — `DESIGN` predict / simulate / R's RNG (Track L, WP-PRED) `DECIDED`
 
-`lme4python/prediction.py` ports lme4 2.0-6 predict.R (`predict.merMod`,
+`lme4py/prediction.py` ports lme4 2.0-6 predict.R (`predict.merMod`,
 `mkNewReTrms`, `levelfun`, `.simulateFun` for LMMs, `isRE`) and utilities.R
-(`mkDataTemplate`, `mkParsTemplate`); `lme4python/rrng.py` ports R 4.5.3's
+(`mkDataTemplate`, `mkParsTemplate`); `lme4py/rrng.py` ports R 4.5.3's
 default RNG (`set.seed` scrambling, Mersenne-Twister, `unif_rand` fixup,
 Inversion `norm_rand` with 2^27 refinement, `qnorm` AS 241 r <= 27). Bitwise vs R:
 29 predict and 21 simulate calls on 7 fits (crossed, nested, 3 terms, cs/diag,
@@ -562,11 +562,11 @@ Not ported: setParams for fits (`newparams`), `se.fit`, NA in newdata, predvars
 
 ## D17 — `DESIGN` Model comparison (Track M, WP-CMP) `DECIDED`
 
-`lme4python/compare.py`: `anova` (several models: LRT table with REML refits;
+`lme4py/compare.py`: `anova` (several models: LRT table with REML refits;
 one model: sequential F table), `drop1`, `update` / `update_formula`, `refit`,
 `refitML`, `AnovaTable` + `print_anova` (print.anova/printCoefmat/format.pval).
-`lme4python/minqa.py`: minqa 1.2.8 bobyqa (Powell's Fortran) — refitML's optimizer,
-also `optwrap(optimizer="bobyqa")`. `lme4python/pchisq.py`: nmath pgamma for
+`lme4py/minqa.py`: minqa 1.2.8 bobyqa (Powell's Fortran) — refitML's optimizer,
+also `optwrap(optimizer="bobyqa")`. `lme4py/pchisq.py`: nmath pgamma for
 anova/drop1 p-values. All bitwise vs genuine R (tests/test_compare*.py, fixtures
 compare/): every devfun call of 10 traced refits, 9 bobyqa problems, 4307 pchisq
 values, 15 anova/drop1 tables and texts; multi-term summary/print/coef (D12 left
@@ -604,8 +604,8 @@ na.exclude, ML/REML; `tests/test_diagnostics.py`, fixtures `diagnostics/`).
 `lmerControl(optimizer=)` accepts `"nloptwrap"` (default), `"bobyqa"` (minqa
 port, D17), `"Nelder_Mead"` (lme4's C++ `src/core/optimizer.{h,cpp}`, verbatim,
 C API v5 `lme4_NelderMead_*` = CALLDEF `NelderMead_*`; R wrapper
-`lme4python/optimizer.py`) and `None` (R NULL: no optimization). `start=` and
-`verbose=` as R; `allFit`/`summary_allFit`/`print_allFit` (`lme4python/allfit.py`).
+`lme4py/optimizer.py`) and `None` (R NULL: no optimization). `start=` and
+`verbose=` as R; `allFit`/`summary_allFit`/`print_allFit` (`lme4py/allfit.py`).
 All bitwise vs genuine R (`tests/test_optimizers*.py`, fixtures `optimizers/`):
 29 traced fits, 3 allFit runs, 2 `optwrap(adj=TRUE)` calls, console text.
 - **P1** NM in C (CALLDEF mirror; `Golden`, `NelderMead_evals` not exposed).
@@ -661,9 +661,9 @@ slot incl. L@x) bitwise equal to genuine R (`tests/test_large.py`, fixtures
 
 ## D22 — `DESIGN` nlminbwrap / PORT nlminb (Track S, WP-OPT) `DECIDED`
 
-`lmerControl(optimizer="nlminbwrap")` and `lme4python.nlminb.nlminb` (R 4.5.3
+`lmerControl(optimizer="nlminbwrap")` and `lme4py.nlminb.nlminb` (R 4.5.3
 stats::nlminb for bounded problems without derivatives: nlminb.R, port.c, PORT
-DRMNFB + 22 routines) in Python (`lme4python/nlminb.py`). Bitwise vs genuine R
+DRMNFB + 22 routines) in Python (`lme4py/nlminb.py`). Bitwise vs genuine R
 (`tests/test_nlminb*.py`, fixtures `nlminb/`): 27 nlminb calls (every call's x, f
 and R's whole iv/v state), 12 traced lmer fits; plus 3,000 random problems vs R's
 compiled stats.so (debug check).
@@ -679,7 +679,7 @@ compiled stats.so (debug check).
 
 ## D23x — `DESIGN` Confidence intervals (Track O, WP-CI) `DECIDED`
 
-`lme4python/confint.py` (confint, Wald, confint.thpr), `profiling.py` (profile.merMod,
+`lme4py/confint.py` (confint, Wald, confint.thpr), `profiling.py` (profile.merMod,
 devfun2, getVC/setVC/semichol, getProfPar/convParToProfPar, varianceProf, logProf),
 `bootmer.py` (bootMer + error factory, boot 1.3-32 boot.ci perc/norm/basic,
 confint.bootMer), `splines.py` (R's splines: interpSpline, backSpline, predict),
@@ -693,7 +693,7 @@ varianceProf/logProf, 40 bootstrap replicates + seed + message tables, boot CIs
 - **O3** `Profile(columns, par, forward, backward, lower, upper)`; `.par` as strings.
 - **O4** `BootMer(t0, t, R, names, seed, mle, statistic, bootFail, boot_fail_msgs,
   boot_all_msgs)`; FUN returns dict or 1-d array.
-- **O5** confint messages via the lme4python logger (C4). **O6** modules
+- **O5** confint messages via the lme4py logger (C4). **O6** modules
   profiling.py/bootmer.py (pitfall 22).
 - **O7** not implemented: varcov scales, signames=FALSE, cs/ar1 in profile/boot,
   prior weights in fixed-effect profiles (needs lm_setWeights), parallel, verbose,
@@ -791,7 +791,7 @@ a dev-only tool via anyzig (`.minimum_zig_version = "0.17.1"`); the shipped
 package has no Zig runtime dependency. Artifacts keep the Makefile's names
 (`libsuitesparse.a`, `liblme4core.a`, `liblme4core.so`) and flags; the default
 target is baseline x86-64 to match R's gcc build (FMA control in TRACK_W_NOTES).
-The `.so` installs to `zig-out/lib/`; `lme4python/_capi.py` looks there first,
+The `.so` installs to `zig-out/lib/`; `lme4py/_capi.py` looks there first,
 then `build/`, with `LME4PYTHON_LIB` still winning. BLAS/LAPACK are a build
 option `-Dblas-dir=` (dev default: this machine's conda) to be replaced by
 packaging.
@@ -804,7 +804,7 @@ DESIGN entries that cite `make`, `make core`, `make shared`, `make test` or
 hatchling backend + `hatch_build.py`: `python -m ziglang build` (ziglang==0.17.1)
 `-Dtarget=x86_64-linux-gnu.2.28 -Dcpu=baseline -Dblas=scipy-openblas -Drpath=$ORIGIN`;
 `liblme4core.so` + scipy-openblas32 0.3.33.0.0 (`libscipy_openblas.so`, libgfortran,
-libquadmath, their LICENSE.txt) vendored into `lme4python/_lib/`; tag
+libquadmath, their LICENSE.txt) vendored into `lme4py/_lib/`; tag
 `py3-none-manylinux_2_28_x86_64` (auditwheel: consistent with manylinux_2_27). Runtime
 deps numpy, nlopt==2.11.0; Python >= 3.10 (measured: nlopt 2.11.0 wheels are cp310+).
 CHOLMOD's BLAS names are mapped by macros (`dgemm_` -> `scipy_dgemm_`, build option
@@ -862,7 +862,7 @@ deviance, `solve` after dropping the first `ntheta` rows/cols, symmetric
 `h + t(h)`). `predict(type="response")` and `.simulateFun`'s `musim` use
 `object@resp$family$linkinv`, the R **stats** family link, which for
 binomial-logit is `exp(x)/(1+exp(x))` — not `plogis`/lme4's C++ `logitinv`
-(1 ulp apart). lme4python keeps a separate `glmer.linkinv` implementing the R
+(1 ulp apart). lme4py keeps a separate `glmer.linkinv` implementing the R
 stats link for the Y3 scope and falls back to the C++ link otherwise; PIRLS
 itself still uses the C++ link. The `Data:`/`Weights:`/` Offset:` lines in
 R's printed call cannot be reproduced (Python does not carry the data object
@@ -877,7 +877,7 @@ bitwise, Gamma included (core wrss, C API v9).
 initCtrl=None, **glmer_kwargs)` ports lme4 2.0-6 R/nbinom.R (glmer.nb, optTheta,
 refitNB, setNBdisp, getNBdisp, est_theta) with MASS 7.3-65 theta.ml /
 negative.binomial, R 4.5.3 optimize() (Brent_fmin + final f(val)), nmath
-digamma/trigamma (dpsifn m=1) and rnbinom_mu, in lme4python/glmernb.py. The NB
+digamma/trigamma (dpsifn m=1) and rnbinom_mu, in lme4py/glmernb.py. The NB
 family is a `GlmerFamily` with an optional `theta` (R keeps `.Theta` in the
 family environment; the C core takes it at construction); `negative_binomial()`
 builds MASS's name `Negative Binomial(<format(round(theta, 4))>)`. R's quirks
@@ -936,7 +936,7 @@ uniform, `var()`'s long double deviations, glmer's `call$control` (only when giv
 
 ### D35 — `DESIGN` Plot data structure + renderers (Track Z3) `DECIDED`
 
-`lme4python/plots.py`: `plot_merMod_data`, `qqmath_merMod_data`,
+`lme4py/plots.py`: `plot_merMod_data`, `qqmath_merMod_data`,
 `dotplot_ranef_data`, `qqmath_ranef_data`, `plot_ranef_data`, `xyplot_profile_data`,
 `densityplot_profile_data`, `dotplot_coef_data`, `plot_coef_data`, `plot_allFit_data`;
 renderers (D34) `plot_merMod`, `qqmath_merMod`, `dotplot_ranef`, `qqmath_ranef`,
@@ -992,7 +992,7 @@ glm.fit, summary.glm), nmath pt/dt/qt + TOMS 708 (`pt.py`).
 - **Z2-8** `glFormula` returns `GlFormula` (LFormula + `family`); a gaussian-identity
   family returns `lFormula(...)` (REML TRUE), as R.
 - **Z2-9** `GQN(d, k)` / `GQdk(d, k, GQN=None)`: lme4's GQN table shipped as package
-  data (owner E8): `lme4python/data/GQN.f8.z` + `GQN.index` from
+  data (owner E8): `lme4py/data/GQN.f8.z` + `GQN.index` from
   `tools/gen_gqn_table.R`, because it cannot be regenerated bitwise (tabulated 1-D
   rules; SparseGrid's Smolyak sums give other weight bits). R's vector entries are
   1-D arrays. `GQN=` still accepts a callable.
@@ -1060,11 +1060,11 @@ lme4's `nlsResp::updateMu` evaluates the user's model **by calling back into R**
 `nlmer(formula, data, control, start, verbose, nAGQ, subset, weights, na_action, offset,
 contrasts, devFunOnly, models)` ports lme4 2.1-0 `nlmer`, `nlformula`, `mkRespMod`'s nlmer
 branch, `chck1`, `mkdevfun`'s nlsResp branch, `nlmerControl` and mkMerMod's nlsResp case
-(`lme4python/nlmm.py`); the C++ `nlsResp` + external.cpp `nlmerLaplace`/`prssUpdate`/
+(`lme4py/nlmm.py`); the C++ `nlsResp` + external.cpp `nlmerLaplace`/`prssUpdate`/
 `nstepFac` are ported with R's model evaluation replaced by a callback (C API v11:
 `nls_Create(..., model, env, npar)`, `nls_Laplace`, `nls_updateMu`, `nls_wrss`,
 `nlmerLaplace`). R 4.5.3's ten selfStart models are ported operation for operation
-(`lme4python/nlmodels.py`). Bitwise vs genuine R (tests/test_nlmer.py, fixtures nlmer/):
+(`lme4py/nlmodels.py`). Bitwise vs genuine R (tests/test_nlmer.py, fixtures nlmer/):
 the ten models on a grid, 19 fits (every devfun call, fit, devcomp, optinfo, warnings;
 Orange, Theoph = lme4's own nlmer tests, Loblolly, Puromycin, CO2, Indometh, DNase,
 ChickWeight, a deriv() model, NA + subset), construction state, 11 R errors, verbose text.

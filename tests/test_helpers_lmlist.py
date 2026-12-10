@@ -12,7 +12,7 @@ import pytest
 
 from blas_tolerance import IS_SCIPY
 from fixtures_io import read_fixture
-from lme4python import lmlist as LL
+from lme4py import lmlist as LL
 from test_helpers_vcconv import FX, bits, facts, load_dataset, same_na
 
 CASES = {
@@ -208,7 +208,7 @@ def test_errors() -> None:
 
 def test_generic_dispatch() -> None:
     """coef / summary / confint / ranef / fixef / sigma reach the lmList methods."""
-    import lme4python as L
+    import lme4py as L
     x, _, R, _ = case("ss")
     assert close("ss", "coef", np.column_stack(list(L.coef(x).columns.values())), R["coef"])
     assert close("ss", "coefficients", L.summary(x).coefficients, R["summary_coefficients"])
@@ -220,7 +220,7 @@ def test_generic_dispatch() -> None:
 def test_controls() -> None:
     """Controls: numpy's lstsq gives other bits than R's LINPACK dqrls; R's NA and
     NaN print differently; confint by position vs by name (R's quirk) matters."""
-    from lme4python.lmfit import NA_REAL
+    from lme4py.lmfit import NA_REAL
     x, _, R, _ = case("ss")
     d = load_dataset("sleepstudy")
     s = d["Subject"]

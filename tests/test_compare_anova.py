@@ -15,8 +15,8 @@ import numpy as np
 import pytest
 
 from fixtures_io import read_fixture
-from lme4python import lmer
-from lme4python.compare import AnovaTable, _formula_text, anova, format_pval, print_anova
+from lme4py import lmer
+from lme4py.compare import AnovaTable, _formula_text, anova, format_pval, print_anova
 from test_lmer_sleepstudy import bits
 from test_random_terms import load
 
@@ -81,7 +81,7 @@ def test_anova_equals_R(case, caplog) -> None:
     rm = {v[0]: v[1:] for k, v in T.items() if k.startswith("model_")}
     for n in CASES[case][0]:                            # same models as R's
         assert rm[n] == [_formula_text(model(n)), str(model(n).REML).upper()]
-    with caplog.at_level(logging.INFO, logger="lme4python"):
+    with caplog.at_level(logging.INFO, logger="lme4py"):
         a, conds = run(case)
     conds = [f"message: {r.getMessage()}" for r in caplog.records] + conds
     want = T["conditions"]

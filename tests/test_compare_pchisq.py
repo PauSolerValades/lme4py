@@ -1,4 +1,4 @@
-"""Track M: R's pchisq (lme4python/pchisq.py, port of R 4.5.3 nmath pgamma) vs R
+"""Track M: R's pchisq (lme4py/pchisq.py, port of R 4.5.3 nmath pgamma) vs R
 on 4307 random (x, df) covering every pgamma_raw branch, both tails, log.p
 (tests/fixtures/compare/pchisq, tools/gen_fixture_compare.R)."""
 from pathlib import Path
@@ -8,7 +8,7 @@ import math
 import numpy as np
 import pytest
 
-import lme4python.pchisq as P
+import lme4py.pchisq as P
 from fixtures_io import read_fixture
 
 R = read_fixture(Path(__file__).parent / "fixtures" / "compare" / "pchisq")

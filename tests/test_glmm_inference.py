@@ -20,9 +20,9 @@ from test_glmer import load_data
 from test_glue_sleepstudy import load_sleepstudy
 from test_lmer_sleepstudy import bits
 
-from lme4python import getME, refit, simulate
-from lme4python.glmer import glmer
-from lme4python.glmernb import glmer_nb
+from lme4py import getME, refit, simulate
+from lme4py.glmer import glmer
+from lme4py.glmernb import glmer_nb
 
 FX = Path(__file__).parent / "fixtures" / "glmm_inference"
 NB_FX = Path(__file__).parent / "fixtures" / "glmer_nb"
@@ -102,7 +102,7 @@ def test_fit_matches_r(name):
 def test_refit_newresp(name):
     m, R, T = case(name)
     s = simulate(m, seed=7)
-    from lme4python.prediction import sim_list
+    from lme4py.prediction import sim_list
     y = sim_list(s)[0][1]
     assert nan_bits(y.ravel(order="F")) == nan_bits(R["refit_sim"].ravel(order="F"))
     with warnings.catch_warnings(record=True) as w:
@@ -124,10 +124,10 @@ class _Conds(logging.Handler):
 
 
 def run_conds(f):
-    """(value, conditions, error message): f() with lme4python's logger messages and
+    """(value, conditions, error message): f() with lme4py's logger messages and
     warnings recorded in one list, in the order they happen (as R's handlers)."""
     out: list[str] = []
-    lg = logging.getLogger("lme4python")
+    lg = logging.getLogger("lme4py")
     old = lg.handlers[:]
     lg.handlers = [_Conds(out)]
     val = err = None
@@ -178,7 +178,7 @@ BOOTS = {   # (case, prefix) -> bootMer arguments
 
 @lru_cache(maxsize=None)
 def boot(name: str, pre: str):
-    from lme4python.bootmer import bootMer
+    from lme4py.bootmer import bootMer
     m, R, T = case(name)
     return run_conds(lambda: bootMer(m, FUN0, **BOOTS[name, pre]))
 
@@ -204,7 +204,7 @@ def test_bootmer(name, pre):
 
 @pytest.mark.parametrize("name,pre", BOOTS)
 def test_confint_bootmer(name, pre):
-    from lme4python.bootmer import confint_bootMer
+    from lme4py.bootmer import confint_bootMer
     m, R, T = case(name)
     bb, _, _ = boot(name, pre)
     for ty in ("perc", "norm", "basic"):
@@ -217,7 +217,7 @@ def test_confint_bootmer(name, pre):
 # ---- R's rpois (mu >= 10) and var(), which bootMer's replicates and CIs go through --------
 
 def _rpois_diffs() -> int:
-    from lme4python import rrng
+    from lme4py import rrng
     R = read_fixture(FX / "rng_var")
     rrng.set_seed(11)
     return int(np.sum(rrng.rpois(len(R["rpois_mu"]), R["rpois_mu"]) != R["rpois"]))
@@ -229,7 +229,7 @@ def test_rpois_bitwise():
 
 def test_rpois_control(monkeypatch):
     """Control: Step Q with u = 0 (the pre-Z1 port) leaves R's path."""
-    from lme4python import rrng
+    from lme4py import rrng
     orig = rrng._rpois_step_f
 
     def step_f(s, mu, pois, kflag, E, u, fact, coef):
@@ -246,13 +246,13 @@ def _var_diffs(var) -> int:
 
 
 def test_var_bitwise():
-    from lme4python.driver import _r_var
+    from lme4py.driver import _r_var
     assert _var_diffs(_r_var) == 0
 
 
 def test_var_control():
     """Control: deviations from the mean in double (the pre-Z1 port) differ somewhere."""
-    from lme4python.driver import _LD, _r_mean
+    from lme4py.driver import _LD, _r_mean
 
     def var_double(x):
         xm = np.float64(_r_mean(x))             # same two-pass mean
@@ -274,7 +274,7 @@ CI_BOOT = [("cbpp_nAGQ1", t) for t in ("perc", "basic", "norm")] + \
 def test_confint_method_boot(name, ty):
     """confint(m, method = "boot", nsim = 10, seed = 202, boot.type): R's bootFun for a
     GLMM (no sigma: hasNoScale), message + boot.ci warnings in R's order."""
-    from lme4python import confint
+    from lme4py import confint
     m, R, T = case(name)
     pre = f"ci_boot_{ty}"
     ci, conds, err = run_conds(lambda: confint(m, method="boot", nsim=10, seed=202, boot_type=ty))
@@ -297,7 +297,7 @@ PROFS = {   # (case, prefix) -> profile arguments
 
 @lru_cache(maxsize=None)
 def prof(name: str, pre: str):
-    from lme4python import profile
+    from lme4py import profile
     m, R, T = case(name)
     return run_conds(lambda: profile(m, **PROFS[name, pre]))
 
@@ -317,7 +317,7 @@ def check_profile(pr, R, T, pre) -> None:
 
 @pytest.mark.parametrize("name,pre", PROFS)
 def test_profile_table(name, pre):
-    from lme4python import confint_profile
+    from lme4py import confint_profile
     m, R, T = case(name)
     pr, conds, err = prof(name, pre)
     check_capt(pre, T, conds, err)
@@ -331,7 +331,7 @@ CI_PROF = [("cbpp_nAGQ1", "ci_prof_m", {}), ("cbpp_nAGQ1", "ci_prof_parm", dict(
 
 @pytest.mark.parametrize("name,pre,kw", CI_PROF)
 def test_confint_method_profile(name, pre, kw):
-    from lme4python import confint
+    from lme4py import confint
     m, R, T = case(name)
     ci, conds, err = run_conds(lambda: confint(m, **kw))
     check_capt(pre, T, conds, err)
@@ -346,10 +346,10 @@ ERRS = [("cbpp_nAGQ0", "prof", "profile"), ("cbpp_nAGQ0", "ci_prof_m", "confint"
 def test_profile_errors(name, pre, fn, capfd):
     """R's errors: nAGQ = 0 -- devfun2 calls the theta-only devfun with (theta, beta)
     (C++ prints "(5!=1)", then "theta size mismatch"); a GLMM with a scale parameter."""
-    import lme4python
+    import lme4py
     m, R, T = case(name)
     capfd.readouterr()
-    _, conds, err = run_conds(lambda: getattr(lme4python, fn)(m))
+    _, conds, err = run_conds(lambda: getattr(lme4py, fn)(m))
     out = capfd.readouterr().out
     check_capt(pre, T, conds, err)
     assert out.splitlines() == T[pre + "_output"]
@@ -379,8 +379,8 @@ def test_control_refit_two_column():
 def test_control_bootmer_call_control():
     """Control: bootMer passing glmerControl() (what glmer stored in m.call before Z1) makes
     refit take the fit's optimizer control: the nAGQ = 0 replicates leave R's."""
-    from lme4python.bootmer import bootMer
-    from lme4python.driver import glmerControl
+    from lme4py.bootmer import bootMer
+    from lme4py.driver import glmerControl
     m, R, T = case("cbpp_nAGQ0")
     m2 = __import__("copy").copy(m)
     m2.call = {**m.call, "control": glmerControl()}
@@ -392,8 +392,8 @@ def test_control_confint_norm_var(monkeypatch):
     """Control: the 'norm' interval reads boot.ci's var() bits (one ulp off changes it).
     Track M1: with lme4 2.1-0's replicates, double deviations (the pre-Z1 var, still
     checked by test_var_control) no longer move these intervals' bits."""
-    from lme4python import bootmer
-    from lme4python.bootmer import confint_bootMer
+    from lme4py import bootmer
+    from lme4py.bootmer import confint_bootMer
     m, R, T = case("epil_nb")
     bb, _, _ = boot("epil_nb", "boot")
     orig = bootmer._r_var
@@ -406,9 +406,9 @@ def test_control_profile_devfun_start(monkeypatch):
     """Control: a devfun2 whose PIRLS starts at the initial theta (not the fit's, as R's
     getME(m, "devfun")) gives another profile."""
     import dataclasses
-    from lme4python import profile, profiling
-    from lme4python.driver import glmerControl
-    from lme4python.glmer import mkGlmerDevfun
+    from lme4py import profile, profiling
+    from lme4py.driver import glmerControl
+    from lme4py.glmer import mkGlmerDevfun
 
     def devfun_theta0(mm):
         ctrl = dataclasses.replace(glmerControl(), tol_pwrss=mm.devcomp.cmp["tolPwrss"])
@@ -422,14 +422,14 @@ def test_control_profile_devfun_start(monkeypatch):
 
 @lru_cache(maxsize=None)
 def _theta_prof():
-    from lme4python import profile
+    from lme4py import profile
     return profile(case("cbpp_nAGQ1")[0], which="theta_")
 
 
 @pytest.mark.parametrize("tr", ["var", "log"])
 def test_variance_log_prof(tr):
     """varianceProf / logProf of a GLMM profile (theta_): table, splines' names, confint."""
-    from lme4python import confint_profile, logProf, varianceProf
+    from lme4py import confint_profile, logProf, varianceProf
     m, R, T = case("cbpp_nAGQ1")
     pr = _theta_prof()
     q, conds, err = run_conds(lambda: (varianceProf if tr == "var" else logProf)(pr))

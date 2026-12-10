@@ -1,5 +1,5 @@
 """Wheel build hook (Track X): build liblme4core.so with Zig from PyPI against
-scipy-openblas32 and put both into lme4python/_lib/ (RUNPATH $ORIGIN).
+scipy-openblas32 and put both into lme4py/_lib/ (RUNPATH $ORIGIN).
 
 shortcut: Linux x86_64 only (manylinux_2_28); other platforms raise here.
 """
@@ -24,11 +24,11 @@ class CustomBuildHook(BuildHookInterface):
         if self.target_name != "wheel" or version == "editable":
             return
         if sys.platform != "linux" or platform.machine() != "x86_64":
-            raise RuntimeError("lme4python wheels are built for Linux x86_64 only for now")
+            raise RuntimeError("lme4py wheels are built for Linux x86_64 only for now")
         import scipy_openblas32
 
         blas_dir = Path(scipy_openblas32.get_lib_dir())
-        self._tmp = tempfile.TemporaryDirectory(prefix="lme4python-build-")
+        self._tmp = tempfile.TemporaryDirectory(prefix="lme4py-build-")
         tmp = Path(self._tmp.name)
         # Baseline x86-64 as the dev build (DESIGN D28: no FMA); own caches so the
         # build needs no HOME and leaves nothing behind.
@@ -50,7 +50,7 @@ class CustomBuildHook(BuildHookInterface):
             "scipy_openblas32-*.dist-info/licenses/LICENSE.txt"))
         shutil.copy2(lic, lib / "LICENSE.scipy-openblas32.txt")
         for f in lib.iterdir():
-            build_data["force_include"][str(f)] = f"lme4python/_lib/{f.name}"
+            build_data["force_include"][str(f)] = f"lme4py/_lib/{f.name}"
         build_data["pure_python"] = False
         build_data["tag"] = TAG
 

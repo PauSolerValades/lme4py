@@ -9,7 +9,7 @@ from blas_tolerance import IS_SCIPY, TOL
 import pytest
 
 from fixtures_io import read_fixture
-from lme4python import nlmodels
+from lme4py import nlmodels
 
 FIX = Path(__file__).parent / "fixtures" / "nlmer"
 
@@ -65,10 +65,10 @@ def test_model_grid_control(grid):
 
 import math                                                      # noqa: E402
 
-import lme4python.driver as driver                               # noqa: E402
-from lme4python import isNLMM                                    # noqa: E402
-from lme4python.nlmm import nlmer, nlmerControl                 # noqa: E402
-from lme4python.rformula import RFactor                          # noqa: E402
+import lme4py.driver as driver                               # noqa: E402
+from lme4py import isNLMM                                    # noqa: E402
+from lme4py.nlmm import nlmer, nlmerControl                 # noqa: E402
+from lme4py.rformula import RFactor                          # noqa: E402
 
 O_START = {"Asym": 200.0, "xmid": 725.0, "scal": 350.0}
 TH_START = {"lKe": -2.5, "lKa": 0.5, "lCl": -3.0}
@@ -301,7 +301,7 @@ def test_control_nAGQ():
 
 def test_control_u0_alias(monkeypatch):
     """R's rho$u0 is pp$u0 itself (the core updates it in place): a copy changes R's path."""
-    import lme4python.nlmm as nl
+    import lme4py.nlmm as nl
     orig = nl.mkdevfun_nl
 
     def copied(rho, nAGQ, maxit=300):
@@ -355,7 +355,7 @@ def test_callback_bad_shapes():
 def test_capi_callback_status():
     """C API level: a nonzero callback status fails the call with LME4_ERR_RUNTIME."""
     import ctypes as C
-    from lme4python import _capi
+    from lme4py import _capi
     n = 3
     arr = lambda k, v=0.0: np.full(k, v)
     y, w, mu, sr, wt = arr(n, 1.0), arr(n, 1.0), arr(n), arr(n, 1.0), arr(n, 1.0)

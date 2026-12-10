@@ -3,7 +3,7 @@ import logging
 
 import pytest
 
-from lme4python import lmer, lmerControl
+from lme4py import lmer, lmerControl
 from test_glue_sleepstudy import load_sleepstudy
 from test_lmer_sleepstudy import CASES, FORMULA
 
@@ -20,7 +20,7 @@ def test_message_visible_by_default(capsys) -> None:
 
 
 def test_message_can_be_silenced(capsys) -> None:
-    lg = logging.getLogger("lme4python")
+    lg = logging.getLogger("lme4py")
     old = lg.level
     lg.setLevel(logging.WARNING)
     try:
@@ -48,7 +48,7 @@ def test_message_follows_redirected_stderr() -> None:
 
 def test_check_level_as_string_like_R() -> None:
     """R chk.cconv: lmerControl(check.conv.grad = "stop") = default list, action "stop"."""
-    from lme4python.driver import _makeCC, getSingTol
+    from lme4py.driver import _makeCC, getSingTol
     c = lmerControl(check_conv_grad="stop", check_conv_singular="ignore", check_conv_hess="message")
     assert c.check_conv_grad == _makeCC("stop", 2e-3, relTol=None)
     assert c.check_conv_singular == _makeCC("ignore", getSingTol())

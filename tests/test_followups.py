@@ -14,8 +14,8 @@ import numpy as np
 import pytest
 
 from fixtures_io import read_fixture
-from lme4python import lmer
-from lme4python.diagnostics import (InfluenceMerMod, cooks_distance, dfbeta, dfbetas, hatvalues,
+from lme4py import lmer
+from lme4py.diagnostics import (InfluenceMerMod, cooks_distance, dfbeta, dfbetas, hatvalues,
                                     influence)
 
 HERE = Path(__file__).parent
@@ -72,7 +72,7 @@ def same(a, b) -> bool:
 def infl_case(case: str):
     F = facts(case)
     m = fit(case)
-    log, buf = logging.getLogger("lme4python"), io.StringIO()
+    log, buf = logging.getLogger("lme4py"), io.StringIO()
     h = logging.StreamHandler(buf)
     log.addHandler(h)
     try:
@@ -132,7 +132,7 @@ def test_influence_hat_only() -> None:
 def test_influence_controls() -> None:
     """Controls: the refits must start at the fit's theta (R's start = list(theta =)),
     and cooks.distance must use R's BLAS order; each change is visible in the output."""
-    import lme4python.diagnostics as D
+    import lme4py.diagnostics as D
     case = "infl_ss_subject"
     m, inf, _, R, F = infl_case(case)
     # start at a different theta: the refits take another path
@@ -150,8 +150,8 @@ def test_influence_controls() -> None:
 def test_start_skips_intercept_start_values() -> None:
     """R's mkLmerDevfun: the (1|f) start values only when start is NULL (the
     Dyestuff refits in influence() pass start = list(theta =)). Both ways vs R."""
-    from lme4python.driver import mkLmerDevfun
-    from lme4python.modular import lFormula
+    from lme4py.driver import mkLmerDevfun
+    from lme4py.modular import lFormula
     case = "infl_dyestuff"
     m, *_ = infl_case(case)
     R, F = read_fixture(FX / case), facts(case)
@@ -162,7 +162,7 @@ def test_start_skips_intercept_start_values() -> None:
 
 
 def _logged(fn):
-    log, buf = logging.getLogger("lme4python"), io.StringIO()
+    log, buf = logging.getLogger("lme4py"), io.StringIO()
     h = logging.StreamHandler(buf)
     log.addHandler(h)
     try:
@@ -175,7 +175,7 @@ def _logged(fn):
 def test_start() -> None:
     """lmer(start=) as R's getStart: numeric par, list(par, theta) with R's
     message, R's error messages."""
-    from lme4python.compare import update
+    from lme4py.compare import update
     case = "start_ss"
     R, F = read_fixture(FX / case), facts(case)
     m = fit(case)
@@ -260,7 +260,7 @@ def pred_calls():
 
 @pytest.mark.parametrize("case,k", list(pred_calls()))
 def test_predict_newdata(case, k) -> None:
-    from lme4python import predict
+    from lme4py import predict
     m, R, F = pred_fit(case)
     assert same(list(m.fixef.values()), R["fixef"]) and same(m.theta, R["theta"])
     s, *args = F[f"call_{k}"]
@@ -277,8 +277,8 @@ def test_predict_newdata_controls(monkeypatch) -> None:
     """Each NA mechanism can fail: R's X %*% beta with an NA is simple_matprod with a
     double sum (a long double sum or BLAS dgemv differ); an NA grouping value must
     empty that term's Zt entries (keeping the stand-in level's entries differs)."""
-    import lme4python.prediction as P
-    from lme4python import predict
+    import lme4py.prediction as P
+    from lme4py import predict
     m, R, F = pred_fit("pred_cake_matprod")
     nd = newdata(F, "r", R)
     X, _ = P._newdata_X(m, nd)
@@ -310,7 +310,7 @@ def r_text(case: str, kind: str) -> str:
 @lru_cache(maxsize=None)
 def txt_fit(case: str, **override):
     import warnings
-    from lme4python import lmerControl
+    from lme4py import lmerControl
     F = facts(case)
     kw = {k[4:].replace(".", "_"): v[0] for k, v in F.items() if k.startswith("arg_")}
     if "control" in kw:
@@ -326,7 +326,7 @@ def txt_fit(case: str, **override):
 
 @pytest.mark.parametrize("case", TXT)
 def test_print_text(case) -> None:
-    from lme4python import print_merMod
+    from lme4py import print_merMod
     m, cond, F = txt_fit(case)
     R = read_fixture(FX / case)
     assert same(list(m.fixef.values()), R["fixef"]) and same(m.theta, R["theta"])
@@ -338,7 +338,7 @@ def test_print_text(case) -> None:
 
 @pytest.mark.parametrize("case", [c for c in TXT if (FX / c / "summary.txt").exists()])
 def test_summary_text(case) -> None:
-    from lme4python import print_summary, summary
+    from lme4py import print_summary, summary
     m, _, _ = txt_fit(case)
     assert print_summary(summary(m)) == r_text(case, "summary")
 
@@ -346,7 +346,7 @@ def test_summary_text(case) -> None:
 def test_print_text_array_arguments() -> None:
     """DESIGN Q3: weights/subset given as arrays have no R expression to deparse:
     their lines are left out (as H6's Data line); the rest is R's text."""
-    from lme4python import print_merMod
+    from lme4py import print_merMod
     d = load("txt_all_na")
     F = facts("txt_all_na")
     sub = np.array([o > 15 for o in d["obs"]])

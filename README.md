@@ -1,14 +1,39 @@
-# lme4python
+# lme4py
 
 A standalone Python port of a large subset of R's [`lme4`](https://cran.r-project.org/package=lme4)
 (mixed-effects models) that is **bit-for-bit identical to R** — no R installation required.
+
+## Verified against
+
+Everything here is graded against **genuine R output**, not against our own expectations.
+This is the exact oracle, and the machine the fixtures were recorded on:
+
+| | |
+|---|---|
+| **lme4** | **2.1-0** (CRAN source tarball, 2026-10-23), built from source — never GitHub `master` |
+| **R** | **4.5.3** (2026-03-11), `x86_64-conda-linux-gnu` (conda-forge) |
+| **R's build** | conda-forge gcc **15.2.0**, `-O2 -march=nocona -mtune=haswell -ftree-vectorize`, lme4's `-DNDEBUG -DEIGEN_DONT_VECTORIZE` |
+| **Eigen** | from **RcppEigen 0.3.4.0.2** (Eigen 3.4.0) — the same headers R linked |
+| **R deps** | Matrix 1.7-5, reformulas 0.4.4, MASS 7.3-65, minqa 1.2.8, nloptr 2.2.1, lattice 0.22-9 |
+| **BLAS, dev build** | conda-forge **OpenBLAS 0.3.33** — the BLAS R here uses, so its last bits are the reference |
+| **BLAS, wheel** | **scipy-openblas32 0.3.33.0.0**, bundled in the wheel (see the BLAS caveat) |
+| **CPU / OS** | AMD EPYC 9654 (x86_64, Zen 4), Linux 6.8, glibc 2.39 |
+| **our build** | Zig **0.17.1**, **baseline x86-64** on purpose (no FMA, no native `-mcpu`: R's gcc build has none); `libm` resolves to the system `libm.so.6`, as R's does |
+| **artifacts** | `liblme4core.so` (ported C++ core + statically linked SuiteSparse/CHOLMOD, dynamic BLAS); wheel tag `manylinux_2_28_x86_64` |
+| **Python** | 3.12.3, numpy 2.5.5 |
+
+"Bit for bit" means *equal to this R on this machine*. R's own last bits depend on its BLAS and
+CPU: a different microarchitecture, OpenBLAS build, or numpy kernel can move a last bit. Every
+such dependency we found is recorded in `docs/DESIGN.md`, and the ones that affect shipped
+wheels are measured and bounded in `tests/blas_tolerance.py`. The method itself is written up
+in [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md).
 
 The C++ core of lme4 is ported and statically linked (against vendored SuiteSparse/CHOLMOD
 and Eigen), the R glue is ported to Python, and every quantity is graded against fixtures
 recorded from genuine R runs. The goal is not "close to R": it is **the same doubles**.
 
 ```python
-import lme4python as lme4
+import lme4py as lme4
 
 data = {"Reaction": [...], "Days": [...], "Subject": [...]}
 m = lme4.lmer("Reaction ~ Days + (Days | Subject)", data)
@@ -34,7 +59,7 @@ R's own unimplemented `nlmer` features (`nAGQ > 1`, `predict(newdata=)`, `simula
 ## Install
 
 ```bash
-pip install lme4python          # Linux x86_64 wheel, bundles the C core and its BLAS
+pip install lme4py          # Linux x86_64 wheel, bundles the C core and its BLAS
 ```
 
 Requires Python ≥ 3.10. Dependencies: `numpy` and `nlopt==2.11.0`.
@@ -42,13 +67,13 @@ From source you also need [Zig](https://ziglang.org/) ≥ 0.17.1 (`pip install z
 `pip` picks it up automatically:
 
 ```bash
-pip install --no-binary lme4python lme4python
+pip install --no-binary lme4py lme4py
 ```
 
 ## Quickstart
 
 ```python
-import lme4python as lme4
+import lme4py as lme4
 
 # --- linear mixed model (REML by default, as R)
 m = lme4.lmer("Reaction ~ Days + (Days | Subject)", sleepstudy)
@@ -89,7 +114,7 @@ the numbers R's plot object holds and its panel function draws — those are bit
 against R, and need no plotting library:
 
 ```python
-from lme4python import plots
+from lme4py import plots
 d = plots.plot_merMod_data(m)          # what R's plot(m) draws
 d = plots.dotplot_ranef_data(lme4.ranef(m, condVar=True))
 d = plots.xyplot_profile_data(lme4.profile(m))

@@ -14,8 +14,8 @@ import numpy as np
 import pytest
 
 from fixtures_io import read_fixture
-from lme4python import lmer, predict
-from lme4python import inference as I
+from lme4py import lmer, predict
+from lme4py import inference as I
 
 HERE = Path(__file__).parent
 FX = HERE / "fixtures" / "leftovers"
@@ -122,7 +122,7 @@ def items(F, key) -> list[str]:
                                       ("termsre", {"random_only": True})])
 def test_terms_as_R(case, which, kw) -> None:
     F, R, m = facts(case), read_fixture(FX / case), fit(case)
-    from lme4python.rformula import deparse
+    from lme4py.rformula import deparse
     t = I.terms(m, **kw)
     assert [deparse(v) for v in t.variables] == items(F, f"{which}_variables")
     assert t.term_labels == items(F, f"{which}_labels")
@@ -205,7 +205,7 @@ def test_getME_devfun_as_R(case) -> None:
 
 def test_control_numpy_quadratic_form_fails() -> None:
     """quad.tdiag in numpy's order (ZX @ C, then a row sum) is not R's bits."""
-    from lme4python.inference import _csc_dense, _vcov_full
+    from lme4py.inference import _csc_dense, _vcov_full
     bad = 0
     for case in CASES:
         m, r = fit(case), read_fixture(FX / case)["sefit_default"]
@@ -218,7 +218,7 @@ def test_control_numpy_quadratic_form_fails() -> None:
 
 def test_control_numpy_crossprod_fails() -> None:
     """vcov_full's crossprod(Minv) as numpy's M.T @ M (BLAS) is not cholmod_aat's bits."""
-    from lme4python import inference
+    from lme4py import inference
     orig, bad = inference._crossprod_sparse, 0
     try:
         inference._crossprod_sparse = lambda M, Mm: (M.T @ M, Mm.T.astype(int) @ Mm.astype(int) > 0)
@@ -230,7 +230,7 @@ def test_control_numpy_crossprod_fails() -> None:
 
 def test_control_unpadded_fit_fails() -> None:
     """predict(re.form = NA) of an na.exclude fit is napredict()-padded, as R."""
-    from lme4python.prediction import _predict
+    from lme4py.prediction import _predict
     m = fit("na_exclude")
     assert len(_predict(m, None, None, False, False)) == 166
     assert len(read_fixture(FX / "na_exclude")["fit_NA_"]) == 180
@@ -239,7 +239,7 @@ def test_control_unpadded_fit_fails() -> None:
 def test_control_intended_subset_fails() -> None:
     """R's se.fit for re.form = ~(1|sample) on Penicillin keeps Cmat's first 6 rows
     (plate's), not sample's (keep_idx[seq_along(mask)]): the 'intended' subset differs."""
-    from lme4python.inference import _csc_dense, _vcov_full
+    from lme4py.inference import _csc_dense, _vcov_full
     m = fit("penicillin")
     C, _, names = _vcov_full(m, m.sigma)
     keep = [k for k, n in enumerate(names) if n.startswith("sample.") or n == "(Intercept)"]
@@ -257,7 +257,7 @@ def test_control_intended_subset_fails() -> None:
 def test_control_frame_terms_need_expanded_formula() -> None:
     """R's frame formula is (x || g) expanded: subbars of `(0 + Days | Subject)` drops
     the intercept; the unexpanded formula keeps it."""
-    from lme4python.rformula import no_specials_, parse, subbars, terms_formula
+    from lme4py.rformula import no_specials_, parse, subbars, terms_formula
     m = fit("dblvert")
     t = terms_formula(subbars(no_specials_(parse(m.call["formula"]))))
     assert t.intercept == 1 and facts("dblvert")["termsfr_intercept"] == "0"
@@ -265,7 +265,7 @@ def test_control_frame_terms_need_expanded_formula() -> None:
 
 def test_control_rankdef_assign_needs_keep() -> None:
     """chkRank.drop.cols keeps asgn[keep]: the model.matrix assign before the drop is longer."""
-    from lme4python.rformula import fixed_part
+    from lme4py.rformula import fixed_part
     m, info = fit("cake_rankdef"), {}
     c = m.call
     fixed_part(c["formula"], c["data"], assign_out=info)
@@ -283,7 +283,7 @@ def test_control_devfun_live_u_and_sorted_mmList_fail() -> None:
         assert not same(m.pp.u(1.0), read_fixture(FX / "sleepstudy")["u_after_devfun"])
     finally:
         fit.cache_clear()
-    from lme4python.modular import parse_formula
+    from lme4py.modular import parse_formula
     m = fit("three_terms")
     assert [b.name for b in parse_formula(m.call["formula"]).bars] != items(facts("three_terms"), "mmList_names")
     st = I.getME(fit("sleepstudy"), "ST")["Subject"]

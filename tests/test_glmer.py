@@ -13,11 +13,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import lme4python.driver as driver
+import lme4py.driver as driver
 from fixtures_io import read_fixture
-from lme4python import getME, vcov
-from lme4python.glmer import GHrule, glmer
-from lme4python.rformula import RFactor
+from lme4py import getME, vcov
+from lme4py.glmer import GHrule, glmer
+from lme4py.rformula import RFactor
 
 FIX = Path(__file__).parent / "fixtures" / "glmer_opt"
 
@@ -233,7 +233,7 @@ def test_gaussian_redirects_to_lmer() -> None:
 
 def test_gaussian_matches_lmer_bitwise() -> None:
     """family=gaussian (identity) is R's shortcut to lmer(); no glmer fit runs."""
-    from lme4python import lmer
+    from lme4py import lmer
     from test_glue_sleepstudy import load_sleepstudy
     data = dict(load_sleepstudy())
     formula = "Reaction ~ Days + (Days|Subject)"
@@ -258,7 +258,7 @@ def test_control_sensitivity() -> None:
 
 def test_wrong_optimizer_breaks_trace() -> None:
     """Control: the stage-1 optimizer is part of the recorded call sequence."""
-    from lme4python import glmerControl
+    from lme4py import glmerControl
     R = read_fixture(FIX / "cbpp_binomial_nAGQ1")
     data = load_data(FIX / "cbpp_binomial_nAGQ1")
     driver.TRACE = []
@@ -287,7 +287,7 @@ def test_control_gamma_dispersion_settings(monkeypatch) -> None:
     """Controls (Track M1): the moment case's trace moves with disp_method="old/buggy",
     with qEff one below R's rank (36), and with maxPhiIter 99 (the loop's cap matters)."""
     import sys
-    G = sys.modules["lme4python.glmer"]       # the function glmer shadows it (pitfall 22)
+    G = sys.modules["lme4py.glmer"]       # the function glmer shadows it (pitfall 22)
     case = "sleepstudy_gamma_moment"
     formula, kw, _ = CASES[case]
     d = FIX / case
@@ -339,8 +339,8 @@ def test_control_ar1_zero_2_0_6_error(monkeypatch) -> None:
     """Control: 2.0-6's fallback (an error at zero variance) stops the ar1_zero_stage1 fit;
     2.0-6's updateStart (stage 2 from mkPar(theta): rho NA) starts stage 2 at rho = NA (fails)."""
     import sys
-    import lme4python.modular as modular
-    G = sys.modules["lme4python.glmer"]
+    import lme4py.modular as modular
+    G = sys.modules["lme4py.glmer"]
     orig = modular._rhoFallback
 
     def fallback_2_0_6(L, ar1=False):
@@ -361,7 +361,7 @@ def test_control_ar1_zero_2_0_6_error(monkeypatch) -> None:
 def test_control_vcov_getParLength(monkeypatch) -> None:
     """Control: 2.0-6's length(theta) (7 > nrow(Hessian) = 6) drops the Hessian: R 2.1-0's
     vcov of cbpp_cs_hom (getParLength = 2) is not reproduced."""
-    from lme4python import inference
+    from lme4py import inference
     R, m, _, _ = run_cached("cbpp_cs_hom")
     assert bits(vcov(m).ravel(order="F")) == bits(R["vcov"].ravel(order="F"))
     monkeypatch.setattr(inference, "_npar", lambda mm: len(mm.theta))

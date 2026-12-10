@@ -40,7 +40,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from lme4python._capi import blas_kind
+from lme4py._capi import blas_kind
 
 IS_SCIPY = blas_kind() == "scipy-openblas"
 

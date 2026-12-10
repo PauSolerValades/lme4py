@@ -12,10 +12,10 @@ import numpy as np
 import pytest
 
 from fixtures_io import read_fixture
-from lme4python import lmer, lmerControl
-from lme4python.allfit import allFit, print_allFit, summary_allFit
-from lme4python.inference import logLik
-from lme4python.accessors import VarCorr
+from lme4py import lmer, lmerControl
+from lme4py.allfit import allFit, print_allFit, summary_allFit
+from lme4py.inference import logLik
+from lme4py.accessors import VarCorr
 from test_lmer_sleepstudy import bits
 from test_optimizers import FX, _fmt, capture_stdout, facts
 from test_random_terms import load

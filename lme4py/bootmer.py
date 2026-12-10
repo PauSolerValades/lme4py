@@ -4,7 +4,7 @@ Sources:
   lme4/R/bootMer.R        bootMer, print.bootWarnings, confint.bootMer
   lme4/R/error_factory.R  factory (per-run capture of messages, warnings, errors)
   boot 1.3-32 (R code)    boot.ci, perc.ci, basic.ci, norm.ci, norm.inter, const
-R's RNG (lme4python.rrng), simulate (prediction.py, Track L) and refit
+R's RNG (lme4py.rrng), simulate (prediction.py, Track L) and refit
 (compare.py, Track M) make the same seed give R's replicates bit for bit.
 Findings and DESIGN choices (O*): docs/tracks/TRACK_O_NOTES.md.
 """
@@ -68,7 +68,7 @@ class _Factory(logging.Handler):
 
 def _run(f: Callable, errval: np.ndarray):
     h = _Factory()
-    lg = logging.getLogger("lme4python")
+    lg = logging.getLogger("lme4py")
     old = lg.handlers[:]
     lg.handlers = [h]
     err = None

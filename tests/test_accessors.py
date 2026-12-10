@@ -11,7 +11,7 @@ import pytest
 from fixtures_io import read_fixture
 from test_glue_sleepstudy import load_sleepstudy
 from test_lmer_sleepstudy import CASES as FIT_CASES, bits
-from lme4python import VarCorr, fitted, lmer, ranef, residuals
+from lme4py import VarCorr, fitted, lmer, ranef, residuals
 
 D = Path(__file__).parent / "fixtures" / "sleepstudy_accessors"
 CASES = {"sleepstudy": D, "singular": D / "singular"}
@@ -108,7 +108,7 @@ def test_residuals_other_types_not_ported(fits) -> None:
 def test_tcrossprod_as_R_openblas() -> None:
     """mkVarCorr's tcrossprod(Li) (OpenBLAS dsyrk) on 2000 random 2x2 Li: ours
     bitwise; control: the plain sum t2*t2 + t3*t3 differs from R (FMA, notes E5)."""
-    from lme4python.accessors import _tcrossprod
+    from lme4py.accessors import _tcrossprod
     R = read_fixture(D / "tcrossprod")
     th, tc = R["theta"], R["tcrossprod"]
     ours = np.column_stack([_tcrossprod(np.array([[t1, 0.0], [t2, t3]])).ravel(order="F")

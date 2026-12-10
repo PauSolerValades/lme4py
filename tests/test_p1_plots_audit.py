@@ -18,9 +18,9 @@ from test_plots import diffs, fixture, model, nan_bits, r_plot
 from test_plots_splom import splom_diffs
 from test_random_terms import load
 
-from lme4python import lmer, ranef
-from lme4python import plots
-from lme4python.profiling import profile
+from lme4py import lmer, ranef
+from lme4py import plots
+from lme4py.profiling import profile
 
 
 def _na_labels(r: dict) -> dict:
@@ -102,9 +102,9 @@ def test_conditioned_form():
     d = plots.plot_merMod_data(fit("audit_cond"), form + "period")
     assert diffs(d, r_plot("audit_cond", "form_period")) == []
     # a level of the data's factor that no row uses gets no panel (drop.unused.levels)
-    from lme4python.glmer import glmer
+    from lme4py.glmer import glmer
     from test_glmer import FIX, load_data
-    from lme4python.rformula import RFactor
+    from lme4py.rformula import RFactor
     data = dict(load_data(FIX / "cbpp_binomial_nAGQ1"))
     p = data["period"]
     data["period"] = RFactor(["5"] + list(p.levels), np.asarray(p.codes) + 1)
@@ -162,7 +162,7 @@ def test_audit_controls():
 def test_varianceProf_plots():
     """xyplot / densityplot / splom of varianceProf(profile(m)) (sleepstudy REML): R's
     densityplot fails (NA upper bound), splom drops the failed parameter."""
-    from lme4python.profiling import varianceProf
+    from lme4py.profiling import varianceProf
     from test_plots import prof
     m = model("sleepstudy")
     R, T = fixture("audit_hermite")

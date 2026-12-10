@@ -1,5 +1,5 @@
 # Track Q1: R 4.5.3's family closures (stats::make.link / family()) on dense grids, the
-# reference for the family/link callbacks lme4python hands to the C core (DESIGN D42).
+# reference for the family/link callbacks lme4py hands to the C core (DESIGN D42).
 # Run: PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_fixture_q1_links.R
 # Out: tests/fixtures/q1/links/ (format D8: manifest.txt + .f8). For each link L in
 #      cloglog, sqrt, 1/mu^2 (file stem: cloglog, sqrt, invsq): <L>_mu, <L>_linkfun,

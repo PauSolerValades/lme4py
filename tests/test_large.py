@@ -19,10 +19,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import lme4python.driver as driver
-from lme4python import _capi
+import lme4py.driver as driver
+from lme4py import _capi
 from fixtures_io import read_fixture
-from lme4python import REMLcrit, devCrit, lFormula, lmer
+from lme4py import REMLcrit, devCrit, lFormula, lmer
 from test_lmer_sleepstudy import bits, describe, first_trace_diff
 
 HERE = Path(__file__).parent

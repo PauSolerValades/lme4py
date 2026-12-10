@@ -21,15 +21,15 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import lme4python.driver as driver
-import lme4python.inference as inf
+import lme4py.driver as driver
+import lme4py.inference as inf
 from fixtures_io import read_fixture
-from lme4python import fitted, getME, ranef, residuals, vcov
-from lme4python._capi import glmFamilyPtr
-from lme4python.glmer import glmer
+from lme4py import fitted, getME, ranef, residuals, vcov
+from lme4py._capi import glmFamilyPtr
+from lme4py.glmer import glmer
 from test_glmer import describe, first_trace_diff, load_data
 
-G = sys.modules["lme4python.glmer"]       # `lme4python.glmer` is the function (pitfall 22)
+G = sys.modules["lme4py.glmer"]       # `lme4py.glmer` is the function (pitfall 22)
 
 FX = Path(__file__).parent / "fixtures" / "q1"
 LINKS = {"cloglog": "cloglog", "sqrt": "sqrt", "invsq": "1/mu^2"}
@@ -118,7 +118,7 @@ def test_family_without_cxx_class_has_no_aic() -> None:
     one (DESIGN D43): the core refuses aic instead of crashing; no closures at all, or a
     link with no class and no closure, are refused at construction (as before Q1)."""
     import ctypes as C
-    from lme4python import _capi
+    from lme4py import _capi
     f = glmFamilyPtr("user", "sqrt", closures={**G.DIST_CLOSURES["poisson"],
                                                **G.LINK_CLOSURES["sqrt"]})
     x = np.array([1.0, 2.0])
@@ -384,7 +384,7 @@ def test_callback_bad_shape_is_an_error() -> None:
 def _core_objects():
     """A merPredD + glmResp from R's state (tests/fixtures/glmer_core, cbpp binomial)."""
     from test_glmer_core import FIX as CORE, _pp, _resp
-    from lme4python._capi import merPredDPtr
+    from lme4py._capi import merPredDPtr
     d = read_fixture(CORE / "cbpp_binomial")
     return merPredDPtr(_pp(d, "s0_p1_")), _resp(d, "s0_p1_resp_", "binomial", "logit", 1.0)
 
@@ -394,7 +394,7 @@ def test_status_classes_at_the_C_boundary() -> None:
     std::exception (runtime_error, RcppStopped, RError) -> LME4_ERR_RUNTIME (-2) ->
     RuntimeError. One C entry per class, called directly."""
     import ctypes as C
-    from lme4python import _capi
+    from lme4py import _capi
     lib, P = _capi._lib, _capi._P
     pp, resp = _core_objects()
     out = C.c_double()

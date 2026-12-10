@@ -201,7 +201,7 @@ DEP <- c("Reaction~Days+(Days|Subject)", "y ~ 1+(1|a/b)", "y ~ x*z + (0 + x || g
 writeLines(paste0(DEP, "\t", vapply(DEP, function(s) deparse(as.formula(s)), "")),
            file.path(OUT, "deparse.txt"))
 
-## R's formatting primitives on random input (lme4python/rformat.py):
+## R's formatting primitives on random input (lme4py/rformat.py):
 ## round(x, d), format(x, digits, nsmall), zapsmall, quantile(type 7), abbreviate.
 W$out <- file.path(OUT, "rformat"); W$manifest <- character(); W$facts <- character()
 dir.create(W$out, showWarnings = FALSE)

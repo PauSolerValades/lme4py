@@ -7,11 +7,11 @@ from pathlib import Path
 
 import pytest
 
-import lme4python.nlminb as N
+import lme4py.nlminb as N
 import test_optimizers as TO
 from blas_tolerance import IS_SCIPY, eq
 from fixtures_io import read_fixture
-from lme4python import lmerControl
+from lme4py import lmerControl
 
 # measured to differ in the devfun trace/final point on installed wheels
 SCIPY_TOL_CASES = {"lmer_crossed_slope_ml"}

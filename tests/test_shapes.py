@@ -11,9 +11,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import lme4python.driver as driver
+import lme4py.driver as driver
 from fixtures_io import read_fixture
-from lme4python import lFormula, lmer
+from lme4py import lFormula, lmer
 from test_lmer_sleepstudy import bits, describe, first_trace_diff
 
 HERE = Path(__file__).parent
@@ -142,7 +142,7 @@ _x = np.arange(1.0, 11.0)
     (np.c_[_x, np.ones(10), np.zeros(10), _x ** 2], 3),
 ])
 def test_dqrdc2_rank_as_R(X, rank) -> None:
-    from lme4python.modular import dqrdc2_rank
+    from lme4py.modular import dqrdc2_rank
     assert dqrdc2_rank(X) == rank
 
 

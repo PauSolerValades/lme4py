@@ -9,11 +9,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import lme4python.driver as driver
+import lme4py.driver as driver
 from fixtures_io import dims_as_R
 from test_glue_sleepstudy import load_sleepstudy
 from test_lmer_sleepstudy import FORMULA, _load, bits, describe, first_trace_diff
-from lme4python import REMLcrit, devCrit, lFormula, lmer, mkLmerConstruction
+from lme4py import REMLcrit, devCrit, lFormula, lmer, mkLmerConstruction
 
 D = Path(__file__).parent / "fixtures" / "sleepstudy_reml"
 R, RTXT = _load(D)

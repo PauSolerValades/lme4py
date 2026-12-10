@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 
 from fixtures_io import read_fixture
-from lme4python.pt import dt, pt, qt
+from lme4py.pt import dt, pt, qt
 from test_helpers_vcconv import FX, bits
 
 R = read_fixture(FX / "nmath_t")

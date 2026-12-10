@@ -14,10 +14,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import lme4python.driver as driver
+import lme4py.driver as driver
 from fixtures_io import dims_as_R, read_fixture
-from lme4python import fitted, lFormula, lmer, lmerControl, residuals
-from lme4python import inference as inf
+from lme4py import fitted, lFormula, lmer, lmerControl, residuals
+from lme4py import inference as inf
 from test_fixed_formula import Categorical
 from test_lmer_sleepstudy import bits, describe, first_trace_diff
 from test_random_terms import _csc_equal, accessor_diffs
@@ -92,7 +92,7 @@ def conditions(f):
         def emit(self, rec):
             out.append(("message", rec.getMessage()))
     h = H()
-    log = logging.getLogger("lme4python")
+    log = logging.getLogger("lme4py")
     log.addHandler(h)
     val = err = None
     try:
@@ -327,7 +327,7 @@ def test_control_scale_evaluated_after_subset_fails() -> None:
 
 
 def test_control_no_padding_fails(monkeypatch, fits) -> None:
-    import lme4python.accessors as acc
+    import lme4py.accessors as acc
     m, _ = fits("na_exclude")
     monkeypatch.setattr(acc, "napredict", lambda na, x: x)
     assert nanbits(fitted(m)) != nanbits(read_fixture(FX / "na_exclude")["fitted"])
@@ -362,7 +362,7 @@ def test_control_argument_ignored_fails(case, drop) -> None:
 
 def test_control_drop_without_pivot_fails(monkeypatch) -> None:
     """Dropping the last columns instead of LINPACK's pivot order: other X."""
-    from lme4python import linpack
+    from lme4py import linpack
     orig = linpack.dqrdc2
 
     def no_pivot(X, tol=1e-7):
@@ -375,7 +375,7 @@ def test_control_drop_without_pivot_fails(monkeypatch) -> None:
 
 def test_control_reml_p_before_drop_fails(monkeypatch) -> None:
     """REML must use p after the drop (R's ncol(X)); p + 1 breaks call #0."""
-    import lme4python.modular as modular
+    import lme4py.modular as modular
     orig = modular.mkRespMod
     monkeypatch.setattr(modular, "mkRespMod",
                         lambda y, REML, **kw: orig(y, REML + (REML > 0), **kw))
@@ -393,7 +393,7 @@ def test_control_levels_dropped_fails() -> None:
 
 def test_control_rankZ_as_q_fails(monkeypatch) -> None:
     """rank(Z) = q (20) instead of R's 19: R's check passes, this one stops."""
-    import lme4python.modular as modular
+    import lme4py.modular as modular
     monkeypatch.setattr(modular.np.linalg, "svd", lambda Z, compute_uv=False: np.ones(Z.shape[1]))
     F = facts("rankZ_ok")
     with pytest.raises(ValueError, match=r"rank\(Z\) \(=20\)"):

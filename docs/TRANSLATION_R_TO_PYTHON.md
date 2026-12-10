@@ -190,7 +190,7 @@ PyPI `nlopt` raises on a negative NLopt status and loses `x`; R gets `x` back
 
 ## 22. An exported function can shadow a submodule of the same name
 
-`from .lmer import lmer` in `__init__.py` makes `lme4python.lmer` the function,
+`from .lmer import lmer` in `__init__.py` makes `lme4py.lmer` the function,
 hiding the module (hence `driver.py`).
 
 **Check:** module names differ from exported function names.
@@ -743,7 +743,7 @@ dpotrf bits that `0.3.33.0.0` keeps. Pin the release build (`X.Y.Z.0.0`).
 
 ## 111. pytest's `pythonpath = .` hides the installed package
 
-From the repo root, `import lme4python` finds `./lme4python`, not site-packages; a
+From the repo root, `import lme4py` finds `./lme4py`, not site-packages; a
 "test of the wheel" there tests the source tree. Run tests from a copy with their own
 config and assert `__file__` and the mapped `.so` paths.
 

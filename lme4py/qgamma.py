@@ -1,6 +1,6 @@
 """R's ``qchisq`` (nmath qgamma.c, qchisq.c, dgamma.c; R 4.5.3), for profile()'s
 cutoff ``sqrt(qchisq(1 - alphamax, nptot))`` (Track O). Same operation order as
-the C (R builds nmath without FMA contraction, see lme4python/pchisq.py); libm
+the C (R builds nmath without FMA contraction, see lme4py/pchisq.py); libm
 calls go to the same glibc. lower_tail = TRUE, log_p = FALSE only (all profile()
 needs)."""
 from __future__ import annotations

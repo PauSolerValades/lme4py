@@ -10,7 +10,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
-WORK="${TMPDIR:-/tmp}/lme4python-vendor"
+WORK="${TMPDIR:-/tmp}/lme4py-vendor"
 VER="0.3.4.0.2"
 TARBALL="RcppEigen_${VER}.tar.gz"
 

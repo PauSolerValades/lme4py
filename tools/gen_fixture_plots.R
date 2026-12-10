@@ -195,7 +195,7 @@ put_trellis_list("plotre", plot(ranef(m)))
 
 ## tier 2: lme4:::plot.allFit (ggplot2; unregistered in 2.0-6, so called with :::).
 ## ggplot's discrete y scale sorts with the locale's collation: use C (code point,
-## DESIGN D9 B2) so the order is the one lme4python documents.
+## DESIGN D9 B2) so the order is the one lme4py documents.
 af <- suppressMessages(allFit(m, verbose = FALSE))
 stopifnot(identical(names(af), c("bobyqa", "Nelder_Mead", "nlminbwrap",
                                  "nloptwrap.NLOPT_LN_NELDERMEAD", "nloptwrap.NLOPT_LN_BOBYQA")))

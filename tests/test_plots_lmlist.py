@@ -12,9 +12,9 @@ import pytest
 from test_helpers_vcconv import load_dataset
 from test_plots import diffs, fixture, r_plot
 
-from lme4python import lmlist as LL
-from lme4python import plots
-from lme4python.rformula import RFactor
+from lme4py import lmlist as LL
+from lme4py import plots
+from lme4py.rformula import RFactor
 
 
 def _reversed(d: dict) -> dict:

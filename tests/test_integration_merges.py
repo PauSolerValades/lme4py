@@ -7,7 +7,7 @@ Values from R 4.5.3 / lme4 2.0-6, printed with %.17g:
 """
 import numpy as np
 
-import lme4python as L
+import lme4py as L
 from test_glue_sleepstudy import load_sleepstudy
 
 R_VALUES = np.array([

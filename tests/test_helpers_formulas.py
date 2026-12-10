@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import pytest
 
-from lme4python import formula_tools as F
-from lme4python.inference import deparse_lines
+from lme4py import formula_tools as F
+from lme4py.inference import deparse_lines
 from test_helpers_vcconv import facts
 
 T = facts("formulas")

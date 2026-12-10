@@ -14,9 +14,9 @@ from test_confint import load_src
 from test_plots import fixture, nan_bits, same_nums
 from test_random_terms import load
 
-from lme4python import lmer
-from lme4python import plots
-from lme4python.profiling import logProf, profile
+from lme4py import lmer
+from lme4py import plots
+from lme4py.profiling import logProf, profile
 
 CASES = {"splom_sleepstudy": ("Reaction ~ Days + (Days | Subject)", lambda: load("acc_intercept")),
          "splom_penicillin": ("diameter ~ 1 + (1 | plate) + (1 | sample)",
@@ -169,7 +169,7 @@ def ranef3():
 
 def test_plot_ranef_splom():
     """plot(ranef(m)) and plot(coef(m)) with 3 varying terms: lattice's splom(~ x)."""
-    from lme4python import coef, ranef
+    from lme4py import coef, ranef
     m = ranef3()
     assert splom_diffs(plots.plot_ranef_data(ranef(m))["Subject"], "splom_ranef3", "plotre") == []
     assert splom_diffs(plots.plot_coef_data(coef(m))["Subject"], "splom_ranef3", "plotcoef") == []

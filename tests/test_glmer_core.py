@@ -12,8 +12,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from lme4python._capi import glmFamilyPtr, glmRespPtr, glmerLaplace, merPredDPtr
-from lme4python.modular import CSC, MerPredD
+from lme4py._capi import glmFamilyPtr, glmRespPtr, glmerLaplace, merPredDPtr
+from lme4py.modular import CSC, MerPredD
 from fixtures_io import read_fixture
 
 FIX = Path(__file__).parent / "fixtures" / "glmer_core"

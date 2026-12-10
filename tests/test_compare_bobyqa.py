@@ -1,4 +1,4 @@
-"""Track M: minqa's bobyqa (lme4python/minqa.py, port of minqa 1.2.8's Fortran)
+"""Track M: minqa's bobyqa (lme4py/minqa.py, port of minqa 1.2.8's Fortran)
 vs genuine minqa::bobyqa: every objective call (incl. R's check call and rval's
 final call) bitwise, result, ierr/msg, warnings (tests/fixtures/compare/bobyqa)."""
 import math
@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import lme4python.minqa as M
+import lme4py.minqa as M
 from fixtures_io import read_fixture
 
 D = Path(__file__).parent / "fixtures" / "compare" / "bobyqa"

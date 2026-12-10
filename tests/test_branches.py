@@ -14,9 +14,9 @@ import pytest
 from fixtures_io import read_fixture
 from test_glue_sleepstudy import load_sleepstudy
 from test_lmer_sleepstudy import bits, describe, first_trace_diff
-import lme4python.driver as driver
-from lme4python import lmer, lmerControl
-from lme4python.driver import _makeCC
+import lme4py.driver as driver
+from lme4py import lmer, lmerControl
+from lme4py.driver import _makeCC
 
 D = Path(__file__).parent / "fixtures" / "branches"
 FORMULA = "y ~ Days + (Days|Subject)"

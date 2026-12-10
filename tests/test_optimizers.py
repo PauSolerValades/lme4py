@@ -19,9 +19,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import lme4python.driver as driver
+import lme4py.driver as driver
 from fixtures_io import dims_as_R_text, read_fixture
-from lme4python import lmer, lmerControl
+from lme4py import lmer, lmerControl
 from test_compare_refit import nan_bits
 from test_lmer_sleepstudy import bits, describe, first_trace_diff
 from test_random_terms import load
@@ -276,7 +276,7 @@ def test_nelder_mead_ftol_and_xtolrel_are_inert() -> None:
 def test_NelderMead_class_checks_as_R() -> None:
     """R's NelderMead$initialize stopifnot() messages (checked in R 4.5.3) and the
     C boundary's own length check (R checks it in R; the core would read past xtol)."""
-    from lme4python._capi import NelderMead
+    from lme4py._capi import NelderMead
     with pytest.raises(ValueError, match=r"^all\(lower < upper\) is not TRUE$"):
         NelderMead(lower=[0, 0], upper=[1, 0], xst=[1, 1], x0=[0, 0], xt=[1, 1])
     with pytest.raises(ValueError, match=r"^length\(x0 <- as.numeric\(x0\)\) == n is not TRUE$"):
@@ -286,7 +286,7 @@ def test_NelderMead_class_checks_as_R() -> None:
     assert nm.newf(1.0) == 0 and list(nm.xeval()) == [0.6, 0.5]   # first simplex vertex
     # the C boundary itself (bypassing the R-level checks): xtol shorter than x
     import ctypes as C
-    from lme4python import _capi
+    from lme4py import _capi
     a, b = np.array([0.0, 0.0]), np.array([1e-3])
     dv = lambda v: _capi._dvec(v.ctypes.data_as(_capi._P), v.size)
     h = C.c_void_p()
@@ -316,7 +316,7 @@ def test_optwrap_adj_as_R(opt_name) -> None:
     """optwrap(adj = TRUE) (nlmer/glmer's control tweaks: bobyqa rhobeg/rhoend,
     Nelder_Mead xst/xt from pp$unsc()) vs a genuine R optwrap call on an lmer devfun;
     control: adj = FALSE gives another first step."""
-    from lme4python.modular import lFormula
+    from lme4py.modular import lFormula
     d = FX / f"adj_{opt_name}"
     T, R = facts(d), read_fixture(d)
     for adj in (True, False):

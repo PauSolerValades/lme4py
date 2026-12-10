@@ -24,10 +24,10 @@ from test_glmer import run as glmer_run
 from test_glue_sleepstudy import load_sleepstudy
 from test_lmer_sleepstudy import bits
 
-import lme4python.inference as inf
-from lme4python import VarCorr, confint, fitted, getME, predict, ranef, residuals, simulate
-from lme4python.glmer import glmer
-from lme4python.rformula import RFactor, RMatrix
+import lme4py.inference as inf
+from lme4py import VarCorr, confint, fitted, getME, predict, ranef, residuals, simulate
+from lme4py.glmer import glmer
+from lme4py.rformula import RFactor, RMatrix
 
 FX = Path(__file__).parent / "fixtures" / "glmer_post"
 SLEEP = "Reaction ~ Days + (Days | Subject)"

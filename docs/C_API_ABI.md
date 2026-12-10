@@ -7,7 +7,7 @@ Written 2026-12-02 (after DESIGN D6, D30, D39, E7, E10). Read with
 
 We do not link Python to R. R's `lme4` exposes its C++ core to R code through
 `.Call` entries in `src/external.cpp`; we mirror that layer as a **C ABI**
-(DESIGN D6): the optimiser runs in Python, `lme4python` calls
+(DESIGN D6): the optimiser runs in Python, `lme4py` calls
 `liblme4core.so` through `ctypes`, and the library exports only `lme4_*`
 symbols (`src/capi/exports.map`). The rule of the port is: **the C entry points
 do what R's `.Call` entries do**, argument for argument, mutation for mutation.
@@ -136,6 +136,6 @@ Suggested order if it is ever done:
    points and their signatures; the callback path remains as the fallback and as
    the reference implementation in tests.
 3. Delete the callback dispatch for shipped combinations only after both paths
-   agree bitwise on the whole suite (`lme4python._capi.blas_kind()`-style
+   agree bitwise on the whole suite (`lme4py._capi.blas_kind()`-style
    introspection can tell which path ran).
 4. Keep `LME4_CAPI_VERSION` unchanged throughout: this is an internal refactor.

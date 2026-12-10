@@ -18,7 +18,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
-WORK="${TMPDIR:-/tmp}/lme4python-vendor"
+WORK="${TMPDIR:-/tmp}/lme4py-vendor"
 MATRIX_VER="1.7-5"
 URL="https://cran.r-project.org/src/contrib/Archive/Matrix/Matrix_${MATRIX_VER}.tar.gz"
 

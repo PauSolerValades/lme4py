@@ -1,6 +1,6 @@
 """Packaging checks (Track X). Run against an installed wheel/sdist with
 LME4PYTHON_TEST_INSTALLED=1 (and a pytest config without ``pythonpath = .``, or
-the repository's lme4python is imported instead; docs/tracks/TRACK_X_NOTES.md).
+the repository's lme4py is imported instead; docs/tracks/TRACK_X_NOTES.md).
 """
 import os
 import re
@@ -10,13 +10,13 @@ from pathlib import Path
 
 import pytest
 
-import lme4python
-from lme4python import _capi, lmer
+import lme4py
+from lme4py import _capi, lmer
 from test_fixture_contract import FIXTURE, load_fixture
 from test_glue_sleepstudy import load_sleepstudy
 
 INSTALLED = os.environ.get("LME4PYTHON_TEST_INSTALLED") == "1"
-PKG = Path(lme4python.__file__).resolve().parent
+PKG = Path(lme4py.__file__).resolve().parent
 
 
 def mapped_libs() -> list[str]:
@@ -30,11 +30,11 @@ def test_imported_copy_and_loaded_libraries() -> None:
     # numpy's own ILP64 OpenBLAS (numpy.libs/) is a separate library with other names.
     blas = [p for p in mapped_libs() if re.search(r"blas|lapack|gfortran|quadmath", p)
             and "numpy.libs" not in p]
-    print(f"\nlme4python.__file__ = {lme4python.__file__}\ncore = {core}\nblas = {blas}")
+    print(f"\nlme4py.__file__ = {lme4py.__file__}\ncore = {core}\nblas = {blas}")
     assert len(core) == 1
     if not INSTALLED:
         pytest.skip("dev run (set LME4PYTHON_TEST_INSTALLED=1 for an installed package)")
-    assert "site-packages" in lme4python.__file__
+    assert "site-packages" in lme4py.__file__
     assert Path(core[0]).parent == PKG / "_lib"
     assert blas and all(Path(p).parent == PKG / "_lib" for p in blas)
     assert not [p for p in mapped_libs() if "conda" in p]

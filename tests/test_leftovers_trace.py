@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from lme4python import driver, lmer
+from lme4py import driver, lmer
 
 HERE = Path(__file__).parent
 

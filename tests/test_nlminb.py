@@ -1,4 +1,4 @@
-"""Track S: stats::nlminb (lme4python/nlminb.py, port of R 4.5.3's PORT code) vs
+"""Track S: stats::nlminb (lme4py/nlminb.py, port of R 4.5.3's PORT code) vs
 genuine R calls (tests/fixtures/nlminb/<case>/, tools/gen_fixture_nlminb.R): every
 objective call's x and value, R's whole PORT state (iv, v) at each call, the
 result list, warnings and console output, bitwise / byte for byte."""
@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import lme4python.nlminb as N
+import lme4py.nlminb as N
 from blas_tolerance import IS_SCIPY, eq
 from fixtures_io import read_fixture
 from test_optimizers import capture_stdout, facts

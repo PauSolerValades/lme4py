@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 
 from fixtures_io import read_fixture
-from lme4python import CSC, lFormula, mkLmerConstruction
+from lme4py import CSC, lFormula, mkLmerConstruction
 
 HERE = Path(__file__).parent
 FX = read_fixture(HERE / "fixtures" / "sleepstudy_ml")
@@ -153,7 +153,7 @@ def test_LamtUt_keeps_cancelled_entries() -> None:
 @pytest.mark.parametrize("tag", ["t0", "hat"])
 def test_LamtUt_values_at_theta(tag) -> None:
     # The core's updateLamtUt result, recomputed with our product: R's LamtUt_<tag>
-    from lme4python.modular import _csc_matmul
+    from lme4py.modular import _csc_matmul
     pp, _ = mkLmerConstruction(lFormula(FORMULA, load_sleepstudy(), REML=False))
     pp.Lambdat.x[:] = FX[f"theta_{tag}"][pp.Lind - 1]
     assert _same_csc(_csc_matmul(pp.Lambdat, pp.Ut), FX[f"LamtUt_{tag}"], values=True)

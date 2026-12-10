@@ -11,7 +11,7 @@ import pytest
 from fixtures_io import read_fixture
 from test_lmer_sleepstudy import bits
 
-from lme4python import glmernb
+from lme4py import glmernb
 
 FX = Path(__file__).parent / "fixtures" / "glmer_nb"
 
@@ -50,11 +50,11 @@ import warnings
 from contextlib import contextmanager
 from functools import lru_cache
 
-import lme4python.driver as driver
+import lme4py.driver as driver
 from test_glmer import load_data
-from lme4python import getME
-from lme4python.driver import glmerControl
-from lme4python.glmernb import glmer_nb
+from lme4py import getME
+from lme4py.driver import glmerControl
+from lme4py.glmernb import glmer_nb
 
 GT = "TICKS ~ YEAR + scale(HEIGHT) + (1 | BROOD)"
 EP = "y ~ trt + V4 + (1 | subject)"
@@ -162,8 +162,8 @@ def test_fit_bitwise(name) -> None:
 
 # ---- post-fit (Track Y3 surface) on the NB fits --------------------------------------
 
-import lme4python.inference as inf
-from lme4python import AIC, BIC, VarCorr, fitted, predict, ranef, residuals, simulate
+import lme4py.inference as inf
+from lme4py import AIC, BIC, VarCorr, fitted, predict, ranef, residuals, simulate
 
 POST = ("grouseticks", "epil")
 
@@ -228,7 +228,7 @@ def test_verbose_text(capsys) -> None:
 # ---- controls: each mechanism, broken on purpose, must miss R ------------------------
 
 def test_nb_family_name() -> None:
-    from lme4python.glmer import negative_binomial
+    from lme4py.glmer import negative_binomial
     R, T = read_fixture(FX / "nmath"), facts(FX / "nmath")
     th = [float(t) for t in R["nb_family_theta"]]
     assert [negative_binomial(t).family for t in th] == T["nb_family_name"]
@@ -237,7 +237,7 @@ def test_nb_family_name() -> None:
 
 
 def _poisson_fit(name):
-    from lme4python.glmer import glmer
+    from lme4py.glmer import glmer
     return glmer(CASES[name][0], load_data(FX / name), family="poisson")
 
 
@@ -295,7 +295,7 @@ def test_control_initCtrl_theta_is_not_a_start() -> None:
     """R's initCtrl$theta does not skip the poisson fit + theta.ml: it re-enters
     glmer.nb. Starting from glmer(negative.binomial(2)) instead (what the help
     page suggests) is a different trace."""
-    from lme4python.glmer import glmer, negative_binomial
+    from lme4py.glmer import glmer, negative_binomial
     import math
     R = read_fixture(FX / "grouseticks_initCtrl")
     with recording() as rec, warnings.catch_warnings():
@@ -319,7 +319,7 @@ def test_control_factory_keeps_only_last_warnings() -> None:
 def test_control_simulate_family() -> None:
     """simulate() draws rnbinom(mu, size = theta); the poisson draw from the same
     means is not R's."""
-    from lme4python import rrng
+    from lme4py import rrng
     m, _, R, _ = case("epil")
     orig = rrng.rnbinom
     rrng.rnbinom = lambda n, size, mu: rrng.rpois(n, mu)

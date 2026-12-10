@@ -4,7 +4,7 @@ Bit for bit as R computes them here: ``X %*% beta`` goes to BLAS ``dgemv`` (R's
 ``matprod`` for a matrix times a vector without NaN), ``b %*% Zt`` and
 ``t(Lambdat %*% Zt) %*% u`` go to CHOLMOD ``sdmult`` / ``ssmult`` through Matrix
 1.7-5 (``R_sparse_matmult``): plain sequential sums from 0, in CSC order.
-Random numbers: :mod:`lme4python.rrng` (R's Mersenne-Twister + Inversion).
+Random numbers: :mod:`lme4py.rrng` (R's Mersenne-Twister + Inversion).
 
 DESIGN choices (docs/tracks/TRACK_L_NOTES.md): L1 ``re_form`` (None = R NULL,
 ``math.nan`` or ``"~0"`` = R NA / ~0, a formula string), L2 plain ndarray results,

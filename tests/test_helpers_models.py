@@ -11,9 +11,9 @@ import numpy as np
 import pytest
 
 from fixtures_io import read_fixture
-from lme4python import VarCorr, glmer, lmer
-from lme4python import helpers as H
-from lme4python.diagnostics import rstudent
+from lme4py import VarCorr, glmer, lmer
+from lme4py import helpers as H
+from lme4py.diagnostics import rstudent
 from test_helpers_vcconv import FX, bits, facts, load_dataset, same_na
 
 FITS = {
@@ -174,7 +174,7 @@ def test_glFormula_quasi_error() -> None:
 def test_controls() -> None:
     """Controls: dropping the hat factor (rstandard), the scaling (.scresid) or the
     sigma^2 factor (mkVarCorr relReCovs) changes the bits compared above."""
-    from lme4python.accessors import residuals
+    from lme4py.accessors import residuals
     m, _, R, _ = case("cbpp")
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")

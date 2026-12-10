@@ -1,5 +1,5 @@
 """Track Z2: GQdk (lme4 sparsegrid.R) and the shipped GQN table (owner decision E8,
-lme4python/data, tools/gen_gqn_table.R) bitwise vs genuine R
+lme4py/data, tools/gen_gqn_table.R) bitwise vs genuine R
 (tests/fixtures/helpers/GQdk)."""
 from __future__ import annotations
 
@@ -11,8 +11,8 @@ import pytest
 from fixtures_io import read_fixture
 import hashlib
 
-from lme4python import helpers
-from lme4python.helpers import GQN, GQdk
+from lme4py import helpers
+from lme4py.helpers import GQN, GQdk
 from test_helpers_vcconv import FX, bits, facts
 
 R = read_fixture(FX / "GQdk")
@@ -60,7 +60,7 @@ def test_GQdk_errors() -> None:
 
 def test_control_exact_unique_differs() -> None:
     """Control: bitwise row uniqueness (not R's 15-digit strings) keeps more rows."""
-    from lme4python import helpers
+    from lme4py import helpers
     old = helpers._as_char15
     helpers._as_char15 = lambda v: repr(float(v))
     try:

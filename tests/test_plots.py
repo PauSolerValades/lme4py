@@ -4,7 +4,7 @@ generator tools/gen_fixture_plots.R). Every value bitwise, every label byte-equa
 The fixture holds, per plot, the trellis object's labels / panel.args and every
 drawing call the panel function made when R printed it (traced lattice
 primitives). ``r_plot`` turns those calls into the ``draw`` list format of
-lme4python.plots (an R abline call -> "abline"/"hline"/"vline" entries; scalars
+lme4py.plots (an R abline call -> "abline"/"hline"/"vline" entries; scalars
 recycled as R does) and ``check`` compares them with the Python data.
 """
 from __future__ import annotations
@@ -21,8 +21,8 @@ import pytest
 from fixtures_io import read_fixture
 from test_random_terms import load
 
-from lme4python import lmer
-from lme4python import plots
+from lme4py import lmer
+from lme4py import plots
 
 FX = Path(__file__).parent / "fixtures" / "plots"
 
@@ -145,7 +145,7 @@ def model(case: str):
         elif case == "penicillin":
             m = lmer("diameter ~ 1 + (1 | plate) + (1 | sample)", load("acc_penicillin"))
         else:
-            from lme4python.glmer import glmer
+            from lme4py.glmer import glmer
             from test_glmer import FIX, load_data
             m = glmer("cbind(incidence, size - incidence) ~ period + (1 | herd)",
                       load_data(FIX / "cbpp_binomial_nAGQ1"), family="binomial")
@@ -208,7 +208,7 @@ def _list_diffs(py: dict, case: str, k: str, strict: bool = False) -> list[str]:
 
 @pytest.mark.parametrize("case", CASES)
 def test_dotplot_ranef(case):
-    from lme4python import ranef
+    from lme4py import ranef
     re = ranef(model(case))
     assert _list_diffs(plots.dotplot_ranef_data(re), case, "dot") == []
     assert _list_diffs(plots.dotplot_ranef_data(re, level=0.8, main=False), case, "dot_lev") == []
@@ -217,7 +217,7 @@ def test_dotplot_ranef(case):
 
 @pytest.mark.parametrize("case", CASES)
 def test_qqmath_ranef(case):
-    from lme4python import ranef
+    from lme4py import ranef
     m = model(case)
     assert _list_diffs(plots.qqmath_ranef_data(ranef(m)), case, "qqre") == []
     assert _list_diffs(plots.qqmath_ranef_data(ranef(m, condVar=False)), case, "qqre_nocv") == []
@@ -225,13 +225,13 @@ def test_qqmath_ranef(case):
 
 @pytest.mark.parametrize("case", ["sleepstudy", "penicillin"])
 def test_plot_ranef(case):
-    from lme4python import ranef
+    from lme4py import ranef
     assert _list_diffs(plots.plot_ranef_data(ranef(model(case))), case, "plotre") == []
 
 
 def test_ranef_plot_controls():
     """level, transf (numpy exp, pitfall 115) and the level order must be able to fail."""
-    from lme4python import ranef
+    from lme4py import ranef
     re = ranef(model("sleepstudy"))
     assert _list_diffs(plots.dotplot_ranef_data(re, level=0.9), "sleepstudy", "dot", strict=True) != []
     assert _list_diffs(plots.dotplot_ranef_data(re, transf=np.exp), "sleepstudy", "dot_exp", strict=True) != []
@@ -263,7 +263,7 @@ def test_grid_native_range():
 
 @lru_cache(maxsize=None)
 def prof(case: str):
-    from lme4python.profiling import profile
+    from lme4py.profiling import profile
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         return profile(model(case))
@@ -320,7 +320,7 @@ def test_renderers_need_matplotlib(monkeypatch):
 def test_import_does_not_load_matplotlib():
     import subprocess
     import sys
-    code = "import sys, lme4python, lme4python.plots; assert 'matplotlib' not in sys.modules"
+    code = "import sys, lme4py, lme4py.plots; assert 'matplotlib' not in sys.modules"
     subprocess.run([sys.executable, "-c", code], check=True, cwd=Path(__file__).parent.parent)
 
 
@@ -348,7 +348,7 @@ def test_densityplot_controls(monkeypatch):
 
 @pytest.mark.parametrize("case", CASES)
 def test_coef_plots(case):
-    from lme4python import coef
+    from lme4py import coef
     cf = coef(model(case))
     assert _list_diffs(plots.dotplot_coef_data(cf), case, "dotcoef") == []
     _, T = fixture(case)
@@ -361,7 +361,7 @@ def test_coef_plots(case):
 
 @lru_cache(maxsize=None)
 def allfit():
-    from lme4python import allFit
+    from lme4py import allFit
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         return allFit(model("sleepstudy"), verbose=False)

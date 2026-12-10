@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
-import lme4python.inference as inf
+import lme4py.inference as inf
 from fixtures_io import read_fixture
-from lme4python import lmer
-from lme4python.compare import update, update_formula
+from lme4py import lmer
+from lme4py.compare import update, update_formula
 from test_compare_refit import check_mod, facts, r_text
 from test_random_terms import load
 
@@ -48,8 +48,8 @@ def test_update_equals_R(name) -> None:
 
 
 def test_update_keeps_data_and_controls() -> None:
-    from lme4python import lmerControl
-    from lme4python.compare import anova
+    from lme4py import lmerControl
+    from lme4py.compare import anova
     data = load("acc_intercept")
     m = lmer("Reaction ~ Days + (Days | Subject)", data, REML=False,
              control=lmerControl(optCtrl={"maxeval": 40}))

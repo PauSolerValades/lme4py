@@ -10,10 +10,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import lme4python.inference as inf
+import lme4py.inference as inf
 from fixtures_io import read_fixture
-from lme4python import lmer
-from lme4python.compare import AnovaTable, anova, drop1, drop_scope
+from lme4py import lmer
+from lme4py.compare import AnovaTable, anova, drop1, drop_scope
 from test_compare_refit import facts
 from test_lmer_sleepstudy import bits
 from test_random_terms import load
@@ -64,7 +64,7 @@ def test_scope_and_controls() -> None:
     with pytest.raises(ValueError, match="scope is not a subset"):
         drop1(m, scope=["nonsense"])
     a = drop1(m, test="Chisq")
-    from lme4python.compare import print_anova
+    from lme4py.compare import print_anova
     assert print_anova(a, digits=6) != (FX / "drop1_reml_cake" / "print.txt").read_text()
     a.columns["AIC"][1] = np.nextafter(a.columns["AIC"][1], 0)
     assert bits(a.columns["AIC"]) != bits(read_fixture(FX / "drop1_reml_cake")["col_AIC"])

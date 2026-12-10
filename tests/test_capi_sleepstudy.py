@@ -13,8 +13,8 @@ import pytest
 from fixtures_io import read_fixture
 from test_fixture_contract import load_fixture
 from test_glue_sleepstudy import load_sleepstudy
-from lme4python import CSC, lFormula, mkLmerConstruction
-from lme4python._capi import lmer_Deviance, lmerRespPtr, merPredDPtr
+from lme4py import CSC, lFormula, mkLmerConstruction
+from lme4py._capi import lmer_Deviance, lmerRespPtr, merPredDPtr
 
 FX = read_fixture(Path(__file__).parent / "fixtures" / "sleepstudy_ml")
 FORMULA = "Reaction ~ Days + (Days|Subject)"

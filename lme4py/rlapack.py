@@ -1,6 +1,6 @@
 """R's dense ``solve(a, b)`` and ``chol(x)`` (R 4.5.3 src/modules/lapack/Lapack.c
 La_solve, La_chol), calling the LAPACK R uses (conda OpenBLAS, the library the
-core links; ``La_library()`` in R) through ctypes, as lme4python/linpack.py does
+core links; ``La_library()`` in R) through ctypes, as lme4py/linpack.py does
 for BLAS. Track O (profile splines and covariance conversions)."""
 from __future__ import annotations
 

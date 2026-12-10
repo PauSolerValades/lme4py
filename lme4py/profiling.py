@@ -8,7 +8,7 @@ Sources (lme4 2.0-6 tarball):
                   (987-1160), convParToProfPar/convProfParToPar (1380-1410), semichol
   R/AllClass.R    merPredD/lmerResp copy() and new() (what devfun2 and the
                   fixed-effect profiles construct)
-  splines         interpSpline / backSpline (lme4python/splines.py)
+  splines         interpSpline / backSpline (lme4py/splines.py)
 Findings and DESIGN choices (O*): docs/tracks/TRACK_O_NOTES.md.
 """
 from __future__ import annotations

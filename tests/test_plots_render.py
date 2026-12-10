@@ -13,7 +13,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 
 from test_plots import model, prof, r_plot  # noqa: E402
 
-from lme4python import plots, ranef  # noqa: E402
+from lme4py import plots, ranef  # noqa: E402
 
 
 def b(a) -> bytes:

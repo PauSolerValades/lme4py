@@ -11,10 +11,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import lme4python.driver as driver
+import lme4py.driver as driver
 from fixtures_io import read_fixture
-from lme4python import lFormula, lmer
-from lme4python import linpack, rformula
+from lme4py import lFormula, lmer
+from lme4py import linpack, rformula
 from blas_tolerance import IS_SCIPY, eq
 from test_lmer_sleepstudy import bits, describe, first_trace_diff
 
@@ -308,7 +308,7 @@ def test_control_integer_literal_label(monkeypatch) -> None:
 def test_control_offset_dropped(monkeypatch) -> None:
     """model.offset ignored: the first devfun call already differs."""
     import dataclasses
-    import lme4python.modular as modular
+    import lme4py.modular as modular
     orig = modular.fixed_part
     monkeypatch.setattr(modular, "fixed_part",
                         lambda *a, **k: dataclasses.replace(orig(*a, **k), offset=None))
@@ -350,7 +350,7 @@ def test_no_fixed_effects_ldRX2_is_zero() -> None:
     """E1: with p = 0 lme4 reads an uninitialized ldRX2 (R: heap garbage, different on
     every fit). Ours is the log-determinant of the empty RX, exactly 0; the trace and
     fit equal R's (generic cases above include no_fixed)."""
-    import lme4python as L
+    import lme4py as L
     m, trace = fit_traced("no_fixed")
     assert m.devcomp.cmp["ldRX2"] == 0.0 and m.pp.ldRX2() == 0.0
     assert L.REMLcrit(m) == L.devCrit(m, REML=True)

@@ -3,9 +3,9 @@
 # Gauss-Hermite rules are tabulated constants (sparse-grids.de via SparseGrid) and
 # SparseGrid 0.8.2's createSparseGrid("GQN") gives other weight bits for (d, k) = (2, 5),
 # (3, 4), ... (TRACK_Z2_NOTES).
-# Writes lme4python/data/GQN.f8.z  (zlib stream of little-endian float64: every entry
+# Writes lme4py/data/GQN.f8.z  (zlib stream of little-endian float64: every entry
 #                                   GQN[[d]][[k]] as a column-major vector, in d, k order)
-#        lme4python/data/GQN.index (d k nrow ncol offset, one line per entry; nrow = 0
+#        lme4py/data/GQN.index (d k nrow ncol offset, one line per entry; nrow = 0
 #                                   marks an R vector of length ncol)
 # Run: PATH=/home/psoler/.local/miniconda3/lib/R/bin:$PATH Rscript --vanilla tools/gen_gqn_table.R
 suppressMessages(library(lme4)); stopifnot(packageVersion("lme4") == "2.1.0")  # oracle pin (AGENTS.md)
@@ -24,7 +24,7 @@ raw <- writeBin(vals, raw(), size = 8, endian = "little")
 z <- memCompress(raw, "gzip")               # zlib format, no timestamp: reproducible
 stopifnot(identical(readBin(memDecompress(z, "gzip"), "double", length(vals), 8, endian = "little"),
                     vals))
-writeBin(z, "lme4python/data/GQN.f8.z")
+writeBin(z, "lme4py/data/GQN.f8.z")
 writeLines(c("# lme4 2.1-0 GQN: d k nrow ncol offset (nrow 0 = vector); tools/gen_gqn_table.R",
-             idx), "lme4python/data/GQN.index")
+             idx), "lme4py/data/GQN.index")
 cat("wrote", length(vals), "values,", length(idx), "entries,", length(z), "bytes\n")

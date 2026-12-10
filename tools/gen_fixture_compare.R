@@ -116,7 +116,7 @@ run_multi <- function(cs) {
 }
 for (cs in MULTI) run_multi(cs)
 
-## ==== R's pchisq (anova Pr(>Chisq); lme4python/pchisq.py) on random input =========
+## ==== R's pchisq (anova Pr(>Chisq); lme4py/pchisq.py) on random input =========
 ## every pgamma_raw branch: x < 1 (smallx), upper series, lower cf/series, ppois_asymp,
 ## integer / half-integer / arbitrary df, both tails, log.p
 open_case("pchisq")
@@ -184,7 +184,7 @@ run_anova("anova_mixed_refit", list(r2 = r2, fm1 = fm1, fm0 = fm0), quote(anova(
 run_anova("anova_mixed_norefit", list(r1 = r1, fm2 = fm2), quote(anova(r1, fm2, refit = FALSE)),
           "REML + ML, refit = FALSE: warning")
 
-## ==== minqa::bobyqa (refitML's optimizer; lme4python/minqa.py) on test problems ======
+## ==== minqa::bobyqa (refitML's optimizer; lme4py/minqa.py) on test problems ======
 ## each case: every fn call (x, f) incl. R's check call and rval's final call, the
 ## result list and the warnings. Objectives use only + - * and exp/log/sqrt (same
 ## libm in Python); x^2 is written x*x (R computes x^2 as x*x, Python's ** is pow()).

@@ -12,9 +12,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import lme4python.driver as driver
+import lme4py.driver as driver
 from fixtures_io import read_fixture
-from lme4python import VarCorr, fitted, lFormula, lmer, ranef, residuals
+from lme4py import VarCorr, fitted, lFormula, lmer, ranef, residuals
 from test_lmer_sleepstudy import bits, describe, first_trace_diff
 
 HERE = Path(__file__).parent
@@ -211,7 +211,7 @@ def test_control_one_ulp_in_R_fixture_fails(fits, case) -> None:
 def test_control_make_names(fits, monkeypatch) -> None:
     """VarCorr names with a repeated factor are R's make.names(unique = TRUE)
     (Subject.Half, Subject, Subject.1); plain names would repeat Subject."""
-    import lme4python.accessors as acc
+    import lme4py.accessors as acc
     monkeypatch.setattr(acc, "make_names", lambda n, unique=False: [f"{x}#{i}" for i, x in enumerate(n)])
     m, _ = fits("repeated_names")
     bad = accessor_diffs(m, read_fixture(FX / "repeated_names"), facts("repeated_names"))
@@ -229,7 +229,7 @@ def test_control_ranef_term_order(fits) -> None:
 
 def test_make_names_as_R() -> None:
     """R 4.5.3: make.names(x, unique = TRUE), make.unique (run by hand, notes)."""
-    from lme4python.accessors import make_names, make_unique
+    from lme4py.accessors import make_names, make_unique
     x = ["a:b", "a", "a", "a.1", "1x", ".2a", "if", "_z", "a b", "Subject.Half", "Subject:Half",
          "Subject", "Subject", "TRUE", "...", "..1", "é:x", ""]
     assert make_names(x, unique=True) == [
@@ -242,7 +242,7 @@ def test_make_names_as_R() -> None:
 def test_deparse_as_R() -> None:
     """Column names of transformed random-term variables = R's deparse()
     (R facts: tests/fixtures/random/deparse.txt)."""
-    from lme4python.modular import _deparse, _parse_expr
+    from lme4py.modular import _deparse, _parse_expr
     lines = (FX / "deparse.txt").read_text().splitlines()
     assert len(lines) > 20
     for line in lines:
@@ -253,7 +253,7 @@ def test_deparse_as_R() -> None:
 def test_tcrossprod_nc3_nc4_as_R_openblas() -> None:
     """mkVarCorr's tcrossprod(Li) for nc = 3, 4 (3000 random Li each): ours bitwise
     (Track E verified nc = 2 only). Control: the chain without FMA differs."""
-    from lme4python.accessors import _tcrossprod
+    from lme4py.accessors import _tcrossprod
     R = read_fixture(FX / "tcrossprod")
     for nc in (3, 4):
         th, tc = R[f"theta_nc{nc}"], R[f"tcrossprod_nc{nc}"]
@@ -297,7 +297,7 @@ def test_control_random_lhs(case, formula, expect) -> None:
 def test_control_transform_values_one_ulp(monkeypatch) -> None:
     """log(Days + 1) one ulp off (libm log * (1 + 2^-52)): Zt and the trace differ."""
     import math
-    import lme4python.modular as modular
+    import lme4py.modular as modular
     monkeypatch.setitem(modular._FUNS, "log", lambda v: math.log(v) * (1 + 2.0 ** -52))
     assert lformula_mismatches("transform_log") == ["Zt"]
     _, trace = fit("transform_log")
@@ -316,7 +316,7 @@ COV = FX / "covariance"
 
 def covariance_mismatches(key: str, Rc=None) -> list[str]:
     """Covariance methods vs R on 40 random par (fixture random/covariance)."""
-    from lme4python.modular import Covariance
+    from lme4py.modular import Covariance
     Rc = read_fixture(COV) if Rc is None else Rc
     kind, *mid, ncs = key.split("_")
     hom = {"het": False, "hom": True}.get(mid[0], False) if mid else False
@@ -359,7 +359,7 @@ def test_covariance_control_one_ulp_in_R_fixture_fails() -> None:
 
 def test_control_r_pow_one_ulp(monkeypatch) -> None:
     """ar1's rho^k (R_pow) one ulp off: getTheta differs, and the ar1 fit's trace."""
-    import lme4python.modular as modular
+    import lme4py.modular as modular
     orig = modular._r_pow
     monkeypatch.setattr(modular, "_r_pow", lambda x, y: orig(x, y) * (1 + 2.0 ** -52))
     assert "theta" in covariance_mismatches("ar1_hom_nc4")
@@ -370,7 +370,7 @@ def test_control_r_pow_one_ulp(monkeypatch) -> None:
 def test_control_r_log_one_ulp(fits, monkeypatch) -> None:
     """ar1 setTheta (hom = FALSE) uses exp(log|v| - k log|rho|): log one ulp off
     changes par (and VarCorr, which reads getLambda(setTheta(theta)))."""
-    import lme4python.modular as modular
+    import lme4py.modular as modular
     orig = modular._r_log
     monkeypatch.setattr(modular, "_r_log", lambda x: orig(x) * (1 + 2.0 ** -52))
     assert "parback" in covariance_mismatches("ar1_het_nc4")
@@ -430,7 +430,7 @@ def test_control_ranef_drop(fits) -> None:
 
 
 def test_dummy_arguments_as_R() -> None:
-    from lme4python.modular import _dummy_parse
+    from lme4py.modular import _dummy_parse
     assert _dummy_parse("dummy( recipe ,'B')")[0] == 'dummy(recipe, "B")'
     assert _dummy_parse('dummy(recipe, c("C","A"))')[0] == 'dummy(recipe, c("C", "A"))'
     data = load("dummy_one")
@@ -447,7 +447,7 @@ def test_control_dummy_level_order() -> None:
 def test_control_mkPar_setTheta(monkeypatch) -> None:
     """mkLmerDevfun evaluates devfun(mkPar(pp$theta)) first: a setTheta (theta ->
     par) one ulp off changes call 0 of a cs fit."""
-    import lme4python.modular as modular
+    import lme4py.modular as modular
     orig = modular.Covariance.setTheta
     monkeypatch.setattr(modular.Covariance, "setTheta",
                         lambda self, v: self.setPar(orig(self, v).par * (1 + 2.0 ** -52)))
@@ -471,8 +471,8 @@ def _fallback_mismatches(rhoFallback=None) -> list:
     """setTheta on R's theta for each fallback case vs R's par (NA = R's NA_real_ bits),
     getTheta(par) vs R's theta, and the warnings, in order."""
     import warnings
-    import lme4python.modular as modular
-    from lme4python.lmfit import NA_REAL
+    import lme4py.modular as modular
+    from lme4py.lmfit import NA_REAL
     num = lambda t: np.array([NA_REAL if x == "NA" else float(x) for x in t.split()])
     bad = []
     for key, f in _fallback_cases().items():
@@ -501,7 +501,7 @@ def test_setTheta_fallback_as_R() -> None:
 def test_control_setTheta_fallback(monkeypatch) -> None:
     """Controls: rho one ulp off breaks the cases with a rho; and squaring in long double
     (rowSums(L * L) squares in double; a bug the 2.0-6 port had) breaks cs_nc4_1_0_2_0_-0.2."""
-    import lme4python.modular as modular
+    import lme4py.modular as modular
     orig = modular._rhoFallback
     monkeypatch.setattr(modular, "_rhoFallback",
                         lambda L, ar1=False: (lambda d, r: (d, r * (1 + 2.0 ** -52)))(*orig(L, ar1)))

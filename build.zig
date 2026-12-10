@@ -1,4 +1,4 @@
-// Build for lme4python. Replaces the Makefile; mirrors its sources, flags and
+// Build for lme4py. Replaces the Makefile; mirrors its sources, flags and
 // outputs exactly. See docs/tracks/TRACK_W_NOTES.md.
 //
 // The one numerical trap: Zig/clang defaults to the native CPU, and this

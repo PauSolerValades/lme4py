@@ -13,10 +13,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import lme4python.inference as inf
+import lme4py.inference as inf
 from fixtures_io import read_fixture
-from lme4python import lmer
-from lme4python.rformat import cat_fill
+from lme4py import lmer
+from lme4py.rformat import cat_fill
 from test_lmer_sleepstudy import bits
 from test_random_terms import load
 
@@ -101,7 +101,7 @@ def test_controls() -> None:
     """Controls: the checks see the structured-covariance correlation, the
     first-sd-only rule, the theta/par name split and the formula line break."""
     m, _, _, d = case("multi_cs_hom_ml")
-    from lme4python import VarCorr
+    from lme4py import VarCorr
     vc = VarCorr(m)
     for g in vc.groups.values():
         g.type = "us"

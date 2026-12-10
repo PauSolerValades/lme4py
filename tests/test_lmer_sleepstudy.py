@@ -8,11 +8,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import lme4python.driver as driver
+import lme4py.driver as driver
 from fixtures_io import read_fixture
 from test_fixture_contract import TOL, check_all, load_fixture
 from test_glue_sleepstudy import load_sleepstudy
-from lme4python import lmer, lmerControl
+from lme4py import lmer, lmerControl
 
 D = Path(__file__).parent / "fixtures" / "sleepstudy_ml_opt"
 FORMULA = "Reaction ~ Days + (Days|Subject)"

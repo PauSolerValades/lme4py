@@ -6,7 +6,7 @@ lme4 2.0-6, %.17g) from the equivalent 1-based R calls, e.g.
 import numpy as np
 import pytest
 
-import lme4python as L
+import lme4py as L
 from test_glue_sleepstudy import load_sleepstudy
 
 F = "Reaction ~ Days + (Days|Subject)"

@@ -10,11 +10,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import lme4python.driver as driver
-import lme4python.inference as inf
+import lme4py.driver as driver
+import lme4py.inference as inf
 from fixtures_io import dims_as_R_text, read_fixture
-from lme4python import lmer
-from lme4python.compare import refitML
+from lme4py import lmer
+from lme4py.compare import refitML
 from test_lmer_sleepstudy import bits, describe, first_trace_diff
 from test_random_terms import load
 
@@ -125,7 +125,7 @@ REFIT2 = sorted(p.name for p in FX.iterdir() if p.name.startswith("refit_"))
 @lru_cache(maxsize=None)
 def case2(name: str):
     import logging
-    from lme4python.compare import refit
+    from lme4py.compare import refit
     d = FX / name
     T, R = facts(d), read_fixture(d)
     m = lmer(T["formula"][0], load(T["src"][0]), REML=T["REML"][0] == "TRUE")
@@ -134,7 +134,7 @@ def case2(name: str):
     msgs = []
     h = logging.Handler()
     h.emit = lambda rec: msgs.append(rec.getMessage())
-    logging.getLogger("lme4python").addHandler(h)
+    logging.getLogger("lme4py").addHandler(h)
     driver.TRACE = []
     try:
         with warnings.catch_warnings(record=True) as w:
@@ -143,7 +143,7 @@ def case2(name: str):
         trace = driver.TRACE
     finally:
         driver.TRACE = None
-        logging.getLogger("lme4python").removeHandler(h)
+        logging.getLogger("lme4py").removeHandler(h)
     return m, r, trace, [str(x.message) for x in w], msgs, R, T, d
 
 
@@ -162,7 +162,7 @@ def test_refit_equals_R(name) -> None:
 
 def test_refit_control() -> None:
     """Control: a newresp changed by 1e-9 changes the trace (1 ulp of y[0] rounds away)."""
-    from lme4python.compare import refit
+    from lme4py.compare import refit
     m, _, _, _, _, R, _, _ = case2("refit_ml")
     y = R["newresp"].copy()
     y[0] = y[0] + 1e-9

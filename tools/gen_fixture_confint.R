@@ -184,7 +184,7 @@ run_case <- function(cs) {
 NSIM <- 40L
 for (cs in CASES) run_case(cs)
 
-## ---- qchisq (profile()'s cutoff; lme4python/qgamma.py) on random input ------------
+## ---- qchisq (profile()'s cutoff; lme4py/qgamma.py) on random input ------------
 ## every branch of qchisq_appr (small chi-sq, Wilson-Hilferty incl. p -> 1, small nu)
 ## and qgamma (AS 91 iteration, its cutoffs, the final Newton step)
 open_case("qchisq")
@@ -197,7 +197,7 @@ df <- c(sample(1:20, n / 2, TRUE), runif(n / 4, 0.01, 50), runif(n / 4, 0.001, 0
 put("p", p); put("df", df); put("q", qchisq(p, df))
 close_case("qchisq(p, df) on random input")
 
-## ---- splines: interpSpline / backSpline / predict (lme4python/splines.py) ---------
+## ---- splines: interpSpline / backSpline / predict (lme4py/splines.py) ---------
 ## monotone increasing and decreasing data (backSpline revKnots), 4..40 points,
 ## unsorted input; predictions inside and outside the knots (NA / extrapolation)
 open_case("splines")

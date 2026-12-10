@@ -13,9 +13,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import lme4python.driver as driver
-from lme4python import _capi, lFormula, lmer, lmerControl
-from lme4python.modular import CSC, merPredD
+import lme4py.driver as driver
+from lme4py import _capi, lFormula, lmer, lmerControl
+from lme4py.modular import CSC, merPredD
 from test_shapes import load
 
 FX = Path(__file__).parent / "fixtures" / "large" / "runtime_error"

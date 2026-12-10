@@ -259,7 +259,7 @@ def _mkdevfun(pp, resp, reCovs):
 def refitML(m: LmerMod, optimizer: str = "bobyqa") -> LmerMod:
     """R ``refitML(x, optimizer = "bobyqa")`` (refitML.merMod): an ML fit is
     returned as is; a REML fit is refitted with ML from its theta, with minqa's
-    bobyqa (lme4python.minqa) and derivatives, no convergence checks, as R."""
+    bobyqa (lme4py.minqa) and derivatives, no convergence checks, as R."""
     from . import driver
     from .inference import isREML
     from .modular import merPredD, mkRespMod, upReCovs
@@ -484,7 +484,7 @@ def update(m: LmerMod, formula: str | None = None, **args) -> LmerMod:
 
 def _dgemv_n(A: np.ndarray, x: np.ndarray) -> np.ndarray:
     """R ``A %*% x`` (array.c matprod, no NA/Inf): BLAS dgemv("N"), from the
-    OpenBLAS R uses (as lme4python.linpack does)."""
+    OpenBLAS R uses (as lme4py.linpack does)."""
     import ctypes as C
     from .linpack import _b, _i
     A = np.asfortranarray(A, dtype=np.float64)

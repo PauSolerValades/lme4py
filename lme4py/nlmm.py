@@ -4,7 +4,7 @@ R/lmerControl.R ``nlmerControl``; R/AllClass.R ``nlsResp``) over the C core's
 ``nlsResp`` / ``nlmerLaplace`` (C API v11). Module name ``nlmm``, not ``nlmer`` (pitfall 22).
 
 The model (DESIGN D39, D40): the formula's middle part is a call ``f(arg, ...)``.
-``f`` is one of R's ten selfStart models (``lme4python.nlmodels``), evaluated as R
+``f`` is one of R's ten selfStart models (``lme4py.nlmodels``), evaluated as R
 evaluates the call in ``nlenv`` (arguments matched to the formals, gradient columns
 named by the actual parameter arguments), or a Python callable given in
 ``models={"f": callable}``: ``callable(params, data) -> (value, gradient)``.

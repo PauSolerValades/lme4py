@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from fixtures_io import read_fixture
-from lme4python import vcconv as V
+from lme4py import vcconv as V
 
 FX = Path(__file__).parent / "fixtures" / "helpers"
 
@@ -145,7 +145,7 @@ def test_misuse_raises_where_R_recycles() -> None:
 def load_dataset(name: str) -> dict:
     """A dataset dumped by tools/gen_fixture_helpers.R with R's column classes:
     factor -> RFactor, character -> object array of str, integer -> int32, double."""
-    from lme4python.rformula import RFactor
+    from lme4py.rformula import RFactor
     d = FX / "data" / name
     A, Tn = read_fixture(d), facts(f"data/{name}")
     out = {}

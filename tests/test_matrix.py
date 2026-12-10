@@ -20,7 +20,7 @@ import numpy as np
 import pytest
 
 from fixtures_io import read_fixture
-import lme4python as L
+import lme4py as L
 
 HERE = Path(__file__).parent
 FX = HERE / "fixtures" / "matrix"
@@ -185,7 +185,7 @@ def c_refit(cfg, m, d):
 
 def c_refit_vec(cfg, m, d):
     """lme4 2.1-0: refit(m, simulate(m, seed = 1)[[1]]), a vector without na.action."""
-    from lme4python.prediction import sim_list
+    from lme4py.prediction import sim_list
     chk_fit(d, cfg, "refit_vec", L.refit(m, sim_list(L.simulate(m, seed=1))[0][1]))
 
 
@@ -288,7 +288,7 @@ def run_cell(cfg: str, cell: str):
     chk_fit(d, cfg, "fit", m)
     if d:
         return f"fit differs: {d}"
-    lg, h = logging.getLogger("lme4python"), _Conds()
+    lg, h = logging.getLogger("lme4py"), _Conds()
     old = lg.handlers[:]
     lg.handlers = [h]
     try:
@@ -360,7 +360,7 @@ def test_control_refit_vec_2_0_6(monkeypatch) -> None:
     """Control (Track M1): 2.0-6 dropped the na.action rows from every newresp without
     the attribute, so refit(m, simulate(m)[[1]]) failed on an na.omit fit."""
     import numpy as np
-    from lme4python import compare
+    from lme4py import compare
 
     def rows_2_0_6(m, newresp, na_attr, nrows):
         if m.na_action is not None and na_attr is None:

@@ -5,8 +5,8 @@ import numpy as np
 import pytest
 
 from fixtures_io import read_fixture
-from lme4python.formula_tools import factorize, isNested
-from lme4python.rformula import RFactor
+from lme4py.formula_tools import factorize, isNested
+from lme4py.rformula import RFactor
 from test_helpers_vcconv import FX, facts, load_dataset
 
 T = facts("nested")

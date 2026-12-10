@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from fixtures_io import read_fixture
-from lme4python import lmer, ranef, residuals
+from lme4py import lmer, ranef, residuals
 
 HERE = Path(__file__).parent
 FX = HERE / "fixtures" / "diagnostics"
@@ -122,7 +122,7 @@ def _lambdat_dense(m) -> np.ndarray:
 @pytest.mark.parametrize("case", CASES)
 def test_chm_solve_A(fits, case) -> None:
     """Our port of CHOLMOD's simplicial solve = Matrix's solve(L, Lambdat, "A")."""
-    from lme4python.diagnostics import chm_solve
+    from lme4py.diagnostics import chm_solve
     m, R, _ = fits(case)
     assert same(chm_solve(m.pp.L(), _lambdat_dense(m), "A"), R["solveA_Lambdat"])
 
@@ -132,7 +132,7 @@ def test_chm_solve_kernel_control(fits) -> None:
     column is solved in (no 3-column chains in the 4-column L' kernel): solving
     each column alone differs from R on multi_term, and so does using 3-chains
     for every block."""
-    import lme4python.diagnostics as D
+    import lme4py.diagnostics as D
     m, R, _ = fits("multi_term")
     L, B = m.pp.L(), _lambdat_dense(m)
     alone = np.column_stack([D.chm_solve(L, B[:, [c]], "A")[:, 0] for c in range(B.shape[1])])
@@ -169,14 +169,14 @@ def test_residual_types_control(fits) -> None:
 
 @pytest.mark.parametrize("case", CASES)
 def test_hatvalues(fits, case) -> None:
-    from lme4python.diagnostics import hatvalues
+    from lme4py.diagnostics import hatvalues
     m, R, _ = fits(case)
     assert same(hatvalues(m), R["hatvalues"])
 
 
 @pytest.mark.parametrize("case", CASES)
 def test_cooks_rstudent(fits, case) -> None:
-    from lme4python.diagnostics import cooks_distance, rankMatrix, rstudent
+    from lme4py.diagnostics import cooks_distance, rankMatrix, rstudent
     m, R, _ = fits(case)
     assert rankMatrix(m.pp.pp.X) == R["rankX"][0]
     assert same(cooks_distance(m), R["cooks"])
@@ -186,7 +186,7 @@ def test_cooks_rstudent(fits, case) -> None:
 def test_hatvalues_control(fits) -> None:
     """Control: crossprod(RZX, CL) summed by numpy's BLAS instead of cholmod_sdmult's
     order changes hatvalues on 3 of the R cases."""
-    import lme4python.diagnostics as D
+    import lme4py.diagnostics as D
     orig = D._crossprod_dense_by
     try:
         D._crossprod_dense_by = lambda S, Dm: Dm.T @ S
@@ -197,7 +197,7 @@ def test_hatvalues_control(fits) -> None:
 
 @pytest.mark.parametrize("case", CASES)
 def test_rePCA(fits, case) -> None:
-    from lme4python.diagnostics import rePCA
+    from lme4py.diagnostics import rePCA
     m, R, F = fits(case)
     pc = rePCA(m)
     assert list(pc) == F["rePCA_names"]
@@ -213,7 +213,7 @@ def test_rePCA(fits, case) -> None:
 def test_rePCA_control(fits) -> None:
     """Controls: one PCA per term instead of per factor (R bdiag's a factor's terms)
     fails on the || case; unrounded proportions fail summary's importance."""
-    from lme4python.diagnostics import Prcomp, _la_svd, rePCA
+    from lme4py.diagnostics import Prcomp, _la_svd, rePCA
     m, R, _ = fits("doublebar")
     per_term = [Prcomp(*_la_svd(rc.getLambda())) for rc in m.reCovs]
     assert not same(per_term[0].sdev, R["rePCA_1_sdev"])
@@ -227,7 +227,7 @@ def test_chm_solve_refuses_supernodal(fits) -> None:
     """The port covers simplicial LL' factors only; a supernodal one must raise,
     not give numbers (R would go through BLAS there)."""
     import dataclasses
-    from lme4python.diagnostics import chm_solve
+    from lme4py.diagnostics import chm_solve
     L = fits("ss_ml")[0].pp.L()
     sup = dataclasses.replace(L, type=(L.type[0], 1, 1, 1, 0, 0))
     with pytest.raises(NotImplementedError, match="supernodal"):

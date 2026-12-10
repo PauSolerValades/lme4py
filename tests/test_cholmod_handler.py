@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from lme4python import lFormula, lmerControl, mkLmerDevfun
+from lme4py import lFormula, lmerControl, mkLmerDevfun
 
 F = dict(line.split("\t", 1) for line in
          (Path(__file__).parent / "fixtures" / "cholmod_handler" / "oom" / "facts.txt")

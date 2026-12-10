@@ -15,8 +15,8 @@ from fixtures_io import read_fixture
 from test_glue_sleepstudy import load_sleepstudy
 from test_lmer_sleepstudy import CASES as FIT_CASES, bits
 from test_shapes import load as load_shape
-import lme4python.inference as inf
-from lme4python import lmer, lmerControl
+import lme4py.inference as inf
+from lme4py import lmer, lmerControl
 
 FX = Path(__file__).parent / "fixtures" / "inference"
 SLEEP = "Reaction ~ Days + (Days | Subject)"
@@ -202,7 +202,7 @@ def test_formula_control() -> None:
 
 @pytest.mark.parametrize("name", CASES)
 def test_methTitle_formatVC_sdcor(name) -> None:
-    from lme4python import VarCorr
+    from lme4py import VarCorr
     m, R, T = case(name)
     assert inf.methTitle(m.devcomp.dims) == T["methTitle"][0]
     vc = VarCorr(m)
@@ -334,7 +334,7 @@ def test_model_frame_with_expressions_as_R() -> None:
     """Merge of Tracks H+I: model.frame columns are R's *variables* (expressions
     evaluated, named as R deparses them), not the raw data columns. Names and
     values from R 4.5.3 / lme4 2.0-6 (printed with %.17g)."""
-    from lme4python import lmer
+    from lme4py import lmer
     m = lmer("log(Reaction) ~ log(Days+1) + I(Days^2) + (Days|Subject)", load_sleepstudy())
     assert list(inf.model_frame(m)) == ["log(Reaction)", "log(Days + 1)", "I(Days^2)", "Days", "Subject"]
     fixed = inf.model_frame(m, fixed_only=True)

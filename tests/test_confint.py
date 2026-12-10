@@ -13,8 +13,8 @@ import numpy as np
 import pytest
 
 from fixtures_io import read_fixture
-from lme4python import lmer
-from lme4python.confint import confint
+from lme4py import lmer
+from lme4py.confint import confint
 from test_random_terms import load
 
 FX = Path(__file__).parent / "fixtures" / "confint"
@@ -98,20 +98,20 @@ def _qchisq_diffs(qfun) -> int:
 
 
 def test_qchisq():
-    from lme4python.qgamma import qchisq
+    from lme4py.qgamma import qchisq
     assert _qchisq_diffs(qchisq) == 0
 
 
 def test_qchisq_control(monkeypatch):
     """Control: CPython's math.lgamma for nmath's lgammafn (pitfall 62) changes bits."""
     import math
-    import lme4python.qgamma as qg
+    import lme4py.qgamma as qg
     monkeypatch.setattr(qg, "lgammafn", math.lgamma)
     assert _qchisq_diffs(qg.qchisq) > 0
 
 
 def _spline_mismatches(solve=None) -> list:
-    import lme4python.splines as S
+    import lme4py.splines as S
     R = read_fixture(FX / "splines")
     bad = []
     for k in range(1, 41):
@@ -133,7 +133,7 @@ def test_splines():
 
 def test_splines_control(monkeypatch):
     """Control: solving the spline systems by an explicit inverse changes bits."""
-    import lme4python.splines as S
+    import lme4py.splines as S
     monkeypatch.setattr(S, "solve", lambda a, b: np.linalg.inv(np.asarray(a)) @ np.asarray(b))
     assert len(_spline_mismatches()) > 0
 
@@ -143,7 +143,7 @@ def test_splines_control(monkeypatch):
 
 @lru_cache(maxsize=None)
 def prof(name: str):
-    from lme4python.profiling import profile
+    from lme4py.profiling import profile
     m, R, T = fit(name)
     with warnings.catch_warnings(record=True) as w:
         warnings.simplefilter("always")
@@ -181,7 +181,7 @@ def test_profile_splines(name):
 
 @pytest.mark.parametrize("name", CASES)
 def test_confint_profile(name):
-    from lme4python.confint import confint_profile
+    from lme4py.confint import confint_profile
     m, R, T = fit(name)
     pr, _ = prof(name)
     check_ci(confint_profile(pr), R, T, "ci_prof")
@@ -204,8 +204,8 @@ def test_confint_profile_parm(name):
 
 def test_profile_control(monkeypatch):
     """Control: one ulp off profile()'s step size (delta) moves the table's bits."""
-    from lme4python.profiling import profile
-    import lme4python.profiling as P
+    from lme4py.profiling import profile
+    import lme4py.profiling as P
     m, R, T = fit("dyestuff")
     delta = math.sqrt(P.qchisq(0.99, 3)) / 8
     pr = profile(m, delta=np.nextafter(delta, 1))
@@ -224,14 +224,14 @@ def _semichol_mismatches(fn) -> int:
 def test_semichol():
     """semichol (us setVC): chol for PD, eigen + LINPACK QR for singular (2x2 |r| = 1,
     3x3 of rank 1 and 2), incl. R's signed zeros."""
-    from lme4python.profiling import semichol
+    from lme4py.profiling import semichol
     assert _semichol_mismatches(semichol) == 0
 
 
 def test_semichol_control():
     """Control: numpy's QR (Householder, LAPACK) for the singular branch differs."""
-    from lme4python.profiling import semichol
-    from lme4python.rlapack import eigen_sym
+    from lme4py.profiling import semichol
+    from lme4py.rlapack import eigen_sym
 
     def alt(S):
         try:
@@ -251,8 +251,8 @@ def test_semichol_control():
 @pytest.mark.parametrize("tr", ["var", "log"])
 def test_variance_log_prof(name, tr):
     """varianceProf / logProf: table, splines, confint (or R's error)."""
-    from lme4python.confint import confint_profile
-    from lme4python.profiling import logProf, varianceProf
+    from lme4py.confint import confint_profile
+    from lme4py.profiling import logProf, varianceProf
     m, R, T = fit(name)
     pr, _ = prof(name)
     f = varianceProf if tr == "var" else logProf
@@ -284,7 +284,7 @@ def _fun0(x):
 
 @lru_cache(maxsize=None)
 def boot(name: str):
-    from lme4python.bootmer import bootMer
+    from lme4py.bootmer import bootMer
     m, R, T = fit(name)
     with warnings.catch_warnings(record=True) as w:
         warnings.simplefilter("always")
@@ -309,7 +309,7 @@ def test_bootmer(name):
 
 @pytest.mark.parametrize("name", CASES)
 def test_confint_bootmer(name):
-    from lme4python.bootmer import confint_bootMer
+    from lme4py.bootmer import confint_bootMer
     m, R, T = fit(name)
     bb, _ = boot(name)
     for ty in ("perc", "norm", "basic"):
@@ -336,7 +336,7 @@ def test_confint_method_boot(name):
     """confint(m, method = "boot", nsim, seed): R's default bootFun (sd/cor scale,
     sigma, fixef), conditions incl. print.bootWarnings' message."""
     m, R, T = fit(name)
-    lg = logging.getLogger("lme4python")
+    lg = logging.getLogger("lme4py")
     h = _Msgs()
     old = lg.handlers[:]
     lg.handlers = [h]
@@ -353,7 +353,7 @@ def test_confint_method_boot(name):
 
 def test_bootmer_control():
     """Control: another seed gives other replicates (the RNG path is what matches)."""
-    from lme4python.bootmer import bootMer
+    from lme4py.bootmer import bootMer
     m, R, T = fit("dyestuff")
     bb = bootMer(m, _fun0, nsim=int(T["boot_nsim"][0]), seed=102)
     assert nan_bits(bb.t.ravel(order="F")) != nan_bits(R["boot_t"].ravel(order="F"))
@@ -362,8 +362,8 @@ def test_bootmer_control():
 def test_varianceprof_control(monkeypatch):
     """Control: keeping the sd-scale splines (not refitting them on the variance
     scale) gives other intervals than R's varianceProf."""
-    import lme4python.profiling as P
-    from lme4python.confint import confint_profile
+    import lme4py.profiling as P
+    from lme4py.confint import confint_profile
     m, R, T = fit("dyestuff")
     pr, _ = prof("dyestuff")
     monkeypatch.setattr(P, "_refit_splines", lambda x, nm, rows: None)
@@ -387,7 +387,7 @@ def test_control_profile_shiftpar_on_bound(monkeypatch):
     """Control (Track M1): without lme4 2.1-0's shiftpar rule (pw*1.01 past the bound of
     a correlation estimated at 1), cor1_ml's profile differs (R 2.0-6 stopped there, ours continues)."""
     import inspect
-    from lme4python import profiling
+    from lme4py import profiling
     m, R, T = fit("cor1_ml")
     src = inspect.getsource(profiling.profile)
     assert "if shiftpar >= upcut:" in src

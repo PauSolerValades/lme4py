@@ -13,9 +13,9 @@ import pytest
 from fixtures_io import read_fixture
 from test_helpers_vcconv import load_dataset
 
-from lme4python.glmer import glmer
-from lme4python.prediction import predict
-from lme4python.rformula import RFactor
+from lme4py.glmer import glmer
+from lme4py.prediction import predict
+from lme4py.rformula import RFactor
 
 FX = Path(__file__).parent / "fixtures" / "p1" / "predict"
 BIN = "y ~ x + (1 | g)"
@@ -60,7 +60,7 @@ def case(name: str):
 @pytest.mark.parametrize("name", list(CASES))
 def test_predict_newdata_links(name):
     m, R, T, nd = case(name)
-    from lme4python.accessors import fitted
+    from lme4py.accessors import fitted
     assert bits(fitted(m)) == bits(R["fitted"])
     for ty in ("link", "response"):
         assert bits(predict(m, newdata=nd, type=ty, allow_new_levels=True)) == bits(R[f"nd_{ty}"]), ty
@@ -79,14 +79,14 @@ def test_linkinv_controls():
     eta = predict(m, newdata=nd, type="link", allow_new_levels=True)
     assert bits(np.exp(eta)) != bits(R["nd_response"])
     m, R, _, nd = case("bin_probit")
-    from lme4python.pchisq import pnorm
+    from lme4py.pchisq import pnorm
     eta = predict(m, newdata=nd, type="link", allow_new_levels=True)
     assert bits([pnorm(e, True, False) for e in eta]) != bits(R["nd_response"])
 
 
 def test_glmer_restart_edge_error():
     """R 2.1-0: glmerControl(restart_edge = TRUE) with nAGQ = 0 stops in optimizeGlmer."""
-    from lme4python.driver import glmerControl
+    from lme4py.driver import glmerControl
     d = FX.parent / "errors"
     T = facts(d)
     with pytest.raises(NotImplementedError) as e:

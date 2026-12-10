@@ -1,4 +1,4 @@
-# AGENTS.md — lme4python
+# AGENTS.md — lme4py
 
 ## What this project is
 
@@ -35,7 +35,7 @@ Anything else ("looks the same", "compiles") is not evidence.
 - **Current slice:** `lmer` only, Gaussian response, formula
   `Reaction ~ Days + (Days|Subject)` on `sleepstudy`, fit by **ML (`REML=FALSE`)**.
 - **Status: the slice passes end to end**, ML and REML (R's default):
-  `lme4python.lmer(...)` reproduces R's `lmer()` bit for bit (every devfun call,
+  `lme4py.lmer(...)` reproduces R's `lmer()` bit for bit (every devfun call,
   fit, `devcomp`), and `ranef`/`VarCorr`/`fitted`/`residuals` match bitwise
   (D10, D11).
 - Widen one step at a time, in the order the owner picks (REML, accessors,
@@ -126,7 +126,7 @@ in `build.zig` (a debug build once differed from R by 1 ulp in `plogis`).
 System python is externally managed (PEP 668); use a venv.
 Wheel BLAS (scipy-openblas32) differs from dev BLAS (conda OpenBLAS) in last bits for poly/
 contr.poly and nlminb paths only: those tests use `tests/blas_tolerance.py` on wheels and stay
-bitwise on dev (DESIGN E6, option A). `lme4python._capi.blas_kind()` tells which is loaded.
+bitwise on dev (DESIGN E6, option A). `lme4py._capi.blas_kind()` tells which is loaded.
 The build targets **baseline x86-64** on purpose (no FMA: R's gcc build has none; a
 native build changes last bits, DESIGN D28). Header changes are tracked (one
 `addCSourceFile` per source: Zig 0.17.1's batched `addCSourceFiles` dropped

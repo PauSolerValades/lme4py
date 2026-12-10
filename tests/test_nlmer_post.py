@@ -16,8 +16,8 @@ from fixtures_io import read_fixture
 from test_glmer_post import same_na
 from test_nlmer import bits, run
 
-import lme4python.inference as inf
-from lme4python import (VarCorr, coef, confint, fitted, getME, predict, ranef, residuals)
+import lme4py.inference as inf
+from lme4py import (VarCorr, coef, confint, fitted, getME, predict, ranef, residuals)
 
 FX = Path(__file__).parent / "fixtures" / "nlmer_post"
 CASES = ["orange_Asym", "orange_Asym_xmid", "orange_nAGQ0", "orange_na_subset",
@@ -218,7 +218,7 @@ NOT_NUMERIC = {"L", "flist", "cnms", "devcomp", "devfun"}     # compared elsewhe
 
 
 def same_value(py, r) -> bool:
-    from lme4python.modular import CSC
+    from lme4py.modular import CSC
     if isinstance(r, dict):                          # dgCMatrix slots
         return (isinstance(py, CSC) and tuple(py.shape) == r["shape"] and bits(py.x) == bits(r["x"])
                 and np.array_equal(py.i, r["i"]) and np.array_equal(py.p, r["p"]))
@@ -275,8 +275,8 @@ def test_getME_devfun_call_error():
 # ---- anova between nlmer fits --------------------------------------------------------
 
 def test_anova():
-    from lme4python import anova
-    from lme4python.nlmm import nlmer
+    from lme4py import anova
+    from lme4py.nlmm import nlmer
     from test_nlmer import O_START
     m1 = case("orange_Asym")[0]
     data = m1.call["data"]
@@ -298,7 +298,7 @@ def test_anova():
 
 def test_anova_single_error():
     m = case("orange_Asym")[0]
-    from lme4python import anova
+    from lme4py import anova
     with pytest.raises(ValueError) as e:
         caught(lambda: anova(m))
     E = dict(tab(FX / "anova" / "errors.txt"))
@@ -313,7 +313,7 @@ def test_anova_single_error():
 # ---- R's errors for what lme4 2.1-0 cannot do after an nlmer fit (D39 3) ---------------
 
 def _error_calls():
-    import lme4python as L
+    import lme4py as L
     m1, m0 = case("orange_Asym")[0], case("orange_nAGQ0")[0]
     data = m1.call["data"]
     nie, ve = NotImplementedError, ValueError
@@ -364,7 +364,7 @@ def test_predict_newdata_no_re():
 
 @pytest.mark.parametrize("name", CASES)
 def test_helpers(name):
-    from lme4python import anyStructured, fortify_merMod, getData, getReCovs, rstandard
+    from lme4py import anyStructured, fortify_merMod, getData, getReCovs, rstandard
     m, R, T, _ = case(name)
     if "fortify_error" in T:
         with pytest.raises(ValueError) as e:
@@ -384,7 +384,7 @@ def test_helpers(name):
 # ---- plot data (D34/D36) on an nlmer fit: tests/fixtures/plots/nlmer_orange ---------------
 
 def test_plot_data():
-    from lme4python import plots
+    from lme4py import plots
     from test_plots import _list_diffs, _rexp, diffs, fixture, r_plot
     c, m = "nlmer_orange", case("orange_Asym")[0]       # the same fit (R's `(Asym | Tree)`)
     R, T = fixture(c)
@@ -452,8 +452,8 @@ def test_control_class_in_text():
 
 def test_update():
     """update(m, control = nlmerControl(tolPwrss = 1e-8)): R's refit from the stored call."""
-    from lme4python import update
-    from lme4python.nlmm import nlmerControl
+    from lme4py import update
+    from lme4py.nlmm import nlmerControl
     m = case("orange_Asym")[0]
     R = read_fixture(FX / "update")
     mu, w = caught(lambda: update(m, control=nlmerControl(tolPwrss=1e-8)))

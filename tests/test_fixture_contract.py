@@ -2,7 +2,7 @@
 
 There is no Python implementation yet — this is the objective contract the
 implementation must satisfy. It parses the fixture and exposes the tolerance
-checks so a future `lme4python.lmer(...)` result can be graded.
+checks so a future `lme4py.lmer(...)` result can be graded.
 
 Run with the R oracle to (re)print the reference values:
     tools/gen_fixture_lmer_sleepstudy.sh
