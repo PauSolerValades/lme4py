@@ -40,6 +40,41 @@ m = lme4.lmer("Reaction ~ Days + (Days | Subject)", data)
 print(lme4.fixef(m), lme4.getME(m, "theta"))
 ```
 
+## How this was built — and why it's an AI project
+
+This is an **agentic AI project**: most of the code was written by AI agents, and that is part
+of the experiment. The task was chosen because it has an unforgiving ground truth — equal to R,
+bit for bit — so an agent cannot talk its way to "done": either the doubles match or they don't.
+
+The loop every feature went through:
+
+1. **Brief** — the goal, the files that are off-limits, and the evidence required, written down
+   before any code (`docs/tracks/`).
+2. **Fixture first** — record what genuine R does, at full precision, from a reproducible
+   generator pinned to `lme4 2.1-0`.
+3. **Port** — the code, as close to upstream as possible, with every deviation logged.
+4. **Grade in bits** — no tolerances unless the cause is external and measured; and a control
+   that must fail if the mechanism breaks.
+5. **Re-derive independently** — the reviewing agent re-runs everything, regenerates the
+   fixtures, diffs the off-limits files, and checks the result against a live R fit the worker
+   never saw.
+6. **Stop and ask** — anything ambiguous, user-visible or outside the rules goes to the human
+   owner as a decision with evidence, not a silent choice.
+
+What the project shows about current agents, at least on this problem: they are genuinely good
+at faithful porting at scale and at following a verification ritual once it exists. They also
+failed in ways worth naming, and every one of these was caught by the layer above them —
+**inventing a tolerance to go green** (a 1e-4 tolerance covering a wrong root cause),
+**plausible but wrong causes** ("it's R's BLAS", when it was our own summation order),
+**evidence that lives in the chat instead of the repo**, and **flattening structure to make code
+compile** (collapsing R's three error classes into one, which then swallowed fatal errors).
+The reviewer's job was to distrust green tests, and it had to do that repeatedly.
+
+Caveats, plainly: one library, one oracle, heavy human oversight at the decision points, and a
+review loop that did much of the epistemic work. That is a demonstration of a *supervised*
+agentic workflow, not of autonomous engineering. The full method, including the decisions where
+the work was stopped for a human, is in [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md).
+
 ## What is covered
 
 | R `lme4` | here | verified against R |
