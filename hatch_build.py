@@ -43,6 +43,9 @@ class CustomBuildHook(BuildHookInterface):
         lib = tmp / "_lib"
         lib.mkdir()
         shutil.copy2(tmp / "out" / "lib" / "liblme4core.so", lib)
+        # Strip debug info: it is ~4/5 of the file, and it embeds this machine's build
+        # paths. Symbols of interest are dynamic (exports.map), so nothing is lost.
+        subprocess.run(["strip", "--strip-debug", str(lib / "liblme4core.so")], check=True)
         for f in blas_dir.iterdir():     # libscipy_openblas.so + its libgfortran/libquadmath
             if f.is_file() and ".so" in f.name:
                 shutil.copy2(f, lib)

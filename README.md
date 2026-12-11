@@ -32,6 +32,9 @@ The C++ core of lme4 is ported and statically linked (against vendored SuiteSpar
 and Eigen), the R glue is ported to Python, and every quantity is graded against fixtures
 recorded from genuine R runs. The goal is not "close to R": it is **the same doubles**.
 
+Not affiliated with, or endorsed by, the `lme4` authors; it is an independent port that
+reproduces their package's behaviour, bugs and error messages included.
+
 ```python
 import lme4py as lme4
 
