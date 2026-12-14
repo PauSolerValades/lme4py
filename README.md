@@ -35,6 +35,9 @@ recorded from genuine R runs. The goal is not "close to R": it is **the same dou
 Not affiliated with, or endorsed by, the `lme4` authors; it is an independent port that
 reproduces their package's behaviour, bugs and error messages included.
 
+> **Maintenance:** this project is finished and **not actively maintained** — see
+> [Status and maintenance](#status-and-maintenance) for what that means and where to go instead.
+
 ```python
 import lme4py as lme4
 
@@ -206,9 +209,33 @@ python -m pytest -q                           # Python suite
 tools/regen_fixtures.sh                       # regenerate fixtures (needs R + lme4 2.1-0)
 ```
 
-## Status
+## Related projects
+
+There is another independent Python port of lme4:
+**[`lme4`](https://pypi.org/project/lme4/)** ([source](https://github.com/ljofreflor/lme4)).
+It does the same job by a different route, and in several ways it is the more convenient
+package: pandas DataFrames in and out, 21 R datasets bundled, Python-expression formulas,
+pickling, and prebuilt wheels for Linux/macOS/Windows on several Python versions. Its
+numerical backend replaces CHOLMOD with Eigen's sparse Cholesky (`SimplicialLLT`, AMD
+ordering), so it agrees with R to floating-point *tolerance* (typically 1e-8 to 1e-15; its
+README discusses cases where a flat likelihood surface puts the optimiser at a point ~1e-10
+away). `lme4py` keeps lme4's CHOLMOD and is graded **bit for bit** against R — that is the
+difference between the two: same destination, different tolerance, different dependencies
+(here: numpy + nlopt only, C core and BLAS bundled).
+
+## Status and maintenance
 
 Ported and verified: the whole `lmer`/`glmer`/`glmer.nb`/`nlmer` surface described above.
-Not planned unless asked for: `deriv()` porting, R's unimplemented `nlmer` features,
-macOS/Windows wheels. Bug reports that show a difference from R are the most useful thing you
-can send; please include R's version, your lme4 version, and the exact call.
+Not done: `deriv()` porting, R's unimplemented `nlmer` features, macOS/Windows wheels.
+
+**This project is finished and is not actively maintained.** It was built as a completed
+piece of work (and, as described above, as an experiment in agentic development); there are
+no plans for further releases, and issues may go unanswered. If you want a Python lme4 with
+recent releases and wider platform coverage, use [`lme4`](https://pypi.org/project/lme4/)
+instead — it is the same port done the other way round, without the bit-for-bit guarantee. If you would like
+*this* project kept alive, offers to maintain it, or to collaborate with the other port
+(e.g. to bring the bitwise CHOLMOD path into it), are welcome: please open an issue or
+contact the author.
+
+Bug reports that show a difference from R are still the most useful thing you can send;
+please include R's version, your lme4 version, and the exact call.
